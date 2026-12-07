@@ -7,6 +7,7 @@
 
 `anime` Аниме/манхва · `memes` Мемы и интернет · `games` Игры ·
 `mobile` Мобильные игры · `music` Музыка · `kz` Казахстан и СНГ ·
+`kpop` K-pop · `doramas` Дорамы и корейские сериалы ·
 `movies` Фильмы и мультфильмы.
 
 Классификатор `services/quiz_categories.py`: pack tags > theme/round >

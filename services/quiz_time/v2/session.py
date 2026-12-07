@@ -1009,6 +1009,7 @@ class V2SessionEngine:
         mono: Any = None,
         wall: Any = None,
         selection: Any = None,
+        block_source: Any = None,
     ) -> None:
         self.session_id = session_id
         self.guild_id = guild_id
@@ -1029,6 +1030,8 @@ class V2SessionEngine:
         # Agent 09 selection runtime (feature-flagged host wiring);
         # None → legacy behavior, zero overhead.
         self.selection = selection
+        # V3 vote mode: incremental block source (None → frozen plan).
+        self.block_source = block_source
 
         self.state = "created"
         self.stop_event = asyncio.Event()
@@ -1058,6 +1061,9 @@ class V2SessionEngine:
         self._seq_counter = 0
         self._slowmode_original: int | None = None
         self._slowmode_saved = False
+        # Periodic channel-permission reconciliation task (active
+        # only while session permissions obligation exists).
+        self._perms_reconcile_task: asyncio.Task | None = None
         # Publication circuit breaker: подряд идущие publish-сбои —
         # системная ошибка (Discord/renderer), а не «плохой вопрос».
         # После порога сессия безопасно останавливается вместо сжигания
@@ -1194,6 +1200,31 @@ class V2SessionEngine:
             await asyncio.sleep(0.1)
         return not self.stop_event.is_set()
 
+    async def _perms_reconcile_loop(self) -> None:
+        """Periodic channel-permission drift check пока сессия
+        активна (15s). Снятие deny или новый granting overwrite
+        mid-session -> reconcile_session_permissions переприменяет
+        denies и дополняет durable snapshot. Ошибки — только лог:
+        restrictions уже применены, transient API failure не должен
+        ронять сессию."""
+        interval = 15.0
+        while not self.stop_event.is_set():
+            try:
+                await asyncio.wait_for(
+                    self.stop_event.wait(), timeout=interval)
+            except TimeoutError:
+                pass
+            if self.stop_event.is_set() \
+                    or self.channel_control is None:
+                break
+            try:
+                await self.channel_control \
+                    .reconcile_session_permissions()
+            except asyncio.CancelledError:
+                raise
+            except Exception:
+                logger.exception("v2 perms reconcile failed")
+
     # ------------------------------------------------------------ run
 
     async def run(self) -> None:
@@ -1201,15 +1232,47 @@ class V2SessionEngine:
         restart — см. ``recover_session``."""
         try:
             await self._preflight()
+            # Session channel permissions (threads/voice deny) —
+            # ДО announcement, на всю сессию. Fail closed: нельзя
+            # безопасно ограничить канал -> сессия не стартует.
+            if self.channel_control is not None:
+                _apply_perms = getattr(
+                    self.channel_control, "apply_session_permissions",
+                    None)
+                if _apply_perms is not None:
+                    if not await _apply_perms():
+                        raise c.PreflightFailed(
+                            "channel_permissions_unsafe")
+                    # Dynamic reconciliation DURING the session:
+                    # admin, добавивший granting overwrite или
+                    # снявший deny mid-session, не обходит
+                    # restrictions до конца сессии.
+                    _reconcile = getattr(
+                        self.channel_control,
+                        "reconcile_session_permissions", None)
+                    if _reconcile is not None:
+                        self._perms_reconcile_task = \
+                            asyncio.create_task(
+                                self._perms_reconcile_loop())
             await self._announcement()
             groups = list(self.plan.groups)
-            for gi, group in enumerate(groups):
+            gi = 0
+            while True:
                 if self.stop_event.is_set():
                     break
                 if self.state in {"failed", "cancelled", "finished"}:
                     break
                 if not await self._pause_gate():
                     break
+                if gi >= len(groups):
+                    # V3: план исчерпан — incremental block source
+                    # (vote mode) может дать следующую порцию.
+                    more = await self._fetch_block()
+                    if not more:
+                        break
+                    groups.extend(more)
+                group = groups[gi]
+                gi += 1
                 await self._set_state("preparing")
                 await self._play_group(group)
                 if self.state == "failed":
@@ -1218,10 +1281,14 @@ class V2SessionEngine:
                     break
                 # Intermission — только между вопросами: после
                 # последнего playable-группы «следующий вопрос»
-                # не существует, финал идёт сразу.
+                # не существует, финал идёт сразу. При block_source
+                # наличие следующего блока неизвестно до выборки —
+                # интермиссия всегда (poll сам управляет таймингом).
                 has_next = any(
                     any(q.usable for q in g.questions)
-                    for g in groups[gi + 1:])
+                    for g in groups[gi:])
+                if not has_next and self.block_source is not None:
+                    has_next = True
                 if has_next:
                     await self._intermission()
             if self.state != "failed":
@@ -1265,13 +1332,38 @@ class V2SessionEngine:
             await self._notify_owner_failure(e)
             await self._finalize(cancelled=True)
         finally:
+            # Остановить reconcile ДО restore — иначе periodic pass
+            # может re-apply denies поверх подтверждённого restore.
+            _prt = self._perms_reconcile_task
+            if _prt is not None:
+                self._perms_reconcile_task = None
+                _prt.cancel()
+                try:
+                    await _prt
+                except asyncio.CancelledError:
+                    pass
+                except Exception:
+                    logger.exception("v2 perms reconcile cancel failed")
+            # Session permissions restore — после финала/отмены/
+            # падения. Pending-обязательство остаётся в ledger для
+            # watchdog/emergency (restore_session_permissions сам
+            # решает, confirmed или нет).
+            try:
+                if self.channel_control is not None:
+                    _restore_perms = getattr(
+                        self.channel_control,
+                        "restore_session_permissions", None)
+                    if _restore_perms is not None:
+                        await _restore_perms()
+            except Exception:
+                logger.exception("v2 session perms restore failed")
             self.stop_event.set()
 
     async def _preflight(self) -> None:
         """Preflight → announcement. Fail closed: исключения —
         PreflightFailed/V2Error, сессия не стартует."""
         usable = [q for q in self.plan.questions if q.usable]
-        if not usable:
+        if not usable and self.block_source is None:
             raise c.PreflightFailed("empty_playable_plan")
         # Gateway/revision pin: сессия обязана существовать и быть
         # привязана к ревизии (pin immutable — RevisionConflict наружу).
@@ -1351,6 +1443,23 @@ class V2SessionEngine:
                                question_key=qp.question.question_key,
                                reason="already_played")
         await self._set_state("announcement")
+
+    async def _fetch_block(self) -> list[QuestionGroup]:
+        """V3 incremental block source → следующие группы.
+
+        Ошибки источника — fail closed как у preflight: сессия
+        падает в ``failed`` (``_play_group`` не маскирует
+        системные сбои под «плохой вопрос»)."""
+        src = self.block_source
+        if src is None:
+            return []
+        try:
+            groups = await src.next_groups()
+        except Exception:
+            logger.exception("v2 block_source.next_groups failed "
+                             "session=%s", self.session_id)
+            raise
+        return list(groups or [])
 
     async def _announcement(self) -> None:
         """Announcement — прерываемая паузой/остановкой."""

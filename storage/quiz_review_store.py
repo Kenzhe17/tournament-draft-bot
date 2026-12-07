@@ -16,6 +16,7 @@ from __future__ import annotations
 
 import asyncio
 import json
+from collections import Counter
 from datetime import UTC, datetime
 from typing import Any
 
@@ -549,6 +550,256 @@ class QuizReviewStore:
                         " ON CONFLICT DO NOTHING",
                         int(collection_id), qid)
             return len(question_ids)
+
+    # ---------------------------------------------------- taxonomy (V3)
+
+    async def taxonomy_stats(self, guild_id: int) -> dict[str, Any]:
+        """Агрегаты классификации из ``payload->'taxonomy'``:
+        counts по категориям/топикам/форматам/confidence +
+        playable/unclassified счётчики. Один GROUP BY-проход."""
+        pool = await get_pool()
+        async with pool.acquire() as conn:
+            await self._ensure_ddl(conn)
+            rows = await conn.fetch(
+                """
+                SELECT
+                  payload->'taxonomy'->>'primary_category' AS cat,
+                  payload->'taxonomy'->>'primary_topic' AS topic,
+                  payload->'taxonomy'->>'format' AS fmt,
+                  payload->'taxonomy'->>'confidence' AS conf,
+                  payload->'taxonomy'->>'classified' AS cls,
+                  playable,
+                  count(*) AS n
+                FROM quiz_review_questions
+                WHERE guild_id=$1
+                GROUP BY 1,2,3,4,5,6
+                """, int(guild_id))
+        cats: Counter = Counter()
+        topics: Counter = Counter()
+        topics_playable: Counter = Counter()
+        fmts: Counter = Counter()
+        confs: Counter = Counter()
+        total = classified = playable = playable_classified = 0
+        unclassified = 0
+        for r in rows:
+            n = int(r["n"])
+            total += n
+            is_play = bool(r["playable"])
+            if is_play:
+                playable += n
+            is_cls = str(r["cls"] or "") == "true"
+            if is_cls:
+                classified += n
+                cat = str(r["cat"] or "")
+                topic = str(r["topic"] or "")
+                fmt = str(r["fmt"] or "")
+                conf = str(r["conf"] or "")
+                if cat:
+                    cats[cat] += n
+                if topic:
+                    topics[topic] += n
+                    if is_play:
+                        topics_playable[topic] += n
+                if fmt:
+                    fmts[fmt] += n
+                if conf:
+                    confs[conf] += n
+                if is_play:
+                    playable_classified += n
+            else:
+                unclassified += n
+        return {
+            "total": total, "classified": classified,
+            "unclassified": unclassified,
+            "playable": playable,
+            "playable_classified": playable_classified,
+            "by_category": dict(cats.most_common()),
+            "by_topic": dict(topics.most_common()),
+            "by_topic_playable": dict(topics_playable.most_common()),
+            "by_format": dict(fmts.most_common()),
+            "by_confidence": dict(confs.most_common()),
+        }
+
+    async def taxonomy_review_queue(
+            self, *, guild_id: int, limit: int = 100,
+            offset: int = 0, playable_only: bool = False,
+            low_confidence_only: bool = False) -> tuple[list[dict], int]:
+        """Unclassified/low-confidence вопросы для review queue."""
+        pool = await get_pool()
+        async with pool.acquire() as conn:
+            await self._ensure_ddl(conn)
+            conds = ["qq.guild_id=$1"]
+            a: list[Any] = [int(guild_id)]
+            conds.append(
+                "(payload->'taxonomy'->>'classified' IS NULL "
+                "OR payload->'taxonomy'->>'classified' <> 'true' "
+                "OR payload->'taxonomy'->>'confidence' = 'low')")
+            if playable_only:
+                conds.append("qq.playable")
+            if low_confidence_only:
+                conds.append(
+                    "payload->'taxonomy'->>'confidence' = 'low'")
+            w = " AND ".join(conds)
+            total = int(await conn.fetchval(
+                f"SELECT count(*) FROM quiz_review_questions qq "
+                f"WHERE {w}", *a))
+            a += [int(limit), int(offset)]
+            rows = await conn.fetch(
+                f"""
+                SELECT qq.id, qq.question_key, qq.text_preview,
+                       qq.theme_name, qq.round_name, qq.playable,
+                       qq.pack_row_id, p.name AS pack_name,
+                       payload->'taxonomy' AS taxonomy
+                FROM quiz_review_questions qq
+                JOIN quiz_review_packs p ON p.id=qq.pack_row_id
+                WHERE {w}
+                ORDER BY qq.pack_row_id, qq.ordinal
+                LIMIT ${len(a)-1} OFFSET ${len(a)}
+                """, *a)
+            return [dict(r) for r in rows], total
+
+    async def topic_preview(self, *, guild_id: int, topic: str,
+                            limit: int = 50,
+                            offset: int = 0
+                            ) -> tuple[list[dict[str, Any]], int]:
+        """Вопросы, принадлежащие топику: primary_topic=topic ИЛИ
+        topics[] содержит topic (multi-membership)."""
+        pool = await get_pool()
+        async with pool.acquire() as conn:
+            await self._ensure_ddl(conn)
+            w = ("qq.guild_id=$1 AND ("
+                 "payload->'taxonomy'->>'primary_topic'=$2 OR "
+                 "payload->'taxonomy'->'topics' @> $3::jsonb)")
+            a: list[Any] = [int(guild_id), str(topic),
+                            json.dumps([str(topic)])]
+            total = int(await conn.fetchval(
+                f"SELECT count(*) FROM quiz_review_questions qq "
+                f"WHERE {w}", *a))
+            a += [int(limit), int(offset)]
+            rows = await conn.fetch(
+                f"""
+                SELECT qq.id, qq.question_key, qq.text_preview,
+                       qq.answer_display, qq.theme_name, qq.round_name,
+                       qq.playable, qq.review_status, qq.pack_row_id,
+                       p.name AS pack_name,
+                       payload->'taxonomy' AS taxonomy
+                FROM quiz_review_questions qq
+                JOIN quiz_review_packs p ON p.id=qq.pack_row_id
+                WHERE {w}
+                ORDER BY qq.playable DESC, qq.pack_row_id, qq.ordinal
+                LIMIT ${len(a)-1} OFFSET ${len(a)}
+                """, *a)
+            return [dict(r) for r in rows], total
+
+    async def update_taxonomy(
+            self, *, guild_id: int, question_ids: list[int],
+            fields: dict[str, Any],
+            actor: str = "") -> int:
+        """Bulk correction: обновить taxonomy-поля в payload +
+        taxonomy_review (source='manual', by=actor). Оригинальный
+        контент вопроса не трогается — только payload.taxonomy.
+
+        ``fields`` — подмножество {primary_category, primary_topic,
+        topics, secondary_tags, format, subject, difficulty,
+        language, classified, confidence}."""
+        allowed = {"primary_category", "primary_topic", "topics",
+                   "secondary_tags", "format", "subject",
+                   "difficulty", "language", "classified",
+                   "confidence"}
+        clean = {k: v for k, v in (fields or {}).items()
+                 if k in allowed}
+        if not clean or not question_ids:
+            return 0
+        pool = await get_pool()
+        async with pool.acquire() as conn:
+            await self._ensure_ddl(conn)
+            res = await conn.execute(
+                """
+                UPDATE quiz_review_questions SET
+                  payload = jsonb_set(
+                    jsonb_set(payload, '{taxonomy}',
+                      COALESCE(payload->'taxonomy','{}'::jsonb)
+                        || $3::jsonb, true),
+                    '{taxonomy_review}',
+                    jsonb_build_object(
+                      'status','corrected',
+                      'by',$4::text,
+                      'at',now()::text), true),
+                  updated_at=now()
+                WHERE guild_id=$1 AND id = ANY($2)
+                """, int(guild_id), [int(i) for i in question_ids],
+                json.dumps(clean, ensure_ascii=False),
+                str(actor or "")[:80])
+            return int(res.split()[-1]) if res else 0
+
+    async def update_taxonomy_by_filter(
+            self, *, guild_id: int, fields: dict[str, Any],
+            pack_row_id: int | None = None,
+            topic: str = "", category: str = "",
+            review_status: str = "", playable: str = "",
+            q: str = "", actor: str = "") -> int:
+        """Bulk category correction по фильтру (как
+        ``set_questions_status_by_filter``): все вопросы,
+        подходящие под фильтр, получают taxonomy-поля."""
+        allowed = {"primary_category", "primary_topic", "topics",
+                   "secondary_tags", "format", "subject",
+                   "difficulty", "language", "classified",
+                   "confidence"}
+        clean = {k: v for k, v in (fields or {}).items()
+                 if k in allowed}
+        if not clean:
+            return 0
+        pool = await get_pool()
+        async with pool.acquire() as conn:
+            await self._ensure_ddl(conn)
+            conds = ["guild_id=$1"]
+            a: list[Any] = [int(guild_id)]
+            if pack_row_id is not None:
+                a.append(int(pack_row_id))
+                conds.append(f"pack_row_id=${len(a)}")
+            if topic:
+                a.append(str(topic))
+                tidx = len(a)
+                a.append(json.dumps([str(topic)]))
+                aidx2 = len(a)
+                conds.append(
+                    f"(payload->'taxonomy'->>'primary_topic'=${tidx}"
+                    f" OR payload->'taxonomy'->'topics' @> ${aidx2}::jsonb)")
+            if category:
+                a.append(str(category))
+                conds.append(
+                    f"payload->'taxonomy'->>'primary_category'="
+                    f"${len(a)}")
+            if review_status:
+                a.append(review_status)
+                conds.append(f"review_status=${len(a)}")
+            if playable in ("yes", "playable"):
+                conds.append("playable")
+            elif playable in ("no", "unsupported", "not_playable"):
+                conds.append("NOT playable")
+            if q.strip():
+                a.append(f"%{q.strip()}%")
+                conds.append(f"search_text ILIKE ${len(a)}")
+            a.append(json.dumps(clean, ensure_ascii=False))
+            fidx = len(a)
+            a.append(str(actor or "")[:80])
+            aidx = len(a)
+            res = await conn.execute(
+                f"""
+                UPDATE quiz_review_questions SET
+                  payload = jsonb_set(
+                    jsonb_set(payload, '{{taxonomy}}',
+                      COALESCE(payload->'taxonomy','{{}}'::jsonb)
+                        || ${fidx}::jsonb, true),
+                    '{{taxonomy_review}}',
+                    jsonb_build_object(
+                      'status','corrected_bulk',
+                      'by',${aidx}::text,
+                      'at',now()::text), true),
+                  updated_at=now()
+                WHERE {' AND '.join(conds)}
+                """, *a)
+            return int(res.split()[-1]) if res else 0
 
 
 quiz_review_store = QuizReviewStore()

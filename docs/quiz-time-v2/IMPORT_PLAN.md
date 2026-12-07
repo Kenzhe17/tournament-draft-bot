@@ -34,6 +34,20 @@ media into `quiz_time_v2/{originals,prepared}` + `quiz_packs`/
 selective importer reusing `siq` importer + AssetPipeline per
 question subset (not whole-pack).
 
+## Proposed wave 2 — K-POP/Dorama pack (`sib13691`, firepacks 13691)
+
+Local Review Center bundle `sib13691` — firepacks pack "K-POP"
+(83 questions, **75 playable** after real admission pipeline,
+~12 MB originals). Covers `kpop` (39 classified, 35 playable) and
+`doramas` (25 classified, 22 playable) categories added in this
+release — currently ZERO coverage in prod library.
+
+- Whole-pack import (no subset needed — pack is small and fully
+  on-topic); estimated prepared total **~13–16 MB**.
+- Source: firepacks.net VK-doc, author superЖban, packDate
+  2023-04-06; attribution carried via bundle meta.
+- Can be combined with wave 1 (total still <60 MB).
+
 ## Not proposed
 
 - 4.5GB Review Center catalog — stays local (`data/quiz_review_bundles`).

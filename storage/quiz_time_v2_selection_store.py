@@ -568,6 +568,7 @@ class QuizTimeV2SelectionStore:
         lease_ttl_seconds: int = DEFAULT_LEASE_TTL_SECONDS,
         history_days: int = DEFAULT_HISTORY_DAYS,
         allow_history_override: bool = False,
+        multi_plan: bool = False,
     ) -> ReservationReceipt:
         """Transaction-aware reserve — caller MUST be inside
         ``conn.transaction()``. Acquires the per-guild advisory
@@ -616,14 +617,19 @@ class QuizTimeV2SelectionStore:
                                       plan_id, int(guild_id))
 
         # One plan per session: seq is the plan position.
-        other = await conn.fetchval(
-            """
-            SELECT count(*) FROM quiz_v2_question_reservations
-            WHERE session_id=$1 AND plan_id<>$2
-            """, sid, plan_id)
-        if int(other or 0) > 0:
-            raise SelectionReservationError(
-                plan_error="session_has_other_plan")
+        # ``multi_plan`` (QT3 vote mode) разрешает несколько block-планов
+        # в одной сессии — seq остаётся глобально уникальным, поэтому
+        # UNIQUE(session_id, seq) и history/reservation fencing
+        # сохраняются без изменений.
+        if not multi_plan:
+            other = await conn.fetchval(
+                """
+                SELECT count(*) FROM quiz_v2_question_reservations
+                WHERE session_id=$1 AND plan_id<>$2
+                """, sid, plan_id)
+            if int(other or 0) > 0:
+                raise SelectionReservationError(
+                    plan_error="session_has_other_plan")
 
         # ---- load blocking context -----------------------------
         res_rows = await conn.fetch(

@@ -406,7 +406,7 @@ async def complete_op(conn, op_id: str, result: dict) -> None:
 # ---------------------------------------------------------------------------
 
 async def snapshot_opening_balances(
-    conn, *, guild_id: Optional[int] = None, _attempts: int = 3
+    conn, *, guild_id: Optional[int] = None, _attempts: int = 8
 ) -> dict:
     """Write 'opening' entries for every current balance row.
 
@@ -418,10 +418,14 @@ async def snapshot_opening_balances(
     raises (there is no way to guarantee the isolation level or the
     first-statement position from inside a caller tx).
 
-    RETRY: the whole transaction is retried (bounded, default 3
-    attempts, linear backoff) on serialization failures (40001),
-    deadlocks (40P01) and baseline-epoch unique races — a snapshot
-    that loses a race simply re-reads a fresher committed state.
+    RETRY: the whole transaction is retried (bounded, default 8
+    attempts, capped exponential backoff with jitter) on
+    serialization failures (40001), deadlocks (40P01) and
+    baseline-epoch unique races — a snapshot that loses a race
+    simply re-reads a fresher committed state. The FOR UPDATE row
+    locks make every concurrent wallet/bank commit a potential
+    40001 under REPEATABLE READ, so the bound must absorb sustained
+    writer contention (CI: concurrent snapshot + financial writes).
 
     IDEMPOTENT AND SAFE TO RE-RUN after balances change:
     - accounts that already have an 'opening' entry are SKIPPED —
@@ -450,6 +454,8 @@ async def snapshot_opening_balances(
             "snapshot_opening_balances owns its REPEATABLE READ "
             "transaction — pass a connection outside any tx")
     import asyncio
+    import random
+
     import asyncpg
     last_exc: Optional[BaseException] = None
     for attempt in range(_attempts):
@@ -463,7 +469,9 @@ async def snapshot_opening_balances(
             last_exc = e
             if attempt + 1 >= _attempts:
                 raise
-            await asyncio.sleep(0.05 * (attempt + 1))
+            await asyncio.sleep(
+                min(0.05 * (2 ** attempt), 0.4)
+                + random.uniform(0, 0.05))
     raise last_exc  # unreachable, keeps type-checkers happy
 
 

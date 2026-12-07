@@ -348,6 +348,8 @@ class V2Runtime:
     pack_ids: list[int] = field(default_factory=list)
     revision_pins: dict[int, int] = field(default_factory=dict)
     selection: Any = None        # Agent 09 SelectionRuntime | None
+    block_source: Any = None     # V3 VoteBlockSource | None
+    vote_store: Any = None       # V3 QuizTimeV2VoteStore | None
     started_monotonic: float = 0.0
     stopped: bool = False
 
@@ -815,6 +817,126 @@ class QuizTimeV2Host:
         base = getattr(config, "DATA_DIR", Path("data"))
         return Path(self._asset_store_root or base / "quiz_time_v2")
 
+    # ------------------------------------------------- vote pool (V3)
+
+    async def load_vote_pool(
+        self, *, pack_ids: list[int],
+        revision_ids: dict[int, int] | None = None,
+        config: Any = None,
+    ) -> Any:
+        """Построить VotePool: ВСЕ playable вопросы выбранных
+        пакетов (без count-усечения и topic-фильтра) + taxonomy
+        topics + fingerprint candidates для block selection.
+
+        Отдельно от ``load_revision_plan``: vote mode выбирает
+        блоки инкрементально, поэтому пул должен быть полным.
+        """
+        from services.quiz_time.v2 import preflight as PF
+        from services.quiz_time.v2.selection import core as _SC
+        from services.quiz_time.v2.selection import fingerprint as _FP
+        from services.quiz_time.v2.selection.repository import (
+            _required_asset_keys)
+        from services.quiz_taxonomy import (
+            TOPICS as _TAX_TOPICS,
+            taxonomy_for_question_ir as _tax_ir,
+        )
+        from services.quiz_time.v2.vote import (
+            VOTE_TOPIC_MIN_SCORE, VotePool, VotePoolEntry)
+        from storage.quiz_time_v2_selection_store import fp_key as fp_key_fn
+        v2 = self._v2store_()
+        pool = VotePool()
+        seen_fp: set[str] = set()
+        for pid in pack_ids:
+            rid = (revision_ids or {}).get(pid)
+            rev = (await v2.get_revision(rid) if rid
+                   else await v2.latest_revision(pid))
+            if rev is None:
+                pool.pack_reports.append(
+                    {"pack_id": pid, "error": "no_v2_revision"})
+                continue
+            ir_raw = rev.get("ir") or {}
+            pkg = C.ir_package_from_dict(ir_raw)
+            manifest = [
+                C.AssetManifestEntry.from_dict(a)
+                for a in (rev.get("asset_manifest") or [])]
+            amap = {e.key: e for e in manifest}
+            for e in manifest:
+                pool.assets[e.key] = e
+            try:
+                from services.quiz_categories import pack_tags_of as _pt
+                tags = list(_pt(ir_raw) or [])
+            except Exception:
+                tags = []
+            adm = PF.admission_report(
+                pkg, manifest,
+                revision_id=int(rev.get("id") or 0), config=config,
+                prepared_dir=Path(self._asset_root()) / "prepared")
+            verdicts = {v.question_key: v for v in adm.questions}
+            playable_keys = {k for k, v in verdicts.items()
+                             if v.playable}
+            rev_id = int(rev.get("id") or 0)
+            pool.revision_pins[int(pid)] = rev_id
+            n_play = 0
+            for q in pkg.iter_questions():
+                qkey = q.question_key
+                pool.question_pins[qkey] = (int(pid), rev_id)
+                verdict = verdicts.get(qkey)
+                playable = bool(verdict is not None
+                                and verdict.playable)
+                reason = None if playable else (
+                    (verdict.primary_reason or verdict.status)
+                    if verdict is not None else "pending")
+                if playable:
+                    # Canonical asset gate — same contract as
+                    # selection.repository.load_candidates.
+                    for akey in _required_asset_keys(q):
+                        entry = amap.get(akey)
+                        if entry is None or entry.status != \
+                                C.AssetStatus.STORED:
+                            playable = False
+                            reason = C.R_ASSET_NOT_READY
+                            break
+                if playable:
+                    n_play += 1
+                fp = _FP.fingerprint_question(q, amap)
+                fk = fp_key_fn(_FP.FINGERPRINT_VERSION, fp)
+                # Cross-pack dedup на уровне пула: один global
+                # identity — первый encountered wins.
+                if fk in seen_fp:
+                    continue
+                seen_fp.add(fk)
+                tax = _tax_ir(q, assets=amap, pack_tags=tags)
+                scores = tax.get("scores") or {}
+                vote_topics = tuple(
+                    t for t in (tax.get("topics") or [])
+                    if t in _TAX_TOPICS
+                    and int(scores.get(t) or 0) >= VOTE_TOPIC_MIN_SCORE)
+                if not vote_topics and tax.get("primary_topic"):
+                    vote_topics = (str(tax["primary_topic"]),)
+                cand = _SC.Candidate(
+                    question_key=qkey, pack_id=int(pid),
+                    revision_id=rev_id,
+                    ordinal=int(q.ordinal or 0),
+                    theme_name=q.theme_name or "",
+                    round_name=q.round_name or "",
+                    fingerprint=fp,
+                    fingerprint_version=_FP.FINGERPRINT_VERSION,
+                    source_index=int(q.ordinal or 0),
+                    unsupported_reason=reason,
+                    group=str(tax.get("primary_category") or ""))
+                pool.entries.append(VotePoolEntry(
+                    question=q, pack_id=int(pid), revision_id=rev_id,
+                    candidate=cand, fp_key=fk,
+                    topics=vote_topics, playable=playable))
+            counts = adm.to_dict().get("counts") or {}
+            pool.pack_reports.append({
+                "pack_id": pid, "revision_id": rev_id,
+                "revision": int(rev.get("revision") or 0),
+                "compat_status": rev.get("compat_status"),
+                "playable": n_play,
+                "admission_counts": counts})
+        return pool
+
     # ------------------------------------------------------------ start
 
     async def start(
@@ -826,13 +948,43 @@ class QuizTimeV2Host:
         announcement_seconds: int = 60,
         categories: list[str] | None = None,
         collection_names: list[str] | None = None,
+        mode: str | None = None,
+        vote_block_size: int = 5,
+        vote_seconds: int = 15,
+        vote_max_options: int = 5,
     ) -> tuple[V2Runtime, dict[str, Any]]:
         """Запустить V2-сессию. Возвращает (runtime, report).
 
         Fail closed: любой PreflightFailed/V2Error — до create_session
         и до побочных эффектов в Discord. Сессия в quiz_time_store
         создаётся с config.pack_ids — V1 watchdog/recovery применимы.
+
+        ``mode`` (V3): ``None``/``"auto"`` — legacy поведение
+        (backward compatible); ``"random"`` — весь eligible library
+        без organizer-фильтров; ``"custom"`` — organizer-selected
+        categories/topics/collections (текущий путь); ``"vote"`` —
+        community vote mode (инкрементальный block selection).
         """
+        mode_norm = (mode or "auto").strip().lower()
+        if mode_norm in ("", "auto"):
+            mode_norm = "auto"
+        if mode_norm not in ("auto", "random", "custom", "vote"):
+            raise C.PreflightFailed(f"unknown_mode:{mode_norm}")
+        if mode_norm == "vote":
+            return await self.start_vote(
+                guild_id=guild_id, channel_id=channel_id,
+                owner_id=owner_id, pack_ids=pack_ids, count=count,
+                duration=duration, pause=pause, prize=prize,
+                revision_ids=revision_ids,
+                announcement_seconds=announcement_seconds,
+                vote_block_size=vote_block_size,
+                vote_seconds=vote_seconds,
+                vote_max_options=vote_max_options)
+        if mode_norm == "random" and (
+                categories or collection_names or topic_filter):
+            raise C.PreflightFailed(
+                "mode_random_no_filters: используйте mode=custom "
+                "для категорий/коллекций/topics")
         from services.quiz_time.v2 import assets as A
         from services.quiz_time.v2 import gate as G
         from services.quiz_time.v2 import render as R
@@ -1032,6 +1184,303 @@ class QuizTimeV2Host:
         if sel_report:
             report["selection"] = sel_report
         return rt, report
+
+    # ------------------------------------------------- vote start (V3)
+
+    async def start_vote(
+        self, *, guild_id: int, channel_id: int, owner_id: int,
+        pack_ids: list[int], count: int = 30,
+        duration: int = 30, pause: int = 10, prize: int = 0,
+        revision_ids: dict[int, int] | None = None,
+        announcement_seconds: int = 60,
+        vote_block_size: int = 5,
+        vote_seconds: int = 15,
+        vote_max_options: int = 5,
+    ) -> tuple[V2Runtime, dict[str, Any]]:
+        """Community Vote Mode: announcement → [vote → block]* →
+        results. Блоки выбираются инкрементально через
+        ``VoteBlockSource``; selection/reservations — durable
+        per-block (``qt2sel-{session}-b{n}``).
+
+        organizer-фильтры (categories/collections/topics) не
+        применяются — решает топики; packs scope сохраняется.
+        """
+        from services.quiz_time.v2 import assets as A
+        from services.quiz_time.v2 import gate as G
+        from services.quiz_time.v2 import render as R
+        from services.quiz_time.v2 import restrictions as _res
+        from services.quiz_time.v2 import session as S
+        from services.quiz_time.v2 import vote as V
+        from services.quiz_time.v2 import selection_flow as _SF
+        from storage.quiz_time_v2_vote_store import (
+            QuizTimeV2VoteStore)
+
+        store = self._store_()
+        cfg = S.V2SessionConfig(
+            question_ms=int(duration) * 1000,
+            pause_seconds=max(S.PAUSE_MIN_S,
+                              min(S.PAUSE_MAX_S, int(pause))),
+            announcement_seconds=int(announcement_seconds))
+        session_id = str(uuid.uuid4())
+        # Vote mode ВСЕГДА использует durable selection pipeline
+        # (reservations/history/fencing) — независимо от
+        # QT2_SELECTION_MODE env: block-level selection требует
+        # её по определению.
+        sel_cfg = _SF.SelectionConfig(
+            mode="random", history_days=V.DEFAULT_HISTORY_DAYS)
+        sel_store = _SF.QuizTimeV2SelectionStore()
+        vote_store = QuizTimeV2VoteStore()
+        await vote_store.ensure_schema()
+
+        pool = await self.load_vote_pool(
+            pack_ids=pack_ids, revision_ids=revision_ids, config=cfg)
+        pins = dict(pool.revision_pins)
+        # Минимальная проверка: есть ли вообще playable пул.
+        playable_entries = [e for e in pool.entries if e.playable]
+        if not playable_entries:
+            raise C.PreflightFailed(
+                "empty_playable_plan:vote_pool_empty "
+                + ";".join(
+                    f"p{r.get('pack_id')}:{r.get('error') or r.get('playable', 0)}"
+                    for r in pool.pack_reports[:8]))
+        # SessionPlan пуст — блоки подгружаются VoteBlockSource.
+        plan = S.build_session_plan([], config=cfg, assets=pool.assets)
+
+        config = {
+            "engine": "quiz_time_v2",
+            "mode": "vote",
+            "question_seconds": int(duration),
+            "pause_seconds": cfg.pause_seconds,
+            "max_score": cfg.max_score,
+            "min_score": cfg.min_score,
+            "announcement_seconds": cfg.announcement_seconds,
+            "reminder_seconds": cfg.reminder_seconds,
+            "leaderboard_every": cfg.leaderboard_every,
+            "prize_shares": [0.5, 0.3, 0.2],
+            "revision_pins": {str(k): v for k, v in pins.items()},
+            "vote": {
+                "block_size": int(vote_block_size),
+                "vote_seconds": int(vote_seconds),
+                "max_options": int(vote_max_options),
+                "target_count": int(count),
+            },
+        }
+        await store.create_session(
+            session_id=session_id, guild_id=guild_id,
+            channel_id=channel_id, owner_id=owner_id,
+            config=config, pack_ids=pack_ids, topic_filter=[],
+            question_count=int(count), prize_pool=max(0, prize))
+
+        # Media/renderer/gate — те же компоненты, что в start().
+        asset_store = A.AssetStore(self._asset_root())
+        comp_groups, comps = A.compositions_from_entries(
+            asset_store, pool.assets.values())
+        asset_resolver = A.AssetResolver(
+            asset_store, pool.assets.values(),
+            compositions=comps, composition_groups=comp_groups)
+        media = _PlanMediaResolver(
+            asset_resolver, comp_groups, comps)
+        renderer_inner = R.QuizTimeRenderer()
+        engine_box: dict[str, Any] = {}
+
+        def _engine() -> Any:
+            return engine_box.get("engine")
+
+        phase_renderer = DiscordPhaseRenderer(
+            renderer=renderer_inner, engine_getter=_engine,
+            media_resolver=media,
+            resolve_channel=self._resolve_channel)
+        gate = G.DiscordAnswerGate(
+            resolve_channel=self._resolve_channel, store=store)
+        channel_control = _res.QuizChannelControl(
+            session_id=session_id,
+            resolve_channel=self._resolve_channel, store=store)
+        channel_control.bind(guild_id, channel_id)
+
+        sel_runtime = V.VoteSelectionRuntime(
+            session_id=session_id, guild_id=guild_id, store=sel_store,
+            history_days=int(sel_cfg.history_days))
+        # block_source создаётся после engine (нужен engine ref).
+        engine = S.V2SessionEngine(
+            session_id=session_id, guild_id=guild_id,
+            channel_id=channel_id, owner_id=owner_id,
+            plan=plan, config=cfg,
+            revision_pins=pins,
+            renderer=phase_renderer, gate=gate,
+            channel_control=channel_control,
+            store=store, v2store=self._v2store_(),
+            selection=sel_runtime)
+        engine.question_total = int(count)
+        block_source = V.VoteBlockSource(
+            engine=engine, pool=pool, selection=sel_runtime,
+            session_id=session_id, guild_id=guild_id,
+            channel_id=channel_id, owner_id=owner_id, config=cfg,
+            resolve_channel=self._resolve_channel,
+            vote_store=vote_store, sel_store=sel_store,
+            block_size=int(vote_block_size),
+            vote_seconds=int(vote_seconds),
+            max_options=int(vote_max_options),
+            history_days=int(sel_cfg.history_days),
+            send_notice=self._vote_notice_sender(guild_id, channel_id))
+        # on_confirmed: published fingerprint → used set (session
+        # anti-repeat до подтверждения history row).
+        sel_runtime._on_confirmed = block_source.mark_used
+        engine.block_source = block_source
+        engine_box["engine"] = engine
+
+        rt = V2Runtime(
+            session_id=session_id, guild_id=guild_id,
+            channel_id=channel_id, owner_id=owner_id,
+            engine=engine, renderer=phase_renderer,
+            pack_ids=list(pack_ids), revision_pins=dict(pins))
+        rt.selection = sel_runtime
+        rt.block_source = block_source
+        rt.vote_store = vote_store
+        rt.started_monotonic = time.monotonic()
+        rt.task = asyncio.create_task(engine.run())
+        self.runtimes[session_id] = rt
+        rt.task.add_done_callback(
+            lambda _t, sid=session_id: self.runtimes.pop(sid, None))
+        report = {
+            "session_id": session_id,
+            "mode": "vote",
+            "target_questions": int(count),
+            "pool_entries": len(pool.entries),
+            "pool_playable": len(playable_entries),
+            "vote_topics": len({
+                t for e in playable_entries for t in e.topics}),
+            "revision_pins": {str(k): v for k, v in pins.items()},
+            "packs": pool.pack_reports,
+        }
+        return rt, report
+
+    def _vote_notice_sender(self, guild_id: int, channel_id: int
+                            ) -> Callable[[str], Any]:
+        """Служебные уведомления vote-режима (pool exhausted и т.п.)
+        — через обычный channel send, без отдельного бота."""
+        async def _send(text: str) -> None:
+            channel = await self._resolve_channel(guild_id, channel_id)
+            if channel is not None:
+                await channel.send(
+                    f"r!z3 ・ Quiz Time\n\n{text}")
+        return _send
+
+    async def handle_vote_interaction(self, interaction: Any) -> bool:
+        """Discord ``qt3vote:{poll}:{choice}`` component → активная
+        vote-сессия guild'а. True — событие обработано."""
+        from services.quiz_time.v2 import vote as V
+        custom_id = str(getattr(
+            getattr(interaction, "data", None), "get", lambda *_: ""
+        )("custom_id", "") or "")
+        if not custom_id.startswith(V.VOTE_PREFIX):
+            return False
+        guild_id = int(getattr(interaction, "guild_id", 0) or 0)
+        rt = self.runtime_for_guild(guild_id)
+        src = getattr(rt, "block_source", None) if rt else None
+        if src is None:
+            return True  # swallow — сессия уже завершена
+        try:
+            _, poll_id, idx_s = custom_id.split(":", 2)
+            idx = int(idx_s.split(":", 1)[0])
+        except Exception:
+            return True
+        try:
+            await src.handle_vote(
+                interaction, poll_id=poll_id, choice_index=idx)
+        except Exception:
+            logger.exception("qt3 handle_vote failed")
+        return True
+
+    async def sweep_stale_votes(self) -> int:
+        """Startup sweep для polls БЕЗ живого runtime (мёртвая
+        сессия — engine in-memory, continuation не поддерживается):
+
+        - ``open`` любого deadline → cancelled + терминальный UI
+          (unexpired orphan buttons не должны принимать голоса);
+        - ``closed``/``cancelled`` с ``result_posted=false`` →
+          публикуем финальный UI (crash между commit и edit).
+
+        Committed winner (closed) никогда не перерисовывается —
+        sweep только доставляет уже записанный результат."""
+        from storage.db import get_pool
+        from services.quiz_time.v2.vote import (
+            QuizTimeV2VoteStore, disabled_poll_view,
+            render_poll_result, topic_label)
+        vs = QuizTimeV2VoteStore()
+        try:
+            pool = await get_pool()
+            async with pool.acquire() as conn:
+                rows = await conn.fetch(
+                    """
+                    SELECT * FROM quiz_v2_polls
+                    WHERE state='open' OR result_posted=FALSE
+                    """)
+        except Exception:
+            logger.exception("qt3 stale vote sweep failed")
+            return 0
+        live_sids = {rt.session_id for rt in self.runtimes.values()}
+        handled = 0
+        for r in rows:
+            sid = str(r["session_id"])
+            if sid in live_sids:
+                continue  # живой engine сам доводит poll до конца
+            pid = str(r["id"])
+            state = str(r["state"])
+            try:
+                options = r["options"]
+                if isinstance(options, str):
+                    import json as _json
+                    options = _json.loads(options)
+                options = list(options or [])
+                channel_id = int(r["channel_id"] or 0)
+                msg_id = r["message_id"]
+                channel = None
+                if channel_id and msg_id:
+                    try:
+                        channel = await self._resolve_channel(
+                            int(r["guild_id"]), channel_id)
+                    except Exception:
+                        channel = None
+                msg = None
+                if channel is not None and msg_id:
+                    try:
+                        msg = await channel.fetch_message(
+                            int(msg_id))
+                    except Exception:
+                        msg = None
+                if state == "open":
+                    await vs.cancel_poll(pid)
+                    state = "cancelled"
+                if msg is not None:
+                    if state == "closed":
+                        tally = r["tally"]
+                        if isinstance(tally, str):
+                            import json as _json
+                            tally = _json.loads(tally)
+                        text = render_poll_result(
+                            str(r["winner_label"] or "")
+                            or topic_label(str(r["winner_topic"])),
+                            votes=int(r["vote_count"] or 0),
+                            tally={int(k): int(v) for k, v in
+                                   (tally or {}).items()},
+                            offered=options)
+                    else:
+                        text = ("r!z3 ・ Quiz Time\n\nГолосование "
+                                "отменено — сессия завершена.")
+                    try:
+                        await msg.edit(
+                            content=text,
+                            view=disabled_poll_view(pid, options))
+                    except Exception:
+                        logger.exception(
+                            "qt3 sweep poll edit failed %s", pid)
+                # UI доставлен или доставлять нечего — помечаем,
+                # чтобы sweep не повторял попытки каждый boot.
+                await vs.mark_result_posted(pid)
+                handled += 1
+            except Exception:
+                logger.exception("qt3 sweep poll failed %s", pid)
+        return handled
 
     # --------------------------------------------------------- control
 

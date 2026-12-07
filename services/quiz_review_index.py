@@ -55,6 +55,43 @@ async def _admission(ir: dict[str, Any], manifest: list[dict[str, Any]],
     return rep.to_dict()
 
 
+def _taxonomy_annotate(questions: list[dict[str, Any]], *,
+                       pack_tags: list[str] | None = None,
+                       pack_meta: dict[str, Any] | None = None) -> None:
+    """V3: per-question taxonomy → ``q['taxonomy']`` (slim) для
+    payload JSONB. Сбои классификации не ломают индексацию —
+    вопрос уходит в review queue с classified=False."""
+    from services.quiz_taxonomy import (
+        classify_question, slim_taxonomy)
+    tags = list(pack_tags or [])
+    meta = dict(pack_meta or {})
+    for q in questions:
+        try:
+            ans = q.get("answer") or {}
+            if not isinstance(ans, dict):
+                ans = {}
+            aliases = [str(a) for a in (ans.get("aliases") or [])]
+            aliases += [str(a) for a in (ans.get("composite") or [])]
+            for ch in (ans.get("choices") or []):
+                if isinstance(ch, dict) and ch.get("text"):
+                    aliases.append(str(ch["text"]))
+            tax = classify_question(
+                text=str(q.get("text") or ""),
+                theme_name=str(q.get("theme_name") or ""),
+                round_name=str(q.get("round_name") or ""),
+                question_type=str(q.get("question_type") or ""),
+                answer_display=str(ans.get("display") or ""),
+                aliases=aliases,
+                media_kinds=list(q.get("media_kinds") or []),
+                has_media=bool(q.get("has_media")),
+                pack_tags=tags, pack_meta=meta)
+            q["taxonomy"] = slim_taxonomy(tax)
+        except Exception:  # noqa: BLE001 — degrade to review queue
+            q["taxonomy"] = {"classified": False,
+                             "confidence": "low",
+                             "source": "error"}
+
+
 def _dup_marks(questions: list[dict[str, Any]],
                seen: dict[str, int]) -> None:
     """in-place is_duplicate: ключ уже встречался в guild-индексе."""
@@ -112,6 +149,13 @@ async def index_revision(*, guild_id: int, revision_id: int,
         questions_total=len(questions), playable_count=playable,
         unsupported_count=unsupported, indexed=True)
     _dup_marks(questions, {})
+    try:
+        from services.quiz_categories import pack_tags_of as _pt
+        _tags = list(_pt(ir) or [])
+    except Exception:
+        _tags = []
+    _taxonomy_annotate(questions, pack_tags=_tags,
+                       pack_meta=pack_row_meta or {})
     n = await quiz_review_store.replace_questions(
         pack_row_id=int(pack["id"]), guild_id=guild_id,
         content_ref=content_ref, questions=questions)
@@ -171,6 +215,14 @@ async def index_bundle(*, guild_id: int, bundle_id: str,
         relevance=float(bmeta.get("relevance") or 0.0),
         indexed=True)
     _dup_marks(questions, {})
+    try:
+        from services.quiz_categories import pack_tags_of as _pt
+        _tags = list(_pt(ir) or [])
+        _tags += [str(t) for t in (bmeta.get("tags") or [])
+                  if str(t).strip()]
+    except Exception:
+        _tags = []
+    _taxonomy_annotate(questions, pack_tags=_tags, pack_meta=bmeta)
     n = await quiz_review_store.replace_questions(
         pack_row_id=int(pack["id"]), guild_id=guild_id,
         content_ref=content_ref, questions=questions)

@@ -230,6 +230,7 @@ def _q_brief(r: dict[str, Any]) -> dict[str, Any]:
         "pack_name": r.get("pack_name"),
         "pack_source_url": r.get("pack_source_url"),
         "pack_author": r.get("pack_author"),
+        "taxonomy": payload.get("taxonomy") or {},
     }
 
 
@@ -292,6 +293,8 @@ async def question_detail(
         },
         "is_duplicate": bool(row["is_duplicate"]),
         "review_status": row["review_status"],
+        "taxonomy": payload.get("taxonomy") or {},
+        "taxonomy_review": payload.get("taxonomy_review") or {},
         "pack": {
             "name": row.get("pack_name"),
             "author": row.get("pack_author"),
@@ -820,3 +823,124 @@ async def import_plan(
                  "composition) добавят ~10-30% для A/V; prod-rev "
                  "вопросы уже имеют assets на prod volume"),
     }
+
+
+# --------------------------------------------------------- taxonomy (V3)
+
+@router.get("/taxonomy/stats")
+async def taxonomy_stats(
+    _: Response = Depends(_no_store),
+    user: PanelUser = Depends(_viewer),
+) -> dict[str, Any]:
+    """Агрегаты классификации: категории/топики/форматы/
+    confidence + playable/unclassified."""
+    from services.quiz_taxonomy import (
+        CATEGORIES, TOPICS, category_label, topic_label)
+    stats = await quiz_review_store.taxonomy_stats(_gid(user))
+    topics_ranked = []
+    for slug, n in sorted(
+            (stats.get("by_topic_playable") or {}).items(),
+            key=lambda kv: -kv[1]):
+        t = TOPICS.get(slug) or {}
+        topics_ranked.append({
+            "topic": slug,
+            "label": topic_label(slug),
+            "category": t.get("category") or "",
+            "category_label": category_label(
+                str(t.get("category") or "")),
+            "playable_count": int(n),
+            "total_count": int(
+                (stats.get("by_topic") or {}).get(slug) or 0)})
+    return {**stats,
+            "categories_meta": CATEGORIES,
+            "topics_meta": {
+                s: {"name": t["name"], "category": t["category"],
+                    "format": t.get("format")}
+                for s, t in TOPICS.items()},
+            "topics_ranked": topics_ranked}
+
+
+@router.get("/taxonomy/topic/{topic}")
+async def taxonomy_topic_preview(
+    topic: str,
+    limit: int = Query(50, ge=1, le=200),
+    offset: int = Query(0, ge=0),
+    _: Response = Depends(_no_store),
+    user: PanelUser = Depends(_viewer),
+) -> dict[str, Any]:
+    """Preview voting topic: его вопросы (multi-membership)."""
+    from services.quiz_taxonomy import TOPICS, topic_label
+    if topic not in TOPICS:
+        raise HTTPException(404, f"unknown topic: {topic}")
+    rows, total = await quiz_review_store.topic_preview(
+        guild_id=_gid(user), topic=topic, limit=limit, offset=offset)
+    return {"topic": topic, "label": topic_label(topic),
+            "meta": TOPICS[topic], "total": total,
+            "questions": [_q_brief(r) | {
+                "taxonomy": r.get("taxonomy"),
+                "review_status": r.get("review_status")}
+                for r in rows]}
+
+
+@router.get("/taxonomy/review-queue")
+async def taxonomy_review_queue(
+    limit: int = Query(50, ge=1, le=200),
+    offset: int = Query(0, ge=0),
+    playable_only: bool = Query(False),
+    low_confidence_only: bool = Query(False),
+    _: Response = Depends(_no_store),
+    user: PanelUser = Depends(_viewer),
+) -> dict[str, Any]:
+    """Unclassified/low-confidence вопросы — review queue."""
+    rows, total = await quiz_review_store.taxonomy_review_queue(
+        guild_id=_gid(user), limit=limit, offset=offset,
+        playable_only=playable_only,
+        low_confidence_only=low_confidence_only)
+    return {"total": total, "questions": rows}
+
+
+class TaxonomyCorrectIn(BaseModel):
+    question_ids: list[int]
+    fields: dict[str, Any]
+
+
+class TaxonomyCorrectBulkIn(BaseModel):
+    fields: dict[str, Any]
+    pack_row_id: int | None = None
+    topic: str = ""
+    category: str = ""
+    review_status: str = ""
+    playable: str = ""
+    q: str = ""
+
+
+@router.post("/taxonomy/correct")
+async def taxonomy_correct(
+    body: TaxonomyCorrectIn,
+    _: Response = Depends(_no_store),
+    user: PanelUser = Depends(_viewer),
+) -> dict[str, Any]:
+    """Ручная коррекция taxonomy вопроса/выборки — payload only,
+    оригинальный контент не меняется."""
+    if not body.question_ids:
+        raise HTTPException(400, "question_ids required")
+    n = await quiz_review_store.update_taxonomy(
+        guild_id=_gid(user), question_ids=body.question_ids,
+        fields=body.fields, actor=str(getattr(user, "username", "") or user.id))
+    return {"updated": n}
+
+
+@router.post("/taxonomy/correct-bulk")
+async def taxonomy_correct_bulk(
+    body: TaxonomyCorrectBulkIn,
+    _: Response = Depends(_no_store),
+    user: PanelUser = Depends(_viewer),
+) -> dict[str, Any]:
+    """Bulk category correction по фильтру (pack/topic/category/…)."""
+    n = await quiz_review_store.update_taxonomy_by_filter(
+        guild_id=_gid(user), fields=body.fields,
+        pack_row_id=body.pack_row_id, topic=body.topic,
+        category=body.category, review_status=body.review_status,
+        playable=body.playable, q=body.q,
+        actor=str(getattr(user, "username", "") or user.id))
+    return {"updated": n}

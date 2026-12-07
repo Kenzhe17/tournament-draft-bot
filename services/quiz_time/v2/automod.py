@@ -523,6 +523,17 @@ def build_answer_coverage(spec: AnswerSpec) -> AnswerCoverageV2:
             and answer_contract_mode() == "wm-2":
         return _wm2_coverage(spec)
 
+    # Explicit unsafe-spec exclusions (legacy contract only — wm-2
+    # returned above). Specs whose accepted surface cannot be hidden
+    # without engine/hide divergence are rejected fail-closed; the
+    # questions simply never become playable.
+    from services.quiz_time.v2 import answer_contract_exclusions as _EXCL
+    _excl_reason = _EXCL.exclusion_reason(spec)
+    if _excl_reason is not None:
+        rejected.append(RejectedAnswer("<spec>", _excl_reason))
+        return AnswerCoverageV2(patterns=[], by_answer={},
+                                rejected=rejected)
+
     case_sensitive = bool(getattr(spec, "case_sensitive", False))
 
     if spec.kind == AnswerKind.NUMERIC:

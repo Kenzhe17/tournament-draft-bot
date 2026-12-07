@@ -560,6 +560,13 @@ export interface QRPack {
   relevance: number; meta: Record<string, unknown>;
   indexed_at: string;
 }
+export interface QRTaxonomy {
+  classified?: boolean; primary_category?: string | null;
+  primary_topic?: string | null; topics?: string[];
+  secondary_tags?: string[]; format?: string; subject?: string | null;
+  difficulty?: string; language?: string; confidence?: string;
+  source?: string;
+}
 export interface QRQuestionItem {
   id: number; pack_row_id: number; content_ref: string;
   question_key: string; ordinal: number; round_name: string;
@@ -569,7 +576,7 @@ export interface QRQuestionItem {
   admission_status: string; primary_reason: string;
   is_duplicate: boolean; review_status: string;
   pack_name: string | null; pack_source_url: string | null;
-  pack_author: string | null;
+  pack_author: string | null; taxonomy?: QRTaxonomy;
 }
 export interface QRMediaItem {
   key: string; kind: string; value: string; url: string;
@@ -590,6 +597,8 @@ export interface QRQuestionDetail extends QRQuestionItem {
   admission: { status: string; primary_reason: string };
   pack: { name: string | null; author: string | null;
     source_url: string | null; content_ref: string };
+  taxonomy?: QRTaxonomy;
+  taxonomy_review?: Record<string, unknown>;
 }
 export interface QRCollection {
   id: number; name: string; slug: string; items: number;
@@ -633,4 +642,34 @@ export const quizReviewApi = {
   indexBundle: (bundleId: string) =>
     post<{ pack_row_id: number; questions: number }>(
       `/api/quiz-review/index-bundle/${bundleId}`),
+  taxonomyStats: () =>
+    get<Record<string, unknown> & {
+      topics_ranked: Array<{ topic: string; label: string;
+        category: string; category_label: string;
+        playable_count: number; total_count: number }>;
+      topics_meta: Record<string, { name: string; category: string;
+        format?: string }>;
+      categories_meta: Record<string, string>;
+      by_category: Record<string, number>;
+      by_format: Record<string, number>;
+      by_confidence: Record<string, number>;
+      total: number; classified: number; unclassified: number;
+      playable: number; playable_classified: number;
+    }>("/api/quiz-review/taxonomy/stats"),
+  taxonomyTopic: (topic: string, limit = 50, offset = 0) =>
+    get<{ topic: string; label: string; meta: Record<string, unknown>;
+      total: number; questions: QRQuestionItem[] }>(
+      `/api/quiz-review/taxonomy/topic/${encodeURIComponent(topic)}` +
+      `?limit=${limit}&offset=${offset}`),
+  taxonomyReviewQueue: (p: Record<string, string | number | boolean |
+    undefined>) =>
+    get<{ total: number; questions: Array<Record<string, unknown>> }>(
+      `/api/quiz-review/taxonomy/review-queue?${qrParams(p)}`),
+  taxonomyCorrect: (questionIds: number[], fields: Record<string,
+    unknown>) =>
+    post<{ updated: number }>("/api/quiz-review/taxonomy/correct",
+      { question_ids: questionIds, fields }),
+  taxonomyCorrectBulk: (body: Record<string, unknown>) =>
+    post<{ updated: number }>(
+      "/api/quiz-review/taxonomy/correct-bulk", body),
 };

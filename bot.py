@@ -397,6 +397,7 @@ class TournamentBot(commands.Bot):
         # и фоновая сверка продолжают работать.
         await self.load_extension("cogs.voice_control")
         await self.load_extension("cogs.quiz_time")
+        await self.load_extension("cogs.quiz_test")
         try:
             await self.load_extension("cogs.presence")
         except Exception as exc:

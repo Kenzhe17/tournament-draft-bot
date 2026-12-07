@@ -238,6 +238,14 @@ async def main() -> int:
     eligible = legacy["questions"]
     out["admission_rate"] = (
         round(legacy["admitted"] / eligible, 4) if eligible else None)
+    miss_file = os.environ.get("QT2_DIFF_MISS_FILE")
+    if miss_file:
+        with open(miss_file, "w", encoding="utf-8") as f:
+            json.dump({"misses_admitted": [m for m in misses
+                                           if m["admitted"]],
+                       "misses_total": len(misses),
+                       "overs_total": len(overs)}, f,
+                      ensure_ascii=False)
     print(json.dumps(out, ensure_ascii=False, indent=1))
     if misses:
         print("COVERAGE MISSES (first 40):",

@@ -103,6 +103,7 @@ class FakeChannel(discord.TextChannel):
         self.position = 0
         self.slowmode_delay = 0
         self._overwrites = {}
+        self._ow_map: dict = {}
         self._type = discord.ChannelType.text
         self.last_message_id = None
         self.default_auto_archive_duration = 10080
@@ -126,9 +127,19 @@ class FakeChannel(discord.TextChannel):
         self.sent.append((msg, kw))
         return msg
 
+    @property
+    def overwrites(self):
+        return dict(self._ow_map)
+
+    @overwrites.setter
+    def overwrites(self, value):
+        self._ow_map = dict(value or {})
+
     async def edit(self, **kw):
         if "slowmode_delay" in kw:
             self.slowmode_delay = int(kw["slowmode_delay"])
+        if "overwrites" in kw:
+            self._ow_map = dict(kw["overwrites"] or {})
         for k, v in kw.items():
             if hasattr(type(self), k) or k in self.__slots__:
                 try:
@@ -156,6 +167,7 @@ class FakeGuild:
         self.id = gid
         self.channels: list = []
         self.threads: list = []
+        self.default_role = discord.Object(id=gid)
         self.me = SimpleNamespace(
             id=999, guild_permissions=SimpleNamespace(
                 manage_guild=True, manage_channels=True,
@@ -175,6 +187,9 @@ class FakeGuild:
 
     def get_member(self, uid):
         return None
+
+    def get_role(self, rid):
+        return self.default_role if int(rid) == int(self.id) else None
 
     async def fetch_automod_rules(self):
         return []
