@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import logging
 import time
+from contextlib import asynccontextmanager
 from datetime import UTC, datetime
 from typing import Any
 
@@ -88,6 +89,29 @@ async def kill_switch_enabled() -> bool:
         return bool(await db.kv_get("kill_switch", False))
     except Exception:  # noqa: BLE001
         return SETTINGS.kill_switch
+
+
+@asynccontextmanager
+async def user_lock(discord_id: str):
+    """Per-user advisory lock — ЕДИНЫЙ ключ для worker, /publish,
+    /toggle, disable и revoke: все мутации presence-статуса
+    пользователя сериализуются между процессами/репликами.
+
+    Уступает lock_conn — внутри можно читать свежие строки под
+    блокировкой (как делает /publish).
+    """
+    lock_key = f"presence-publish:{discord_id}"
+    pool = db.pool()
+    async with pool.acquire() as lock_conn:
+        await lock_conn.execute(
+            "SELECT pg_advisory_lock(hashtext($1)::bigint)", lock_key
+        )
+        try:
+            yield lock_conn
+        finally:
+            await lock_conn.execute(
+                "SELECT pg_advisory_unlock(hashtext($1)::bigint)", lock_key
+            )
 
 
 async def ensure_fresh_token(user: dict[str, Any]) -> str | None:

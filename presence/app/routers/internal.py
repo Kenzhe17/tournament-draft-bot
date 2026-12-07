@@ -14,7 +14,11 @@ from pydantic import BaseModel, Field
 
 from .. import catalog, db, discord_api, presence
 from ..config import SETTINGS
-from ..worker import _refresh_invite_link
+from ..worker import (
+    ONLINE_STATUSES,
+    _refresh_invite_link,
+    _tracker_alive,
+)
 
 logger = logging.getLogger(__name__)
 router = APIRouter(prefix="/api/internal")
@@ -310,23 +314,48 @@ async def publish(body: PublishBody) -> dict:
             user = dict(await lock_conn.fetchrow(
                 "SELECT * FROM presence.users WHERE discord_id = $1", body.discord_id
             ))
-            result = await presence.publish_user(
-                user, SETTINGS.public_url, invite_url=await _refresh_invite_link(),
-                session_start=session_start,
+            # Presence-gate: публикуем только при ДОСТОВЕРНОМ online
+            # (gateway-статус + живой tracker). Иначе — deferred:
+            # оформление сохранено (template_id/REP-операция),
+            # worker опубликует при переходе в online
+            # (last_installed_template_id != template_id).
+            pres_status = await lock_conn.fetchval(
+                "SELECT status FROM presence.user_presence WHERE discord_id = $1",
+                body.discord_id,
             )
+            tracker = await db.kv_get("presence_tracker_alive") or {}
+            if (
+                pres_status in ONLINE_STATUSES
+                and _tracker_alive(tracker)
+            ):
+                result = await presence.publish_user(
+                    user, SETTINGS.public_url,
+                    invite_url=await _refresh_invite_link(),
+                    session_start=session_start,
+                )
+            else:
+                result = {"ok": True, "deferred": True, "error": None}
         finally:
             await lock_conn.execute(
                 "SELECT pg_advisory_unlock(hashtext($1)::bigint)", lock_key
             )
     if body.op_id:
+        iop_status = (
+            "deferred" if result.get("deferred")
+            else "confirmed" if result["ok"] else "failed"
+        )
         await db.execute(
             """UPDATE presence.install_ops
                SET status = $2,
-                   confirmed_at = CASE WHEN $2 = 'confirmed' THEN now() ELSE confirmed_at END
+                   confirmed_at = CASE WHEN $2 IN ('confirmed','deferred')
+                                       THEN now() ELSE confirmed_at END
                WHERE op_id = $1""",
-            body.op_id, "confirmed" if result["ok"] else "failed",
+            body.op_id, iop_status,
         )
-    return {"ok": result["ok"], "error": result["error"]}
+    out = {"ok": result["ok"], "error": result["error"]}
+    if result.get("deferred"):
+        out["deferred"] = True
+    return out
 
 
 @router.post("/toggle", dependencies=[Depends(require_internal)])
@@ -350,43 +379,50 @@ async def toggle(body: ToggleBody) -> dict:
         )
         # Тот же advisory lock, что у worker и /publish: включение не
         # должно гонять устаревший publish с worker-teardown/publish.
-        lock_key = f"presence-publish:{body.discord_id}"
-        pool = db.pool()
-        async with pool.acquire() as lock_conn:
-            await lock_conn.execute(
-                "SELECT pg_advisory_lock(hashtext($1)::bigint)", lock_key
+        deferred = False
+        async with presence.user_lock(body.discord_id) as lock_conn:
+            user = dict(await lock_conn.fetchrow(
+                "SELECT * FROM presence.users WHERE discord_id = $1",
+                body.discord_id,
+            ))
+            pres = await lock_conn.fetchrow(
+                "SELECT online_since, status FROM presence.user_presence WHERE discord_id = $1",
+                body.discord_id,
             )
-            try:
-                user = dict(await lock_conn.fetchrow(
-                    "SELECT * FROM presence.users WHERE discord_id = $1",
-                    body.discord_id,
-                ))
-                pres = await lock_conn.fetchrow(
-                    "SELECT online_since FROM presence.user_presence WHERE discord_id = $1",
-                    body.discord_id,
-                )
-                session_start = (
-                    pres["online_since"].timestamp()
-                    if pres and pres["online_since"] else None
-                )
+            session_start = (
+                pres["online_since"].timestamp()
+                if pres and pres["online_since"] else None
+            )
+            # Presence-gate: как в /publish — только достоверный online.
+            tracker = await db.kv_get("presence_tracker_alive") or {}
+            if (
+                pres is not None
+                and pres["status"] in ONLINE_STATUSES
+                and _tracker_alive(tracker)
+            ):
                 result = await presence.publish_user(
                     user, SETTINGS.public_url,
                     invite_url=await _refresh_invite_link(),
                     session_start=session_start,
                 )
-            finally:
-                await lock_conn.execute(
-                    "SELECT pg_advisory_unlock(hashtext($1)::bigint)",
-                    lock_key,
-                )
-        return {"ok": result["ok"], "error": result["error"]}
-    await presence.disable_user(body.discord_id)
+            else:
+                deferred = True
+                result = {"ok": True, "error": None}
+        out = {"ok": result["ok"], "error": result["error"]}
+        if deferred:
+            out["deferred"] = True
+        return out
+    # disable/revoke — тот же per-user lock: не должны гонять
+    # publish/teardown worker'а и /publish endpoint'а.
+    async with presence.user_lock(body.discord_id):
+        await presence.disable_user(body.discord_id)
     return {"ok": True}
 
 
 @router.post("/revoke", dependencies=[Depends(require_internal)])
 async def revoke(body: IdBody) -> dict:
-    await presence.delete_user_data(body.discord_id)
+    async with presence.user_lock(body.discord_id):
+        await presence.delete_user_data(body.discord_id)
     return {"ok": True}
 
 

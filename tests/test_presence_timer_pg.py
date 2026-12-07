@@ -35,7 +35,7 @@ from presence.app.config import SETTINGS as P_CFG  # noqa: E402
 import presence.app.config as pconfig  # noqa: E402
 from presence.app.routers import auth as auth_router  # noqa: E402
 from presence.app.routers import internal as internal_router  # noqa: E402
-from presence.app.routers.internal import PublishBody  # noqa: E402
+from presence.app.routers.internal import PublishBody, ToggleBody  # noqa: E402
 from presence.app import worker  # noqa: E402
 
 pytestmark = pytest.mark.asyncio
@@ -779,3 +779,212 @@ async def test_metrics_endpoint_shape(monkeypatch):
     assert "heartbeat_success_rate" in m
     assert "discord_rate_limits" in m
     assert m["totals"]["published"] >= 1
+
+
+# ============================================ release-candidate edge cases
+
+
+async def test_publish_offline_deferred_then_worker_publishes(monkeypatch):
+    """RC-3: /publish в оффлайне → deferred: шаблон сохранён, headless
+    не вызван; при online worker публикует (last_installed mismatch)."""
+    calls = _mock_discord(monkeypatch)
+    await _connect()
+    # Пользователь offline (или presence неизвестен) + tracker жив.
+    await _set_presence(DID, "offline", offline_age_seconds=5)
+    await _mark_tracker_alive()
+
+    r = await internal_router.publish(
+        PublishBody(discord_id=DID, template_id=TPL_B, op_id=None))
+    assert r["ok"] is True and r.get("deferred") is True
+    assert calls["activities"] == []
+    u = await _user()
+    assert u["template_id"] == TPL_B and u["enabled"] is True
+    assert u["last_installed_template_id"] != TPL_B
+
+    # Вернулся online → worker публикует отложенное оформление.
+    await _set_presence(DID, "online")
+    await worker._tick()
+    assert len(calls["activities"]) == 1
+    u = await _user()
+    assert u["last_installed_template_id"] == TPL_B
+
+
+async def test_publish_unknown_presence_deferred(monkeypatch):
+    """RC-3: нет строки user_presence (unknown) → тоже deferred,
+    а не публикация вслепую."""
+    calls = _mock_discord(monkeypatch)
+    await _connect()
+    await _mark_tracker_alive()
+    # user_presence строки нет вообще.
+    r = await internal_router.publish(
+        PublishBody(discord_id=DID, template_id=TPL_A, op_id=None))
+    assert r.get("deferred") is True
+    assert calls["activities"] == []
+
+
+async def test_toggle_enable_offline_deferred(monkeypatch):
+    """RC-3: /toggle enable в оффлайне → enabled сохранён, publish
+    отложен до online."""
+    calls = _mock_discord(monkeypatch)
+    await _connect()   # enabled=false, template_id=NULL после OAuth
+    await pdb.execute(
+        "UPDATE presence.users SET template_id=$1 WHERE discord_id=$2",
+        TPL_A, DID)
+    await _set_presence(DID, "offline", offline_age_seconds=5)
+    await _mark_tracker_alive()
+
+    r = await internal_router.toggle(
+        ToggleBody(discord_id=DID, enabled=True))
+    assert r["ok"] is True and r.get("deferred") is True
+    u = await _user()
+    assert u["enabled"] is True
+    assert calls["activities"] == []
+
+    await _set_presence(DID, "online")
+    await worker._tick()
+    assert len(calls["activities"]) == 1
+
+
+async def test_stale_tracker_defers_manual_publish(monkeypatch):
+    """RC-3: tracker unhealthy → /publish deferred даже при
+    online-статусе в БД (нет достоверности)."""
+    calls = _mock_discord(monkeypatch)
+    await _connect()
+    await _set_presence(DID, "online")
+    await _mark_tracker_alive(ok=False, state="down")
+
+    r = await internal_router.publish(
+        PublishBody(discord_id=DID, template_id=TPL_A, op_id=None))
+    assert r.get("deferred") is True
+    assert calls["activities"] == []
+
+
+# ------------------------------------------------- RC-4 tracker resync
+
+
+async def test_tracker_resync_required_after_db_failure():
+    """RC-4: ошибка записи → unhealthy ДО успешной reconciliation,
+    а не по таймауту 120с."""
+    from cogs.presence_tracker import PresenceTrackerCog
+
+    cog = PresenceTrackerCog(bot=None)
+    cog._gateway_ok = True
+    cog._seeded = True
+    assert cog._health()["ok"] is True
+
+    cog._db_failure()
+    h = cog._health()
+    assert h["ok"] is False and h["state"] == "degraded"
+    assert h["resync_needed"] is True
+    # «Здоровым по таймауту» не становится — только resync.
+    import time as _t
+    cog._last_db_error = _t.time() - 9999
+    assert cog._health()["ok"] is False
+
+    # Успешный полный seed снимает флаг.
+    cog._resync_needed = False
+    assert cog._health()["ok"] is True
+
+
+# ------------------------------------------------- RC-5 reconcile teardown
+
+
+async def test_reconcile_marks_leaver_offline_then_deletes(monkeypatch):
+    """RC-5: участник покинул guild с ЖИВОЙ сессией → offline
+    (worker teardown), строка сохраняется; после teardown — delete."""
+    tr = await _tracker_module(monkeypatch)
+    await _connect()
+    await _enable()
+    # Живая сессия.
+    await pdb.execute(
+        "UPDATE presence.users SET session_token='enc', session_at=now()"
+        " WHERE discord_id=$1", DID)
+    await _set_presence(DID, "online")
+
+    # DID нет в member_ids (покинул guild).
+    assert await tr.reconcile_presence([999]) is True
+    row = await _presence_row(DID)
+    assert row is not None
+    assert row["status"] == "offline"
+    assert row["offline_since"] is not None
+
+    # Teardown выполнен (session_token очищен) → следующий reconcile
+    # удаляет строку.
+    await pdb.execute(
+        "UPDATE presence.users SET session_token=NULL, session_at=NULL"
+        " WHERE discord_id=$1", DID)
+    assert await tr.reconcile_presence([999]) is True
+    assert await _presence_row(DID) is None
+
+
+# ------------------------------------------------- RC-6 deadline / 429
+
+
+async def test_worker_deadline_with_slow_discord(monkeypatch):
+    """RC-6: медленные ответы Discord не раздувают тик — soft deadline
+    соблюдён, остаток очереди обрабатывается следующими тиками."""
+    import asyncio as _aio
+
+    calls = {"n": 0}
+
+    async def slow_session(access, activity, session_token):
+        calls["n"] += 1
+        await _aio.sleep(0.4)
+        return discord_api.HeadlessResult(
+            ok=True, session_token="s" + str(calls["n"]), status=200)
+
+    monkeypatch.setattr(discord_api, "headless_session", slow_session)
+    monkeypatch.setattr(discord_api, "guild_vanity", lambda gid: _noop())
+    monkeypatch.setattr(worker, "TICK_BUDGET_SECONDS", 1.0)
+    monkeypatch.setattr(worker, "HANDLE_CONCURRENCY", 2)
+
+    await _seed_users("slow", 12)
+    await _mark_tracker_alive()
+
+    t0 = time.time()
+    stats = await worker._tick()
+    elapsed = time.time() - t0
+    assert elapsed < 8.0           # не ждём все 12×0.4с/2
+    assert int(stats.get("published", 0)) < 12
+    assert int(stats.get("pending_publish", -1)) >= 0
+
+    # Фоновые задачи завершаются — очередь не теряется.
+    await _aio.sleep(4)
+    assert calls["n"] == 12
+
+
+async def _noop():
+    return None
+
+
+async def test_worker_429_backoff_skips_next_tick(monkeypatch):
+    """RC-6: массовый 429 → publish_failed + next_retry; следующий
+    тик не долбит Discord повторно."""
+    calls = {"n": 0}
+
+    async def rate_limited(access, activity, session_token):
+        calls["n"] += 1
+        return discord_api.HeadlessResult(
+            ok=False, status=429, error="rate_limited", retry_after=600)
+
+    async def fake_delete(access, session_token):
+        return True
+
+    async def fake_vanity(gid):
+        return None
+
+    monkeypatch.setattr(discord_api, "headless_session", rate_limited)
+    monkeypatch.setattr(discord_api, "headless_delete", fake_delete)
+    monkeypatch.setattr(discord_api, "guild_vanity", fake_vanity)
+
+    await _seed_users("rl", 5)
+    await _mark_tracker_alive()
+
+    stats1 = await worker._tick()
+    assert int(stats1.get("publish_failed", 0)) == 5
+    n1 = calls["n"]
+
+    stats2 = await worker._tick()
+    assert calls["n"] == n1          # backoff: повторных попыток нет
+    assert int(stats2.get("published", 0)) == 0
+    assert int(stats2.get("publish_failed", 0)) == 0

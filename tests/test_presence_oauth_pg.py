@@ -83,7 +83,8 @@ async def pg(patched_settings):
 
 @pytest_asyncio.fixture(autouse=True)
 async def clean(pg):
-    for t in ("users", "link_sessions", "events", "kv", "oauth_states"):
+    for t in ("users", "link_sessions", "events", "kv", "oauth_states",
+              "user_presence"):
         await pdb.execute(f"DELETE FROM presence.{t}")
     yield
 
@@ -125,6 +126,29 @@ def _mock_discord(monkeypatch, oauth_id: str, calls: dict | None = None):
     monkeypatch.setattr(discord_api, "exchange_code", fake_exchange)
     monkeypatch.setattr(discord_api, "get_user", fake_user)
     monkeypatch.setattr(discord_api, "headless_session", fake_headless)
+
+
+async def _go_online(discord_id: str = DID_A) -> None:
+    """Достоверный online для presence-gate (/publish, auto-publish):
+    gateway-статус + живой presence-tracker."""
+    await pdb.execute(
+        """INSERT INTO presence.user_presence
+             (discord_id, status, online_since, offline_since, updated_at)
+           VALUES ($1, 'online', now(), NULL, now())
+           ON CONFLICT (discord_id) DO UPDATE SET
+             status='online', online_since=now(), offline_since=NULL,
+             updated_at=now()""",
+        discord_id,
+    )
+    await pdb.execute(
+        """INSERT INTO presence.kv (key, value, updated_at)
+           VALUES ('presence_tracker_alive',
+                   jsonb_build_object('at', extract(epoch from now()),
+                                      'ok', true, 'state', 'ready',
+                                      'seeded', true), now())
+           ON CONFLICT (key) DO UPDATE
+           SET value = EXCLUDED.value, updated_at = now()""",
+    )
 
 
 # ---------------------------------------------------------------- tests
@@ -199,6 +223,7 @@ async def test_reauth_enabled_user_republishes(pg, monkeypatch):
                    'scope', 'only_you', true, 'active')""",
         DID_A,
     )
+    await _go_online(DID_A)
     state = await _mk_link(DID_A, "state-enabled")
     resp = await auth_router.auth_callback(code="c", state=state, error=None)
     assert resp.status_code == 200
@@ -279,6 +304,7 @@ async def test_publish_enables_and_sets_template(pg, monkeypatch):
         DID_A,
         crypto.encrypt("at-publish"),
     )
+    await _go_online(DID_A)
     res = await internal_router.publish(
         PublishBody(discord_id=DID_A, template_id="only_you")
     )

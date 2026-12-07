@@ -56,6 +56,8 @@ WHERE u.enabled = true
         OR u.session_at IS NULL
         OR u.session_at < now() - interval '14 minutes'
         OR u.token_expires_at < now() + interval '10 minutes'
+        OR (u.template_id IS NOT NULL
+            AND u.last_installed_template_id IS DISTINCT FROM u.template_id)
         OR (p.online_since IS NOT NULL AND (
             u.activity_started_at IS NULL
             OR abs(extract(epoch from
@@ -215,7 +217,21 @@ async def _tick() -> dict:
             if not rows:
                 break
             seen.extend(r["discord_id"] for r in rows)
-            await asyncio.gather(*(_one(r["discord_id"]) for r in rows))
+            # asyncio.wait с остатком deadline: медленные ответы
+            # Discord (таймауты, массовые 429) не удерживают тик
+            # дольше бюджета — незавершённые задачи продолжают
+            # работать (advisory lock освобождается в finally),
+            # следующий тик их не дублирует (seen/очередь).
+            tasks = [asyncio.create_task(_one(r["discord_id"]))
+                     for r in rows]
+            done, pending = await asyncio.wait(
+                tasks, timeout=max(0.1, deadline - time.time())
+            )
+            if pending:
+                logger.info(
+                    "presence tick: %s handlers still running past "
+                    "deadline (slow Discord?)", len(pending))
+                break
 
     stats["rl_429"] = discord_api.RATE_LIMITS["429"] - stats["rl_429_before"]
     pend_pub, pend_td = await _pending_counts()
@@ -299,6 +315,14 @@ async def _decide(row: dict, invite_url: str | None) -> str:
             or (now - session_at.timestamp()) > SESSION_REFRESH_SECONDS
             or exp_ts - now < TOKEN_REFRESH_MARGIN_SECONDS
             or _timer_mismatch(row)
+            # deferred-установка (/publish в оффлайне): шаблон выбран,
+            # но Discord-активность ещё не подтверждена — публикуем
+            # при достоверном online.
+            or (
+                row.get("template_id")
+                and row.get("last_installed_template_id")
+                != row.get("template_id")
+            )
         )
         if needs_publish:
             return await _publish(row, invite_url)
@@ -333,21 +357,14 @@ async def _handle_user(
     """
     if not tracker_alive:
         return "skipped"
-    lock_key = f"presence-publish:{discord_id}"
-    pool = db.pool()
-    async with pool.acquire() as lock_conn:
-        await lock_conn.execute(
-            "SELECT pg_advisory_lock(hashtext($1)::bigint)", lock_key
-        )
-        try:
-            row = await lock_conn.fetchrow(_FRESH_ROW_SQL, discord_id)
-            if row is None:
-                return "skipped"
-            return await _decide(dict(row), invite_url)
-        finally:
-            await lock_conn.execute(
-                "SELECT pg_advisory_unlock(hashtext($1)::bigint)", lock_key
-            )
+    # Тот же advisory lock, что у /publish//toggle/disable/revoke —
+    # свежая строка внутри блокировки, устаревший snapshot не может
+    # опубликовать отключённое или удалить новую сессию.
+    async with presence.user_lock(discord_id) as lock_conn:
+        row = await lock_conn.fetchrow(_FRESH_ROW_SQL, discord_id)
+        if row is None:
+            return "skipped"
+        return await _decide(dict(row), invite_url)
 
 
 async def _loop() -> None:

@@ -90,7 +90,7 @@ async def clean(patched):
     await dbmod.get_pool()
     for t in (
         "users", "link_sessions", "events", "kv", "oauth_states",
-        "install_ops",
+        "install_ops", "user_presence",
     ):
         await pdb.execute(f"DELETE FROM presence.{t}")
     pool = await dbmod.get_pool()
@@ -142,6 +142,40 @@ async def _connect(discord_id: str = DID) -> None:
         await auth_router.auth_callback(code="c", state=state, error=None)
     finally:
         discord_api.exchange_code, discord_api.get_user = old_ex, old_usr
+    # Presence-gate: /publish публикует только при достоверном online —
+    # по умолчанию «пользователь в сети», tracker жив.
+    await _go_online(discord_id)
+
+
+async def _go_online(discord_id: str = DID) -> None:
+    """Достоверный online: gateway-статус + живой presence-tracker."""
+    await pdb.execute(
+        """INSERT INTO presence.user_presence
+             (discord_id, status, online_since, offline_since, updated_at)
+           VALUES ($1, 'online', now(), NULL, now())
+           ON CONFLICT (discord_id) DO UPDATE SET
+             status='online', online_since=now(), offline_since=NULL,
+             updated_at=now()""",
+        discord_id,
+    )
+    await pdb.execute(
+        """INSERT INTO presence.kv (key, value, updated_at)
+           VALUES ('presence_tracker_alive',
+                   jsonb_build_object('at', extract(epoch from now()),
+                                      'ok', true, 'state', 'ready',
+                                      'seeded', true), now())
+           ON CONFLICT (key) DO UPDATE
+           SET value = EXCLUDED.value, updated_at = now()""",
+    )
+
+
+async def _go_offline(discord_id: str = DID) -> None:
+    await pdb.execute(
+        """UPDATE presence.user_presence
+           SET status='offline', offline_since=now(), updated_at=now()
+           WHERE discord_id=$1""",
+        discord_id,
+    )
 
 
 def _mock_headless(monkeypatch, ok=True, status=200, calls=None):
@@ -870,3 +904,74 @@ async def test_publish_heartbeat_blocks_recovery_race(monkeypatch):
     assert stats["settled"] == 1 and stats["refunded"] == 0
     o = await ops_mod.purchase_ops_store.get(op_id)
     assert o["status"] == "done"
+
+
+async def test_deferred_publish_offline_preserves_install(monkeypatch):
+    """Presence-gate: пользователь offline → /publish deferred.
+
+    Выбор оформления и REP-операция сохраняются, headless не
+    вызывается, install_ops='deferred'. Recovery трактует deferred
+    как подтверждённую операцию → done, без refund.
+    """
+    calls = {"n": 0}
+    _mock_headless(monkeypatch, calls=calls)
+    await _connect()
+    await _seed_rep(10)
+    await _install(TPL_A)          # free install, confirmed
+    calls["n"] = 0
+    await _go_offline()
+
+    op_id = cost_store.new_op_id()
+    res = await cost_store.commit_install(
+        op_id=op_id, guild_id=GID, user_id=UID, discord_id=DID,
+        template_id=TPL_B, expected_cost=INSTALL_COST_REP)
+    assert res["status"] == "charged"
+    assert res["cost"] == INSTALL_COST_REP
+
+    r = await _publish(TPL_B, op_id=op_id)
+    assert r["ok"] is True and r.get("deferred") is True
+    assert calls["n"] == 0                     # publish не выполнялся
+    iop = await _install_ops(op_id)
+    assert iop["status"] == "deferred"
+
+    st = await _status()
+    assert st["template_id"] == TPL_B          # выбор сохранён
+    # Discord-сторона не тронута: last_installed — прежнее оформление.
+    assert st["last_installed_template_id"] == TPL_A
+
+    # «crash» до settle: op остаётся 'charged' → recovery.
+    await _age_op(op_id)
+    stats = await cost_store.recover_stale()
+    assert stats["settled"] == 1
+    op = await ops_mod.purchase_ops_store.get(op_id)
+    assert op["status"] == "done"
+    info = await _rep_info()
+    assert info["balance"] == 10 - INSTALL_COST_REP  # refund не было
+
+
+async def test_fail_install_deferred_settles_without_refund(monkeypatch):
+    """Ответ /publish потерян (timeout), install_ops='deferred':
+    fail_install завершает операцию как done — REP не возвращаются,
+    установка будет опубликована worker'ом при online."""
+    _mock_headless(monkeypatch)
+    await _connect()
+    await _seed_rep(10)
+    await _install(TPL_A)
+    await _go_offline()
+
+    op_id = cost_store.new_op_id()
+    res = await cost_store.commit_install(
+        op_id=op_id, guild_id=GID, user_id=UID, discord_id=DID,
+        template_id=TPL_B, expected_cost=INSTALL_COST_REP)
+    assert res["status"] == "charged"
+    r = await _publish(TPL_B, op_id=op_id)
+    assert r.get("deferred") is True
+
+    # Бот не увидел ответ → fail_install.
+    await cost_store.fail_install(
+        op_id=op_id, guild_id=GID, user_id=UID, discord_id=DID,
+        cost=INSTALL_COST_REP, claimed_first=False)
+    op = await ops_mod.purchase_ops_store.get(op_id)
+    assert op["status"] == "done"
+    info = await _rep_info()
+    assert info["balance"] == 10 - INSTALL_COST_REP

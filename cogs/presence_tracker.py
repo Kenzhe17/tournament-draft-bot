@@ -49,10 +49,9 @@ ONLINE_STATUSES = ("online", "idle", "dnd")
 _OFFLINE_GRACE = "60 seconds"  # должен совпадать с worker.OFFLINE_GRACE_SECONDS
 _HEARTBEAT_SECONDS = 60
 _MARK_THROTTLE_SECONDS = 30.0
-# Ошибка записи в БД «здоровой» считается только этот срок —
-# после неё tracker unhealthy, worker fail-safe.
-_DB_ERROR_GRACE_SECONDS = 120.0
 _CHUNK_TIMEOUT_SECONDS = 30.0
+# Полный re-seed всех members: страховка от пропущенных событий.
+_FULL_RESEED_SECONDS = 600.0
 
 # Grace-семантика offline_since — атомарно в SQL:
 # - переход online→offline: offline_since=now() (начало стрика);
@@ -96,19 +95,41 @@ ON CONFLICT (discord_id) DO UPDATE SET
     updated_at = now()
 """
 
-# Reconciliation после ПОЛНОГО (chunked) seed: убрать строки
-# участников, которых нет в guild, и аккаунтов, удалённых из
-# presence.users (revoke/delete). Без chunked-кэша не выполняется —
-# частичный список members не доказывает отсутствие пользователя.
-_DELETE_NON_MEMBERS = """
+# Reconciliation после ПОЛНОГО (chunked) seed — два шага:
+#
+# 1) Участник пропал из guild, но у него ЖИВАЯ headless-сессия:
+#    помечаем offline (offline_since — начало стрика, grace 60с
+#    отработает worker → teardown). Строку НЕ удаляем — иначе
+#    сессия осталась бы в unknown навсегда.
+# 2) Удаляем строки: не-участников presence.users (revoke/delete)
+#    и presence.users БЕЗ живой сессии (teardown уже выполнен или
+#    сессии не было). Участника с сессией сохраняем — worker
+#    завершит активность, следующий reconcile дочистит.
+_RECONCILE_OFFLINE = """
+UPDATE presence.user_presence p
+SET status = 'offline',
+    offline_since = CASE
+        WHEN p.status IN ('online','idle','dnd') THEN now()
+        ELSE COALESCE(p.offline_since, p.updated_at, now()) END,
+    updated_at = now()
+WHERE NOT (p.discord_id = ANY($1::text[]))
+  AND p.status <> 'offline'
+  AND EXISTS (
+      SELECT 1 FROM presence.users u
+      WHERE u.discord_id = p.discord_id
+        AND u.session_token IS NOT NULL)
+"""
+
+_RECONCILE_DELETE = """
 DELETE FROM presence.user_presence p
 WHERE NOT (p.discord_id = ANY($1::text[]))
-"""
-_DELETE_NON_USERS = """
-DELETE FROM presence.user_presence p
-WHERE NOT EXISTS (
-    SELECT 1 FROM presence.users u WHERE u.discord_id = p.discord_id
-)
+  AND (
+    NOT EXISTS (
+        SELECT 1 FROM presence.users u WHERE u.discord_id = p.discord_id)
+    OR NOT EXISTS (
+        SELECT 1 FROM presence.users u
+        WHERE u.discord_id = p.discord_id
+          AND u.session_token IS NOT NULL))
 """
 
 
@@ -137,19 +158,48 @@ async def record_presence(discord_id: int | str, status: str) -> bool:
 
 
 async def reconcile_presence(member_ids: list[int]) -> bool:
-    """Удалить stale-строки после полного seed. True при успехе."""
+    """Reconcile stale-строк после полного seed.
+
+    Сначала offline-mark для пропавших участников с живой сессией
+    (worker teardown по grace), затем delete не-пользователей и
+    пользователей без сессии. True при успехе.
+    """
     if not DB_ENABLED:
         return False
     try:
         pool = await _pool()
         async with pool.acquire() as conn:
-            await conn.execute(
-                _DELETE_NON_MEMBERS, [str(i) for i in member_ids]
-            )
-            await conn.execute(_DELETE_NON_USERS)
+            async with conn.transaction():
+                await conn.execute(
+                    _RECONCILE_OFFLINE, [str(i) for i in member_ids]
+                )
+                await conn.execute(
+                    _RECONCILE_DELETE, [str(i) for i in member_ids]
+                )
         return True
     except Exception:  # noqa: BLE001
         log.debug("presence reconcile failed", exc_info=True)
+        return False
+
+
+async def refresh_member_presence(bot, discord_id: int | str) -> bool:
+    """Точечная инициализация presence конкретного member — после
+    OAuth-привязки: пользователь, уже находящийся онлайн, не ждёт
+    следующего gateway presence event."""
+    if not (DB_ENABLED and PRESENCE_GUILD_ID):
+        return False
+    try:
+        guild = bot.get_guild(PRESENCE_GUILD_ID)
+        if guild is None:
+            return False
+        member = guild.get_member(int(discord_id))
+        if member is None:
+            member = await guild.fetch_member(int(discord_id))
+        if member is None or member.bot:
+            return False
+        return await record_presence(member.id, normalize_status(member))
+    except Exception:  # noqa: BLE001
+        log.debug("presence member refresh failed", exc_info=True)
         return False
 
 
@@ -179,22 +229,30 @@ class PresenceTrackerCog(commands.Cog):
         self._member_count = 0
         self._db_errors = 0
         self._last_db_error = 0.0
+        # После ЛЮБОЙ ошибки записи БД трекер unhealthy, пока
+        # reconciliation (полный re-seed) не подтвердит запись —
+        # «здоров» по таймауту не становится.
+        self._resync_needed = False
+        self._last_full_seed = 0.0
+        self._last_seed_attempt = 0.0
 
     # ------------------------------------------------------------ health
 
     def _db_failure(self) -> None:
         self._db_errors += 1
         self._last_db_error = time.time()
+        self._resync_needed = True
 
     def _health(self) -> dict:
         """Состояние трекера для worker'а. ok=True только когда:
-        gateway подключён + seed завершён + нет свежих ошибок БД."""
+        gateway подключён + seed завершён + нет неподтверждённой
+        ошибки записи (reconciliation обязательна, не таймаут)."""
         now = time.time()
-        db_ok = (
-            self._last_db_error == 0.0
-            or now - self._last_db_error > _DB_ERROR_GRACE_SECONDS
+        ok = (
+            self._gateway_ok
+            and self._seeded
+            and not self._resync_needed
         )
-        ok = self._gateway_ok and self._seeded and db_ok
         if ok:
             state = "ready"
         elif not self._gateway_ok:
@@ -210,6 +268,7 @@ class PresenceTrackerCog(commands.Cog):
             "seeded": self._seeded,
             "members": self._member_count,
             "db_errors": self._db_errors,
+            "resync_needed": self._resync_needed,
         }
 
     async def _mark(self) -> None:
@@ -266,6 +325,8 @@ class PresenceTrackerCog(commands.Cog):
             # Полный кэш → безопасная reconciliation stale-строк.
             if await reconcile_presence([m.id for m in members]):
                 self._seeded = True
+                self._resync_needed = False
+                self._last_full_seed = time.time()
                 log.info(
                     "presence tracker seeded guild=%s members=%s",
                     guild.id, len(members),
@@ -368,10 +429,27 @@ class PresenceTrackerCog(commands.Cog):
 
     @tasks.loop(seconds=_HEARTBEAT_SECONDS)
     async def _heartbeat(self) -> None:
-        # Если seed не завершён (guild не был в кэше на READY) —
-        # повторяем с throttling'ом, не чаще раза в 30с.
-        if not self._seeded and self._gateway_ok:
-            now = time.time()
+        now = time.time()
+        # DB write failure → обязательная reconciliation: повторный
+        # полный seed перезаписывает все присутствия из gateway-кэша.
+        # Здоровым трекер становится только после успешной записи,
+        # а не по истечении grace-таймаута.
+        if (
+            self._resync_needed
+            and self._gateway_ok
+            and now - self._last_seed_attempt > 30.0
+        ):
+            self._last_seed_attempt = now
+            await self._seed_all(force=True)
+        # Периодический полный re-seed: подстраховка от пропущенных
+        # gateway-событий и инициализация presence новых аккаунтов.
+        elif (
+            self._gateway_ok
+            and now - self._last_full_seed > _FULL_RESEED_SECONDS
+        ):
+            self._last_seed_attempt = now
+            await self._seed_all(force=True)
+        elif not self._seeded and self._gateway_ok:
             if now - self._last_seed_attempt > 30.0:
                 self._last_seed_attempt = now
                 await self._seed_all()

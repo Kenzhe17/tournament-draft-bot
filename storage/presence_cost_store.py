@@ -217,7 +217,8 @@ async def _unclaim_first_install(discord_id: str) -> None:
                WHERE discord_id=$1 AND first_install_used = true
                  AND NOT EXISTS (
                      SELECT 1 FROM presence.install_ops
-                     WHERE discord_id=$1 AND status='confirmed')""",
+                     WHERE discord_id=$1
+                       AND status IN ('confirmed','deferred'))""",
             discord_id,
         )
 
@@ -252,7 +253,10 @@ async def fail_install(
     """
     try:
         iop = await _install_op_row(op_id)
-        if iop is not None and iop["status"] == "confirmed":
+        # 'deferred' — publish отложен presence-gate'ом (offline/
+        # недостоверный статус): выбор сохранён, worker опубликует
+        # при online. Подтверждённая операция — REP не возвращаем.
+        if iop is not None and iop["status"] in ("confirmed", "deferred"):
             await settle(op_id, iop["template_id"])
             return
         if cost:
@@ -329,7 +333,10 @@ async def recover_stale() -> dict[str, int]:
         claimed_first = bool(payload.get("claimed_first"))
         try:
             op_status = await _install_op_status(row["op_id"])
-            if op_status == "confirmed":
+            if op_status in ("confirmed", "deferred"):
+                # confirmed — publish прошёл; deferred — выбор
+                # сохранён, активность опубликуется worker'ом при
+                # online. В обоих случаях REP не возвращаем.
                 await _ops.set_status(
                     row["op_id"], "done",
                     payload={"installed_template_id": row["item_id"],

@@ -234,6 +234,14 @@ class StatusView(discord.ui.LayoutView):
                 r=await _api('POST','/link/finish',{**body,'link_id':self.link['link_id']})
                 if r and r[0]==200:
                     self.user=await _status(self.discord_id)
+                    # Точечная инициализация presence из gateway-кэша:
+                    # уже онлайн-пользователь не ждёт следующего
+                    # presence event — timer стартует сразу.
+                    try:
+                        from cogs.presence_tracker import refresh_member_presence
+                        await refresh_member_presence(i.client,self.discord_id)
+                    except Exception:
+                        pass
                     await self._replace(i,notice='Аккаунт подключён · выбери «Установить».' if self.user and self.user['linked'] else 'Не удалось подтвердить подключение.');return
                 if r and r[1].get('detail')=='account_mismatch':
                     await self._replace(i,notice='Выбран другой аккаунт. Подключи нужный.');return
@@ -300,7 +308,10 @@ class StatusView(discord.ui.LayoutView):
                 await self._replace(i,notice='Действие недоступно.');return
             self.user=await _status(self.discord_id)
             confirmed=_ok(r) and self.user is not None
-            if action=='install' and confirmed and self.user.get('connected') and self.user.get('template_id')==self.selected:
+            deferred=bool(r and isinstance(r[1],dict) and r[1].get('deferred'))
+            if action=='install' and confirmed and deferred:
+                notice='Оформление сохранено · опубликуется при входе в Discord.'
+            elif action=='install' and confirmed and self.user.get('connected') and self.user.get('template_id')==self.selected:
                 notice='Сервис подтвердил публикацию · проверь профиль Discord.'
             elif action=='disable' and confirmed and self.user.get('enabled') is False:
                 notice='Активность отключена в сервисе.'
