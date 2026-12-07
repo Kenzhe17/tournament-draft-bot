@@ -36,6 +36,7 @@ import presence.app.config as pconfig  # noqa: E402
 from presence.app.routers import auth as auth_router  # noqa: E402
 from presence.app.routers import internal as internal_router  # noqa: E402
 from presence.app.routers.internal import PublishBody, ToggleBody  # noqa: E402
+from presence.app import worker as presence_worker  # noqa: E402
 
 from storage import db as dbmod  # noqa: E402
 from storage import presence_cost_store as cost_store  # noqa: E402
@@ -76,7 +77,8 @@ def patched(pg_uri):
         internal_token="test-internal-token",
         public_url="http://test.local/status",
     )
-    for mod in (pdb, pconfig, discord_api, crypto, auth_router, internal_router):
+    for mod in (pdb, pconfig, discord_api, crypto, auth_router,
+                internal_router, presence_worker):
         mp.setattr(mod, "SETTINGS", new)
     mp.setattr(dbmod, "DATABASE_URL", pg_uri)
     mp.setattr(dbmod, "_pool", None)
@@ -975,3 +977,87 @@ async def test_fail_install_deferred_settles_without_refund(monkeypatch):
     assert op["status"] == "done"
     info = await _rep_info()
     assert info["balance"] == 10 - INSTALL_COST_REP
+
+
+async def test_deferred_repurchase_same_template_is_free(monkeypatch):
+    """Deferred-выбор уже оплачен: повторная покупка того же
+    pending-шаблона НЕ списывает REP повторно.
+
+    last_installed_template_id обновляется только при фактическом
+    publish — без проверки install_ops 'deferred' второе списание
+    было бы двойным за одну выбранную установку.
+    """
+    calls = {"n": 0}
+    _mock_headless(monkeypatch, calls=calls)
+    await _connect()
+    await _seed_rep(10)
+    await _install(TPL_A)                 # free, confirmed → last_installed=A
+    await _go_offline()
+
+    op1 = cost_store.new_op_id()
+    res1 = await cost_store.commit_install(
+        op_id=op1, guild_id=GID, user_id=UID, discord_id=DID,
+        template_id=TPL_B, expected_cost=INSTALL_COST_REP)
+    assert res1["status"] == "charged"
+    assert res1["cost"] == INSTALL_COST_REP
+    r1 = await _publish(TPL_B, op_id=op1)
+    assert r1.get("deferred") is True
+    await cost_store.settle(op1, TPL_B)
+    bal = (await _rep_info())["balance"]
+    assert bal == 10 - INSTALL_COST_REP
+
+    # Повтор того же ещё-не-опубликованного шаблона — бесплатен.
+    op2 = cost_store.new_op_id()
+    res2 = await cost_store.commit_install(
+        op_id=op2, guild_id=GID, user_id=UID, discord_id=DID,
+        template_id=TPL_B, expected_cost=INSTALL_COST_REP)
+    assert res2["status"] == "charged"
+    assert res2["cost"] == 0               # уже оплачено deferred-ops
+    r2 = await _publish(TPL_B, op_id=op2)
+    assert r2.get("deferred") is True
+    await cost_store.settle(op2, TPL_B)
+    assert (await _rep_info())["balance"] == bal
+    assert (await _install_ops(op2))["status"] == "deferred"
+
+    # Другой шаблон — по-прежнему платный.
+    op3 = cost_store.new_op_id()
+    res3 = await cost_store.commit_install(
+        op_id=op3, guild_id=GID, user_id=UID, discord_id=DID,
+        template_id=TPL_C, expected_cost=INSTALL_COST_REP)
+    assert res3["status"] == "charged"
+    assert res3["cost"] == INSTALL_COST_REP
+
+
+async def test_worker_publish_confirms_deferred_install_op(monkeypatch):
+    """Worker публикует deferred-выбор при online → install_ops
+    'deferred'→'confirmed': deferred не остаётся вечным pending,
+    дальнейшая экономика governed by last_installed_template_id."""
+    calls = {"n": 0}
+    _mock_headless(monkeypatch, calls=calls)
+
+    async def fake_vanity(gid):
+        return None
+
+    monkeypatch.setattr(discord_api, "guild_vanity", fake_vanity)
+    await _connect()
+    await _seed_rep(10)
+    await _install(TPL_A)
+    await _go_offline()
+
+    op_id = cost_store.new_op_id()
+    await cost_store.commit_install(
+        op_id=op_id, guild_id=GID, user_id=UID, discord_id=DID,
+        template_id=TPL_B, expected_cost=INSTALL_COST_REP)
+    r = await _publish(TPL_B, op_id=op_id)
+    assert r.get("deferred") is True
+    assert (await _install_ops(op_id))["status"] == "deferred"
+    await cost_store.settle(op_id, TPL_B)
+
+    # Пользователь онлайн → worker доводит отложенную установку.
+    await _go_online()
+    stats = await presence_worker._tick()
+    assert int(stats.get("published", 0)) >= 1
+    assert calls["n"] >= 1
+    assert (await _install_ops(op_id))["status"] == "confirmed"
+    st = await _status()
+    assert st["last_installed_template_id"] == TPL_B

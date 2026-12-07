@@ -106,9 +106,24 @@ async def commit_install(
                 return {"status": "not_connected"}
             first_used = bool(row["first_install_used"])
             last_tid = row["last_installed_template_id"]
+            # Deferred-выбор того же оформления уже оплачен:
+            # install_ops 'deferred' = REP списаны, publish отложен
+            # presence-gate'ом до online. last_installed_template_id
+            # при этом ещё не обновлён — без этой проверки повторная
+            # покупка того же pending-шаблона списывала бы REP дважды.
+            try:
+                pending_same = await conn.fetchval(
+                    """SELECT 1 FROM presence.install_ops
+                       WHERE discord_id=$1 AND template_id=$2
+                         AND status='deferred' LIMIT 1""",
+                    discord_id, template_id,
+                )
+            except Exception:  # noqa: BLE001
+                pending_same = None
             cost = (
                 0
                 if (not first_used) or last_tid == template_id
+                or pending_same
                 else INSTALL_COST_REP
             )
             if cost > expected_cost:

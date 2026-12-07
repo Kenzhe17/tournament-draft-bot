@@ -988,3 +988,95 @@ async def test_worker_429_backoff_skips_next_tick(monkeypatch):
     assert calls["n"] == n1          # backoff: повторных попыток нет
     assert int(stats2.get("published", 0)) == 0
     assert int(stats2.get("publish_failed", 0)) == 0
+
+
+async def test_worker_inflight_registry_no_duplicate_and_late_metric(
+        monkeypatch):
+    """RC-1: persistent in-flight registry — незавершённая обработка
+    не ставится повторно следующим тиком; post-deadline завершения
+    считаются метрикой late_completed."""
+    import asyncio as _aio
+
+    calls = {"n": 0}
+    release = _aio.Event()
+
+    async def gated_session(access, activity, session_token):
+        calls["n"] += 1
+        await release.wait()
+        return discord_api.HeadlessResult(
+            ok=True, session_token="s" + str(calls["n"]), status=200)
+
+    async def fake_delete(access, session_token):
+        return True
+
+    async def fake_vanity(gid):
+        return None
+
+    monkeypatch.setattr(discord_api, "headless_session", gated_session)
+    monkeypatch.setattr(discord_api, "headless_delete", fake_delete)
+    monkeypatch.setattr(discord_api, "guild_vanity", fake_vanity)
+    monkeypatch.setattr(worker, "TICK_BUDGET_SECONDS", 0.3)
+    monkeypatch.setattr(worker, "HANDLE_CONCURRENCY", 2)
+
+    await _seed_users("reg", 3)
+    await _mark_tracker_alive()
+
+    await worker._tick()
+    assert len(worker._inflight) == 3
+    n_running = calls["n"]
+    assert 0 < n_running <= 2          # global semaphore ограничивает
+
+    # Строки ещё actionable (сессий нет), но повторной постановки нет.
+    stats2 = await worker._tick()
+    assert calls["n"] == n_running
+    assert int(stats2.get("inflight_skipped", 0)) == 3
+
+    release.set()
+    await _aio.sleep(0.5)
+    assert calls["n"] == 3             # queued-задача тоже завершилась
+    assert len(worker._inflight) == 0
+
+    # late_completed: задачи, не уложившиеся в deadline, посчитаны.
+    stats3 = await worker._tick()
+    assert int(stats3.get("late_completed", 0)) >= 3
+
+
+async def test_worker_stop_drains_inflight(monkeypatch):
+    """RC-1: stop() дожидается естественного завершения in-flight
+    обработчиков (drain), не отменяя их сразу; реестр очищается."""
+    import asyncio as _aio
+
+    calls = {"n": 0}
+    gate = _aio.Event()
+
+    async def gated_session(access, activity, session_token):
+        calls["n"] += 1
+        await gate.wait()
+        return discord_api.HeadlessResult(
+            ok=True, session_token="s" + str(calls["n"]), status=200)
+
+    async def fake_delete(access, session_token):
+        return True
+
+    async def fake_vanity(gid):
+        return None
+
+    monkeypatch.setattr(discord_api, "headless_session", gated_session)
+    monkeypatch.setattr(discord_api, "headless_delete", fake_delete)
+    monkeypatch.setattr(discord_api, "guild_vanity", fake_vanity)
+    monkeypatch.setattr(worker, "TICK_BUDGET_SECONDS", 0.2)
+    monkeypatch.setattr(worker, "SHUTDOWN_DRAIN_SECONDS", 2.0)
+
+    await _seed_users("stop", 2)
+    await _mark_tracker_alive()
+    await worker._tick()
+    assert len(worker._inflight) == 2
+    assert calls["n"] == 2             # обе под semaphore (default 4)
+
+    stopper = _aio.create_task(worker.stop())
+    await _aio.sleep(0.2)
+    assert not stopper.done()          # drain ждёт, а не cancel сразу
+    gate.set()
+    await stopper
+    assert len(worker._inflight) == 0
+    assert calls["n"] == 2             # ни одна задача не потеряна

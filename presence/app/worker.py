@@ -22,6 +22,8 @@ INVITE_POLL_SECONDS = 300
 BATCH_LIMIT = 200          # пользователей за один fetch
 TICK_BUDGET_SECONDS = 50.0  # мягкий deadline на обработку actionable-очереди
 HANDLE_CONCURRENCY = 4     # advisory-lock conns + query conns ≤ pool size
+MAX_INFLIGHT = HANDLE_CONCURRENCY * BATCH_LIMIT  # предохранитель очереди
+SHUTDOWN_DRAIN_SECONDS = 10.0  # контролируемое завершение при stop()
 
 # Discord-session timer: реальный статус из gateway (бот пишет в
 # presence.user_presence). 'invisible' бот маппит в 'offline' —
@@ -36,6 +38,83 @@ TRACKER_STALE_SECONDS = 600
 
 _task: asyncio.Task | None = None
 _stop = asyncio.Event()
+
+# Глобальный lifecycle semaphore + реестр незавершённых обработчиков.
+# Semaphore живёт на уровне worker (не тика): задачи, «пережившие»
+# deadline, продолжают удерживать слот — следующий тик не может
+# превысить HANDLE_CONCURRENCY и насытить DB pool. Создаётся лениво
+# per-loop: pytest-функции и рестарты получают чистый semaphore.
+_sem_holder: tuple[asyncio.AbstractEventLoop, int, asyncio.Semaphore] | None = None
+# discord_id → Task: повторная постановка того же пользователя
+# невозможна, пока предыдущая обработка не завершилась.
+_inflight: dict[str, asyncio.Task] = {}
+# Обработчики, не уложившиеся в deadline тика, и счётчик их
+# фактических завершений — метрика post-deadline работы.
+# Храним сами Task (не id()): id может быть переиспользован.
+_past_deadline: set[asyncio.Task] = set()
+_late_completed = 0
+
+
+def _lifecycle_sem() -> asyncio.Semaphore:
+    global _sem_holder
+    loop = asyncio.get_running_loop()
+    if (
+        _sem_holder is None
+        or _sem_holder[0] is not loop
+        or _sem_holder[1] != HANDLE_CONCURRENCY
+    ):
+        _sem_holder = (
+            loop, HANDLE_CONCURRENCY, asyncio.Semaphore(HANDLE_CONCURRENCY)
+        )
+    return _sem_holder[2]
+
+
+async def _run_one(
+    discord_id: str, tracker_alive: bool, invite_url: str | None,
+    stats: dict,
+) -> None:
+    async with _lifecycle_sem():
+        try:
+            action = await _handle_user(
+                discord_id, tracker_alive, invite_url)
+        except Exception:  # noqa: BLE001
+            logger.exception("presence tick failed for %s", discord_id)
+            stats["errors"] += 1
+            return
+        stats[action] = stats.get(action, 0) + 1
+
+
+def _schedule(
+    discord_id: str, tracker_alive: bool, invite_url: str | None,
+    stats: dict,
+) -> bool:
+    """Поставить обработку пользователя, если её ещё нет в полёте.
+
+    Возвращает False, если задача уже зарегистрирована (in-flight)
+    или реестр достиг предохранителя — строка остаётся actionable
+    и будет подобрана следующим тиком.
+    """
+    existing = _inflight.get(discord_id)
+    if existing is not None:
+        if not existing.done():
+            return False
+        _inflight.pop(discord_id, None)
+    if len(_inflight) >= MAX_INFLIGHT:
+        return False
+    task = asyncio.create_task(
+        _run_one(discord_id, tracker_alive, invite_url, stats))
+    _inflight[discord_id] = task
+
+    def _done(t: asyncio.Task) -> None:
+        global _late_completed
+        _inflight.pop(discord_id, None)
+        if t in _past_deadline:
+            _past_deadline.discard(t)
+            if not t.cancelled() and t.exception() is None:
+                _late_completed += 1
+
+    task.add_done_callback(_done)
+    return True
 
 # Actionable rows only (P0.2): offline/unknown пользователи без сессий
 # и online-пользователи со свежей сессией НЕ попадают в выборку —
@@ -162,12 +241,17 @@ async def _pending_counts() -> tuple[int, int]:
 
 
 async def _tick() -> dict:
+    global _late_completed
     await db.kv_set("worker_last_tick", {"at": time.time()})
     stats = {
         "published": 0, "publish_failed": 0, "torn_down": 0,
         "teardown_skipped": 0, "skipped": 0, "errors": 0,
+        "inflight": len(_inflight),
+        "inflight_skipped": 0,
+        "late_completed": _late_completed,
         "rl_429_before": discord_api.RATE_LIMITS["429"],
     }
+    _late_completed = 0
     if SETTINGS.kill_switch or await db.kv_get("kill_switch", False):
         return stats
     # гигиена: просроченные oauth-состояния
@@ -190,23 +274,16 @@ async def _tick() -> dict:
     if tracker_alive:
         deadline = time.time() + TICK_BUDGET_SECONDS
         seen: list[str] = []
-        sem = asyncio.Semaphore(HANDLE_CONCURRENCY)
-
-        async def _one(discord_id: str) -> None:
-            async with sem:
-                try:
-                    action = await _handle_user(
-                        discord_id, tracker_alive, invite_url)
-                except Exception:  # noqa: BLE001
-                    logger.exception("presence tick failed for %s", discord_id)
-                    stats["errors"] += 1
-                    return
-                stats[action] = stats.get(action, 0) + 1
+        stats["inflight"] = len(_inflight)
 
         # Батчи по BATCH_LIMIT до исчерпания actionable-очереди или
         # deadline: обработанные пользователи покидают выборку
         # (session_at/session_token обновлены), starvation невозможен —
         # ORDER BY детерминирован, seen исключает no-op повторы.
+        # _schedule не дублирует незавершённые задачи: in-flight
+        # обработчики продолжают работать между тиками под общим
+        # lifecycle semaphore — concurrency и DB pool ограничены
+        # глобально, а не на тик.
         while time.time() < deadline:
             rows = await db.fetch_all(
                 _ACTIONABLE_SQL
@@ -217,16 +294,27 @@ async def _tick() -> dict:
             if not rows:
                 break
             seen.extend(r["discord_id"] for r in rows)
+            batch: list[asyncio.Task] = []
+            for r in rows:
+                if _schedule(
+                    r["discord_id"], tracker_alive, invite_url, stats
+                ):
+                    batch.append(_inflight[r["discord_id"]])
+                else:
+                    stats["inflight_skipped"] += 1
+            if not batch:
+                # Вся выборка уже в полёте — новых задач нет,
+                # следующий тик подберёт остаток очереди.
+                break
             # asyncio.wait с остатком deadline: медленные ответы
             # Discord (таймауты, массовые 429) не удерживают тик
-            # дольше бюджета — незавершённые задачи продолжают
-            # работать (advisory lock освобождается в finally),
-            # следующий тик их не дублирует (seen/очередь).
-            tasks = [asyncio.create_task(_one(r["discord_id"]))
-                     for r in rows]
-            done, pending = await asyncio.wait(
-                tasks, timeout=max(0.1, deadline - time.time())
+            # дольше бюджета — незавершённые задачи остаются в
+            # _inflight и дорабатывают под semaphore.
+            _, pending = await asyncio.wait(
+                batch, timeout=max(0.1, deadline - time.time())
             )
+            for t in pending:
+                _past_deadline.add(t)
             if pending:
                 logger.info(
                     "presence tick: %s handlers still running past "
@@ -246,7 +334,8 @@ async def _record_metrics(stats: dict) -> None:
     try:
         prev = await db.kv_get("presence_metrics") or {}
         total = dict(prev.get("total") or {})
-        for k in ("published", "publish_failed", "torn_down", "errors", "rl_429"):
+        for k in ("published", "publish_failed", "torn_down", "errors",
+                  "rl_429", "late_completed", "inflight_skipped"):
             total[k] = int(total.get(k, 0)) + int(stats.get(k, 0))
         await db.kv_set("presence_metrics", {
             "total": total,
@@ -292,6 +381,21 @@ async def _publish(row: dict, invite_url: str | None) -> str:
         invite_url=invite_url,
         session_start=_session_start(row),
     )
+    if result.get("ok"):
+        # Deferred-установка materialized: install_ops 'deferred' →
+        # 'confirmed'. Иначе повторная покупка того же шаблона
+        # считалась бы новой платной установкой.
+        try:
+            await db.execute(
+                """UPDATE presence.install_ops
+                   SET status = 'confirmed',
+                       confirmed_at = COALESCE(confirmed_at, now())
+                   WHERE discord_id = $1 AND template_id = $2
+                     AND status = 'deferred'""",
+                row["discord_id"], row.get("template_id"),
+            )
+        except Exception:  # noqa: BLE001
+            logger.debug("install_ops deferred-confirm failed")
     return "published" if result.get("ok") else "publish_failed"
 
 
@@ -428,3 +532,18 @@ async def stop() -> None:
             await _task
         except asyncio.CancelledError:
             pass
+    # Контролируемое завершение in-flight обработчиков: они держат
+    # advisory lock и коннекты пула — сначала ждём естественного
+    # завершения (SHUTDOWN_DRAIN_SECONDS), остаток отменяем;
+    # finally в presence.user_lock освобождает блокировку.
+    pending = [t for t in list(_inflight.values()) if not t.done()]
+    if pending:
+        _, still = await asyncio.wait(
+            pending, timeout=SHUTDOWN_DRAIN_SECONDS
+        )
+        for t in still:
+            t.cancel()
+        if still:
+            await asyncio.wait(still, timeout=5.0)
+    _inflight.clear()
+    _past_deadline.clear()
