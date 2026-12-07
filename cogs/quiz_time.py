@@ -1232,8 +1232,15 @@ class QuizTimeCog(commands.GroupCog, group_name="quiz",
                 f"Пины: {pins}. Канал: <#{channel.id}>.",
                 ephemeral=True)
         elif rt.task is not None and rt.task.done():
+            err = getattr(getattr(rt, "engine", None), "error", None)
+            hint = ""
+            if err and ("exempt" in err or "isolate" in err
+                        or "isolation" in err):
+                hint = (" В гильдии слишком много каналов/тредов "
+                        "для AutoMod-изоляции — см. логи.")
+            detail = f" Причина: `{err}`." if err else ""
             await interaction.followup.send(
-                "V2-сессия завершилась до анонса — см. логи.",
+                f"V2-сессия завершилась до анонса.{detail}{hint}",
                 ephemeral=True)
         else:
             await interaction.followup.send(
