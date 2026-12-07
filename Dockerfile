@@ -44,6 +44,7 @@ COPY ultimatum/ ultimatum/
 COPY control_center/ control_center/
 COPY presence/ presence/
 COPY assets/ assets/
+COPY docs/owner_server_layout_manifest.json docs/owner_server_layout_manifest.json
 COPY assets_ds_server/ assets_ds_server/
 COPY content/ content/
 COPY scripts/ffmpeg_smoke.py scripts/ffmpeg_smoke.py
@@ -51,6 +52,7 @@ COPY scripts/quiz_time_v2_prepare_migrate.py scripts/quiz_time_v2_prepare_migrat
 COPY --from=panel-build /panel/dist panel/dist
 
 RUN python -c "from games.blackjack import start_blackjack"
+RUN python -c "from services.owner_soft_install import manifest, validate_png; from services.owner_emoji_assets import desired_emojis, desired_role_menu_emojis; from pathlib import Path; a = desired_emojis() + desired_role_menu_emojis(); assert len(a) == 40 and len({e['name'] for e in a}) == 40; assert manifest()['guild_id']; [validate_png(Path(e['file']), max_bytes=256*1024) for e in a]"
 
 EXPOSE 8080
 
