@@ -1,0 +1,198 @@
+{
+  "schema_version": 1,
+  "guild_id": "1196165488565289012",
+  "mode": "candidate_rename_only",
+  "source": "historical audit 2026-12-01; fresh verification required",
+  "categories": [
+    {
+      "id": "1200112017307074690",
+      "name": "◜ начало",
+      "type": "category"
+    },
+    {
+      "id": "1563617333216415814",
+      "name": "◜ сообщество",
+      "type": "category"
+    },
+    {
+      "id": "1563148282631295116",
+      "name": "◜ 4×4",
+      "type": "category"
+    },
+    {
+      "id": "1265301011996872788",
+      "name": "◜ приватные",
+      "type": "category"
+    },
+    {
+      "id": "1200125903972343848",
+      "name": "◜ голосовые",
+      "type": "category"
+    },
+    {
+      "id": "1280543089731309619",
+      "name": "◜ журналы",
+      "type": "category"
+    },
+    {
+      "id": "1280499440901165087",
+      "name": "◜ техническое",
+      "type": "category"
+    }
+  ],
+  "channels": [
+    {
+      "id": "1468250268041871525",
+      "name": "・начало",
+      "type": "text"
+    },
+    {
+      "id": "1561758935105671294",
+      "name": "・новости",
+      "type": "news"
+    },
+    {
+      "id": "1573700340417699890",
+      "name": "・доступ",
+      "type": "text"
+    },
+    {
+      "id": "1569098034325889144",
+      "name": "・приветствия",
+      "type": "text"
+    },
+    {
+      "id": "1563621362919276605",
+      "name": "・роли",
+      "type": "text"
+    },
+    {
+      "id": "1564923809541398568",
+      "name": "・уведомления",
+      "type": "text"
+    },
+    {
+      "id": "1242489553189732373",
+      "name": "・файлы",
+      "type": "text"
+    },
+    {
+      "id": "1570352606742577202",
+      "name": "・репутация",
+      "type": "text"
+    },
+    {
+      "id": "1200125075156910181",
+      "name": "・общение",
+      "type": "text"
+    },
+    {
+      "id": "1551167853741219880",
+      "name": "・боты",
+      "type": "text"
+    },
+    {
+      "id": "1514677029159567604",
+      "name": "・моменты",
+      "type": "forum"
+    },
+    {
+      "id": "1564609388700766268",
+      "name": "・battle-royale",
+      "type": "text"
+    },
+    {
+      "id": "1574120547841740820",
+      "name": "・без-руин",
+      "type": "text"
+    },
+    {
+      "id": "1569430369122525204",
+      "name": "・4v4-01",
+      "type": "text"
+    },
+    {
+      "id": "1569746505638613103",
+      "name": "・4v4-02",
+      "type": "text"
+    },
+    {
+      "id": "1569746541659299900",
+      "name": "・4v4-03",
+      "type": "text"
+    },
+    {
+      "id": "1561683314480255057",
+      "name": "・данные-комнаты",
+      "type": "text"
+    },
+    {
+      "id": "1567585136957063229",
+      "name": "・данные-ультиматума",
+      "type": "text"
+    },
+    {
+      "id": "1563195265395982466",
+      "name": "・данные-br",
+      "type": "text"
+    },
+    {
+      "id": "1280494037807399103",
+      "name": "・выходы",
+      "type": "text"
+    },
+    {
+      "id": "1280543527016595559",
+      "name": "・бусты",
+      "type": "text"
+    },
+    {
+      "id": "1563604755576786995",
+      "name": "・тикеты",
+      "type": "text"
+    },
+    {
+      "id": "1200128367199010908",
+      "name": "・модерация",
+      "type": "text"
+    },
+    {
+      "id": "1564607469500498031",
+      "name": "・мьюты",
+      "type": "text"
+    },
+    {
+      "id": "1280543558558023762",
+      "name": "・входы",
+      "type": "text"
+    }
+  ],
+  "protected_channel_ids": [
+    "1283107280505798822",
+    "1569282781270245417",
+    "1569282744909824061",
+    "1556605951602204672",
+    "1575514732302172344",
+    "1556605952944513075",
+    "1264982519560933436"
+  ],
+  "protected_role_ids": [
+    "1196165488565289012",
+    "1207709399016013887",
+    "1566949895078940672",
+    "1569740403522142258",
+    "1569740435838992446",
+    "1569740427668758698"
+  ],
+  "role_names_source": "assets/roles/catalog.json",
+  "role_bindings_source": "explicit discord.role_map, fresh confirmed mapping only",
+  "manual_review": [
+    "move reputation to community",
+    "archive retired mini-games and highlights; preserve history and forum type",
+    "resolve all D8 panel routes, Ultimatum and ticket/social channels",
+    "validate voice bindings and role hierarchy; preserve AFK",
+    "category and channel ordering",
+    "hidden MM remains hidden; verify ACL",
+    "unmapped legacy color roles require explicit mapping or owner-approved new role provisioning"
+  ]
+}
