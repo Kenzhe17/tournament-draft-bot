@@ -75,12 +75,13 @@ Bundle: `riz3_I8_3_integration_bundle` — review-only, применён вру�
 
 ## Проверки на финальном SHA
 
-- pytest tests/ (real-PG pgserver): см. итоговый прогон; все
-  ранее падавшие 18F+38E исправлены и перепроверены точечно
-  (org_panel, access_rotation, admin_modules, cashcup_admin,
-  game_sessions, shop_purchase_ops_pg, shop_rep_pg, shop2,
-  shop_audit_fixes, phase2, room_modal_hotfix, tournament_completion,
-  update_dedup, control_center_api, d8_panels, social_panels — green).
+- pytest tests/ (real-PG pgserver), финальный прогон на `f18aba27`:
+  **3995 passed, 8 skipped, 19 errors, 0 failed** (~16 мин).
+  Все 19 errors — в `tests/test_presence_rep_cost_pg.py`, незакоммиченном
+  WIP владельца ветки (presence REP-стоимость): fixture не создаёт
+  таблицу `shop_operations` в своём pg-инстансе. К коду I8.6 отношения
+  не имеет; committed-код полностью зелёный. Ранее падавшие 18F+38E
+  исправлены (см. коммит `ef80054c`).
 - React/Vite: `npm run build` (tsc -b && vite build) — OK,
   dist 322 kB JS / 17 kB CSS.
 - Native Discord serialization: `View.to_components()` для
