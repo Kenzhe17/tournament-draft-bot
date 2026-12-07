@@ -1488,3 +1488,36 @@ async def test_diagnose_unblocked_answer_logs_coverage_miss(env, caplog):
     # Начислений не было.
     assert not any(e.kind == "answer_accepted" for e in eng.event_log)
     assert any(e.kind == "automod_coverage_miss" for e in eng.event_log)
+
+
+@pytest.mark.asyncio
+async def test_preflight_failure_releases_and_surfaces_diagnostic(env):
+    """P0 hotfix: AutoMod exempt-overflow в preflight -> сессия failed,
+    engine.error содержит реальную причину (для actionable ephemeral),
+    gate.open_round не вызывался (orphan AutoMod rules невозможны —
+    правила создаются только после успешного preflight), а
+    selection.finalize освобождает question reservations."""
+    class _Sel:
+        def __init__(self):
+            self.finalized: list[str | None] = []
+
+        async def finalize(self, *, reason=None, **kw):
+            self.finalized.append(reason)
+
+    sel = _Sel()
+
+    async def _boom(*, guild_id, channel_id, questions):
+        raise c.PreflightFailed(
+            "cannot_isolate_channel:need_1023_exemptions_max_50")
+
+    env["gate"].preflight = _boom
+    eng, task = await run_engine(
+        env, [make_question()], selection=sel,
+        config=make_config(require_answer_gate=True))
+    assert await wait_for(lambda: task.done(), timeout=5)
+    assert eng.state == "failed"
+    assert "exemptions" in (eng.error or "")
+    # Ни одного open_round -> ни одного AutoMod rule не создано.
+    assert env["gate"].opened == []
+    # Reservations освобождены через selection.finalize.
+    assert sel.finalized, "selection.finalize не вызван"
