@@ -5,9 +5,11 @@ on:
     branches:
       - feat/classic-riz3-cv2
       - integration/quiz-time-v2
+      - integration/presence-social-i8
   push:
     branches:
       - integration/quiz-time-v2
+      - integration/presence-social-i8
   workflow_dispatch:
 
 permissions:
