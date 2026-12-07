@@ -41,6 +41,8 @@ CREATE TABLE IF NOT EXISTS quiz_v2_polls (
     winner_topic  TEXT NOT NULL DEFAULT '',
     winner_label  TEXT NOT NULL DEFAULT '',
     vote_count    INTEGER NOT NULL DEFAULT 0,
+    tally         JSONB NOT NULL DEFAULT '{}'::jsonb,
+    result_posted BOOLEAN NOT NULL DEFAULT FALSE,
     created_at    TIMESTAMPTZ NOT NULL DEFAULT now(),
     closed_at     TIMESTAMPTZ,
     finalized_at  TIMESTAMPTZ,
@@ -88,6 +90,14 @@ class QuizTimeV2VoteStore:
     async def ensure_schema(self, conn: Any | None = None) -> None:
         if conn is not None:
             await conn.execute(VOTE_DDL)
+            await conn.execute(
+                "ALTER TABLE quiz_v2_polls "
+                "ADD COLUMN IF NOT EXISTS tally JSONB "
+                "NOT NULL DEFAULT '{}'::jsonb")
+            await conn.execute(
+                "ALTER TABLE quiz_v2_polls "
+                "ADD COLUMN IF NOT EXISTS result_posted BOOLEAN "
+                "NOT NULL DEFAULT FALSE")
             return
         import asyncio
         from storage import db as _dbmod
@@ -107,6 +117,14 @@ class QuizTimeV2VoteStore:
                                   _DDL_LOCK_KEY)
                 try:
                     await acq.execute(VOTE_DDL)
+                    await acq.execute(
+                        "ALTER TABLE quiz_v2_polls "
+                        "ADD COLUMN IF NOT EXISTS tally JSONB "
+                        "NOT NULL DEFAULT '{}'::jsonb")
+                    await acq.execute(
+                        "ALTER TABLE quiz_v2_polls "
+                        "ADD COLUMN IF NOT EXISTS result_posted "
+                        "BOOLEAN NOT NULL DEFAULT FALSE")
                 finally:
                     await acq.execute(
                         "SELECT pg_advisory_unlock($1)", _DDL_LOCK_KEY)
@@ -294,69 +312,134 @@ class QuizTimeV2VoteStore:
 
     # ------------------------------------------------------- finalize
 
-    async def finalize_poll(self, poll_id: str, *,
-                            rng: Any = None) -> dict[str, Any] | None:
-        """CAS open->closed + подсчёт + выбор победителя — одна
-        транзакция. Идемпотентно: уже closed poll возвращает
-        сохранённый winner (committed winner никогда не
-        перерисовывается). ``rng`` — random.Random для tie-break/
-        zero-vote (тестируемость)."""
+    @staticmethod
+    def _parse_options(raw: Any) -> list[dict[str, Any]]:
+        options = raw or []
+        if isinstance(options, str):
+            options = json.loads(options)
+        return list(options or [])
+
+    @staticmethod
+    def _choose_winner(options: list[dict[str, Any]],
+                       tally: dict[int, int], total: int,
+                       rng: Any) -> tuple[int, dict[str, Any]]:
+        """Winner index + option dict. 0 голосов → случайный offered;
+        ties → случайный среди лидеров."""
+        if total == 0:
+            idx = rng.randrange(len(options)) if options else 0
+        else:
+            best = max(tally.values())
+            leaders = sorted(i for i, n in tally.items() if n == best)
+            idx = rng.choice(leaders)
+        winner = options[idx] if options and idx < len(options) else {}
+        return idx, winner
+
+    async def finalize_poll_tx(self, conn: Any, poll_id: str, *,
+                               rng: Any = None,
+                               reserve: Any = None
+                               ) -> tuple[dict[str, Any] | None,
+                                          Any]:
+        """Tx-aware finalize — вызывать ВНУТРИ ``conn.transaction()``.
+
+        Атомарный протокол «poll finalize + winning-block reserve»:
+        poll row блокируется ``FOR UPDATE``, winner вычисляется из
+        persisted votes, затем ``reserve(conn, winner_topic,
+        winner_label)`` выполняет выбор+резервацию блока в ТОЙ ЖЕ
+        транзакции. ``reserve`` обязан вернуть receipt; любое
+        исключение → rollback всей транзакции → poll остаётся open,
+        winner не committed, резерваций нет.
+
+        Poll закрывается (state='closed' + winner + tally) только
+        после успешного reserve — «publish winner only after
+        successful reservation» гарантировано на уровне БД: commit
+        означает и winner, и reservations.
+
+        Идемпотентность: уже closed/cancelled poll возвращается как
+        есть, ``reserve`` НЕ вызывается (committed winner никогда не
+        перерисовывается, блок не резервируется повторно).
+
+        Возвращает ``(poll_dict, receipt_or_None)``; poll_dict None —
+        poll не найден.
+        """
         import random as _random
         rng = rng or _random.Random()
+        row = await conn.fetchrow(
+            """
+            SELECT * FROM quiz_v2_polls WHERE id=$1 FOR UPDATE
+            """, str(poll_id))
+        if row is None:
+            return None, None
+        poll = dict(row)
+        state = str(poll["state"])
+        if state in (POLL_CANCELLED, POLL_CLOSED):
+            return poll, None
+        options = self._parse_options(poll.get("options"))
+        votes = await conn.fetch(
+            """
+            SELECT choice_index, count(*) AS n
+            FROM quiz_v2_poll_votes WHERE poll_id=$1
+            GROUP BY choice_index
+            """, str(poll_id))
+        tally = {int(v["choice_index"]): int(v["n"]) for v in votes}
+        total = sum(tally.values())
+        _idx, winner = self._choose_winner(options, tally, total, rng)
+        winner_topic = str(winner.get("topic") or "")
+        winner_label = str(winner.get("label") or winner_topic)
+        receipt = None
+        if reserve is not None:
+            receipt = await reserve(conn, winner_topic, winner_label)
+        await conn.execute(
+            """
+            UPDATE quiz_v2_polls
+            SET state='closed', closed_at=now(), finalized_at=now(),
+                winner_topic=$2, winner_label=$3,
+                vote_count=$4, tally=$5
+            WHERE id=$1
+            """, str(poll_id), winner_topic, winner_label,
+            int(total), json.dumps(tally))
+        poll.update({
+            "state": POLL_CLOSED, "winner_topic": winner_topic,
+            "winner_label": winner_label, "vote_count": total,
+            "tally": tally})
+        return poll, receipt
+
+    async def finalize_poll(self, poll_id: str, *,
+                            rng: Any = None) -> dict[str, Any] | None:
+        """Non-tx convenience finalize (тесты/ручной вызов).
+        Боевая vote-mode финализация — ``finalize_poll_tx`` с reserve
+        hook внутри транзакции."""
         pool = await get_pool()
         async with pool.acquire() as conn:
             await self.ensure_schema(conn)
             async with conn.transaction():
-                row = await conn.fetchrow(
-                    """
-                    SELECT * FROM quiz_v2_polls WHERE id=$1 FOR UPDATE
-                    """, str(poll_id))
-                if row is None:
-                    return None
-                poll = dict(row)
-                state = str(poll["state"])
-                if state == POLL_CANCELLED:
-                    return poll
-                if state == POLL_CLOSED:
-                    return poll  # committed winner — replay
-                options = poll.get("options") or []
-                if isinstance(options, str):
-                    options = json.loads(options)
-                votes = await conn.fetch(
-                    """
-                    SELECT choice_index, count(*) AS n
-                    FROM quiz_v2_poll_votes WHERE poll_id=$1
-                    GROUP BY choice_index
-                    """, str(poll_id))
-                tally = {int(v["choice_index"]): int(v["n"])
-                         for v in votes}
-                total = sum(tally.values())
-                if total == 0:
-                    # Никто не проголосовал — случайный offered topic.
-                    idx = rng.randrange(len(options)) if options else 0
-                else:
-                    best = max(tally.values())
-                    leaders = sorted(i for i, n in tally.items()
-                                     if n == best)
-                    idx = rng.choice(leaders)
-                winner = options[idx] if options and idx < len(options) \
-                    else {}
-                winner_topic = str(winner.get("topic") or "")
-                winner_label = str(winner.get("label") or winner_topic)
-                await conn.execute(
-                    """
-                    UPDATE quiz_v2_polls
-                    SET state='closed', closed_at=now(),
-                        winner_topic=$2, winner_label=$3,
-                        vote_count=$4
-                    WHERE id=$1
-                    """, str(poll_id), winner_topic, winner_label,
-                    int(total))
-                poll.update({
-                    "state": POLL_CLOSED, "winner_topic": winner_topic,
-                    "winner_label": winner_label, "vote_count": total,
-                    "tally": tally})
+                poll, _receipt = await self.finalize_poll_tx(
+                    conn, poll_id, rng=rng)
                 return poll
+
+    async def mark_result_posted(self, poll_id: str) -> None:
+        """Терминальный UI опубликован (result/cancelled/failed
+        edit выполнен) — startup sweep не трогает."""
+        pool = await get_pool()
+        async with pool.acquire() as conn:
+            await conn.execute(
+                """
+                UPDATE quiz_v2_polls SET result_posted=TRUE
+                WHERE id=$1
+                """, str(poll_id))
+
+    async def unresolved_polls(self) -> list[dict[str, Any]]:
+        """Polls, требующие терминального UI или отмены:
+        открытые (любого deadline — сессия могла умереть) и
+        терминальные без опубликованного результата."""
+        pool = await get_pool()
+        async with pool.acquire() as conn:
+            rows = await conn.fetch(
+                """
+                SELECT * FROM quiz_v2_polls
+                WHERE state='open' OR result_posted=FALSE
+                ORDER BY created_at
+                """)
+            return [dict(r) for r in rows]
 
     async def cancel_poll(self, poll_id: str, *,
                           reason: str = "") -> None:

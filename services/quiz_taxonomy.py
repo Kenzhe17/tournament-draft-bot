@@ -29,7 +29,7 @@ from typing import Any
 
 from services.quiz_categories import _norm  # noqa: F401  (re-export)
 
-CLASSIFIER_VERSION = "qt3-taxonomy/1"
+CLASSIFIER_VERSION = "qt3-taxonomy/2"
 
 # ------------------------------------------------------------------
 # Первичные категории (10) — совпадают с UI-группировкой V3.
@@ -191,21 +191,31 @@ TOPICS: dict[str, dict[str, Any]] = {
     "mobile_icon": {
         "name": "Угадай игру по иконке", "category": "mobile",
         "format": "icon",
-        "theme": ("иконк", "по иконке", "логотип игры", "эмблема"),
+        "theme": ("иконк", "по иконке", "логотип игры", "эмблема",
+                  "мобильные приложени", "мобильное приложени",
+                  "mobile app"),
         "text": ("иконк", "по иконке", "иконку игры", "логотип игры",
-                 "эмблема игры", "узнай игру по"),
+                 "эмблема игры", "узнай игру по",
+                 "мобильные приложени", "мобильное приложени",
+                 "mobile app"),
     },
     "freefire": {
         "name": "Free Fire", "category": "mobile", "format": "trivia",
-        "theme": ("free fire", "freefire", "фри файр"),
-        "text": ("free fire", "freefire", "фри файр", "фрифайр"),
-        "pack": ("free fire", "freefire", "фри файр"),
+        "theme": ("free fire", "freefire", "фри файр", "гарена",
+                  "garena", "alok", "хроно", "chrono",
+                  "shirou", "капелла", "kapella"),
+        "text": ("free fire", "freefire", "фри файр", "фрифайр",
+                 "гарена", "garena", "alok", "хроно",
+                 "chrono", "shirou", "капелла", "kapella",
+                 "ff max", "фри файр макс"),
+        "pack": ("free fire", "freefire", "фри файр", "гарена",
+                 "garena"),
     },
     "brawlstars": {
         "name": "Brawl Stars", "category": "mobile", "format": "trivia",
         "theme": ("brawl", "бравл", "brawl stars", "бравл старс"),
         "text": ("brawl stars", "бравл старс", "бравл", "brawl",
-                 "колли", "shelly", "бо", " dynamically"),
+                 "shelly", "bull", "jessie", "dynamike", "bo"),
         "pack": ("brawl", "бравл"),
     },
     "pubgmobile": {
@@ -220,11 +230,11 @@ TOPICS: dict[str, dict[str, Any]] = {
         "name": "Другие мобильные игры", "category": "mobile",
         "format": "trivia",
         "theme": ("мобильн", "mobile", "android", "ios", "clash",
-                  "кляш", "clash royale", "standоff", "стандофф",
-                  "standoff", "among us", "амонг", "hay day",
+                  "кляш", "clash royale", "standoff", "стандофф",
+                  "among us", "амонг", "hay day",
                   "mobile legends", "mlbb", "royal match", "toy blast",
                   "самолётик", "самолетик", "зомби", "выживальщик",
-                  "гемы", "ка Casual", "казуал"),
+                  "гемы", "казуал"),
         "text": ("мобильная игра", "мобильн", "clash royale",
                  "clash of clans", "кляш", "clash", "стандофф",
                  "standoff", "амонг", "among us", "hay day",
@@ -232,7 +242,9 @@ TOPICS: dict[str, dict[str, Any]] = {
                  "самолётик", "самолетик", "зомби в", "бравл старс",
                  "выживальщик", "гемы", "temple run", "temple",
                  "subway surf", "subway", "бравл", "brawl",
-                 "ка casual", "казуал", "idle", "инкери"),
+                 "казуал", "idle", "инкери", "block strike",
+                 "блок страйк", "lords mobile", "honor of kings",
+                 "8 ball pool", "8 ball"),
         "pack": ("мобильн", "mobile", "android", "ios", "clash",
                  "кляш", "pubg mobile", "pubg", "standoff",
                  "стандофф", "among us", "амонг", "hay day",
@@ -319,9 +331,9 @@ TOPICS: dict[str, dict[str, Any]] = {
     "kpop_fandom": {
         "name": "Фандомы", "category": "kpop",
         "format": "trivia",
-        "theme": ("фандом", "фан", "стэн", "k-pop", "kpop", "айдол",
-                  "фанат", "комьюнити"),
-        "text": ("фандом", "фанат", "стэн", "фан", "k-pop", "kpop",
+        "theme": ("фандом", "фанат", "стэн", "k-pop", "kpop",
+                  "айдол", "комьюнити"),
+        "text": ("фандом", "фанат", "стэн", "k-pop", "kpop",
                  "айдол", "фандомное", "комьюнити айдолов"),
     },
     # ---- Музыка ----

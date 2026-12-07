@@ -399,12 +399,11 @@ class VoteBlockSource:
 
     async def _run_poll(self, options: list[dict[str, Any]],
                         block: int) -> dict[str, Any] | None:
-        """Открыть poll, ждать deadline (pause-aware), finalize
-        ровно один раз. Возвращает closed poll dict или None при
-        stop/cancel."""
+        """Открыть poll (идемпотентно по block_seq), опубликовать
+        сообщение, ждать deadline (pause-aware). Возвращает open
+        poll dict — финализация отдельно через ``_commit_block``
+        (atomic finalize+reserve). None при stop."""
         block_seq = self._block_seq  # инкремент — в next_groups
-        played = int(getattr(self.engine, "rounds_done", 0) or 0)
-        target = int(getattr(self.engine, "question_total", 0) or 0)
         # Идемпотентность restart: если poll для этого block_seq
         # уже существует — переиспользуем (не пересоздаём окно).
         existing = await self.vote_store.poll_for_block(
@@ -430,18 +429,16 @@ class VoteBlockSource:
             pass
         result = await self._await_poll(poll)
         if result is None:
+            # stop/cancel во время ожидания — poll уже cancelled
+            # в store; гасим кнопки, чтобы не осталось orphan UI.
+            await self._edit_poll_failed(poll, options,
+                                         reason="cancelled")
             return None
-        # Финализация — CAS, идемпотентна; committed winner
-        # никогда не перерисовывается.
-        try:
-            closed = await self.vote_store.finalize_poll(
-                poll_id, rng=self._rng)
-        except Exception:
-            logger.exception("qt3 finalize_poll failed %s", poll_id)
-            closed = await self.vote_store.get_poll(poll_id)
-        closed = closed or poll
-        await self._edit_poll_result(closed, options)
-        return closed
+        # Финализация + резервация победившего блока — ОДНА
+        # транзакция (``finalize_poll_tx`` + reserve hook): winner
+        # committed только если блок зарезервирован. Публикация
+        # результата — после commit, в ``next_groups``.
+        return poll
 
     async def _publish_poll_message(self, poll: dict[str, Any]
                                     ) -> None:
@@ -535,9 +532,58 @@ class VoteBlockSource:
             winner_label or topic_label(winner_topic),
             votes=votes, tally=tally, offered=offered)
         try:
-            await msg.edit(content=text)
+            # Кнопки гасим в том же edit — committed winner виден,
+            # повторное голосование невозможно визуально и в store.
+            await msg.edit(
+                content=text,
+                view=disabled_poll_view(str(poll["id"]), offered))
+            await self.vote_store.mark_result_posted(str(poll["id"]))
         except Exception:
             logger.exception("qt3 poll result edit failed")
+
+    async def _edit_poll_failed(self, poll: dict[str, Any],
+                                options: list[dict[str, Any]], *,
+                                reason: str = "unavailable"
+                                ) -> None:
+        """Терминальный UI для неуспешного poll: cancelled /
+        unavailable (pool drained) / error. Кнопки disabled,
+        result_posted выставляется — startup sweep не трогает."""
+        channel = await self._resolve_channel(
+            self.guild_id, self.channel_id)
+        msg_id = poll.get("message_id")
+        if channel is None or not msg_id:
+            try:
+                await self.vote_store.mark_result_posted(
+                    str(poll["id"]))
+            except Exception:
+                pass
+            return
+        try:
+            msg = await channel.fetch_message(int(msg_id))
+        except Exception:
+            try:
+                await self.vote_store.mark_result_posted(
+                    str(poll["id"]))
+            except Exception:
+                pass
+            return
+        if reason == "cancelled":
+            text = ("r!z3 ・ Quiz Time\n\nГолосование отменено — "
+                    "сессия завершается.")
+        elif reason == "error":
+            text = ("r!z3 ・ Quiz Time\n\nГолосование не удалось "
+                    "завершить — сессия завершается.")
+        else:
+            text = ("r!z3 ・ Quiz Time\n\nПодходящих вопросов для "
+                    "выбранной темы не нашлось — сессия "
+                    "завершается.")
+        try:
+            await msg.edit(
+                content=text,
+                view=disabled_poll_view(str(poll["id"]), options))
+            await self.vote_store.mark_result_posted(str(poll["id"]))
+        except Exception:
+            logger.exception("qt3 poll failed-edit failed")
 
     # ------------------------------------------------------- block pick
 
@@ -575,19 +621,55 @@ class VoteBlockSource:
             return None
         if len(options) == 1:
             winner_topic = str(options[0]["topic"])
+            groups = await self._select_block(winner_topic, block)
         else:
             poll = await self._run_poll(options, block)
             if poll is None:
                 self._ended = True
                 return None
-            if str(poll.get("state")) == "cancelled":
+            committed = await self._commit_block(poll, options,
+                                                 int(block))
+            if committed is None:
+                # Poll не найден — инфраструктурный сбой.
+                await self._edit_poll_failed(poll, options,
+                                             reason="error")
                 self._ended = True
                 return None
-            winner_topic = str(poll.get("winner_topic") or "")
-        groups = await self._select_block(winner_topic, block)
+            closed, groups, status = committed
+            if status in ("unavailable", "error"):
+                # Tx откачена — poll остался open: отменяем явно,
+                # winner не committed, резерваций нет.
+                try:
+                    await self.vote_store.cancel_poll(str(poll["id"]))
+                except Exception:
+                    pass
+                await self._edit_poll_failed(
+                    poll, options,
+                    reason="error" if status == "error"
+                    else "unavailable")
+                if status == "unavailable":
+                    # Winning pool drained между offer и finalize —
+                    # честный конец сессии, без silent substitute.
+                    await self._notify(
+                        "Выбранная тема не смогла набрать вопросы — "
+                        "сессия завершается.")
+                else:
+                    await self._notify("Голосование не удалось "
+                                       "завершить — сессия "
+                                       "завершается.")
+                self._ended = True
+                return None
+            if status != "ok" or not groups:
+                await self._edit_poll_failed(
+                    poll, options,
+                    reason="cancelled" if status == "cancelled"
+                    else "unavailable")
+                self._ended = True
+                return None
+            # Publish winner ТОЛЬКО после успешной резервации —
+            # commit уже гарантировал winner+reservations атомарно.
+            await self._edit_poll_result(closed, options)
         if not groups:
-            # Winning pool drained между offer и finalize —
-            # честный конец сессии, без silent substitute.
             await self._notify("Выбранная тема не смогла набрать "
                                "вопросы — сессия завершается.")
             self._ended = True
@@ -611,22 +693,19 @@ class VoteBlockSource:
         except Exception:
             logger.exception("qt3 vote notice failed")
 
-    async def _select_block(self, topic: str,
-                            block: int
-                            ) -> list[Any]:
-        """Select+reserve блок для winning topic → QuestionGroups.
+    async def _select_items(self, topic: str, block: int
+                            ) -> dict[str, Any] | None:
+        """Выбрать items для winning topic БЕЗ reserve.
 
-        Eligibility пересчитывается свежей (история/резервации могли
-        измениться за время голосования); select идёт через тот же
-        ``core.select`` что и frozen-plan — dedup/history/
-        reservations сохраняются."""
-        from services.quiz_time.v2 import session as S
-        from services.quiz_time.v2 import selection_flow as SF
-
+        Возвращает payload {ordered, res_items, base, plan_id} или
+        None если eligible-вопросов не хватает. seq — глобальный
+        сквозной (``self._next_seq`` на момент выбора); ``_next_seq``
+        продвигается только после успешного commit
+        (``_groups_from_payload``)."""
         entries = await self.eligible_entries()
         topic_entries = [e for e in entries if topic in e.topics]
         if not topic_entries:
-            return []
+            return None
         hist_rows, reservations = await self._eligibility_snapshot()
         history = {
             k: SC.HistoryHit(
@@ -648,8 +727,7 @@ class VoteBlockSource:
             reservations=reservations,
             balance_groups=False)
         if not result.plan.items:
-            return []
-        # seq — глобальный сквозной номер (продолжение plan seq).
+            return None
         base = self._next_seq
         ordered: list[C.QuestionIR] = []
         res_items: list[ReservationItem] = []
@@ -671,7 +749,21 @@ class VoteBlockSource:
                 fingerprint=it.fingerprint,
                 fingerprint_version=it.fingerprint_version,
                 source_identity=dict(it.source_identity or {})))
-        self._next_seq = base + len(res_items)
+        return {"ordered": ordered, "res_items": res_items,
+                "base": base, "plan_id": plan_id}
+
+    def _groups_from_payload(self, payload: dict[str, Any]
+                             ) -> list[Any]:
+        """Post-commit: plan build + runtime register + seq advance.
+        Вызывать ТОЛЬКО после durable reserve (payload['receipt'])."""
+        from services.quiz_time.v2 import session as S
+        from services.quiz_time.v2 import selection_flow as SF
+
+        ordered = payload["ordered"]
+        res_items = payload["res_items"]
+        base = int(payload["base"])
+        plan_id = str(payload["plan_id"])
+        receipt = payload["receipt"]
         pins = {it.question_key: (int(it.pack_id),
                                   int(it.revision_id))
                 for it in res_items}
@@ -681,26 +773,6 @@ class VoteBlockSource:
         # Remap seq → global (build_session_plan нумерует 1..N).
         for i, qp in enumerate(sub_plan.questions):
             qp.seq = base + i
-        # Durable reserve — все-or-nothing, fencing per block.
-        from storage.db import get_pool
-        from storage.quiz_time_v2_selection_store import (
-            SelectionReservationError)
-        pool_db = await get_pool()
-        try:
-            async with pool_db.acquire() as conn, conn.transaction():
-                receipt = await self.sel_store.reserve_plan_tx(
-                    conn, guild_id=self.guild_id,
-                    session_id=self.session_id, plan_id=plan_id,
-                    items=res_items,
-                    lease_owner=f"qt3vote:{self.session_id}",
-                    lease_ttl_seconds=300,
-                    history_days=self.history_days,
-                    allow_history_override=self.allow_history_override,
-                    multi_plan=True)
-        except SelectionReservationError as exc:
-            logger.warning("qt3 block reserve conflict %s: %s",
-                           plan_id, exc)
-            return []
         block_rt = SF.SelectionRuntime(
             session_id=self.session_id, guild_id=self.guild_id,
             plan_id=plan_id, fencing_token=int(receipt.fencing_token),
@@ -711,7 +783,124 @@ class VoteBlockSource:
             allow_history_override=self.allow_history_override)
         self.selection.register_block(
             block_seq=self._block_seq, runtime=block_rt)
+        self._next_seq = base + len(res_items)
         return [g for g in sub_plan.groups]
+
+    async def _select_block(self, topic: str,
+                            block: int
+                            ) -> list[Any]:
+        """Single-option path (без poll): select+reserve в своей
+        транзакции → QuestionGroups. Eligibility пересчитывается
+        свежей; ``core.select`` — тот же, что и frozen-plan."""
+        from storage.db import get_pool
+        from storage.quiz_time_v2_selection_store import (
+            SelectionReservationError)
+
+        payload = await self._select_items(topic, block)
+        if payload is None:
+            return []
+        pool_db = await get_pool()
+        try:
+            async with pool_db.acquire() as conn, conn.transaction():
+                receipt = await self.sel_store.reserve_plan_tx(
+                    conn, guild_id=self.guild_id,
+                    session_id=self.session_id,
+                    plan_id=payload["plan_id"],
+                    items=payload["res_items"],
+                    lease_owner=f"qt3vote:{self.session_id}",
+                    lease_ttl_seconds=300,
+                    history_days=self.history_days,
+                    allow_history_override=self.allow_history_override,
+                    multi_plan=True)
+        except SelectionReservationError as exc:
+            logger.warning("qt3 block reserve conflict %s: %s",
+                           payload["plan_id"], exc)
+            return []
+        payload["receipt"] = receipt
+        return self._groups_from_payload(payload)
+
+    async def _commit_block(self, poll: dict[str, Any],
+                            options: list[dict[str, Any]],
+                            block: int
+                            ) -> tuple[dict[str, Any] | None,
+                                       list[Any], str] | None:
+        """Atomic finalize + winning-block reserve.
+
+        ``finalize_poll_tx`` держит poll row FOR UPDATE; winner
+        вычисляется из persisted votes; ``_reserve`` выбирает и
+        резервирует блок в ТОЙ ЖЕ транзакции через
+        ``reserve_plan_tx(multi_plan=True)``. Commit ⇒ winner И
+        reservations атомарны вместе. Любой сбой reserve → rollback
+        → poll остаётся open, winner не committed, вопросов не
+        потреблено.
+
+        Возвращает ``(closed_poll, groups, status)``:
+        ``ok`` — committed+reserved, groups готовы;
+        ``cancelled`` — poll был cancelled (stop/recovery);
+        ``replayed`` — poll уже closed (duplicate finalize), reserve
+        не повторялся — groups пуст;
+        ``unavailable`` — winning pool не смог набрать блок
+        (SelectionReservationError) — poll отменён caller'ом;
+        ``error`` — инфраструктурный сбой tx;
+        ``None`` — poll не найден."""
+        from storage.db import get_pool
+        from storage.quiz_time_v2_selection_store import (
+            SelectionReservationError)
+
+        box: dict[str, Any] = {}
+
+        async def _reserve(conn: Any, winner_topic: str,
+                           winner_label: str) -> Any:
+            payload = await self._select_items(winner_topic,
+                                               int(block))
+            if payload is None:
+                raise SelectionReservationError(
+                    [{"reason": "topic_pool_empty"}],
+                    plan_error="topic_pool_empty")
+            receipt = await self.sel_store.reserve_plan_tx(
+                conn, guild_id=self.guild_id,
+                session_id=self.session_id,
+                plan_id=payload["plan_id"],
+                items=payload["res_items"],
+                lease_owner=f"qt3vote:{self.session_id}",
+                lease_ttl_seconds=300,
+                history_days=self.history_days,
+                allow_history_override=self.allow_history_override,
+                multi_plan=True)
+            payload["receipt"] = receipt
+            box["payload"] = payload
+            return receipt
+
+        pool_db = await get_pool()
+        try:
+            async with pool_db.acquire() as conn, \
+                    conn.transaction():
+                out = await self.vote_store.finalize_poll_tx(
+                    conn, str(poll["id"]), rng=self._rng,
+                    reserve=_reserve)
+        except SelectionReservationError as exc:
+            logger.warning("qt3 block reserve unavailable %s: %s",
+                           poll.get("id"), exc)
+            return None, [], "unavailable"
+        except Exception:
+            logger.exception("qt3 atomic commit failed %s",
+                             poll.get("id"))
+            return None, [], "error"
+        if out is None or out[0] is None:
+            return None
+        closed, _receipt = out
+        state = str(closed.get("state") or "")
+        if state == "cancelled":
+            return closed, [], "cancelled"
+        if state != "closed":
+            return closed, [], "error"
+        payload = box.get("payload")
+        if payload is None:
+            # committed winner уже существовал (duplicate finalize) —
+            # reserve не повторяем, groups нет.
+            return closed, [], "replayed"
+        groups = self._groups_from_payload(payload)
+        return closed, groups, "ok" if groups else "unavailable"
 
     # ----------------------------------------------------- vote input
 
@@ -768,11 +957,19 @@ class VoteBlockSource:
     # --------------------------------------------------------- misc
 
     async def cancel_open_poll(self) -> None:
+        """Отмена активного poll (stop/cancel сессии): store +
+        терминальный UI, чтобы не осталось активных кнопок."""
         try:
             poll = await self.vote_store.open_poll_for_session(
                 self.session_id)
             if poll is not None:
                 await self.vote_store.cancel_poll(str(poll["id"]))
+                options = poll.get("options") or []
+                if isinstance(options, str):
+                    import json as _json
+                    options = _json.loads(options)
+                await self._edit_poll_failed(
+                    poll, list(options), reason="cancelled")
         except Exception:
             logger.exception("qt3 cancel_open_poll failed")
 
@@ -842,5 +1039,23 @@ def poll_view(poll_id: str, options: list[dict[str, Any]]):
             style=discord.ButtonStyle.primary,
             label=f"{i + 1:02d}",
             custom_id=f"{VOTE_PREFIX}{poll_id}:{i}")
+        view.add_item(btn)
+    return view
+
+
+def disabled_poll_view(poll_id: str, options: list[dict[str, Any]]):
+    """Тот же layout с disabled-кнопками — терминальный UI после
+    finalize/cancel/fail. Custom_id сохраняем: stale click →
+    ``cast_vote`` вернёт 'closed' и пользователь получит
+    ephemeral-ответ вместо тишины."""
+    import discord
+
+    view = discord.ui.View(timeout=None)
+    for i, _opt in enumerate(options[:5]):
+        btn = discord.ui.Button(
+            style=discord.ButtonStyle.secondary,
+            label=f"{i + 1:02d}",
+            custom_id=f"{VOTE_PREFIX}{poll_id}:{i}",
+            disabled=True)
         view.add_item(btn)
     return view

@@ -1,0 +1,695 @@
+{
+  "definitions": {
+    "raw": "classified questions with topic in topics[]",
+    "playable": "admission.playable == true",
+    "unique_playable": "playable after global fingerprint dedup (first occurrence wins)",
+    "imported": "question.status == 'active'",
+    "available": "playable ∧ unique ∧ imported (history/reservations applied at runtime)"
+  },
+  "questions_total": 11549,
+  "unclassified": 3689,
+  "topics": [
+    {
+      "topic": "game_trivia",
+      "label": "Игровые знания",
+      "category": "games",
+      "raw": 1089,
+      "playable": 742,
+      "unique_playable": 668,
+      "imported": 907,
+      "available": 668,
+      "by_source": {
+        "theme": 1058,
+        "text": 31
+      }
+    },
+    {
+      "topic": "movie_guess",
+      "label": "Угадай фильм",
+      "category": "movies",
+      "raw": 855,
+      "playable": 567,
+      "unique_playable": 512,
+      "imported": 724,
+      "available": 512,
+      "by_source": {
+        "theme": 769,
+        "text": 85,
+        "answer": 1
+      }
+    },
+    {
+      "topic": "song_guess",
+      "label": "Угадай песню",
+      "category": "music",
+      "raw": 639,
+      "playable": 292,
+      "unique_playable": 279,
+      "imported": 581,
+      "available": 279,
+      "by_source": {
+        "theme": 617,
+        "text": 22
+      }
+    },
+    {
+      "topic": "anime_character",
+      "label": "Угадай персонажа",
+      "category": "anime",
+      "raw": 545,
+      "playable": 273,
+      "unique_playable": 268,
+      "imported": 444,
+      "available": 268,
+      "by_source": {
+        "theme": 380,
+        "text": 165
+      }
+    },
+    {
+      "topic": "kpop_song",
+      "label": "Угадай песню",
+      "category": "kpop",
+      "raw": 620,
+      "playable": 273,
+      "unique_playable": 262,
+      "imported": 564,
+      "available": 262,
+      "by_source": {
+        "theme": 596,
+        "text": 24
+      }
+    },
+    {
+      "topic": "cartoon_guess",
+      "label": "Угадай мультфильм",
+      "category": "movies",
+      "raw": 400,
+      "playable": 254,
+      "unique_playable": 224,
+      "imported": 353,
+      "available": 224,
+      "by_source": {
+        "theme": 337,
+        "text": 63
+      }
+    },
+    {
+      "topic": "movie_character",
+      "label": "Угадай персонажа",
+      "category": "movies",
+      "raw": 429,
+      "playable": 234,
+      "unique_playable": 224,
+      "imported": 341,
+      "available": 224,
+      "by_source": {
+        "theme": 422,
+        "text": 7
+      }
+    },
+    {
+      "topic": "anime_frame",
+      "label": "Угадай аниме по кадру",
+      "category": "anime",
+      "raw": 367,
+      "playable": 213,
+      "unique_playable": 204,
+      "imported": 301,
+      "available": 204,
+      "by_source": {
+        "theme": 275,
+        "text": 79,
+        "answer": 13
+      }
+    },
+    {
+      "topic": "dorama_plot",
+      "label": "Угадай дораму по сюжету",
+      "category": "doramas",
+      "raw": 320,
+      "playable": 235,
+      "unique_playable": 202,
+      "imported": 273,
+      "available": 202,
+      "by_source": {
+        "theme": 311,
+        "text": 9
+      }
+    },
+    {
+      "topic": "game_frame",
+      "label": "Угадай игру по кадру",
+      "category": "games",
+      "raw": 333,
+      "playable": 205,
+      "unique_playable": 196,
+      "imported": 277,
+      "available": 196,
+      "by_source": {
+        "theme": 262,
+        "text": 71
+      }
+    },
+    {
+      "topic": "dorama_frame",
+      "label": "Угадай дораму по кадру",
+      "category": "doramas",
+      "raw": 331,
+      "playable": 204,
+      "unique_playable": 195,
+      "imported": 275,
+      "available": 195,
+      "by_source": {
+        "theme": 260,
+        "text": 71
+      }
+    },
+    {
+      "topic": "dorama_soundtrack",
+      "label": "Саундтреки дорам",
+      "category": "doramas",
+      "raw": 450,
+      "playable": 188,
+      "unique_playable": 178,
+      "imported": 391,
+      "available": 178,
+      "by_source": {
+        "theme": 448,
+        "text": 2
+      }
+    },
+    {
+      "topic": "brands",
+      "label": "Бренды",
+      "category": "general",
+      "raw": 264,
+      "playable": 187,
+      "unique_playable": 168,
+      "imported": 221,
+      "available": 168,
+      "by_source": {
+        "theme": 259,
+        "text": 5
+      }
+    },
+    {
+      "topic": "game_characters",
+      "label": "Игровые персонажи",
+      "category": "games",
+      "raw": 338,
+      "playable": 168,
+      "unique_playable": 163,
+      "imported": 258,
+      "available": 163,
+      "by_source": {
+        "theme": 331,
+        "text": 7
+      }
+    },
+    {
+      "topic": "meme_guess",
+      "label": "Угадай мем",
+      "category": "memes",
+      "raw": 325,
+      "playable": 166,
+      "unique_playable": 162,
+      "imported": 266,
+      "available": 162,
+      "by_source": {
+        "theme": 299,
+        "text": 26
+      }
+    },
+    {
+      "topic": "flags",
+      "label": "Флаги",
+      "category": "general",
+      "raw": 247,
+      "playable": 181,
+      "unique_playable": 145,
+      "imported": 196,
+      "available": 145,
+      "by_source": {
+        "theme": 217,
+        "text": 30
+      }
+    },
+    {
+      "topic": "kz_celebrities",
+      "label": "Знаменитости",
+      "category": "kz",
+      "raw": 217,
+      "playable": 148,
+      "unique_playable": 139,
+      "imported": 195,
+      "available": 139,
+      "by_source": {
+        "theme": 206,
+        "text": 11
+      }
+    },
+    {
+      "topic": "kz_cities",
+      "label": "Города",
+      "category": "kz",
+      "raw": 227,
+      "playable": 131,
+      "unique_playable": 131,
+      "imported": 194,
+      "available": 131,
+      "by_source": {
+        "theme": 218,
+        "text": 9
+      }
+    },
+    {
+      "topic": "game_items",
+      "label": "Игровые предметы",
+      "category": "games",
+      "raw": 160,
+      "playable": 112,
+      "unique_playable": 109,
+      "imported": 149,
+      "available": 109,
+      "by_source": {
+        "theme": 158,
+        "text": 2
+      }
+    },
+    {
+      "topic": "riddles",
+      "label": "Загадки",
+      "category": "general",
+      "raw": 138,
+      "playable": 97,
+      "unique_playable": 96,
+      "imported": 114,
+      "available": 96,
+      "by_source": {
+        "theme": 133,
+        "text": 5
+      }
+    },
+    {
+      "topic": "artist_guess",
+      "label": "Угадай исполнителя",
+      "category": "music",
+      "raw": 163,
+      "playable": 97,
+      "unique_playable": 94,
+      "imported": 145,
+      "available": 94,
+      "by_source": {
+        "theme": 146,
+        "text": 17
+      }
+    },
+    {
+      "topic": "movie_soundtrack",
+      "label": "Саундтреки",
+      "category": "movies",
+      "raw": 185,
+      "playable": 100,
+      "unique_playable": 92,
+      "imported": 163,
+      "available": 92,
+      "by_source": {
+        "theme": 183,
+        "text": 2
+      }
+    },
+    {
+      "topic": "dorama_actor",
+      "label": "Угадай актёра",
+      "category": "doramas",
+      "raw": 138,
+      "playable": 95,
+      "unique_playable": 90,
+      "imported": 120,
+      "available": 90,
+      "by_source": {
+        "theme": 131,
+        "text": 7
+      }
+    },
+    {
+      "topic": "movie_quotes",
+      "label": "Фильмы по цитатам",
+      "category": "movies",
+      "raw": 128,
+      "playable": 90,
+      "unique_playable": 85,
+      "imported": 113,
+      "available": 85,
+      "by_source": {
+        "theme": 125,
+        "text": 3
+      }
+    },
+    {
+      "topic": "meme_sound",
+      "label": "Угадай мем по звуку",
+      "category": "memes",
+      "raw": 157,
+      "playable": 86,
+      "unique_playable": 81,
+      "imported": 142,
+      "available": 81,
+      "by_source": {
+        "theme": 132,
+        "text": 25
+      }
+    },
+    {
+      "topic": "lyrics_continue",
+      "label": "Продолжи текст песни",
+      "category": "music",
+      "raw": 161,
+      "playable": 79,
+      "unique_playable": 76,
+      "imported": 141,
+      "available": 76,
+      "by_source": {
+        "theme": 161
+      }
+    },
+    {
+      "topic": "bloggers",
+      "label": "Блогеры и стримеры",
+      "category": "memes",
+      "raw": 110,
+      "playable": 82,
+      "unique_playable": 75,
+      "imported": 94,
+      "available": 75,
+      "by_source": {
+        "theme": 98,
+        "text": 12
+      }
+    },
+    {
+      "topic": "logic",
+      "label": "Логика",
+      "category": "general",
+      "raw": 101,
+      "playable": 75,
+      "unique_playable": 75,
+      "imported": 85,
+      "available": 75,
+      "by_source": {
+        "theme": 96,
+        "text": 5
+      }
+    },
+    {
+      "topic": "facts",
+      "label": "Интересные факты",
+      "category": "general",
+      "raw": 158,
+      "playable": 75,
+      "unique_playable": 75,
+      "imported": 114,
+      "available": 75,
+      "by_source": {
+        "theme": 100,
+        "text": 58
+      }
+    },
+    {
+      "topic": "anime_op",
+      "label": "Угадай опенинг",
+      "category": "anime",
+      "raw": 253,
+      "playable": 72,
+      "unique_playable": 71,
+      "imported": 210,
+      "available": 71,
+      "by_source": {
+        "theme": 251,
+        "text": 2
+      }
+    },
+    {
+      "topic": "dorama_characters",
+      "label": "Персонажи дорам",
+      "category": "doramas",
+      "raw": 129,
+      "playable": 63,
+      "unique_playable": 63,
+      "imported": 106,
+      "available": 63,
+      "by_source": {
+        "theme": 122,
+        "text": 7
+      }
+    },
+    {
+      "topic": "game_sounds",
+      "label": "Игровые звуки",
+      "category": "games",
+      "raw": 140,
+      "playable": 67,
+      "unique_playable": 60,
+      "imported": 123,
+      "available": 60,
+      "by_source": {
+        "theme": 126,
+        "text": 14
+      }
+    },
+    {
+      "topic": "kpop_mv",
+      "label": "Угадай клип",
+      "category": "kpop",
+      "raw": 164,
+      "playable": 62,
+      "unique_playable": 58,
+      "imported": 127,
+      "available": 58,
+      "by_source": {
+        "theme": 154,
+        "text": 10
+      }
+    },
+    {
+      "topic": "brawlstars",
+      "label": "Brawl Stars",
+      "category": "mobile",
+      "raw": 78,
+      "playable": 52,
+      "unique_playable": 52,
+      "imported": 59,
+      "available": 52,
+      "by_source": {
+        "theme": 63,
+        "text": 15
+      }
+    },
+    {
+      "topic": "meme_continue",
+      "label": "Продолжи мем",
+      "category": "memes",
+      "raw": 129,
+      "playable": 47,
+      "unique_playable": 44,
+      "imported": 105,
+      "available": 44,
+      "by_source": {
+        "theme": 123,
+        "text": 6
+      }
+    },
+    {
+      "topic": "kz_music",
+      "label": "Музыка",
+      "category": "kz",
+      "raw": 78,
+      "playable": 42,
+      "unique_playable": 42,
+      "imported": 69,
+      "available": 42,
+      "by_source": {
+        "theme": 53,
+        "text": 25
+      }
+    },
+    {
+      "topic": "hits",
+      "label": "Популярные хиты",
+      "category": "music",
+      "raw": 60,
+      "playable": 40,
+      "unique_playable": 33,
+      "imported": 57,
+      "available": 33,
+      "by_source": {
+        "theme": 59,
+        "text": 1
+      }
+    },
+    {
+      "topic": "kz_culture",
+      "label": "Культура",
+      "category": "kz",
+      "raw": 45,
+      "playable": 34,
+      "unique_playable": 33,
+      "imported": 41,
+      "available": 33,
+      "by_source": {
+        "theme": 40,
+        "text": 5
+      }
+    },
+    {
+      "topic": "mobile_other",
+      "label": "Другие мобильные игры",
+      "category": "mobile",
+      "raw": 28,
+      "playable": 24,
+      "unique_playable": 23,
+      "imported": 24,
+      "available": 23,
+      "by_source": {
+        "theme": 27,
+        "text": 1
+      }
+    },
+    {
+      "topic": "anime_abilities",
+      "label": "Способности персонажей",
+      "category": "anime",
+      "raw": 33,
+      "playable": 22,
+      "unique_playable": 22,
+      "imported": 25,
+      "available": 22,
+      "by_source": {
+        "theme": 24,
+        "text": 9
+      }
+    },
+    {
+      "topic": "kpop_fandom",
+      "label": "Фандомы",
+      "category": "kpop",
+      "raw": 23,
+      "playable": 21,
+      "unique_playable": 21,
+      "imported": 23,
+      "available": 21,
+      "by_source": {
+        "theme": 21,
+        "text": 2
+      }
+    },
+    {
+      "topic": "phonk_rap",
+      "label": "Фонк и рэп",
+      "category": "music",
+      "raw": 52,
+      "playable": 19,
+      "unique_playable": 19,
+      "imported": 49,
+      "available": 19,
+      "by_source": {
+        "theme": 28,
+        "text": 24
+      }
+    },
+    {
+      "topic": "mobile_icon",
+      "label": "Угадай игру по иконке",
+      "category": "mobile",
+      "raw": 20,
+      "playable": 12,
+      "unique_playable": 12,
+      "imported": 20,
+      "available": 12,
+      "by_source": {
+        "theme": 20
+      }
+    },
+    {
+      "topic": "kpop_idol",
+      "label": "Угадай айдола",
+      "category": "kpop",
+      "raw": 17,
+      "playable": 9,
+      "unique_playable": 9,
+      "imported": 13,
+      "available": 9,
+      "by_source": {
+        "theme": 17
+      }
+    },
+    {
+      "topic": "kz_memes",
+      "label": "Казахстанские мемы",
+      "category": "kz",
+      "raw": 11,
+      "playable": 9,
+      "unique_playable": 9,
+      "imported": 10,
+      "available": 9,
+      "by_source": {
+        "theme": 9,
+        "text": 2
+      }
+    },
+    {
+      "topic": "tiktok",
+      "label": "TikTok",
+      "category": "memes",
+      "raw": 11,
+      "playable": 6,
+      "unique_playable": 6,
+      "imported": 10,
+      "available": 6,
+      "by_source": {
+        "theme": 10,
+        "text": 1
+      }
+    },
+    {
+      "topic": "manhwa",
+      "label": "Угадай манхву",
+      "category": "anime",
+      "raw": 1,
+      "playable": 0,
+      "unique_playable": 0,
+      "imported": 0,
+      "available": 0,
+      "by_source": {
+        "text": 1
+      }
+    },
+    {
+      "topic": "pubgmobile",
+      "label": "PUBG Mobile",
+      "category": "mobile",
+      "raw": 1,
+      "playable": 0,
+      "unique_playable": 0,
+      "imported": 0,
+      "available": 0,
+      "by_source": {
+        "theme": 1
+      }
+    },
+    {
+      "topic": "kpop_group",
+      "label": "Угадай группу",
+      "category": "kpop",
+      "raw": 2,
+      "playable": 0,
+      "unique_playable": 0,
+      "imported": 0,
+      "available": 0,
+      "by_source": {
+        "theme": 2
+      }
+    }
+  ]
+}

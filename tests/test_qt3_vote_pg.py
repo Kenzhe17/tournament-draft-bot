@@ -512,6 +512,236 @@ async def test_simulation_30_questions_6_vote_rounds(env):
 
 
 @pytest.mark.asyncio
+async def test_atomic_finalize_reserve_failure_rolls_back(env):
+    """Winning topic осушается между offer и finalize → вся tx
+    откатывается: poll НЕ closed, winner НЕ committed, резерваций
+    нет, сообщение получает failed-UI."""
+    entries = (_entries_for({"anime_frame": 6}, start=1)
+               + _entries_for({"meme_guess": 6}, start=100))
+    channel = FakeChannel()
+    src = make_source(env, entries=entries, target=5,
+                      vote_seconds=3, channel=channel)
+    task = asyncio.create_task(_run_next(src))
+    for _ in range(50):
+        await asyncio.sleep(0.1)
+        if channel.sent:
+            break
+    polls = await env["votes"].list_polls(env["sid"])
+    assert len(polls) == 1
+    poll = polls[0]
+    opts = poll["options"]
+    if isinstance(opts, str):
+        opts = json.loads(opts)
+    winner_topic = str(opts[0]["topic"])
+    # Осушаем winning topic: вся его eligible-история блокируется
+    # ПОСЛЕ открытия poll, ДО finalize.
+    for e in entries:
+        if winner_topic in e.topics:
+            await env["pool"].execute(
+                """
+                INSERT INTO quiz_v2_question_history
+                    (guild_id, session_id, pack_id, revision_id,
+                     question_key, fingerprint_version,
+                     question_fingerprint, published_at)
+                VALUES ($1,$2,$3,$4,$5,$6,$7, now())
+                ON CONFLICT DO NOTHING
+                """, env["guild"], str(uuid.uuid4()), e.pack_id,
+                e.revision_id, e.question.question_key, FPV,
+                e.candidate.fingerprint)
+    await env["votes"].cast_vote(
+        str(poll["id"]), guild_id=env["guild"], user_id=701,
+        choice_index=0)
+    groups = await asyncio.wait_for(task, timeout=15)
+    assert groups is None  # сессия завершилась честно
+    # Атомарность: poll cancelled (не closed), winner не записан.
+    closed = await env["votes"].get_poll(str(poll["id"]))
+    assert str(closed["state"]) == POLL_CANCELLED
+    assert str(closed["winner_topic"] or "") == ""
+    # Резерваций нет — вопросы не потреблены.
+    rows = await env["pool"].fetch(
+        "SELECT count(*) AS n FROM quiz_v2_question_reservations"
+        " WHERE session_id=$1", env["sid"])
+    assert int(rows[0]["n"]) == 0
+    # Failed-UI опубликован, result_posted выставлен.
+    assert channel.sent[0]["msg"].edit.called
+    assert bool(closed["result_posted"])
+
+
+@pytest.mark.asyncio
+async def test_finalize_tx_duplicate_returns_committed(env):
+    """Duplicate finalize: committed winner возвращается, reserve
+    hook НЕ вызывается повторно."""
+    vs = env["votes"]
+    dl = datetime.now(UTC) + timedelta(seconds=60)
+    poll = await vs.open_poll(session_id=env["sid"], guild_id=env["guild"],
+                              block_seq=77, options=_opts(3),
+                              deadline_at=dl, channel_id=1)
+    pid = str(poll["id"])
+    gid = env["guild"]
+    await vs.cast_vote(pid, guild_id=gid, user_id=801, choice_index=2)
+    calls = []
+
+    async def reserve(conn, topic, label):
+        calls.append(topic)
+        return {"fencing_token": 1}
+
+    from storage.db import get_pool
+    pool_db = await get_pool()
+    async with pool_db.acquire() as conn, conn.transaction():
+        p1, r1 = await vs.finalize_poll_tx(conn, pid, reserve=reserve)
+    assert str(p1["state"]) == POLL_CLOSED
+    assert p1["winner_topic"] == "t2"
+    assert r1 == {"fencing_token": 1}
+    assert calls == ["t2"]
+    # Повторный finalize в новой tx — winner committed, reserve
+    # не вызывается.
+    async with pool_db.acquire() as conn, conn.transaction():
+        p2, r2 = await vs.finalize_poll_tx(conn, pid, reserve=reserve)
+    assert p2["winner_topic"] == "t2"
+    assert r2 is None
+    assert calls == ["t2"]
+
+
+@pytest.mark.asyncio
+async def test_finalize_tx_reserve_failure_keeps_poll_open(env):
+    """reserve hook бросает → rollback: poll остаётся open,
+    winner не committed."""
+    vs = env["votes"]
+    dl = datetime.now(UTC) + timedelta(seconds=60)
+    poll = await vs.open_poll(session_id=env["sid"], guild_id=env["guild"],
+                              block_seq=78, options=_opts(2),
+                              deadline_at=dl, channel_id=1)
+    pid = str(poll["id"])
+    await vs.cast_vote(pid, guild_id=env["guild"], user_id=802,
+                       choice_index=0)
+
+    async def bad_reserve(conn, topic, label):
+        raise RuntimeError("boom")
+
+    from storage.db import get_pool
+    from storage.quiz_time_v2_selection_store import (
+        SelectionReservationError)
+    pool_db = await get_pool()
+    with pytest.raises(RuntimeError):
+        async with pool_db.acquire() as conn, conn.transaction():
+            await vs.finalize_poll_tx(conn, pid, reserve=bad_reserve)
+    p = await vs.get_poll(pid)
+    assert str(p["state"]) == POLL_OPEN
+    assert str(p["winner_topic"] or "") == ""
+    # SelectionReservationError — тот же rollback.
+    async def sel_fail(conn, topic, label):
+        raise SelectionReservationError(
+            [{"reason": "blocked_history"}],
+            plan_error="plan_blocked")
+    with pytest.raises(SelectionReservationError):
+        async with pool_db.acquire() as conn, conn.transaction():
+            await vs.finalize_poll_tx(conn, pid, reserve=sel_fail)
+    p = await vs.get_poll(pid)
+    assert str(p["state"]) == POLL_OPEN
+
+
+@pytest.mark.asyncio
+async def test_cancel_during_vote_no_reserve(env):
+    """cancel_poll во время окна → finalize возвращает cancelled,
+    блок не резервируется, сообщения-кнопки гаснут."""
+    entries = (_entries_for({"anime_frame": 8}, start=1)
+               + _entries_for({"meme_guess": 8}, start=100))
+    channel = FakeChannel()
+    src = make_source(env, entries=entries, target=5,
+                      vote_seconds=3, channel=channel)
+    task = asyncio.create_task(_run_next(src))
+    for _ in range(50):
+        await asyncio.sleep(0.1)
+        if channel.sent:
+            break
+    polls = await env["votes"].list_polls(env["sid"])
+    assert len(polls) == 1, "multi-topic pool должен дать poll"
+    poll = polls[0]
+    await env["votes"].cancel_poll(str(poll["id"]))
+    groups = await asyncio.wait_for(task, timeout=15)
+    assert groups is None
+    rows = await env["pool"].fetch(
+        "SELECT count(*) AS n FROM quiz_v2_question_reservations"
+        " WHERE session_id=$1", env["sid"])
+    assert int(rows[0]["n"]) == 0
+    closed = await env["votes"].get_poll(str(poll["id"]))
+    assert str(closed["state"]) == POLL_CANCELLED
+
+
+@pytest.mark.asyncio
+async def test_sweep_cancels_unexpired_orphan_poll(env):
+    """Startup sweep: open-poll с НЕистёкшим deadline мёртвой сессии
+    → cancelled + терминальный UI + result_posted."""
+    vs = env["votes"]
+    dl = datetime.now(UTC) + timedelta(seconds=3600)
+    poll = await vs.open_poll(session_id=env["sid"], guild_id=env["guild"],
+                              block_seq=90, options=_opts(3),
+                              deadline_at=dl, channel_id=1)
+    pid = str(poll["id"])
+    # Моделируем сообщение.
+    channel = FakeChannel()
+    msg = await channel.send(content="poll", view=None)
+    await vs.bind_message(pid, message_id=int(msg.id), channel_id=1)
+
+    # Host.__new__ + минимальные attrs для sweep.
+    from services.quiz_time.v2.host import QuizTimeV2Host
+    host = QuizTimeV2Host.__new__(QuizTimeV2Host)
+    host.runtimes = {}
+    async def _resolve(g, c):
+        return channel
+    host._resolve_channel = _resolve
+    n = await host.sweep_stale_votes()
+    assert n >= 1  # наша poll + возможно orphans прошлых тестов
+    p = await vs.get_poll(pid)
+    assert str(p["state"]) == POLL_CANCELLED
+    assert bool(p["result_posted"])
+    assert msg.edit.called
+    # Повторный sweep не меняет нашу poll (идемпотентно).
+    await host.sweep_stale_votes()
+    p2 = await vs.get_poll(pid)
+    assert str(p2["state"]) == POLL_CANCELLED
+    assert str(p2["winner_topic"] or "") == ""
+
+
+@pytest.mark.asyncio
+async def test_sweep_posts_unpublished_closed_result(env):
+    """Crash между commit и edit: closed poll с result_posted=false
+    → sweep доставляет финальный UI, winner не меняется."""
+    vs = env["votes"]
+    dl = datetime.now(UTC) + timedelta(seconds=60)
+    poll = await vs.open_poll(session_id=env["sid"], guild_id=env["guild"],
+                              block_seq=91, options=_opts(3),
+                              deadline_at=dl, channel_id=1)
+    pid = str(poll["id"])
+    await vs.cast_vote(pid, guild_id=env["guild"], user_id=901,
+                       choice_index=1)
+    channel = FakeChannel()
+    msg = await channel.send(content="poll", view=None)
+    # Как в боевом flow: message bind при publish (poll ещё open),
+    # finalize — позже, без edit (имитация crash).
+    await vs.bind_message(pid, message_id=int(msg.id), channel_id=1)
+    await vs.finalize_poll(pid)  # winner committed, UI не публиковался
+
+    from services.quiz_time.v2.host import QuizTimeV2Host
+    host = QuizTimeV2Host.__new__(QuizTimeV2Host)
+    host.runtimes = {}
+    async def _resolve(g, c):
+        return channel
+    host._resolve_channel = _resolve
+    n = await host.sweep_stale_votes()
+    assert n >= 1
+    p = await vs.get_poll(pid)
+    assert str(p["state"]) == POLL_CLOSED
+    assert p["winner_topic"] == "t1"  # committed winner сохранён
+    assert bool(p["result_posted"])
+    assert msg.edit.called
+    # Повторный sweep не перерисовывает committed winner.
+    await host.sweep_stale_votes()
+    p2 = await vs.get_poll(pid)
+    assert p2["winner_topic"] == "t1"
+
+
+@pytest.mark.asyncio
 async def test_facade_multi_block_seq_routing(env):
     """Два блока → seq-глобальная маршрутизация reservation."""
     sel = V.VoteSelectionRuntime(session_id=env["sid"],

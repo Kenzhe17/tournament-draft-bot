@@ -1392,32 +1392,95 @@ class QuizTimeV2Host:
         return True
 
     async def sweep_stale_votes(self) -> int:
-        """Startup sweep: open-polls с истёкшим deadline и без
-        живого runtime → cancelled (committed winner не трогаем —
-        closed-polls финальны)."""
+        """Startup sweep для polls БЕЗ живого runtime (мёртвая
+        сессия — engine in-memory, continuation не поддерживается):
+
+        - ``open`` любого deadline → cancelled + терминальный UI
+          (unexpired orphan buttons не должны принимать голоса);
+        - ``closed``/``cancelled`` с ``result_posted=false`` →
+          публикуем финальный UI (crash между commit и edit).
+
+        Committed winner (closed) никогда не перерисовывается —
+        sweep только доставляет уже записанный результат."""
         from storage.db import get_pool
+        from services.quiz_time.v2.vote import (
+            QuizTimeV2VoteStore, disabled_poll_view,
+            render_poll_result, topic_label)
+        vs = QuizTimeV2VoteStore()
         try:
             pool = await get_pool()
             async with pool.acquire() as conn:
                 rows = await conn.fetch(
                     """
-                    SELECT id, session_id, guild_id FROM quiz_v2_polls
-                    WHERE state='open' AND deadline_at < now()
+                    SELECT * FROM quiz_v2_polls
+                    WHERE state='open' OR result_posted=FALSE
                     """)
         except Exception:
             logger.exception("qt3 stale vote sweep failed")
             return 0
-        cancelled = 0
+        live_sids = {rt.session_id for rt in self.runtimes.values()}
+        handled = 0
         for r in rows:
             sid = str(r["session_id"])
-            if any(rt.session_id == sid for rt in self.runtimes.values()):
-                continue  # живой engine сам финализирует
+            if sid in live_sids:
+                continue  # живой engine сам доводит poll до конца
+            pid = str(r["id"])
+            state = str(r["state"])
             try:
-                await QuizTimeV2VoteStore().cancel_poll(str(r["id"]))
-                cancelled += 1
+                options = r["options"]
+                if isinstance(options, str):
+                    import json as _json
+                    options = _json.loads(options)
+                options = list(options or [])
+                channel_id = int(r["channel_id"] or 0)
+                msg_id = r["message_id"]
+                channel = None
+                if channel_id and msg_id:
+                    try:
+                        channel = await self._resolve_channel(
+                            int(r["guild_id"]), channel_id)
+                    except Exception:
+                        channel = None
+                msg = None
+                if channel is not None and msg_id:
+                    try:
+                        msg = await channel.fetch_message(
+                            int(msg_id))
+                    except Exception:
+                        msg = None
+                if state == "open":
+                    await vs.cancel_poll(pid)
+                    state = "cancelled"
+                if msg is not None:
+                    if state == "closed":
+                        tally = r["tally"]
+                        if isinstance(tally, str):
+                            import json as _json
+                            tally = _json.loads(tally)
+                        text = render_poll_result(
+                            str(r["winner_label"] or "")
+                            or topic_label(str(r["winner_topic"])),
+                            votes=int(r["vote_count"] or 0),
+                            tally={int(k): int(v) for k, v in
+                                   (tally or {}).items()},
+                            offered=options)
+                    else:
+                        text = ("r!z3 ・ Quiz Time\n\nГолосование "
+                                "отменено — сессия завершена.")
+                    try:
+                        await msg.edit(
+                            content=text,
+                            view=disabled_poll_view(pid, options))
+                    except Exception:
+                        logger.exception(
+                            "qt3 sweep poll edit failed %s", pid)
+                # UI доставлен или доставлять нечего — помечаем,
+                # чтобы sweep не повторял попытки каждый boot.
+                await vs.mark_result_posted(pid)
+                handled += 1
             except Exception:
-                pass
-        return cancelled
+                logger.exception("qt3 sweep poll failed %s", pid)
+        return handled
 
     # --------------------------------------------------------- control
 
