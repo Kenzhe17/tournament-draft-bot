@@ -139,7 +139,26 @@ build/smoke) → staging E2E → owner approval → production deploy.
 очистить → selects вернутся в freeze; retired-игры остаются
 неактивными (история нетронута); таблицы не удаляются.
 
-## 9. Оставшиеся блокеры
+## 9. I9.6 — Final Visual Integration (поверх I9.5)
+
+- Утверждённые иллюстрации подключены: `assets/panels/info.webp`,
+  `roles_top/bottom.webp` → `attachment://` в info/roles карточках
+  + File при publish/edit (`services/d8_panels.py PANEL_ART`).
+- Org (Годжо): исходник не предоставлен, права не подтверждены →
+  **блокер**, панель без изображения.
+- `docs/riz3_final_preview.html` — единый self-contained preview
+  (темы, mobile, REAL/DEMO/FAIL-CLOSED теги); генератор
+  `tools/final_preview.py`.
+- Booster lifecycle: `services/booster_role_lifecycle.py` +
+  `cogs/booster_roles.py` — только managed booster-роли, двойная
+  перепроверка, rate limit, аудит, sweep; **флаг выключен**.
+- Provisioning: `tools/discord_provision.py` — dry-run 44 ресурсов,
+  идемпотентность, журнал, rollback; `--apply` default OFF.
+- CI: workflow triggers += `integration/presence-social-i8`
+  (pytest + panel + docker smoke).
+- Подробности: `docs/I9_6_RELEASE_READINESS.md`.
+
+## 10. Оставшиеся блокеры
 
 1. **Discord role/emoji IDs** — 44 сущности ждут создания владельцем
    (селекты/эмодзи fail-closed до настройки — by design).
