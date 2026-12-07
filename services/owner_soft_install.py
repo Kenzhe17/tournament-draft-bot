@@ -148,6 +148,15 @@ class Journal:
             self.guild_id, VERSION, step, json.dumps(result))
         return await self._finish(step, result, verify)
 
+    async def confirmed_result(self, step):
+        row = await self.conn.fetchrow(
+            "SELECT state,result FROM owner_soft_install WHERE guild_id=$1 AND version=$2 AND step=$3",
+            self.guild_id, VERSION, step)
+        if not row or row["state"] != "done" or row["result"] is None:
+            raise InstallBlocked("Не подтверждена резервная копия: " + step)
+        value = row["result"]
+        return json.loads(value) if isinstance(value, str) else value
+
     async def completed(self, step):
         return bool(await self.conn.fetchval(
             "SELECT state='done' FROM owner_soft_install WHERE guild_id=$1 AND version=$2 AND step=$3",
@@ -364,6 +373,21 @@ async def publish_cards(bot, guild, journal):
     return results
 
 
+def verify_recovery_role(snapshot, guild_id, role, target_name):
+    """Match original immutable role ID and the backed-up cosmetic name."""
+    if not isinstance(snapshot, dict) or snapshot.get("guild_id") != guild_id:
+        raise InstallBlocked("Резервная копия другого сервера.")
+    matches = [r for r in snapshot.get("roles", []) if r.get("id") == role.id]
+    if len(matches) != 1:
+        raise InstallBlocked("Не подтверждена роль в резервной копии.")
+    original = matches[0]
+    if (original.get("managed") or original.get("permissions") != 0
+            or not isinstance(original.get("name"), str)
+            or role.name not in (original["name"], target_name)
+            or role.managed or role.permissions.value != 0):
+        raise InstallBlocked("Роль не соответствует резервной копии.")
+
+
 async def install_roles(guild, journal, actor_id):
     """Install catalog roles without granting permissions or touching admin roles.
 
@@ -472,8 +496,8 @@ async def install_roles(guild, journal, actor_id):
                     or old.id != 1390656868254351463
                     or old.id != int(spec["role_bindings"].get("yantar", 0))):
                 raise InstallBlocked("Не подтверждён исходный ID yantar.")
-            if old.name not in ("Charm", asset.name):
-                raise InstallBlocked("Не подтверждено исходное имя yantar.")
+            snapshot = await journal.confirmed_result("backup:metadata")
+            verify_recovery_role(snapshot, guild.id, old, asset.name)
             log.info("Soft install recovering exact role ID %s", old.id)
             return await action()
 
