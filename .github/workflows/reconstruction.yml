@@ -12,6 +12,7 @@ on:
     branches:
       - integration/quiz-time-v2
       - integration/presence-social-i8
+      - integration/soft-owner-production-sync
   workflow_dispatch:
 
 permissions:
