@@ -390,8 +390,14 @@ def _timer_mismatch(row: dict) -> bool:
         return False
     started = row.get("activity_started_at")
     online_since = row.get("online_since")
-    if started is None or online_since is None:
+    if online_since is None:
         return False
+    if started is None:
+        # Elapsed-таймер ещё не инициализирован (напр. scoped-
+        # пользователь после миграции): нужна публикация с
+        # session_start=online_since, иначе SQL будет выбирать
+        # строку каждый тик, а _decide вечно возвращать skipped.
+        return True
     # float→datetime roundtrip даёт суб-микросекундный дрейф —
     # сравниваем с секундным допуском, иначе репаблиш каждый тик.
     return abs((started - online_since).total_seconds()) > 1.0

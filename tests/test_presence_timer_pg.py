@@ -1207,3 +1207,32 @@ async def test_flag_allowlist_publish_non_scoped_no_defer(monkeypatch):
     assert r["ok"] is True
     assert "deferred" not in r
     assert len(calls["activities"]) == 1
+
+
+async def test_scoped_existing_session_initializes_elapsed_timer(monkeypatch):
+    """Prod-находка: scoped-пользователь со свежей сессией и
+    activity_started_at=NULL (миграция) должен репаблишнуться —
+    иначе SQL выбирает строку каждый тик, а _decide вечно skipped."""
+    calls = _mock_discord(monkeypatch)
+    await _connect()
+    await _enable()
+    since = datetime.now(UTC) - timedelta(minutes=30)
+    await _set_presence(DID, "online", online_since=since)
+    await _mark_tracker_alive()
+
+    await worker._tick()
+    assert len(calls["activities"]) == 1
+    # Имитация состояния до миграции: сессия свежая, таймер не выставлен.
+    await pdb.execute(
+        """UPDATE presence.users
+           SET activity_started_at = NULL, session_at = now()
+           WHERE discord_id = $1""",
+        DID,
+    )
+    await worker._tick()
+
+    assert len(calls["activities"]) == 2
+    act = calls["activities"][-1]
+    assert _start_ms(act) // 1000 == int(since.timestamp())
+    u = await _user()
+    assert u["activity_started_at"] is not None
