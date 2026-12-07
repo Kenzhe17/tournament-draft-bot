@@ -78,6 +78,75 @@ def _clip(text: str, limit: int = 3800) -> str:
     return text if len(text) <= limit else text[: limit - 1] + "…"
 
 
+def _preflight_ru(reason: str) -> str:
+    """Техническая причина PreflightFailed -> компактное
+    русское объяснение для игрока. Полный reason остаётся в логах;
+    пользователю — только понятная причина + короткий код."""
+    r = (reason or "").strip()
+    head, _, tail = r.partition(":")
+    head = head.strip()
+    tail = tail.strip()
+
+    def _cause() -> str:
+        for part in r.split(";"):
+            if "cause=" in part:
+                return part.split("cause=", 1)[1] \
+                    .split(":", 1)[0].strip()
+        return ""
+
+    table = {
+        "empty_playable_plan": {
+            "empty_topic_match":
+                "По выбранным темам не нашлось вопросов в паке.",
+            "empty_filter_match":
+                "По выбранным категориям/коллекциям не нашлось "
+                "вопросов.",
+            "pack_unusable":
+                "У выбранных паков нет ревизий, поддерживаемых "
+                "движком.",
+            "selection_blocked":
+                "Все подходящие вопросы недавно были в игре или "
+                "заняты другой сессией — попробуйте позже или "
+                "измените фильтры.",
+            "unsupported_only":
+                "В паке нет вопросов, которые умеет текущий "
+                "движок.",
+            "filter_no_playable":
+                "По фильтрам вопросы нашлись, но ни один не "
+                "прошёл проверку контента.",
+            "filter_supported_only":
+                "По фильтрам есть только вопросы без полной "
+                "поддержки движком.",
+            "vote_pool_empty":
+                "В выбранных пакетах нет доступных вопросов.",
+            "plan_empty":
+                "Не удалось собрать вопросы для игры — "
+                "попробуйте другие фильтры.",
+        },
+        "collection_pool_empty":
+            "По выбранным коллекциям нет вопросов — проверьте "
+            "названия и наполненность коллекций.",
+        "channel_permissions_unsafe":
+            "Не удалось безопасно применить ограничения канала "
+            "— запуск отменён.",
+        "unknown_mode": "Неизвестный режим игры.",
+        "session_not_found": "Сессия не найдена.",
+        "quiz_busy": "Квиз уже запущен.",
+    }
+    if head == "empty_playable_plan":
+        cause = _cause() or (
+            "vote_pool_empty" if "vote_pool_empty" in r else "")
+        msg = table[head].get(cause) or table[head]["plan_empty"]
+        return f"{msg} (`{cause or head}`)"
+    msg = table.get(head)
+    if msg:
+        return f"{msg} (`{head}`)"
+    # Хвост уже может быть русским пояснением (напр. mode_random_no_filters).
+    if tail and any("а" <= ch.lower() <= "я" or ch in "ёЁ" for ch in tail):
+        return tail
+    return f"Не удалось запустить Quiz Time V2 (`{head or 'error'}`)."
+
+
 def _quiz_view(*children: discord.ui.Item,
                accent: int = 0xE91E63) -> discord.ui.LayoutView:
     """Компактная V2-карточка Quiz Time (Container + TextDisplay)."""
@@ -1208,8 +1277,11 @@ class QuizTimeCog(commands.GroupCog, group_name="quiz",
                     ephemeral=True)
                 return
             reason = getattr(e, "reason", "") or str(e)
+            logger.warning("quiz v2 start failed guild=%s reason=%s",
+                           interaction.guild_id, reason)
             await interaction.followup.send(
-                f"Quiz Time V2 не стартовал: {reason}", ephemeral=True)
+                f"Quiz Time V2 не стартовал: {_preflight_ru(reason)}",
+                ephemeral=True)
             return
         # Ждём подтверждения анонса/перехода из created (~20с).
         announced = False

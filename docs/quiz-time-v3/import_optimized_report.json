@@ -1,0 +1,1114 @@
+{
+ "categories": [
+  "anime",
+  "doramas",
+  "games",
+  "general",
+  "kpop",
+  "kz",
+  "memes",
+  "mobile",
+  "movies",
+  "music",
+  "unclassified"
+ ],
+ "guild_id": 1196165488565289012,
+ "approve": true,
+ "bundles_scanned": 100,
+ "bundles_used": 81,
+ "questions_pool": 9566,
+ "duplicates_skipped": 1143,
+ "questions_selected": 1327,
+ "budget_mib": 150.0,
+ "budget_skip_count": 8239,
+ "per_category_pool": {
+  "anime": 1159,
+  "doramas": 73,
+  "games": 1707,
+  "general": 274,
+  "kpop": 95,
+  "kz": 29,
+  "memes": 251,
+  "mobile": 602,
+  "movies": 1293,
+  "music": 765,
+  "unclassified": 5594
+ },
+ "per_category_selected": {
+  "anime": 216,
+  "doramas": 29,
+  "games": 209,
+  "general": 91,
+  "kpop": 39,
+  "kz": 13,
+  "memes": 67,
+  "mobile": 75,
+  "movies": 65,
+  "music": 54,
+  "unclassified": 623
+ },
+ "category_samples": {
+  "anime": [
+   "sib-103: Назовите аниме\nНазовите аниме",
+   "sib-122: Назовите аниме",
+   "sib-15560: Кто выиграл в битве с бидонами?"
+  ],
+  "doramas": [],
+  "games": [
+   "sib20446: Назвать игру:",
+   "sib24561: Назовите персонажа игры:",
+   "sib25689: Назовите персонажа игры:"
+  ],
+  "general": [
+   "sib25703: Российский интернет-персонаж, андерграунд музыкант и иногда стример, иногда философ, иногда художник, иногда актер озвуч",
+   "sib24856: Назовите аниме по арту:",
+   "sib24856: Назовите аниме по арту:"
+  ],
+  "kpop": [
+   "sib25703: Российский интернет-персонаж, андерграунд музыкант и иногда стример, иногда философ, иногда художник, иногда актер озвуч"
+  ],
+  "kz": [],
+  "memes": [
+   "sib25703: Российский интернет-персонаж, андерграунд музыкант и иногда стример, иногда философ, иногда художник, иногда актер озвуч",
+   "sib-15560: Кто выиграл в битве с бидонами?",
+   "sib15161: ругательное слово, которым в Интернете обозначают мейнстримную субпассионарную часть жителей той или иной страны («прост"
+  ],
+  "mobile": [],
+  "movies": [
+   "sib25703: Российский интернет-персонаж, андерграунд музыкант и иногда стример, иногда философ, иногда художник, иногда актер озвуч",
+   "sib-304: Назвать аниме\nНазвать аниме",
+   "sib24668: Назовите персонажа фильма:"
+  ],
+  "music": [
+   "sib25703: Российский интернет-персонаж, андерграунд музыкант и иногда стример, иногда философ, иногда художник, иногда актер озвуч",
+   "sib-236: Что будет, если взять внучку экстрасенса, не верящую в НЛО, и фаната уфологии, который и думать не желает о призраках? А",
+   "sib-236: Подобно миру взрослых, мир детей не терпит различий, выделяющих кого-то на фоне других, коих принято считать нормальными"
+  ],
+  "unclassified": [
+   "sib17254: фрукты",
+   "sib24561: Какая кличка была у домашней овцы, \nкоторая стала первым клонированным млекопитающим?",
+   "sib24668: Назовите самую длинную железнодорожную магистраль в мире, которая соединяет Москву и Владивосток."
+  ]
+ },
+ "storage_bytes_est": 157286090,
+ "storage_mib_est": 150.0,
+ "prepared_only": true,
+ "exact_prepared_files": 450,
+ "exact_prepared_bytes": 157286090,
+ "exact_prepared_mib": 150.0,
+ "originals_skipped_bytes": 129118446,
+ "originals_skipped_mib": 123.1,
+ "media_kinds": {
+  "image": {
+   "files": 266,
+   "bytes": 47014166
+  },
+  "audio": {
+   "files": 56,
+   "bytes": 29597029
+  },
+  "video": {
+   "files": 128,
+   "bytes": 80674895
+  }
+ },
+ "multi_category_questions": 142,
+ "vote_topics_selected": {
+  "game_trivia": 85,
+  "riddles": 52,
+  "mobile_other": 52,
+  "meme_guess": 47,
+  "brawlstars": 46,
+  "movie_quotes": 42,
+  "anime_character": 41,
+  "dorama_plot": 39,
+  "logic": 32,
+  "lyrics_continue": 30,
+  "dorama_frame": 28,
+  "song_guess": 27,
+  "facts": 27,
+  "kz_cities": 24,
+  "kpop_song": 22,
+  "flags": 22,
+  "movie_guess": 21,
+  "movie_character": 19,
+  "meme_continue": 10,
+  "game_characters": 9,
+  "kz_celebrities": 9,
+  "brands": 8,
+  "cartoon_guess": 6,
+  "artist_guess": 6,
+  "anime_frame": 5,
+  "bloggers": 4,
+  "anime_op": 4,
+  "pubgmobile": 4,
+  "anime_abilities": 4,
+  "game_items": 3,
+  "kz_culture": 2,
+  "kpop_mv": 1,
+  "game_frame": 1,
+  "hits": 1,
+  "phonk_rap": 1
+ },
+ "vote_unclassified_selected": 715,
+ "prod_free_mib": 240.0,
+ "remaining_after_import_mib": 90.0,
+ "per_bundle_playable": {
+  "fp_13322": 48,
+  "fp_13691": 75,
+  "fp_15733": 144,
+  "sib-103": 72,
+  "sib-122": 66,
+  "sib-15560": 77,
+  "sib-21576": 99,
+  "sib-21590": 95,
+  "sib-21786": 65,
+  "sib-21821": 6,
+  "sib-222": 5,
+  "sib-236": 92,
+  "sib-246": 78,
+  "sib-248": 76,
+  "sib-2581": 43,
+  "sib-2592": 68,
+  "sib-2644": 31,
+  "sib-281": 104,
+  "sib-2862": 19,
+  "sib-304": 3,
+  "sib-3069": 78,
+  "sib-3176": 75,
+  "sib-3259": 61,
+  "sib-332": 111,
+  "sib-35": 54,
+  "sib-405": 53,
+  "sib-433": 7,
+  "sib-6955": 57,
+  "sib13691": 75,
+  "sib15161": 59,
+  "sib16312": 144,
+  "sib17254": 147,
+  "sib18521": 103,
+  "sib18538": 135,
+  "sib19726": 193,
+  "sib19759": 38,
+  "sib20431": 218,
+  "sib20446": 152,
+  "sib20850": 238,
+  "sib21337": 0,
+  "sib21862": 256,
+  "sib22235": 123,
+  "sib22258": 125,
+  "sib23316": 148,
+  "sib23579": 86,
+  "sib23721": 0,
+  "sib24561": 112,
+  "sib24665": 500,
+  "sib24668": 105,
+  "sib24709": 240,
+  "sib24716": 92,
+  "sib24731": 85,
+  "sib24734": 125,
+  "sib24856": 112,
+  "sib24989": 116,
+  "sib25008": 111,
+  "sib25079": 66,
+  "sib25206": 128,
+  "sib25213": 111,
+  "sib25347": 133,
+  "sib25518": 113,
+  "sib25549": 161,
+  "sib25595": 163,
+  "sib25614": 115,
+  "sib25681": 159,
+  "sib25689": 115,
+  "sib25703": 138,
+  "sib25854": 55,
+  "sib25940": 125,
+  "sib26099": 52,
+  "sib_11272": 104,
+  "sib_15164": 90,
+  "sib_15165": 85,
+  "sib_15166": 135,
+  "sib_18126": 160,
+  "sib_19313": 102,
+  "sib_19865": 123,
+  "sib_19897": 198,
+  "sib_20278": 48,
+  "sib_20723": 75,
+  "sib_20743": 144,
+  "sib_20756": 35,
+  "sib_20851": 66,
+  "sib_20892": 150,
+  "sib_20926": 119,
+  "sib_21277": 92,
+  "sib_21368": 77,
+  "sib_21433": 58,
+  "sib_23019": 159,
+  "sib_23034": 71,
+  "sib_23273": 143,
+  "sib_23628": 98,
+  "sib_23944": 166,
+  "sib_24056": 35,
+  "sib_24064": 91,
+  "sib_24071": 155,
+  "sib_24327": 170,
+  "sib_24867": 157,
+  "sib_25086": 227,
+  "sib_25536": 142
+ },
+ "packs": [
+  {
+   "bundle": "fp_13322",
+   "playable": 48,
+   "selected": 28,
+   "est_bytes": 52118,
+   "cats": [
+    "mobile"
+   ]
+  },
+  {
+   "bundle": "fp_13691",
+   "playable": 75,
+   "selected": 50,
+   "est_bytes": 18742798,
+   "cats": [
+    "doramas",
+    "kpop",
+    "music"
+   ]
+  },
+  {
+   "bundle": "fp_15733",
+   "playable": 144,
+   "selected": 44,
+   "est_bytes": 244464,
+   "cats": [
+    "games",
+    "mobile"
+   ]
+  },
+  {
+   "bundle": "sib-103",
+   "playable": 72,
+   "selected": 5,
+   "est_bytes": 1143924,
+   "cats": [
+    "anime",
+    "unclassified"
+   ]
+  },
+  {
+   "bundle": "sib-122",
+   "playable": 66,
+   "selected": 15,
+   "est_bytes": 373051,
+   "cats": [
+    "anime"
+   ]
+  },
+  {
+   "bundle": "sib-15560",
+   "playable": 77,
+   "selected": 10,
+   "est_bytes": 259600,
+   "cats": [
+    "anime",
+    "general",
+    "memes"
+   ]
+  },
+  {
+   "bundle": "sib-21590",
+   "playable": 95,
+   "selected": 9,
+   "est_bytes": 3527287,
+   "cats": [
+    "anime",
+    "games",
+    "movies"
+   ]
+  },
+  {
+   "bundle": "sib-21786",
+   "playable": 65,
+   "selected": 3,
+   "est_bytes": 833039,
+   "cats": [
+    "anime"
+   ]
+  },
+  {
+   "bundle": "sib-21821",
+   "playable": 6,
+   "selected": 3,
+   "est_bytes": 7919076,
+   "cats": [
+    "anime",
+    "music"
+   ]
+  },
+  {
+   "bundle": "sib-222",
+   "playable": 5,
+   "selected": 1,
+   "est_bytes": 1287186,
+   "cats": [
+    "anime"
+   ]
+  },
+  {
+   "bundle": "sib-236",
+   "playable": 92,
+   "selected": 4,
+   "est_bytes": 2664334,
+   "cats": [
+    "anime",
+    "general",
+    "music"
+   ]
+  },
+  {
+   "bundle": "sib-246",
+   "playable": 78,
+   "selected": 7,
+   "est_bytes": 233432,
+   "cats": [
+    "anime",
+    "music"
+   ]
+  },
+  {
+   "bundle": "sib-248",
+   "playable": 76,
+   "selected": 13,
+   "est_bytes": 2739727,
+   "cats": [
+    "anime",
+    "games",
+    "music"
+   ]
+  },
+  {
+   "bundle": "sib-2581",
+   "playable": 43,
+   "selected": 3,
+   "est_bytes": 1990542,
+   "cats": [
+    "anime"
+   ]
+  },
+  {
+   "bundle": "sib-2592",
+   "playable": 68,
+   "selected": 13,
+   "est_bytes": 0,
+   "cats": [
+    "games",
+    "general"
+   ]
+  },
+  {
+   "bundle": "sib-2644",
+   "playable": 31,
+   "selected": 3,
+   "est_bytes": 4762158,
+   "cats": [
+    "anime"
+   ]
+  },
+  {
+   "bundle": "sib-281",
+   "playable": 104,
+   "selected": 9,
+   "est_bytes": 1434554,
+   "cats": [
+    "anime",
+    "memes"
+   ]
+  },
+  {
+   "bundle": "sib-2862",
+   "playable": 19,
+   "selected": 3,
+   "est_bytes": 8590530,
+   "cats": [
+    "anime"
+   ]
+  },
+  {
+   "bundle": "sib-304",
+   "playable": 3,
+   "selected": 2,
+   "est_bytes": 7623423,
+   "cats": [
+    "anime",
+    "movies"
+   ]
+  },
+  {
+   "bundle": "sib-3069",
+   "playable": 78,
+   "selected": 27,
+   "est_bytes": 10377159,
+   "cats": [
+    "anime",
+    "movies",
+    "unclassified"
+   ]
+  },
+  {
+   "bundle": "sib-3176",
+   "playable": 75,
+   "selected": 32,
+   "est_bytes": 0,
+   "cats": [
+    "games",
+    "general"
+   ]
+  },
+  {
+   "bundle": "sib-3259",
+   "playable": 61,
+   "selected": 6,
+   "est_bytes": 8164329,
+   "cats": [
+    "anime"
+   ]
+  },
+  {
+   "bundle": "sib-332",
+   "playable": 111,
+   "selected": 23,
+   "est_bytes": 1187061,
+   "cats": [
+    "anime",
+    "games",
+    "general"
+   ]
+  },
+  {
+   "bundle": "sib-35",
+   "playable": 54,
+   "selected": 3,
+   "est_bytes": 5076497,
+   "cats": [
+    "anime"
+   ]
+  },
+  {
+   "bundle": "sib-405",
+   "playable": 53,
+   "selected": 3,
+   "est_bytes": 3167728,
+   "cats": [
+    "anime"
+   ]
+  },
+  {
+   "bundle": "sib-433",
+   "playable": 7,
+   "selected": 2,
+   "est_bytes": 1616703,
+   "cats": [
+    "anime"
+   ]
+  },
+  {
+   "bundle": "sib-6955",
+   "playable": 57,
+   "selected": 8,
+   "est_bytes": 0,
+   "cats": [
+    "games",
+    "general"
+   ]
+  },
+  {
+   "bundle": "sib15161",
+   "playable": 59,
+   "selected": 7,
+   "est_bytes": 3253623,
+   "cats": [
+    "anime",
+    "games",
+    "general",
+    "memes",
+    "movies",
+    "music",
+    "unclassified"
+   ]
+  },
+  {
+   "bundle": "sib17254",
+   "playable": 147,
+   "selected": 81,
+   "est_bytes": 0,
+   "cats": [
+    "anime",
+    "unclassified"
+   ]
+  },
+  {
+   "bundle": "sib18521",
+   "playable": 103,
+   "selected": 22,
+   "est_bytes": 0,
+   "cats": [
+    "anime",
+    "general",
+    "movies",
+    "unclassified"
+   ]
+  },
+  {
+   "bundle": "sib18538",
+   "playable": 135,
+   "selected": 23,
+   "est_bytes": 1060151,
+   "cats": [
+    "anime",
+    "games",
+    "unclassified"
+   ]
+  },
+  {
+   "bundle": "sib19726",
+   "playable": 193,
+   "selected": 11,
+   "est_bytes": 234157,
+   "cats": [
+    "anime",
+    "general",
+    "unclassified"
+   ]
+  },
+  {
+   "bundle": "sib20431",
+   "playable": 218,
+   "selected": 28,
+   "est_bytes": 1809693,
+   "cats": [
+    "anime",
+    "movies",
+    "unclassified"
+   ]
+  },
+  {
+   "bundle": "sib20446",
+   "playable": 152,
+   "selected": 28,
+   "est_bytes": 679317,
+   "cats": [
+    "anime",
+    "games",
+    "movies",
+    "unclassified"
+   ]
+  },
+  {
+   "bundle": "sib20850",
+   "playable": 238,
+   "selected": 26,
+   "est_bytes": 249157,
+   "cats": [
+    "anime",
+    "memes",
+    "movies",
+    "unclassified"
+   ]
+  },
+  {
+   "bundle": "sib21862",
+   "playable": 256,
+   "selected": 3,
+   "est_bytes": 3457696,
+   "cats": [
+    "anime"
+   ]
+  },
+  {
+   "bundle": "sib22258",
+   "playable": 125,
+   "selected": 13,
+   "est_bytes": 2050396,
+   "cats": [
+    "games",
+    "memes",
+    "unclassified"
+   ]
+  },
+  {
+   "bundle": "sib23316",
+   "playable": 148,
+   "selected": 3,
+   "est_bytes": 6865572,
+   "cats": [
+    "anime"
+   ]
+  },
+  {
+   "bundle": "sib23579",
+   "playable": 86,
+   "selected": 29,
+   "est_bytes": 638525,
+   "cats": [
+    "anime",
+    "general",
+    "unclassified"
+   ]
+  },
+  {
+   "bundle": "sib24561",
+   "playable": 112,
+   "selected": 16,
+   "est_bytes": 378269,
+   "cats": [
+    "anime",
+    "games",
+    "movies",
+    "unclassified"
+   ]
+  },
+  {
+   "bundle": "sib24665",
+   "playable": 500,
+   "selected": 106,
+   "est_bytes": 5994618,
+   "cats": [
+    "anime",
+    "games",
+    "general",
+    "memes",
+    "movies",
+    "unclassified"
+   ]
+  },
+  {
+   "bundle": "sib24668",
+   "playable": 105,
+   "selected": 27,
+   "est_bytes": 518298,
+   "cats": [
+    "anime",
+    "games",
+    "general",
+    "movies",
+    "unclassified"
+   ]
+  },
+  {
+   "bundle": "sib24709",
+   "playable": 240,
+   "selected": 3,
+   "est_bytes": 1466961,
+   "cats": [
+    "anime"
+   ]
+  },
+  {
+   "bundle": "sib24716",
+   "playable": 92,
+   "selected": 18,
+   "est_bytes": 317027,
+   "cats": [
+    "anime",
+    "games",
+    "general",
+    "movies",
+    "unclassified"
+   ]
+  },
+  {
+   "bundle": "sib24731",
+   "playable": 85,
+   "selected": 8,
+   "est_bytes": 1059200,
+   "cats": [
+    "anime",
+    "unclassified"
+   ]
+  },
+  {
+   "bundle": "sib24734",
+   "playable": 125,
+   "selected": 23,
+   "est_bytes": 252800,
+   "cats": [
+    "anime",
+    "games",
+    "general",
+    "memes",
+    "movies",
+    "unclassified"
+   ]
+  },
+  {
+   "bundle": "sib24856",
+   "playable": 112,
+   "selected": 14,
+   "est_bytes": 348770,
+   "cats": [
+    "anime",
+    "games",
+    "general"
+   ]
+  },
+  {
+   "bundle": "sib24989",
+   "playable": 116,
+   "selected": 9,
+   "est_bytes": 422000,
+   "cats": [
+    "anime",
+    "unclassified"
+   ]
+  },
+  {
+   "bundle": "sib25008",
+   "playable": 111,
+   "selected": 9,
+   "est_bytes": 567824,
+   "cats": [
+    "anime",
+    "unclassified"
+   ]
+  },
+  {
+   "bundle": "sib25079",
+   "playable": 66,
+   "selected": 8,
+   "est_bytes": 228767,
+   "cats": [
+    "anime",
+    "general",
+    "memes"
+   ]
+  },
+  {
+   "bundle": "sib25213",
+   "playable": 111,
+   "selected": 1,
+   "est_bytes": 192514,
+   "cats": [
+    "anime"
+   ]
+  },
+  {
+   "bundle": "sib25518",
+   "playable": 113,
+   "selected": 9,
+   "est_bytes": 314860,
+   "cats": [
+    "anime",
+    "general",
+    "movies",
+    "unclassified"
+   ]
+  },
+  {
+   "bundle": "sib25549",
+   "playable": 161,
+   "selected": 6,
+   "est_bytes": 273769,
+   "cats": [
+    "anime",
+    "games",
+    "movies",
+    "unclassified"
+   ]
+  },
+  {
+   "bundle": "sib25595",
+   "playable": 163,
+   "selected": 12,
+   "est_bytes": 1107057,
+   "cats": [
+    "anime",
+    "games",
+    "general",
+    "memes",
+    "unclassified"
+   ]
+  },
+  {
+   "bundle": "sib25614",
+   "playable": 115,
+   "selected": 3,
+   "est_bytes": 647578,
+   "cats": [
+    "memes",
+    "unclassified"
+   ]
+  },
+  {
+   "bundle": "sib25681",
+   "playable": 159,
+   "selected": 15,
+   "est_bytes": 88321,
+   "cats": [
+    "anime",
+    "general",
+    "unclassified"
+   ]
+  },
+  {
+   "bundle": "sib25689",
+   "playable": 115,
+   "selected": 3,
+   "est_bytes": 808933,
+   "cats": [
+    "anime",
+    "games",
+    "unclassified"
+   ]
+  },
+  {
+   "bundle": "sib25703",
+   "playable": 138,
+   "selected": 59,
+   "est_bytes": 2153829,
+   "cats": [
+    "anime",
+    "games",
+    "general",
+    "kpop",
+    "memes",
+    "movies",
+    "music",
+    "unclassified"
+   ]
+  },
+  {
+   "bundle": "sib25854",
+   "playable": 55,
+   "selected": 3,
+   "est_bytes": 1268920,
+   "cats": [
+    "anime",
+    "unclassified"
+   ]
+  },
+  {
+   "bundle": "sib25940",
+   "playable": 125,
+   "selected": 16,
+   "est_bytes": 411788,
+   "cats": [
+    "anime",
+    "movies",
+    "unclassified"
+   ]
+  },
+  {
+   "bundle": "sib26099",
+   "playable": 52,
+   "selected": 2,
+   "est_bytes": 1044221,
+   "cats": [
+    "anime"
+   ]
+  },
+  {
+   "bundle": "sib_11272",
+   "playable": 104,
+   "selected": 3,
+   "est_bytes": 0,
+   "cats": [
+    "unclassified"
+   ]
+  },
+  {
+   "bundle": "sib_15164",
+   "playable": 90,
+   "selected": 14,
+   "est_bytes": 2230147,
+   "cats": [
+    "general",
+    "mobile",
+    "unclassified"
+   ]
+  },
+  {
+   "bundle": "sib_15166",
+   "playable": 135,
+   "selected": 24,
+   "est_bytes": 2177276,
+   "cats": [
+    "memes",
+    "mobile",
+    "unclassified"
+   ]
+  },
+  {
+   "bundle": "sib_18126",
+   "playable": 160,
+   "selected": 17,
+   "est_bytes": 0,
+   "cats": [
+    "unclassified"
+   ]
+  },
+  {
+   "bundle": "sib_19313",
+   "playable": 102,
+   "selected": 21,
+   "est_bytes": 6797626,
+   "cats": [
+    "kpop",
+    "unclassified"
+   ]
+  },
+  {
+   "bundle": "sib_19865",
+   "playable": 123,
+   "selected": 67,
+   "est_bytes": 0,
+   "cats": [
+    "games",
+    "mobile",
+    "unclassified"
+   ]
+  },
+  {
+   "bundle": "sib_19897",
+   "playable": 198,
+   "selected": 4,
+   "est_bytes": 1289784,
+   "cats": [
+    "anime",
+    "unclassified"
+   ]
+  },
+  {
+   "bundle": "sib_20851",
+   "playable": 66,
+   "selected": 11,
+   "est_bytes": 4722706,
+   "cats": [
+    "anime",
+    "unclassified"
+   ]
+  },
+  {
+   "bundle": "sib_20892",
+   "playable": 150,
+   "selected": 25,
+   "est_bytes": 244011,
+   "cats": [
+    "anime",
+    "movies",
+    "unclassified"
+   ]
+  },
+  {
+   "bundle": "sib_20926",
+   "playable": 119,
+   "selected": 2,
+   "est_bytes": 325286,
+   "cats": [
+    "games",
+    "mobile"
+   ]
+  },
+  {
+   "bundle": "sib_21277",
+   "playable": 92,
+   "selected": 41,
+   "est_bytes": 0,
+   "cats": [
+    "unclassified"
+   ]
+  },
+  {
+   "bundle": "sib_21368",
+   "playable": 77,
+   "selected": 2,
+   "est_bytes": 517117,
+   "cats": [
+    "anime"
+   ]
+  },
+  {
+   "bundle": "sib_23019",
+   "playable": 159,
+   "selected": 30,
+   "est_bytes": 260950,
+   "cats": [
+    "games",
+    "mobile",
+    "unclassified"
+   ]
+  },
+  {
+   "bundle": "sib_23034",
+   "playable": 71,
+   "selected": 19,
+   "est_bytes": 721213,
+   "cats": [
+    "games",
+    "kz",
+    "mobile"
+   ]
+  },
+  {
+   "bundle": "sib_23628",
+   "playable": 98,
+   "selected": 12,
+   "est_bytes": 1293905,
+   "cats": [
+    "anime",
+    "unclassified"
+   ]
+  },
+  {
+   "bundle": "sib_23944",
+   "playable": 166,
+   "selected": 18,
+   "est_bytes": 308773,
+   "cats": [
+    "anime",
+    "general",
+    "unclassified"
+   ]
+  },
+  {
+   "bundle": "sib_24064",
+   "playable": 91,
+   "selected": 12,
+   "est_bytes": 609801,
+   "cats": [
+    "doramas",
+    "movies"
+   ]
+  },
+  {
+   "bundle": "sib_24071",
+   "playable": 155,
+   "selected": 2,
+   "est_bytes": 1183756,
+   "cats": [
+    "games",
+    "mobile"
+   ]
+  },
+  {
+   "bundle": "sib_24327",
+   "playable": 170,
+   "selected": 21,
+   "est_bytes": 211951,
+   "cats": [
+    "anime",
+    "games"
+   ]
+  },
+  {
+   "bundle": "sib_25086",
+   "playable": 227,
+   "selected": 9,
+   "est_bytes": 216457,
+   "cats": [
+    "anime",
+    "memes"
+   ]
+  }
+ ]
+}

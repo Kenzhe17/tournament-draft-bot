@@ -178,7 +178,7 @@ def _entry(bundle: str, questions, siq: str = "") -> dict:
 
 
 async def _apply(env, entries, *, apply=True, approve=False,
-                 bundles_root=None):
+                 bundles_root=None, prepared_only=False):
     spec = {"guild_id": GUILD, "approve": approve,
             "created_by": 1, "packs": entries}
     mpath = env["data_dir"].parent / "manifest.json"
@@ -198,7 +198,8 @@ async def _apply(env, entries, *, apply=True, approve=False,
             existing_fps=existing, run_seen=run_seen,
             max_total=1 << 30, used_bytes=used, min_free=0,
             guild_id=GUILD, approve=approve, created_by=1,
-            legacy=env["legacy"], v2=env["v2"])
+            legacy=env["legacy"], v2=env["v2"],
+            prepared_only=prepared_only)
         used += nb
         recs.append(rec)
     return run_id, recs
@@ -382,3 +383,34 @@ async def test_guild_scoping(env2, bundles):
     _, recs = await _apply(env2, [_entry("b1", {"fingerprints": fps})])
     pack = await env2["legacy"].get_pack(recs[0]["pack_id"])
     assert int(pack["guild_id"]) == GUILD
+
+
+@pytest.mark.asyncio
+async def test_prepared_only_skips_originals_and_siq_staging(
+        env2, bundles, tmp_path):
+    """--prepared-only: prepared assets land in the flat AssetStore
+    dir; originals dir and .siq staging stay empty; digests still
+    recorded for provenance."""
+    fps = _fps(bundles["b1"])
+    siq = tmp_path / "b1.siq"
+    # meta.zip_sha256 = sha(name + ".siq") — reproduce the bytes
+    name = "b1"
+    siq.write_bytes(name.encode() + b".siq")
+    _, recs = await _apply(
+        env2, [_entry("b1", {"fingerprints": [fps[0]]}, siq=str(siq))],
+        prepared_only=True)
+    rec = recs[0]
+    assert rec["phase"] == "done", rec.get("error")
+    assert rec["media_mode"] == "prepared_only"
+    assert rec["copy_plan"]["originals_skipped"] is True
+    assert rec["siq_sha256"]  # provenance digest still recorded
+    data = env2["data_dir"]
+    # prepared asset copied
+    prep = data / "quiz_time_v2" / "prepared"
+    assert list(prep.rglob("*.png"))
+    # NO originals tree, NO staged .siq
+    assert not (data / "quiz_time_v2_media").exists()
+    assert not (data / "qt3_import_staging").exists()
+    # pack row still carries zip identity for provenance
+    pack = await env2["legacy"].get_pack(rec["pack_id"])
+    assert pack["zip_sha256"] == rec["siq_sha256"]

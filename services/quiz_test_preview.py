@@ -97,9 +97,14 @@ async def build_snapshot(host: Any, *, owner_id: int, guild_id: int,
 
     entries = [e for e in pool.entries if e.playable]
     if category:
-        want = category.strip().lower()
-        entries = [e for e in entries
-                   if want and want in _entry_category(e).lower()]
+        # Та же таксономия, что у боевого custom-режима
+        # (/quiz start categories=...): quiz_categories slugs,
+        # резолв через resolve_categories, пересечение множеств.
+        from services.quiz_categories import resolve_categories
+        want = set(resolve_categories([category]))
+        if want:
+            entries = [e for e in entries
+                       if set(getattr(e, "cats", ()) or ()) & want]
     if topic:
         from services.quiz_taxonomy import TOPICS, topic_label
         want = topic.strip().lower()
@@ -210,20 +215,6 @@ def _build_render_stack(host: Any, pool: VotePool) -> tuple[Any, Any]:
     media = _PlanMediaResolver(
         asset_resolver, comp_groups, comps)
     return R.QuizTimeRenderer(), media
-
-
-def _entry_category(e: VotePoolEntry) -> str:
-    g = str(getattr(e.candidate, "group", "") or "")
-    if g:
-        return g
-    try:
-        from services.quiz_taxonomy import TOPICS
-        for t in e.topics:
-            if t in TOPICS:
-                return TOPICS[t]["category"]
-    except Exception:
-        pass
-    return ""
 
 
 def _taxonomy_of(e: VotePoolEntry) -> dict[str, Any]:

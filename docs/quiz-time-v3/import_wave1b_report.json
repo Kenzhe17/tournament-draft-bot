@@ -1,0 +1,66 @@
+{
+ "categories": [
+  "anime",
+  "doramas",
+  "kpop"
+ ],
+ "guild_id": 1196165488565289012,
+ "approve": true,
+ "bundles": 3,
+ "questions_selected": 580,
+ "per_category": {
+  "anime": 580,
+  "doramas": 0,
+  "kpop": 0
+ },
+ "prepared_bytes_total": 209680286,
+ "original_bytes_total": 143072644,
+ "storage_bytes_total": 352752930,
+ "storage_mib_total": 336.4,
+ "storage_mib_prepared": 200.0,
+ "storage_mib_originals": 136.4,
+ "packs": [
+  {
+   "bundle": "sib_19897",
+   "source_file": "sib_19897.siq",
+   "playable": 198,
+   "selected": 192,
+   "dup_skipped": 6,
+   "cats": {
+    "anime": 192
+   },
+   "assets_kept": 273,
+   "prepared_bytes": 56260112,
+   "original_bytes": 35647537,
+   "bundle_dir_bytes": 195689421
+  },
+  {
+   "bundle": "sib_24327",
+   "source_file": "sib_24327.siq",
+   "playable": 170,
+   "selected": 163,
+   "dup_skipped": 7,
+   "cats": {
+    "anime": 163
+   },
+   "assets_kept": 202,
+   "prepared_bytes": 85064195,
+   "original_bytes": 60286876,
+   "bundle_dir_bytes": 200534163
+  },
+  {
+   "bundle": "sib_25086",
+   "source_file": "sib_25086.siq",
+   "playable": 227,
+   "selected": 225,
+   "dup_skipped": 2,
+   "cats": {
+    "anime": 225
+   },
+   "assets_kept": 274,
+   "prepared_bytes": 68355979,
+   "original_bytes": 47138231,
+   "bundle_dir_bytes": 190013136
+  }
+ ]
+}

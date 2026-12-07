@@ -464,33 +464,50 @@ async def cmd_rollback(run_id: str) -> int:
 
 def _plan_copies(fmanifest: list[dict], bdir: Path,
                  prepared_dir: Path, asset_root: Path,
-                 originals_root: Path, pack_id: int | None
-                 ) -> tuple[list[dict], int]:
+                 originals_root: Path, pack_id: int | None,
+                 prepared_only: bool = False
+                 ) -> tuple[list[dict], int, dict]:
     """Build the copy plan: prepared -> AssetStore prepared dir,
-    originals -> media_root/pack_<id>. Returns (plan, bytes)."""
+    originals -> media_root/pack_<id>. Returns (plan, bytes, stats).
+
+    ``prepared_only`` skips every original-media copy: runtime
+    resolves assets via ``prepared_path`` first
+    (``quiz_library.v2_asset_candidates`` variant=auto) and the
+    offline admission re-check already proved playability from
+    prepared assets alone, so originals are archival-only. SIQ
+    archives stay local; digests/provenance remain in the journal
+    and pack row (``zip_sha256``/``source_digest``)."""
     plan: list[dict] = []
     total = 0
+    n_prep = n_orig = 0
     for e in fmanifest:
         pp = str(e.get("prepared_path") or "")
         if pp:
             src = prepared_dir / pp
             if src.is_file():
                 total += src.stat().st_size
+                n_prep += 1
                 plan.append({"src": src, "rel": pp,
                              "kind": "prepared",
                              "sha256": str(e.get("sha256") or ""),
                              "dst_root": asset_root / "prepared"})
         sp = str(e.get("storage_path") or "")
+        if prepared_only:
+            if sp:
+                n_orig += 1
+            continue
         if sp and pack_id is not None:
             src = bdir / "media" / sp
             if src.is_file():
                 total += src.stat().st_size
+                n_orig += 1
                 plan.append({"src": src, "rel": sp,
                              "kind": "original",
                              "sha256": "",
                              "dst_root": originals_root
                              / f"pack_{pack_id}"})
-    return plan, total
+    return plan, total, {"prepared": n_prep, "originals": n_orig,
+                         "originals_skipped": bool(prepared_only)}
 
 
 async def _apply_pack(entry: dict, *, apply: bool,
@@ -499,7 +516,8 @@ async def _apply_pack(entry: dict, *, apply: bool,
                       max_total: int, used_bytes: int,
                       min_free: int, guild_id: int,
                       approve: bool, created_by: int | None,
-                      legacy: QuizTimeStore, v2: QuizTimeV2Store
+                      legacy: QuizTimeStore, v2: QuizTimeV2Store,
+                      prepared_only: bool = False
                       ) -> tuple[dict, int]:
     rec: dict[str, Any] = {"run_id": entry["run_id"], "ts": entry["ts"],
                            "bundle": entry.get("bundle"),
@@ -659,21 +677,27 @@ async def _apply_pack(entry: dict, *, apply: bool,
     asset_store_root = data_dir / ASSET_STORE_DIRNAME
     originals_root = data_dir / ORIGINALS_DIRNAME
     prepared_dir_bundle = bdir / "qt2store" / "prepared"
-    _, est_bytes = _plan_copies(
+    _, est_bytes, est_stats = _plan_copies(
         fmanifest, bdir, prepared_dir_bundle, asset_store_root,
-        originals_root, pack_id=None)
+        originals_root, pack_id=None, prepared_only=prepared_only)
     # originals need pack_id; estimate them separately
     orig_bytes = 0
-    for e in fmanifest:
-        sp = str(e.get("storage_path") or "")
-        if sp:
-            src = bdir / "media" / sp
-            if src.is_file():
-                orig_bytes += src.stat().st_size
+    if not prepared_only:
+        for e in fmanifest:
+            sp = str(e.get("storage_path") or "")
+            if sp:
+                src = bdir / "media" / sp
+                if src.is_file():
+                    orig_bytes += src.stat().st_size
     new_bytes = est_bytes + orig_bytes
-    if siq_path is not None and siq_path.is_file():
+    if siq_path is not None and siq_path.is_file() \
+            and not prepared_only:
+        # staged .siq lands on the destination volume only in full
+        # mode; prepared-only keeps archives local (digest recorded).
         new_bytes += siq_path.stat().st_size
     rec["new_bytes"] = new_bytes
+    rec["media_mode"] = "prepared_only" if prepared_only else "full"
+    rec["copy_plan"] = est_stats
     if used_bytes + new_bytes > max_total:
         rec["phase"] = "skipped"
         rec["reason"] = "budget_exceeded"
@@ -731,8 +755,11 @@ async def _apply_pack(entry: dict, *, apply: bool,
         rec["files_written"] = files_written
         _journal_append({**rec, "phase": "pack_created"})
 
-        # 2) stage .siq for future canonical re-prepare
-        if siq_path is not None and siq_path.is_file():
+        # 2) stage .siq for future canonical re-prepare — full mode
+        # only; prepared-only keeps the archive local (sha256 +
+        # source_digest stay in the journal for provenance).
+        if siq_path is not None and siq_path.is_file() \
+                and not prepared_only:
             stage_dir = data_dir / "qt3_import_staging"
             stage_dir.mkdir(parents=True, exist_ok=True)
             staged = stage_dir / siq_path.name
@@ -746,9 +773,10 @@ async def _apply_pack(entry: dict, *, apply: bool,
             files_written.append(str(staged))
 
         # 3) exact copy plan + budget re-check with real pack_id
-        plan, _ = _plan_copies(
+        plan, _, plan_stats = _plan_copies(
             fmanifest, bdir, prepared_dir_bundle, asset_store_root,
-            originals_root, pack_id=pack_id)
+            originals_root, pack_id=pack_id,
+            prepared_only=prepared_only)
         for item in plan:
             dst = item["dst_root"] / item["rel"]
             # verify source checksum BEFORE copying
@@ -768,6 +796,7 @@ async def _apply_pack(entry: dict, *, apply: bool,
             tmp.replace(dst)
             files_written.append(str(dst))
         rec["assets_copied"] = len(files_written)
+        rec["copy_plan"] = plan_stats
         rec["files_written"] = list(files_written)
         _journal_append({**rec, "phase": "assets_copied"})
 
@@ -817,6 +846,14 @@ async def main() -> int:
                     help="actually import (default: dry-run)")
     ap.add_argument("--max-total-mib", type=int, default=8192)
     ap.add_argument("--min-free-gib", type=int, default=5)
+    ap.add_argument("--min-free-mib", type=int, default=0,
+                    help="override --min-free-gib in MiB "
+                         "(e.g. 80 for the prod volume floor)")
+    ap.add_argument("--prepared-only", action="store_true",
+                    help="copy prepared assets only — originals and "
+                         ".siq staging stay local; runtime resolves "
+                         "via prepared_path (offline admission "
+                         "already proved playability)")
     ap.add_argument("--rollback-run", default="")
     ap.add_argument("--status", action="store_true")
     args = ap.parse_args()
@@ -850,7 +887,9 @@ async def main() -> int:
     run_seen: set[str] = set()
     used_bytes = 0
     max_total = args.max_total_mib * 1024 * 1024
-    min_free = args.min_free_gib * 1024 ** 3
+    min_free = (args.min_free_mib * 1024 * 1024
+                if args.min_free_mib
+                else args.min_free_gib * 1024 ** 3)
     results = []
     for p in packs:
         entry = {"run_id": run_id, "ts": ts, **p}
@@ -860,7 +899,8 @@ async def main() -> int:
             run_seen=run_seen, max_total=max_total,
             used_bytes=used_bytes, min_free=min_free,
             guild_id=guild_id, approve=approve,
-            created_by=created_by, legacy=legacy, v2=v2)
+            created_by=created_by, legacy=legacy, v2=v2,
+            prepared_only=args.prepared_only)
         used_bytes += nb
         results.append(rec)
 

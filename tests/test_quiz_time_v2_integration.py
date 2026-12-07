@@ -899,6 +899,57 @@ def test_empty_plan_diag_unsupported_only():
     assert "R_UNSUPPORTED_MECHANIC:40" in out
 
 
+def test_empty_plan_diag_filter_no_playable():
+    """Фильтры (categories) совпали с вопросами, но ни один не
+    playable — pack-wide playable>0 НЕ должен маскировать это
+    под plan_empty (прод-баг: custom mode + category filter)."""
+    rep = _pack_ok(total=200, playable=150, unsupported=50,
+                   topic_matched=30)
+    rep["matched_playable"] = 0
+    rep["matched_supported"] = 0
+    out = host_mod._empty_plan_diagnostics(
+        reports=[rep], sel_report=None, topics=[], count=3,
+        filters=["categories=anime"])
+    assert "cause=filter_no_playable" in out
+    assert "filters=categories=anime" in out
+    assert "match=30" in out
+
+
+def test_empty_plan_diag_filter_supported_only():
+    """Матчились только supported (не playable) вопросы."""
+    rep = _pack_ok(total=200, playable=150, supported=10,
+                   unsupported=40, topic_matched=12)
+    rep["matched_playable"] = 0
+    rep["matched_supported"] = 12
+    out = host_mod._empty_plan_diagnostics(
+        reports=[rep], sel_report=None, topics=[], count=3,
+        filters=["categories=doramas"])
+    assert "cause=filter_supported_only" in out
+
+
+def test_empty_plan_diag_empty_filter_match():
+    """Category/collection фильтр убрал все вопросы —
+    empty_filter_match (не empty_topic_match: topics не заданы)."""
+    out = host_mod._empty_plan_diagnostics(
+        reports=[_pack_ok(total=200, playable=150, topic_matched=0)],
+        sel_report=None, topics=[], count=3,
+        filters=["categories=kpop"])
+    assert "cause=empty_filter_match" in out
+
+
+def test_empty_plan_diag_matched_playable_present():
+    """matched_playable>0 при пустом usable-плане — plan_empty
+    остаётся fallback (редкий случай: selection/plan-builder)."""
+    rep = _pack_ok(total=10, playable=5, unsupported=5,
+                   topic_matched=4)
+    rep["matched_playable"] = 4
+    rep["matched_supported"] = 0
+    out = host_mod._empty_plan_diagnostics(
+        reports=[rep], sel_report=None, topics=[], count=3,
+        filters=["categories=anime"])
+    assert "cause=plan_empty" in out
+
+
 def test_empty_plan_diag_fallback_and_no_content():
     """Fallback cause=plan_empty; вывод не содержит ответов/контента."""
     out = host_mod._empty_plan_diagnostics(
