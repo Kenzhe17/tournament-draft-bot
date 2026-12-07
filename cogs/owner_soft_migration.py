@@ -64,6 +64,8 @@ class OwnerSoftMigration(commands.Cog):
             install.require_guild(interaction.guild)
             if phase not in ("status", "verify") and {g.id for g in self.bot.guilds} != {install.GUILD_ID}:
                 raise install.InstallBlocked("Общие настройки бота: ожидается один production-сервер.")
+            if phase in ("all", "roles", "layout", "channels", "cards"):
+                await install.require_no_active_tournaments(interaction.guild)
             pool = await get_pool()
             async with pool.acquire() as conn:
                 # Dedicated session lock across journal and Discord operations.
@@ -90,6 +92,7 @@ class OwnerSoftMigration(commands.Cog):
                         await install.backup_metadata(guild, journal)
                         emojis = await install.upload_emojis(guild, journal)
                         roles = await install.install_roles(guild, journal, actor)
+                        await install.require_no_active_tournaments(guild)
                         layout = await install.apply_layout(guild, journal)
                         await install.prepare_channels(guild, journal, actor)
                         cards = await install.publish_cards(self.bot, guild, journal)
