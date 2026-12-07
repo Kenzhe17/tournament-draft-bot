@@ -656,3 +656,44 @@ async def test_start_v2_insufficient_pool_diagnostics(env):
     assert "не стартовал" in text or "не смог" in text, text
     row = await _session_row(env["pool"], gid)
     assert row is None  # сессия не создана
+
+
+# ------------------------------------------------------- /quiztest
+
+
+@pytest.mark.asyncio
+async def test_quiztest_start_runs_v2_test_mode(env):
+    """/quiztest start — реальный command callback: V2-сессия с
+    test_mode (config.test_mode, prize_pool=0, engine.test_mode,
+    preview_hook установлен). Привилегия — owner-only как у /quiz."""
+    from cogs.quiz_time import QuizTestCog
+    gid = GUILD + 20
+    await _seed_pack(env["pool"], gid)
+    _bot, _g, _ch, ix = _world(gid, CH + 20)
+    cog = _cog(_bot)
+    qtc = QuizTestCog(_bot, cog)
+    _prev = _config.QUIZ_TIME_V2_ENABLED
+    _config.QUIZ_TIME_V2_ENABLED = True
+    try:
+        await qtc.quiztest_start.callback(
+            qtc, ix, packs="approved", topics="", count=3,
+            duration=5, pause=5, channel=None,
+            categories="", collections="")
+    finally:
+        _config.QUIZ_TIME_V2_ENABLED = _prev
+    text = "\n".join(_texts(ix))
+    assert "V2 запущен" in text, text
+    row = await _session_row(env["pool"], gid)
+    assert row is not None
+    assert int(row["prize_pool"]) == 0
+    cfg = row["config"]
+    if isinstance(cfg, str):
+        import json as _j
+        cfg = _j.loads(cfg)
+    assert cfg.get("test_mode") is True
+    assert cfg.get("engine") == "quiz_time_v2"
+    v2 = cog._v2_host
+    rt = v2.runtime_for_guild(gid)
+    assert rt is not None and rt.engine.test_mode is True
+    assert rt.engine.preview_hook is not None
+    await _stop_v2(cog, v2, gid)

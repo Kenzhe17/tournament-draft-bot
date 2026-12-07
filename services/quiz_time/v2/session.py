@@ -1009,6 +1009,8 @@ class V2SessionEngine:
         mono: Any = None,
         wall: Any = None,
         selection: Any = None,
+        test_mode: bool = False,
+        preview_hook: Any = None,
     ) -> None:
         self.session_id = session_id
         self.guild_id = guild_id
@@ -1029,6 +1031,11 @@ class V2SessionEngine:
         # Agent 09 selection runtime (feature-flagged host wiring);
         # None → legacy behavior, zero overhead.
         self.selection = selection
+        # quiztest: production rendering/scoring, но без экономики
+        # (prize=0, stats пропускаются, history-строки сессии
+        # удаляются на финализации) и с owner-only preview hook.
+        self.test_mode = bool(test_mode)
+        self.preview_hook = preview_hook
 
         self.state = "created"
         self.stop_event = asyncio.Event()
@@ -1603,6 +1610,7 @@ class V2SessionEngine:
                         rq.accept_wall, rq.accept_mono = \
                             t_wall, t_mono
                         rq.published = True
+                        await self._safe_preview(rq)
                     # §12.4/§5: окно ответов открывается на
                     # подтверждении последнего обязательного шага —
                     # deadline = open + window_ms, DB round
@@ -2955,6 +2963,7 @@ class V2SessionEngine:
             try:
                 await self.store.finalize_session_state(
                     self.session_id, cancelled=True)
+                await self._cleanup_test_history()
             except Exception:
                 logger.exception("v2 finalize cancelled failed")
             return
@@ -2964,6 +2973,10 @@ class V2SessionEngine:
             logger.exception("v2 session_scores failed")
             rows = []
         prize = int(session.get("prize_pool") or 0)
+        if self.test_mode:
+            # quiztest: награды и статистика не применяются — сессия
+            # существует только для проверки рендеринга/pipeline.
+            prize = 0
         # P1: финальный рейтинг публикуется ДАЖЕ при нуле правильных
         # ответов — игроки видят результат сессии.
         if self.renderer is not None:
@@ -2988,7 +3001,7 @@ class V2SessionEngine:
         # finalize_session_state не вызываем, recovery доведёт
         # идемпотентно (grant_key / stats_applied).
         persist_error: str | None = None
-        if prize > 0 and rows:
+        if prize > 0 and rows and not self.test_mode:
             cfg = session.get("config") or {}
             if isinstance(cfg, str):
                 try:
@@ -3021,7 +3034,7 @@ class V2SessionEngine:
                 except Exception as e:
                     persist_error = f"reward:{type(e).__name__}:{e}"
                     break
-        if persist_error is None and rows:
+        if persist_error is None and rows and not self.test_mode:
             try:
                 await self.store.apply_session_stats(
                     self.session_id, self.guild_id, rows)
@@ -3035,14 +3048,54 @@ class V2SessionEngine:
         try:
             await self.store.finalize_session_state(
                 self.session_id, cancelled=False)
+            await self._cleanup_test_history()
         except Exception:
             logger.exception("v2 finalize_session_state failed")
+
+    async def _safe_preview(self, rq: RuntimeQuestion) -> None:
+        """quiztest owner preview — вызывается один раз при переходе
+        вопроса в published. Любая ошибка hook'а глотается: preview
+        никогда не влияет на сессию."""
+        hook = self.preview_hook
+        if hook is None:
+            return
+        try:
+            await hook(rq)
+        except Exception:
+            logger.debug("qt2 preview hook failed", exc_info=True)
+
+    async def _cleanup_test_history(self) -> None:
+        """quiztest: тестовая сессия не должна потреблять реальный
+        30-day history pool — её publication-строки удаляются после
+        терминального перехода. Резервации 'published' и так не
+        блокируют selection (не входят в ACTIVE_RESERVATION_STATES)."""
+        if not self.test_mode or self.selection is None:
+            return
+        try:
+            await self.selection.store.delete_history_for_session(
+                self.session_id)
+        except Exception:
+            logger.exception("qt2 test history cleanup failed "
+                             "session=%s", self.session_id)
 
     async def _notify_owner_failure(self, exc: BaseException) -> None:
         logger.error("v2 session %s failed: %s", self.session_id, exc)
 
 
 # ------------------------------------------------------- recovery
+
+
+async def _delete_test_history(session_id: str) -> None:
+    """quiztest recovery cleanup: удалить publication-history строки
+    тестовой сессии (selection store может отсутствовать, если
+    QT2_SELECTION_MODE=off — тогда и строк нет)."""
+    try:
+        from storage.quiz_time_v2_selection_store import QuizTimeV2SelectionStore
+        await QuizTimeV2SelectionStore().delete_history_for_session(
+            session_id)
+    except Exception:
+        logger.debug("qt2 test history cleanup (recovery) failed "
+                     "session=%s", session_id, exc_info=True)
 
 
 async def recover_session(session_id: str, *,
@@ -3076,6 +3129,14 @@ async def recover_session(session_id: str, *,
         report["error"] = "session_not_found"
         return report
     state = str(session.get("state") or "")
+    _cfg_raw = session.get("config") or {}
+    if isinstance(_cfg_raw, str):
+        try:
+            _cfg_raw = json.loads(_cfg_raw)
+        except Exception:
+            _cfg_raw = {}
+    test_mode = bool(isinstance(_cfg_raw, dict)
+                     and _cfg_raw.get("test_mode"))
 
     # 1) Playback: незавершённые фазы → failed (не 'done', не повторяем).
     try:
@@ -3156,17 +3217,12 @@ async def recover_session(session_id: str, *,
         # prizes по grant_key идемпотентны, stats — stats_applied.
         try:
             rows_scores = await store.session_scores(session_id)
-            prize = int(session.get("prize_pool") or 0)
-            cfg = session.get("config") or {}
-            if isinstance(cfg, str):
-                try:
-                    cfg = json.loads(cfg)
-                except Exception:
-                    cfg = {}
+            prize = 0 if test_mode else int(
+                session.get("prize_pool") or 0)
             if prize > 0 and rows_scores:
                 shares = [0.5, 0.3, 0.2]
-                raw = cfg.get("prize_shares") if isinstance(cfg, dict) \
-                    else None
+                raw = _cfg_raw.get("prize_shares") \
+                    if isinstance(_cfg_raw, dict) else None
                 if isinstance(raw, (list, tuple)) and raw:
                     try:
                         shares = [max(0.0, float(x)) for x in raw][:3]
@@ -3186,11 +3242,13 @@ async def recover_session(session_id: str, *,
                         session_id=session_id,
                         guild_id=int(session["guild_id"]),
                         user_id=uid, amount=amount, rank=i + 1)
-            if rows_scores:
+            if rows_scores and not test_mode:
                 await store.apply_session_stats(
                     session_id, int(session["guild_id"]), rows_scores)
             await store.finalize_session_state(session_id,
                                                cancelled=False)
+            if test_mode:
+                await _delete_test_history(session_id)
             report["finalized"] = True
         except Exception:
             logger.exception("v2 recovery finalize failed %s",
@@ -3199,6 +3257,8 @@ async def recover_session(session_id: str, *,
         try:
             await store.finalize_session_state(session_id,
                                                cancelled=True)
+            if test_mode:
+                await _delete_test_history(session_id)
             report["finalized"] = True
         except Exception:
             logger.exception("v2 recovery cancel finalize failed %s",

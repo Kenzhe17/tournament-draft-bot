@@ -1160,6 +1160,24 @@ class QuizTimeV2SelectionStore:
             reservation_id=int(res["id"]), history_id=hid,
             already_recorded=True)
 
+    async def delete_history_for_session(
+            self, session_id: str | uuid.UUID) -> int:
+        """Удалить publication-history строки конкретной сессии.
+
+        Только для quiztest: тестовые прогоны не должны потреблять
+        реальный history pool. Не трогает резервации и другие
+        сессии. Возвращает число удалённых строк."""
+        pool = await get_pool()
+        async with pool.acquire() as conn:
+            res = await conn.execute(
+                "DELETE FROM quiz_v2_question_history "
+                "WHERE session_id=$1",
+                str(session_id))
+        try:
+            return int(str(res).split()[-1])
+        except (ValueError, IndexError):
+            return 0
+
     async def mark_uncertain_tx(
         self, conn: Any, *,
         fencing_token: int,

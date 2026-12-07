@@ -1521,3 +1521,120 @@ async def test_preflight_failure_releases_and_surfaces_diagnostic(env):
     assert env["gate"].opened == []
     # Reservations освобождены через selection.finalize.
     assert sel.finalized, "selection.finalize не вызван"
+
+
+# ------------------------------------------------------- quiztest mode
+
+
+@pytest.mark.asyncio
+async def test_quiztest_mode_skips_stats_and_rewards(env):
+    """quiztest: test_mode engine — apply_session_stats и
+    record_reward не вызываются даже при правильных ответах;
+    сессия финализируется штатно."""
+    q = make_question()
+    eng, task = await run_engine(env, [q], test_mode=True)
+    assert await wait_for(lambda: eng.current and eng.current[0].published)
+    eng.submit_answer(1, "paris", source="admin")
+    await asyncio.sleep(0.3)
+    env["clock"].advance(31.0)
+    assert await wait_for(lambda: task.done(), timeout=8)
+    assert eng.state == "finished"
+    assert env["store"].stats_applied == []
+    assert env["store"].rewards == []
+    assert env["store"].finalized  # терминальный переход выполнен
+
+
+@pytest.mark.asyncio
+async def test_quiztest_preview_hook_fires_once_per_question(env):
+    """preview_hook вызывается ровно один раз при переходе вопроса
+    в published; исключение внутри hook'а не ломает сессию."""
+    seen: list[str] = []
+
+    async def hook(rq):
+        seen.append(rq.plan.question.question_key)
+
+    eng, task = await run_engine(env, [make_question()],
+                                 preview_hook=hook)
+    assert await wait_for(lambda: eng.current and eng.current[0].published)
+    await asyncio.sleep(0.2)
+    assert seen == ["pkg#1"]
+    env["clock"].advance(31.0)
+    assert await wait_for(lambda: task.done(), timeout=8)
+
+    # Upfront publish-confirm повторно не вызывает hook.
+    assert seen == ["pkg#1"]
+
+
+@pytest.mark.asyncio
+async def test_quiztest_preview_hook_failure_is_swallowed(env):
+    """Ошибка preview hook'а логируется и глотается — сессия
+    продолжается (preview никогда не влияет на квиз)."""
+    async def boom(rq):
+        raise RuntimeError("discord down")
+
+    eng = make_engine(env, [make_question()], preview_hook=boom)
+    rq = SimpleNamespace(plan=SimpleNamespace(question=None))
+    await eng._safe_preview(rq)  # не должно кинуть
+    eng.preview_hook = None
+    await eng._safe_preview(rq)  # no-op
+
+
+@pytest.mark.asyncio
+async def test_quiztest_history_cleanup_only_in_test_mode(env):
+    """_cleanup_test_history удаляет history-строки сессии только
+    при test_mode + наличии selection runtime."""
+    class _SelStore:
+        def __init__(self):
+            self.deleted: list[str] = []
+
+        async def delete_history_for_session(self, sid):
+            self.deleted.append(sid)
+            return 1
+
+    class _Sel:
+        def __init__(self):
+            self.store = _SelStore()
+
+        async def finalize(self, **kw):
+            return None
+
+    eng = make_engine(env, [make_question()], test_mode=True)
+    sel = _Sel()
+    eng.selection = sel
+    await eng._cleanup_test_history()
+    assert sel.store.deleted == [SID]
+
+    eng2 = make_engine(env, [make_question()])
+    sel2 = _Sel()
+    eng2.selection = sel2
+    await eng2._cleanup_test_history()
+    assert sel2.store.deleted == []  # обычная сессия — no-op
+
+    eng3 = make_engine(env, [make_question()], test_mode=True)
+    await eng3._cleanup_test_history()  # selection=None — no-op
+
+
+@pytest.mark.asyncio
+async def test_recovery_test_mode_skips_stats_and_cleans_history(
+        env, monkeypatch):
+    """recover_session для test_mode-сессии: stats/rewards не
+    применяются, history-строки удаляются, сессия финализируется."""
+    deleted: list[str] = []
+
+    async def fake_delete(sid):
+        deleted.append(sid)
+
+    monkeypatch.setattr(sm, "_delete_test_history", fake_delete)
+    env["store"].sessions[SID]["state"] = "finished"
+    env["store"].sessions[SID]["config"] = {"test_mode": True}
+    env["store"].sessions[SID]["prize_pool"] = 500
+    env["store"].answers[(SID, "r9", 1)] = {
+        "session_id": SID, "round_id": "r9", "user_id": 1,
+        "answer_source": "automod", "score": 500, "elapsed_ms": 100,
+        "matched_answer": "paris"}
+    report = await sm.recover_session(SID, store=env["store"],
+                                      v2store=env["v2store"])
+    assert report["finalized"] is True
+    assert env["store"].stats_applied == []
+    assert env["store"].rewards == []
+    assert deleted == [SID]

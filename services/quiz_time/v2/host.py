@@ -18,7 +18,7 @@ import logging
 import time
 import uuid
 from collections.abc import Callable, Mapping
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 from pathlib import Path
 from typing import Any
 
@@ -826,6 +826,8 @@ class QuizTimeV2Host:
         announcement_seconds: int = 60,
         categories: list[str] | None = None,
         collection_names: list[str] | None = None,
+        test_mode: bool = False,
+        preview_hook: Any = None,
     ) -> tuple[V2Runtime, dict[str, Any]]:
         """Запустить V2-сессию. Возвращает (runtime, report).
 
@@ -851,6 +853,11 @@ class QuizTimeV2Host:
         # before reserve; generated up-front, still random per start.
         from services.quiz_time.v2 import selection_flow as _SF
         sel_cfg = _SF.SelectionConfig.from_env()
+        if test_mode and sel_cfg is not None:
+            # quiztest: history protection не должна блокировать
+            # повторные тестовые прогоны — override только для этой
+            # сессии; reservations/dedup работают как обычно.
+            sel_cfg = replace(sel_cfg, allow_history_override=True)
         session_id = str(uuid.uuid4())
         sel_ctx: dict[str, Any] | None = None
         if sel_cfg is not None:
@@ -900,6 +907,7 @@ class QuizTimeV2Host:
             "leaderboard_every": cfg.leaderboard_every,
             "prize_shares": [0.5, 0.3, 0.2],
             "revision_pins": {str(k): v for k, v in pins.items()},
+            "test_mode": bool(test_mode),
         }
         sel_runtime = None
         sel_pending = ((sel_ctx or {}).get("out", {})
@@ -921,7 +929,7 @@ class QuizTimeV2Host:
                         config=config, pack_ids=pack_ids,
                         topic_filter=topics,
                         question_count=len(usable),
-                        prize_pool=max(0, prize))
+                        prize_pool=0 if test_mode else max(0, prize))
                     receipt = await sel_store_tx.reserve_plan_tx(
                         conn, guild_id=int(sel_ctx["guild_id"]),
                         session_id=sel_ctx["session_id"],
@@ -960,7 +968,7 @@ class QuizTimeV2Host:
                 config=config, pack_ids=pack_ids,
                 topic_filter=topics,
                 question_count=len(usable),
-                prize_pool=max(0, prize))
+                prize_pool=0 if test_mode else max(0, prize))
 
         # Media: AssetResolver по stored entries (native attachments;
         # MP4-композиции — best-effort, если PreparedPackage доступен).
@@ -1004,7 +1012,8 @@ class QuizTimeV2Host:
             renderer=phase_renderer, gate=gate,
             channel_control=channel_control,
             store=store, v2store=self._v2store_(),
-            selection=sel_runtime)
+            selection=sel_runtime,
+            test_mode=test_mode, preview_hook=preview_hook)
         engine_box["engine"] = engine
 
         rt = V2Runtime(
