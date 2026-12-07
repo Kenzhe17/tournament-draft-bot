@@ -87,7 +87,18 @@ async def _panel_binding_current(interaction: discord.Interaction) -> bool:
         # обязан совпадать с каналом нажатия.
         ok = ok and interaction.channel_id == int(cid)
     if ok:
-        return True
+        from services.panel_binding_guard import pilot_enabled, is_current
+        # Explicit opt-in only, after the current legacy binding is verified
+        # and seeded. Legacy checks are NOT bypassed.
+        if not pilot_enabled() or await is_current(interaction, "access"):
+            return True
+        try:
+            await interaction.response.send_message(
+                "Не удалось подтвердить привязку панели. Обратитесь к организатору.",
+                ephemeral=True, allowed_mentions=_NO_MENTIONS)
+        except Exception:
+            pass
+        return False
     url = None
     if state.get("channel_id") and state.get("message_id"):
         url = (
