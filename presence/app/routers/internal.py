@@ -121,6 +121,9 @@ async def get_catalog() -> dict:
         "templates": templates,
         "invite_url": await _refresh_invite_link(),
         "kill_switch": await db.kv_get("kill_switch", SETTINGS.kill_switch),
+        # Publish с op_id поддерживается только этой версией сервиса —
+        # бот по этому флагу запрещает платные переключения на старом API.
+        "features": {"install_ops": True},
     }
 
 
@@ -216,13 +219,40 @@ async def publish(body: PublishBody) -> dict:
         "SELECT * FROM presence.users WHERE discord_id = $1", body.discord_id
     ))
     if body.op_id:
+        # Операция должна существовать и быть 'charged': запоздавший
+        # publish не должен устанавливать оформление по операции,
+        # которую recovery уже вернул/закрыл.
+        op = await db.fetch_one(
+            "SELECT status FROM shop_operations WHERE op_id = $1", body.op_id
+        )
+        if op is None:
+            raise HTTPException(status_code=409, detail="operation_missing")
+        if op["status"] != "charged":
+            raise HTTPException(status_code=409, detail="operation_closed")
         await db.execute(
             """INSERT INTO presence.install_ops (op_id, discord_id, template_id, status)
                VALUES ($1, $2, $3, 'attempted')
                ON CONFLICT (op_id) DO NOTHING""",
             body.op_id, body.discord_id, body.template_id,
         )
-    result = await presence.publish_user(user, SETTINGS.public_url, invite_url=await _refresh_invite_link())
+    # Сериализация publish на пользователя: advisory lock на уровне БД —
+    # работает между процессами/репликами, в отличие от asyncio-lock.
+    # Два параллельных install не перезапишут друг друга: headless-
+    # сессия и last_installed_template_id обновляются под одним замком.
+    lock_key = f"presence-publish:{body.discord_id}"
+    pool = db.pool()
+    async with pool.acquire() as lock_conn:
+        await lock_conn.execute(
+            "SELECT pg_advisory_lock(hashtext($1)::bigint)", lock_key
+        )
+        try:
+            result = await presence.publish_user(
+                user, SETTINGS.public_url, invite_url=await _refresh_invite_link()
+            )
+        finally:
+            await lock_conn.execute(
+                "SELECT pg_advisory_unlock(hashtext($1)::bigint)", lock_key
+            )
     if body.op_id:
         await db.execute(
             """UPDATE presence.install_ops

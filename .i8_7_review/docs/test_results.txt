@@ -1,0 +1,16 @@
+test_hidden_noninterference (test_blackjack_art.BlackjackArt.test_hidden_noninterference) ... ok
+test_no_mutation (test_blackjack_art.BlackjackArt.test_no_mutation) ... ok
+test_terminal_and_long_hand (test_blackjack_art.BlackjackArt.test_terminal_and_long_hand) ... ok
+test_boards (test_candidate.TestCandidate.test_boards) ... ok
+test_caps_every_integer (test_candidate.TestCandidate.test_caps_every_integer) ... ok
+test_high_low_exact (test_candidate.TestCandidate.test_high_low_exact) ... ok
+test_invalid_board (test_candidate.TestCandidate.test_invalid_board) ... ok
+test_invite (test_candidate.TestCandidate.test_invite) ... ok
+test_limits (test_candidate.TestCandidate.test_limits) ... ok
+test_payouts (test_candidate.TestCandidate.test_payouts) ... ok
+test_rtp (test_candidate.TestCandidate.test_rtp) ... ok
+
+----------------------------------------------------------------------
+Ran 11 tests in 0.148s
+
+OK

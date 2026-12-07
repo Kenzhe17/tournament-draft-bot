@@ -609,6 +609,138 @@ async def test_migration_backfill_marks_existing_installs(monkeypatch):
     assert st["last_installed_template_id"] == TPL_A
 
 
+async def test_publish_rejects_refunded_op(monkeypatch):
+    """Запоздавший publish по возвращённой операции не устанавливает
+    оформление: сервис отклоняет op_id не в статусе 'charged'."""
+    _mock_headless(monkeypatch)
+    await _connect()
+    await _seed_rep(10)
+    await _install(TPL_A)
+    # Оплата прошла, publish не вызывался — op 'charged'.
+    op_id = cost_store.new_op_id()
+    res = await cost_store.commit_install(
+        op_id=op_id, guild_id=GID, user_id=UID, discord_id=DID,
+        template_id=TPL_B, expected_cost=INSTALL_COST_REP,
+    )
+    assert res["status"] == "charged"
+    # Имитируем refund (publish «не дошёл») — op закрыта.
+    await cost_store.fail_install(
+        op_id=op_id, guild_id=GID, user_id=UID, discord_id=DID,
+        cost=res["cost"], claimed_first=res["claimed_first"],
+    )
+    # Запоздавший publish с тем же op_id → 409, установка не происходит.
+    from fastapi import HTTPException
+
+    with pytest.raises(HTTPException) as ei:
+        await _publish(TPL_B, op_id=op_id)
+    assert ei.value.status_code == 409
+    st = await _status()
+    assert st["last_installed_template_id"] == TPL_A
+
+
+async def test_publish_rejects_unknown_op_id(monkeypatch):
+    _mock_headless(monkeypatch)
+    await _connect()
+    await _install(TPL_A)
+    from fastapi import HTTPException
+
+    with pytest.raises(HTTPException) as ei:
+        await _publish(TPL_B, op_id="nonexistentop123")
+    assert ei.value.status_code == 409
+
+
+async def test_publish_advisory_lock_serializes(monkeypatch):
+    """Два publish на одного пользователя сериализуются advisory lock:
+    второй ждёт завершения первого даже на уровне БД."""
+    import asyncio as _aio
+
+    _mock_headless(monkeypatch)
+    await _connect()
+    await _install(TPL_A)
+
+    # Занимаем advisory lock вручную — publish должен ждать.
+    conn = await pdb.pool().acquire()
+    try:
+        await conn.execute(
+            "SELECT pg_advisory_lock(hashtext($1)::bigint)",
+            f"presence-publish:{DID}",
+        )
+        task = _aio.ensure_future(_publish(TPL_B))
+        await _aio.sleep(0.4)
+        assert not task.done()  # заблокирован замком
+        await conn.execute(
+            "SELECT pg_advisory_unlock(hashtext($1)::bigint)",
+            f"presence-publish:{DID}",
+        )
+        r = await _aio.wait_for(task, timeout=10)
+        assert r["ok"] is True
+    finally:
+        await pdb.pool().release(conn)
+
+
+async def test_unknown_ops_list_and_resolve(monkeypatch):
+    """Владелец видит 'unknown' операции и может безопасно разрешить:
+    refund возвращает REP, settle закрывает без возврата."""
+    _mock_headless(monkeypatch)
+    await _connect()
+    await _seed_rep(10)
+    await _install(TPL_A)
+    # charged op + install_ops 'attempted' → recover → 'unknown'.
+    op_id = cost_store.new_op_id()
+    await cost_store.commit_install(
+        op_id=op_id, guild_id=GID, user_id=UID, discord_id=DID,
+        template_id=TPL_B, expected_cost=INSTALL_COST_REP,
+    )
+    pool = await dbmod.get_pool()
+    async with pool.acquire() as conn:
+        await conn.execute(
+            """INSERT INTO presence.install_ops (op_id, discord_id, template_id, status)
+               VALUES ($1,$2,$3,'attempted')""",
+            op_id, DID, TPL_B,
+        )
+    await _age_op(op_id)
+    await cost_store.recover_stale()
+
+    ops = await cost_store.list_unknown()
+    assert any(o["op_id"] == op_id and o["status"] == "unknown" for o in ops)
+
+    # settle — владелец подтвердил установку вручную.
+    res = await cost_store.resolve_op(op_id, "settle", actor_id=42)
+    assert res["ok"] is True
+    o = await ops_mod.purchase_ops_store.get(op_id)
+    assert o["status"] == "done"
+    info = await _rep_info()
+    assert info["balance"] == 10 - INSTALL_COST_REP  # без возврата
+
+    # refund-путь на второй неизвестной операции.
+    op2 = cost_store.new_op_id()
+    await cost_store.commit_install(
+        op_id=op2, guild_id=GID, user_id=UID, discord_id=DID,
+        template_id=TPL_C, expected_cost=INSTALL_COST_REP,
+    )
+    async with pool.acquire() as conn:
+        await conn.execute(
+            """INSERT INTO presence.install_ops (op_id, discord_id, template_id, status)
+               VALUES ($1,$2,$3,'attempted')""",
+            op2, DID, TPL_C,
+        )
+        await conn.execute(
+            "UPDATE shop_operations SET status='unknown', "
+            "updated_at = now() - interval '1 hour' WHERE op_id=$1",
+            op2,
+        )
+    res2 = await cost_store.resolve_op(op2, "refund", actor_id=42)
+    assert res2["ok"] and res2["rep_repaid"] == INSTALL_COST_REP
+    info = await _rep_info()
+    assert info["balance"] == 10 - INSTALL_COST_REP  # op2 возвращён
+
+
+async def test_catalog_advertises_install_ops_feature(monkeypatch):
+    resp = await internal_router.get_catalog()
+    assert resp["features"]["install_ops"] is True
+    assert len(resp["templates"]) == 15
+
+
 async def test_concurrent_rep_spend_shop_and_presence(monkeypatch):
     _mock_headless(monkeypatch)
     """Одновременное списание REP «магазином» (тот же примитив

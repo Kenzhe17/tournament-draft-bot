@@ -357,3 +357,130 @@ async def recover_stale() -> dict[str, int]:
     if any(stats.values()):
         logger.info("presence rep recovery: %s", stats)
     return stats
+
+
+# ---------------------------------------------------------------- owner ops
+
+
+async def list_unknown(limit: int = 20) -> list[dict[str, Any]]:
+    """Неопределённые/застрявшие операции для ручного разбора владельцем.
+
+    'unknown' — publish outcome неизвестен (install_ops attempted);
+    'charged' старше STALE_AFTER — ещё не обработаны recovery.
+    """
+    pool = await dbmod.get_pool()
+    async with pool.acquire() as conn:
+        await _ensure_ddl(conn)
+        rows = await conn.fetch(
+            """
+            SELECT op_id, guild_id, user_id, item_id, status, payload,
+                   updated_at
+            FROM shop_operations
+            WHERE kind=$1 AND (
+                status='unknown'
+                OR (status='charged'
+                    AND updated_at < now() - ($2 || ' seconds')::interval))
+            ORDER BY updated_at ASC
+            LIMIT $3
+            """,
+            KIND,
+            str(STALE_AFTER_SECONDS),
+            int(limit),
+        )
+    out = []
+    for row in rows:
+        p = _payload(row)
+        iop = None
+        discord_id = str(p.get("discord_id") or "")
+        if discord_id or row["op_id"]:
+            try:
+                async with pool.acquire() as conn:
+                    iop = await conn.fetchrow(
+                        "SELECT status FROM presence.install_ops WHERE op_id=$1",
+                        row["op_id"],
+                    )
+            except Exception:  # noqa: BLE001
+                iop = None
+        out.append(
+            {
+                "op_id": row["op_id"],
+                "status": row["status"],
+                "install_op": iop["status"] if iop else None,
+                "discord_id": discord_id,
+                "template_id": row["item_id"],
+                "rep_amount": int(p.get("rep_amount") or 0),
+                "updated_at": row["updated_at"],
+            }
+        )
+    return out
+
+
+async def resolve_op(
+    op_id: str, action: str, *, actor_id: int
+) -> dict[str, Any]:
+    """Ручное разрешение неопределённой операции владельцем.
+
+    action='refund' — вернуть REP + unclaim (установка не подтверждена).
+    action='settle' — закрыть как done (владелец подтвердил установку
+    вручную по факту в Discord).
+    Автоматические возвраты при 'attempted' по-прежнему запрещены —
+    это осознанное действие администратора.
+    """
+    if action not in ("refund", "settle"):
+        raise ValueError("action must be 'refund' or 'settle'")
+    pool = await dbmod.get_pool()
+    async with pool.acquire() as conn:
+        await _ensure_ddl(conn)
+        row = await conn.fetchrow(
+            """SELECT guild_id, user_id, item_id, status, payload
+               FROM shop_operations
+               WHERE op_id=$1 AND kind=$2 FOR UPDATE""",
+            op_id, KIND,
+        )
+    if row is None:
+        return {"ok": False, "reason": "not_found"}
+    if row["status"] not in ("unknown", "charged"):
+        return {"ok": False, "reason": f"status_{row['status']}"}
+    payload = _payload(row)
+    rep_amount = int(payload.get("rep_amount") or 0)
+    discord_id = str(payload.get("discord_id") or "")
+    claimed_first = bool(payload.get("claimed_first"))
+
+    if action == "settle":
+        await _ops.set_status(
+            op_id, "done",
+            payload={
+                "installed_template_id": row["item_id"],
+                "resolved_by": int(actor_id),
+                "resolved": "manual_settle",
+            },
+        )
+        logger.warning(
+            "presence rep op %s manually settled by %s", op_id, actor_id
+        )
+        return {"ok": True, "action": "settle"}
+
+    if rep_amount:
+        repaid = await rep_balance_store.add_rep_once(
+            int(row["guild_id"]),
+            int(row["user_id"]),
+            rep_amount,
+            f"presencerefund:{op_id}",
+        )
+    else:
+        repaid = 0
+    await _ops.set_status(
+        op_id, "refunded",
+        payload={
+            "reason": "manual_refund",
+            "resolved_by": int(actor_id),
+            "refund_rep": int(repaid or 0),
+        },
+    )
+    if claimed_first and discord_id:
+        await _unclaim_first_install(discord_id)
+    logger.warning(
+        "presence rep op %s manually refunded by %s (rep=%s)",
+        op_id, actor_id, repaid,
+    )
+    return {"ok": True, "action": "refund", "rep_repaid": int(repaid or 0)}

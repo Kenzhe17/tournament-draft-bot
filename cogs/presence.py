@@ -249,6 +249,13 @@ class StatusView(discord.ui.LayoutView):
                     self.user=fresh
                     self.rep_balance=await _rep_balance(self.guild_id,self.discord_id)
                     await self._replace(i,confirm_cost=True);return
+                # Deployment gate: платные переключения требуют API с
+                # install_ops — иначе recovery не отличит успешную
+                # установку и может вернуть REP за неё.
+                if (cost or self.shown_cost) and not (
+                    (self.catalog.get('features') or {}).get('install_ops')
+                ):
+                    await self._replace(i,notice='Платные переключения временно недоступны.');return
                 if self.guild_id is None:
                     await self._replace(i,notice='Оплата недоступна вне сервера.');return
                 from storage import presence_cost_store
@@ -345,6 +352,41 @@ class PresenceCog(commands.Cog):
                 logger.info('presence rep recovery: %s',stats)
         except Exception:
             logger.warning('presence rep recovery failed',exc_info=True)
+
+    @app_commands.command(name='presenceops',description='Неопределённые REP-операции Presence')
+    @app_commands.default_permissions(administrator=True)
+    async def presenceops(self,interaction:discord.Interaction):
+        await interaction.response.defer(ephemeral=True,thinking=True)
+        try:
+            from storage import presence_cost_store
+            ops=await presence_cost_store.list_unknown()
+        except Exception:
+            logger.exception('presence ops list failed')
+            ops=None
+        if ops is None:
+            await interaction.followup.send('Не удалось получить операции.',ephemeral=True,allowed_mentions=discord.AllowedMentions.none());return
+        if not ops:
+            await interaction.followup.send('Неопределённых операций нет.',ephemeral=True,allowed_mentions=discord.AllowedMentions.none());return
+        lines=[f'`{o["op_id"]}` · {o["status"]} · install:{o["install_op"] or "—"} · {o["template_id"]} · {o["rep_amount"]} REP' for o in ops]
+        await interaction.followup.send('◜ операции Presence\n'+'\n'.join(lines[:15]),ephemeral=True,allowed_mentions=discord.AllowedMentions.none())
+
+    @app_commands.command(name='presenceopresolve',description='Разрешить неопределённую REP-операцию Presence')
+    @app_commands.describe(op_id='ID операции из /presenceops',action='refund — вернуть REP; settle — подтвердить установку')
+    @app_commands.choices(action=[app_commands.Choice(name='refund',value='refund'),app_commands.Choice(name='settle',value='settle')])
+    @app_commands.default_permissions(administrator=True)
+    async def presenceopresolve(self,interaction:discord.Interaction,op_id:str,action:str):
+        await interaction.response.defer(ephemeral=True,thinking=True)
+        try:
+            from storage import presence_cost_store
+            res=await presence_cost_store.resolve_op(op_id,action,actor_id=interaction.user.id)
+        except Exception:
+            logger.exception('presence op resolve failed')
+            res={'ok':False}
+        if res.get('ok'):
+            extra=f' · возвращено {res["rep_repaid"]} REP' if action=='refund' else ''
+            await interaction.followup.send(f'Операция {op_id}: {action} — выполнено{extra}.',ephemeral=True,allowed_mentions=discord.AllowedMentions.none())
+        else:
+            await interaction.followup.send(f'Операция {op_id}: {res.get("reason","недоступна")}.',ephemeral=True,allowed_mentions=discord.AllowedMentions.none())
 
     @app_commands.command(name='status',description='Оформление активности в Discord')
     async def status_cmd(self,interaction:discord.Interaction):
