@@ -81,7 +81,10 @@ def _make_bot(monkeypatch, embed_desc="v1"):
         )
 
     def _compose(embed, view):
-        return SimpleNamespace(children=[])
+        # R5.1: message_signature требует native to_components().
+        payload = SimpleNamespace(children=[])
+        payload.to_components = lambda: []
+        return payload
 
     monkeypatch.setattr(bot_module, "build_embed_for_phase", _embed)
     monkeypatch.setattr(bot_module, "compose", _compose)
@@ -149,9 +152,11 @@ class TestUpdateDedup:
             )
 
         monkeypatch.setattr(bot_module, "build_embed_for_phase", _embed)
-        monkeypatch.setattr(
-            bot_module, "compose", lambda e, v: SimpleNamespace(children=[])
-        )
+        def _compose(e, v):
+            payload = SimpleNamespace(children=[])
+            payload.to_components = lambda: []
+            return payload
+        monkeypatch.setattr(bot_module, "compose", _compose)
 
         guild = _guild()
         channel = _FakeChannel()

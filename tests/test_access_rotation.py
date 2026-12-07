@@ -573,13 +573,13 @@ def test_org_gate_requires_access_role():
     assert omv.has_access_role(member_yes) is True
 
 
-def test_org_gate_disabled_when_unconfigured(monkeypatch):
-    monkeypatch.setattr(
-        "config.ACCESS_ROLE_ID", 0, raising=False)
-    # has_access_role читает config лениво — патчим sys.modules config.
+def test_org_gate_fail_closed_when_unconfigured(monkeypatch):
+    """D8 rev7: пустая конфигурация ACCESS_ROLE_ID не открывает гейт —
+    fail-closed, доступ только по точному настроенному ID."""
     import config
     monkeypatch.setattr(config, "ACCESS_ROLE_ID", 0)
-    assert omv.has_access_role(FakeMember(1)) is True
+    assert omv.has_access_role(FakeMember(1)) is False
+    assert omv.has_access_role(FakeMember(1, role_ids=(ACCESS_ROLE,))) is False
 
 
 # ---------------------------------------------------------------------------

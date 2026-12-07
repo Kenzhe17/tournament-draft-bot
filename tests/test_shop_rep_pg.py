@@ -390,7 +390,7 @@ async def test_rep_refund_response_loss_no_double(env):
 
 
 @pytest.mark.asyncio
-async def test_bundle_dual_payment(env):
+async def test_bundle_dual_payment(env, monkeypatch):
     """Набор: REP считается от цены набора, атомарно с монетами."""
     c1 = ShopItem(
         id="rb_c1", name="c1", description="", price=100,
@@ -406,6 +406,9 @@ async def test_bundle_dual_payment(env):
     env["shop"].add_item(bundle)
     await _set_balance(env["pool"], 20000, rep=20)
 
+    # R1.3: admission-гейт наборов обойдён — dual payment нужен для
+    # корректных refund'ов in-flight операций, не для новых покупок.
+    monkeypatch.setattr(svc, "retired_item", lambda item: False)
     res = await svc.purchase(G, U, "rb_bundle")
     assert res.ok and res.rep_price == 5  # 6000–14999 → 5 REP
     assert await _balance(env["pool"]) == 12000
@@ -442,22 +445,14 @@ async def test_case_dual_payment_and_refund(env):
 
 @pytest.mark.asyncio
 async def test_pet_op_dual_charge(env, monkeypatch):
-    """Питомец: dual charge; при сбое create_pet — возврат обеих."""
-    import storage.pet_store as pet_mod
-
-    class _PS:
-        async def has_pet_slot(self, u):
-            return True
-        _catalog = type("C", (), {"get_pet": staticmethod(lambda t: object())})()
-        async def create_pet(self, **kw):
-            raise RuntimeError("pet fail")
-
-    monkeypatch.setattr(pet_mod, "pet_store", _PS())
+    """R1.3: покупка питомцев закрыта — отказ до любого списания,
+    монеты и REP не трогаются."""
     await _set_balance(env["pool"], 5000, rep=10)
+    rep_before = await _rep(env["pool"])
     ok, msg, pet = await svc.purchase_pet(G, U, "fox", 3000)
-    assert not ok
+    assert not ok and pet is None
     assert await _balance(env["pool"]) == 5000
-    assert await _rep(env["pool"]) == 10  # 3000→3 REP возвращены
+    assert await _rep(env["pool"]) == rep_before
 
 
 # ------------------------------------------------------- миграция/начисления

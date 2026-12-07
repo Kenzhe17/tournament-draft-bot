@@ -26,6 +26,9 @@ class LiveLocks:
     def __len__(self):
         return len(self._locks)
 
+    def clear(self):
+        self._locks.clear()
+
 
 class LRU(OrderedDict):
     def __init__(self, maxsize: int):

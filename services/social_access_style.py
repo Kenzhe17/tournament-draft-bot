@@ -10,8 +10,16 @@ DENIED = 'Для получения роли организатора нужна
 UNVERIFIED = 'Не удалось проверить роль «Доступ». Попробуй позже.'
 
 def has_access_role(member):
-    # Never accept admin status, a role name, a string ID or missing configuration as access.
-    return any(getattr(r, 'id', None) == ACCESS_ROLE_ID for r in (getattr(member, 'roles', None) or ()))
+    # Exact configured ID only — admin status, role names, string IDs
+    # and missing/zero configuration never grant access (fail-closed).
+    try:
+        from config import ACCESS_ROLE_ID as rid
+        rid = int(rid or 0)
+    except Exception:
+        rid = ACCESS_ROLE_ID
+    if rid <= 0:
+        return False
+    return any(getattr(r, 'id', None) == rid for r in (getattr(member, 'roles', None) or ()))
 
 async def verify_org_press(guild, user_id):
     """Call inside the existing ORG mutation lock, before any role/state write.
