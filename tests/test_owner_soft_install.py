@@ -22,7 +22,7 @@ class FakeConnection:
             self.rows[args[:3]] = {"state": "intent", "result": None}
         elif sql.startswith("UPDATE"):
             self.rows[args[:3]] = {"state": "done" if "SET state=\'done\'" in sql else "intent",
-                                  "result": json.loads(args[3])}
+                                  "result": None if "SET result=NULL" in sql else json.loads(args[3])}
 
 
 def test_completed_step_is_verified_not_repeated():
@@ -183,3 +183,8 @@ def test_role_recovery_uses_original_backup_name_not_guessed_label():
     role.name = "Charm ✧"
     with pytest.raises(InstallBlocked):
         verify_recovery_role(backup, 2, role, "amber　𓂃")
+
+
+def test_create_limit_smoke():
+    from services.owner_soft_rate_limit_smoke import run_smoke
+    asyncio.run(run_smoke())
