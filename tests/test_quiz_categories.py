@@ -68,8 +68,15 @@ class TestClassify:
         assert len(c["cats"]) >= 2
 
     def test_no_match(self):
+        # Без категорийных сигналов — catch-all «general»
+        # (нужен, чтобы такие вопросы были достижимы фильтром).
         c = classify(text="2+2=?", theme="Математика", pack_tags=[])
-        assert c["cats"] == set() and c["primary"] is None
+        assert c["cats"] == {"general"} and c["primary"] == "general"
+
+    def test_general_alias_resolution(self):
+        assert resolve_categories("general") == ["general"]
+        assert resolve_categories("общие знания,anime") == [
+            "general", "anime"]
 
     def test_question_categories_flat(self):
         flat = {"text": "Вопрос про бравл старс",

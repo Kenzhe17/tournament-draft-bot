@@ -144,6 +144,16 @@ CATEGORIES: dict[str, dict[str, Any]] = {
                  "марвел", "marvel", "сериал", "актёр", "актер",
                  "режиссёр", "режиссер", "netflix", "оскар", "oscar"),
     },
+    # Catch-all: вопросы без категорийных сигналов. Не имеет
+    # needle'ов — попадает в cats только через fallback в classify()
+    # (ни один другой slug не совпал). Это позволяет выбрать
+    # «общие знания» в /quiz start categories=general.
+    "general": {
+        "name": "Общие знания",
+        "pack": (),
+        "theme": (),
+        "text": (),
+    },
 }
 
 ALIASES = {
@@ -166,6 +176,9 @@ ALIASES = {
     "dorama": "doramas", "doramas": "doramas",
     "фильмы": "movies", "фильмы и мультфильмы": "movies",
     "кино": "movies", "мультфильмы": "movies", "movies": "movies",
+    "general": "general", "general knowledge": "general",
+    "общие знания": "general", "общие": "general",
+    "разное": "general", "misc": "general", "knowledge": "general",
     "смешанные": "mixed", "смешанная": "mixed", "mixed": "mixed",
     "все": "all", "все категории": "all", "all": "all",
 }
@@ -252,6 +265,12 @@ def classify(*, text: str = "", theme: str = "", round_name: str = "",
             scores[slug] = sc
             if sc > best:
                 best, primary = sc, slug
+    if not scores:
+        # Catch-all «Общие знания»: вопрос без категорийных
+        # сигналов всё равно принадлежит категории general —
+        # иначе такие вопросы недостижимы ни для одного
+        # categories= фильтра.
+        return {"cats": {"general"}, "primary": "general"}
     return {"cats": set(scores), "primary": primary}
 
 
