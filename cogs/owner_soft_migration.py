@@ -1,0 +1,95 @@
+"""Explicit owner-only migration command. Never apply on bot startup."""
+from __future__ import annotations
+
+import logging
+
+import discord
+from discord import app_commands
+from discord.ext import commands
+
+from config import BOT_OWNER_ID
+from services import owner_soft_install as install
+from services.settings_service import settings_service
+from storage.db import get_pool
+
+log = logging.getLogger(__name__)
+
+
+class OwnerSoftMigration(commands.Cog):
+    def __init__(self, bot):
+        self.bot = bot
+
+    @commands.Cog.listener()
+    async def on_ready(self):
+        # Read only: restore persisted emoji map after restart, never provision.
+        if self.bot.get_guild(install.GUILD_ID) is None:
+            return
+        try:
+            mapping = await settings_service.get(install.GUILD_ID, "discord.asset_emoji_map")
+            install.apply_emoji_map(mapping)
+        except Exception:
+            log.exception("Soft emoji binding restore failed")
+
+    @app_commands.command(name="softinstall", description="Миграция Soft — только владелец бота")
+    @app_commands.guild_only()
+    @app_commands.default_permissions(administrator=True)
+    @app_commands.choices(phase=[
+        app_commands.Choice(name="Статус", value="status"),
+        app_commands.Choice(name="Эмодзи", value="emojis"),
+        app_commands.Choice(name="Новые каналы и настройки", value="channels"),
+        app_commands.Choice(name="Публикация карточек", value="cards"),
+    ])
+    async def softinstall(self, interaction: discord.Interaction, phase: str,
+                          confirmation: str = ""):
+        if (not BOT_OWNER_ID or interaction.user.id != BOT_OWNER_ID
+                or interaction.guild_id != install.GUILD_ID):
+            await interaction.response.send_message("Недоступно.", ephemeral=True)
+            return
+        if phase != "status" and confirmation != "SOFT-20261207":
+            await interaction.response.send_message(
+                "Для явного запуска укажи SOFT-20261207. Удаление не выполняется.",
+                ephemeral=True)
+            return
+        await interaction.response.defer(ephemeral=True, thinking=True)
+        try:
+            install.require_guild(interaction.guild)
+            pool = await get_pool()
+            async with pool.acquire() as conn:
+                # Dedicated session lock across journal and Discord operations.
+                locked = await conn.fetchval("SELECT pg_try_advisory_lock($1::bigint)", install.GUILD_ID)
+                if not locked:
+                    raise install.InstallBlocked("Другой этап миграции уже выполняется.")
+                try:
+                    journal = install.Journal(conn, install.GUILD_ID)
+                    await journal.install()
+                    if phase == "status":
+                        rows = await journal.status()
+                        summary = "\n".join(f"{r['step']}: {r['state']}" for r in rows) or "Нет выполненных этапов."
+                    elif phase == "emojis":
+                        mapping = await install.upload_emojis(interaction.guild, journal)
+                        summary = f"Подтверждено эмодзи: {len(mapping)}"
+                    elif phase == "channels":
+                        ids = await install.prepare_channels(
+                            interaction.guild, journal, interaction.user.id)
+                        summary = "\n".join(f"{k}: <#{v}>" for k, v in ids.items())
+                    elif phase == "cards":
+                        result = await install.publish_cards(self.bot, interaction.guild, journal)
+                        summary = "\n".join(f"{k}: {v['id']}" for k, v in result.items())
+                    else:
+                        raise install.InstallBlocked("Неизвестный этап.")
+                finally:
+                    await conn.execute("SELECT pg_advisory_unlock($1::bigint)", install.GUILD_ID)
+            await interaction.followup.send(summary[:1900], ephemeral=True,
+                                           allowed_mentions=discord.AllowedMentions.none())
+        except install.InstallBlocked as exc:
+            await interaction.followup.send(str(exc)[:1900], ephemeral=True,
+                                           allowed_mentions=discord.AllowedMentions.none())
+        except Exception:
+            log.exception("Soft install phase failed: %s", phase)
+            await interaction.followup.send(
+                "Этап остановлен. Проверь журнал и логи; не повторяй неопределённые операции.",
+                ephemeral=True)
+
+
+async def setup(bot):
+    await bot.add_cog(OwnerSoftMigration(bot))
