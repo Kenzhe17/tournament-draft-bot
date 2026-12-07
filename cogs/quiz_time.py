@@ -2881,6 +2881,73 @@ class QuizTimeCog(commands.GroupCog, group_name="quiz",
         except Exception:
             logger.exception("quiz on_thread_create failed")
 
+    @commands.Cog.listener()
+    async def on_guild_channel_update(self, before, after) -> None:
+        """Channel move/parent-change во время V2: category-дерево
+        exempt-списка могло измениться — полная пересинхронизация."""
+        try:
+            v2 = self._v2()
+            if v2 is None:
+                return
+            guild_id = int(getattr(after, "guild", None)
+                           and after.guild.id or 0)
+            if not guild_id:
+                return
+            vrt = v2.runtime_for_guild(guild_id)
+            if vrt is None:
+                return
+            if getattr(before, "parent_id", None) == \
+                    getattr(after, "parent_id", None):
+                return  # rename/perm-change не влияет на exempt
+            res = await v2.exempt_surface(guild_id, after)
+            if res in {"limit", "error"}:
+                logger.critical(
+                    "qt2 v2 channel move isolation failed: %s", res)
+        except Exception:
+            logger.exception("quiz on_guild_channel_update failed")
+
+    @commands.Cog.listener()
+    async def on_guild_channel_delete(self, channel) -> None:
+        """Удалённый канал остаётся stale-ID в exempt — пересинхронизация
+        убирает его из правила (Discord отклонил бы edit с мёртвым ID)."""
+        try:
+            v2 = self._v2()
+            if v2 is None:
+                return
+            guild = getattr(channel, "guild", None)
+            guild_id = int(getattr(guild, "id", 0) or 0)
+            if not guild_id:
+                return
+            vrt = v2.runtime_for_guild(guild_id)
+            if vrt is None:
+                return
+            res = await v2.exempt_surface(guild_id, channel)
+            if res in {"limit", "error"}:
+                logger.critical(
+                    "qt2 v2 channel delete isolation failed: %s", res)
+        except Exception:
+            logger.exception("quiz on_guild_channel_delete failed")
+
+    @commands.Cog.listener()
+    async def on_thread_delete(self, thread) -> None:
+        try:
+            v2 = self._v2()
+            if v2 is None:
+                return
+            guild = getattr(thread, "guild", None)
+            guild_id = int(getattr(guild, "id", 0) or 0)
+            if not guild_id:
+                return
+            vrt = v2.runtime_for_guild(guild_id)
+            if vrt is None:
+                return
+            res = await v2.exempt_surface(guild_id, thread)
+            if res in {"limit", "error"}:
+                logger.critical(
+                    "qt2 v2 thread delete isolation failed: %s", res)
+        except Exception:
+            logger.exception("quiz on_thread_delete failed")
+
     async def _try_record_answer(self, rt: Runtime, rnd: RuntimeRound,
                                  user_id: int, content: str,
                                  source: str, received_at: float,

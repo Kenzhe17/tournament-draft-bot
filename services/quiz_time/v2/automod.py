@@ -850,23 +850,36 @@ async def messaging_channel_ids(guild: Any,
     #   1) все поверхности явно (старое поведение, ≤50);
     #   2) корневые messaging-каналы (threads наследуют exempt
     #      родителя), ≤50;
-    #   3) категории +_uncategorized_ корневые каналы (категория
+    #   3) категории + uncategorized корневые каналы (категория
     #      наследуется на детей и их threads), ≤50;
     #   4) иначе возвращаем полный список — compute_exempt ниже
     #      поднимет AutoModPolicyError (fail closed, без truncation).
     if len(all_ids) <= MAX_EXEMPT_CHANNELS:
         return all_ids
+    # Корневые messaging-каналы уже исключают игровой (и категории —
+    # не messaging surface). Threads наследуют exempt родителя.
     roots = root_channel_ids(guild, int(game_channel.id))
     if len(roots) <= MAX_EXEMPT_CHANNELS:
         return sorted(roots)
-    cats = _category_exempt_ids(guild, int(game_channel.id))
+    cats = _category_exempt_ids(guild, game_channel)
     if cats is not None and len(cats) <= MAX_EXEMPT_CHANNELS:
         return cats
     return all_ids
 
 
+def _game_parent_category(guild: Any, game_channel: Any) -> int | None:
+    """ID категории, содержащей игровой канал (если есть)."""
+    pid = getattr(game_channel, "parent_id", None)
+    if pid is None:
+        return None
+    try:
+        return int(pid)
+    except (TypeError, ValueError):
+        return None
+
+
 def _category_exempt_ids(guild: Any,
-                         game_channel_id: int) -> list[int] | None:
+                         game_channel: Any) -> list[int] | None:
     """Ярус 3 сжатия: ID категорий + messaging-каналы без категории.
 
     Категория в ``exempt_channels`` покрывает дочерние каналы и их
@@ -884,10 +897,15 @@ def _category_exempt_ids(guild: Any,
                 cat_ids.add(cid)
     if not cat_ids:
         return None
+    game_cid = int(getattr(game_channel, "id", 0) or 0)
+    game_cat = _game_parent_category(guild, game_channel)
+    # Категория игрового канала НЕ exempt'ится целиком — иначе
+    # правило перестало бы действовать и в самом игровом канале.
+    cat_ids.discard(game_cat)
     out = set(cat_ids)
     for c in channels:
         cid = int(getattr(c, "id", 0) or 0)
-        if not cid or cid == int(game_channel_id):
+        if not cid or cid == game_cid:
             continue
         if not is_messaging_surface(c):
             continue
@@ -896,9 +914,11 @@ def _category_exempt_ids(guild: Any,
             pid_i = int(pid) if pid is not None else None
         except (TypeError, ValueError):
             pid_i = None
-        if pid_i not in cat_ids:
-            # Uncategorized (или parent не категория) — exempt явно.
-            out.add(cid)
+        if pid_i in cat_ids:
+            continue  # покрыт exempt'нутой категорией
+        # Uncategorized и каналы категории ИГРОВОГО канала (она не
+        # exempt'нута) — добавляем явно.
+        out.add(cid)
     return sorted(out)
 
 
