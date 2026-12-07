@@ -119,14 +119,17 @@ def _resolve_target(guild: Any, key: str) -> Any | None:
     """key 'kind:id' -> Role/Member/@everyone-role объект для edit."""
     kind, _, sid = key.partition(":")
     tid = int(sid or 0)
+    get_role = getattr(guild, "get_role", None)
+    get_member = getattr(guild, "get_member", None)
     if kind == "everyone":
-        return getattr(guild, "default_role", None) or \
-            guild.get_role(int(guild.id))
+        return getattr(guild, "default_role", None) or (
+            get_role(int(guild.id)) if get_role else None)
     if kind == "member":
-        return guild.get_member(tid)
+        return get_member(tid) if get_member else None
     # "role" покрывает и uncached-member Object'ы (discord.py кладёт
     # Object когда member не в кэше) — пробуем оба резолвера.
-    return guild.get_role(tid) or guild.get_member(tid)
+    role = get_role(tid) if get_role else None
+    return role or (get_member(tid) if get_member else None)
 
 
 def _desired_apply(channel: Any, guild_id: int
@@ -197,6 +200,11 @@ async def apply_session_permissions(
             return {"ok": True, "already": True,
                     "snapshot": existing}
         desired, applied = _desired_apply(ch, guild_id)
+        if f"everyone:{guild_id}" not in applied:
+            # @everyone — базовый deny; без него ограничения не
+            # применены безопасно -> abort startup (fail closed).
+            return {"ok": False,
+                    "reason": "everyone_target_unresolved"}
         snapshot = {
             "version": _SNAPSHOT_VERSION,
             "channel_id": cid,
