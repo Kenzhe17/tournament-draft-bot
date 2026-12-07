@@ -60,9 +60,9 @@ def test_audit_existing_no_duplicates(tmp_path, monkeypatch):
 
 def test_audit_duplicate_names_conflict(tmp_path, monkeypatch):
     monkeypatch.setattr(dp, "JOURNAL_PATH", tmp_path / "j.jsonl")
-    dup = [{"id": 1, "name": "Разбитое сердце", "position": 5,
+    dup = [{"id": 1, "name": "crimson　𓂃", "position": 5,
             "color": 0, "has_icon": False, "managed_by_bot": False},
-           {"id": 2, "name": "Разбитое сердце", "position": 5,
+           {"id": 2, "name": "crimson　𓂃", "position": 5,
             "color": 0, "has_icon": False, "managed_by_bot": False}]
     rep = dp.audit_snapshot(_snap(roles=dup))
     iskra = next(e for e in rep["role_entries"] if e["key"] == "iskra")

@@ -2080,7 +2080,7 @@ def vc_owner(monkeypatch):
 
 def _cog(env, extra_bot=None):
     from cogs.voice_control import VoiceControlCog
-    bot = NS(get_guild=lambda gid: env.guild if gid == GUILD_ID else None,
+    bot = NS(user=NS(id=99999), get_guild=lambda gid: env.guild if gid == GUILD_ID else None,
              get_channel=lambda cid: next(
                  (c for c in env.guild.channels if c.id == cid), None),
              **(extra_bot or {}))
@@ -2203,7 +2203,7 @@ async def test_repeat_voice_updates_single_panel(env, vc_owner):
     дубликатов нет."""
     from cogs import voice_control as vc_cog
     g = env.guild
-    msg = NS(id=777, channel=None, edit=AsyncMock())
+    msg = NS(id=777, channel=None, author=NS(id=99999), edit=AsyncMock())
 
     async def fetch_message(mid):
         msg.channel = ch
@@ -2371,7 +2371,7 @@ async def test_concurrent_voice_single_card(env, vc_owner):
     from cogs import voice_control as vc_cog
     g = env.guild
     ch = _text_channel(500, g)
-    sent = NS(id=777, channel=ch, edit=AsyncMock())
+    sent = NS(id=777, channel=ch, author=NS(id=99999), edit=AsyncMock())
     ch.send = AsyncMock(return_value=NS(id=777, channel=ch))
     ch.fetch_message = AsyncMock(return_value=sent)
     g.channels.append(ch)
@@ -2395,7 +2395,7 @@ async def test_edit_http_error_does_not_duplicate(env, vc_owner):
     from cogs import voice_control as vc_cog
     g = env.guild
     ch = _text_channel(500, g)
-    msg = NS(id=111, channel=ch,
+    msg = NS(id=111, channel=ch, author=NS(id=99999),
              edit=AsyncMock(side_effect=discord.HTTPException(
                  MagicMockResponse(status=500), "err")))
     ch.fetch_message = AsyncMock(return_value=msg)
@@ -2418,7 +2418,7 @@ async def test_notfound_between_fetch_and_edit_resends(env, vc_owner):
     from cogs import voice_control as vc_cog
     g = env.guild
     ch = _text_channel(500, g)
-    msg = NS(id=111, channel=ch,
+    msg = NS(id=111, channel=ch, author=NS(id=99999),
              edit=AsyncMock(side_effect=discord.NotFound(
                  MagicMockResponse(), "deleted")))
     ch.fetch_message = AsyncMock(return_value=msg)

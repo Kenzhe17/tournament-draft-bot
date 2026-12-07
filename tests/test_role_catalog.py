@@ -25,7 +25,7 @@ def test_catalog_loads_approved_44_split():
     # HEX-пары валидны и уникальны по группам цвета
     for r in cat:
         assert all(c.startswith("#") and len(c) == 7 for c in r.colors)
-    assert rc.get("iskra").name == "Разбитое сердце"
+    assert rc.get("iskra").name == "crimson　𓂃"
     assert rc.get("moonlight").group == "booster"
     assert rc.get("free_fire").group == "notification"
     assert rc.get("organizer").self_assign is False

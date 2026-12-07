@@ -89,6 +89,46 @@ async def ensure_service(bot, guild) -> str:
     return "enabled"
 
 
+
+async def publish_for_migration(bot, guild):
+    """Bootstrap a verified ticket panel; no fake message IDs and no ticket creation."""
+    from services import channel_routing, d8_panels
+    config = _resolve_config(guild.id)
+    channel_id = channel_routing.configured_id(guild.id, "tickets")
+    if config is None or not channel_id:
+        return "tickets_not_configured"
+    service = _services.get(guild.id)
+    created = service is None
+    if created:
+        from storage.db import get_pool
+        pool = await get_pool()
+        await install_schema(pool)
+        service = TicketService(bot, pool, config,
+                                panel_channel_id=channel_id, panel_message_id=None)
+    elif service.config != config:
+        return "ticket_config_changed"
+    await service.config_objects(guild)
+    if created:
+        _services[guild.id] = service
+    try:
+        status = await d8_panels.publish_panel(bot, guild, TICKET_PANEL_SLOT)
+        if status not in ("published", "updated"):
+            if created:
+                _services.pop(guild.id, None)
+            return status
+        binding = await _panel_binding(guild.id)
+        if binding is None or binding.channel_id != channel_id:
+            raise RuntimeError("ticket binding unverified")
+        service.panel_channel_id = binding.channel_id
+        service.panel_message_id = binding.message_id
+        if created:
+            service.register()
+        return status
+    except Exception:
+        if created:
+            _services.pop(guild.id, None)
+        raise
+
 def ticket_panel_view(guild, channel_id: int):
     """Persistent panel view для slot ticket_panel (d8_panels builder).
 
@@ -131,7 +171,8 @@ class TicketService:
     def __init__(self,bot,pool,config,*,panel_channel_id,panel_message_id,bots_channel_id=None):
         self.bot,self.store,self.config=bot,TicketStore(pool),config
         self.panel_channel_id,self.panel_message_id=panel_channel_id,panel_message_id
-        if not all(type(x) is int and x>0 for x in (panel_channel_id,panel_message_id)):
+        if (type(panel_channel_id) is not int or panel_channel_id <= 0 or
+                (panel_message_id is not None and (type(panel_message_id) is not int or panel_message_id <= 0))):
             raise ValueError('panel binding required')
         if bots_channel_id is not None and (type(bots_channel_id) is not int or bots_channel_id != panel_channel_id):
             raise ValueError('ticket panel must be bound to the verified bots channel')
@@ -171,7 +212,7 @@ class TicketService:
         try:
             m=await self.member(i)
             if action=='create':
-                if i.channel_id!=self.panel_channel_id: raise PermissionError('Карточка устарела.')
+                if self.panel_message_id is None or i.channel_id!=self.panel_channel_id: raise PermissionError('Карточка устарела.')
                 msg=await self.create(i,m,reason(detail))
             else:
                 r=await self.row(i,modal=modal)

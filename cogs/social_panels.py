@@ -252,8 +252,9 @@ async def publish_panel(bot: commands.Bot, guild: discord.Guild) -> str:
                     **edit_kwargs,
                 )
                 return "updated"
-        except Exception:  # noqa: BLE001
-            logger.info("social panel message %s unavailable; republishing",
+            return "foreign_message"
+        except discord.NotFound:
+            logger.info("social panel message %s deleted; republishing",
                         existing.message_id)
 
     view = _panel_view(guild_id=gid, channel_id=channel_id)

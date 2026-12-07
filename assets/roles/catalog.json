@@ -1,7 +1,7 @@
 [
   {
     "id": "iskra",
-    "name": "Разбитое сердце",
+    "name": "crimson　𓂃",
     "colors": [
       "#E53945",
       "#FF8075"
@@ -19,7 +19,7 @@
   },
   {
     "id": "yantar",
-    "name": "Тигр",
+    "name": "amber　𓂃",
     "colors": [
       "#E87A32",
       "#FFB86C"
@@ -37,7 +37,7 @@
   },
   {
     "id": "sun",
-    "name": "Молния",
+    "name": "sunshine　𓂃",
     "colors": [
       "#E5B32F",
       "#FFE17A"
@@ -55,7 +55,7 @@
   },
   {
     "id": "lime",
-    "name": "Кленовый лист",
+    "name": "spring　𓂃",
     "colors": [
       "#87C23A",
       "#D4ED73"
@@ -73,7 +73,7 @@
   },
   {
     "id": "jade",
-    "name": "Клевер",
+    "name": "eden　𓂃",
     "colors": [
       "#259C60",
       "#76DB99"
@@ -91,7 +91,7 @@
   },
   {
     "id": "mint",
-    "name": "Астрал",
+    "name": "serenity　𓂃",
     "colors": [
       "#40B9A2",
       "#9AE8C9"
@@ -109,7 +109,7 @@
   },
   {
     "id": "sky",
-    "name": "Оригами",
+    "name": "daydream　𓂃",
     "colors": [
       "#4897E4",
       "#9FD9FF"
@@ -127,7 +127,7 @@
   },
   {
     "id": "sapphire",
-    "name": "Сюрикен",
+    "name": "neptune　𓂃",
     "colors": [
       "#4062DB",
       "#819AFF"
@@ -145,7 +145,7 @@
   },
   {
     "id": "iris",
-    "name": "Лотос",
+    "name": "amethyst　𓂃",
     "colors": [
       "#7752D5",
       "#B08AFF"
@@ -163,7 +163,7 @@
   },
   {
     "id": "wisteria",
-    "name": "Медуза",
+    "name": "lilac　𓂃",
     "colors": [
       "#A18AD6",
       "#D8C4F5"
@@ -181,7 +181,7 @@
   },
   {
     "id": "sakura",
-    "name": "Поцелуй",
+    "name": "blush　𓂃",
     "colors": [
       "#DF83A5",
       "#FAC2D8"
@@ -199,7 +199,7 @@
   },
   {
     "id": "ruby",
-    "name": "Комета",
+    "name": "rosewood　𓂃",
     "colors": [
       "#B92C70",
       "#F05EAA"
@@ -217,7 +217,7 @@
   },
   {
     "id": "maple",
-    "name": "Лапа",
+    "name": "mocha　𓂃",
     "colors": [
       "#AA7250",
       "#DFB287"
@@ -235,7 +235,7 @@
   },
   {
     "id": "pearl",
-    "name": "Череп",
+    "name": "porcelain　𓂃",
     "colors": [
       "#B7BDC8",
       "#F3F3F5"
@@ -253,7 +253,7 @@
   },
   {
     "id": "shadow",
-    "name": "Фантом",
+    "name": "ash　𓂃",
     "colors": [
       "#646879",
       "#A6A9B6"
@@ -271,7 +271,7 @@
   },
   {
     "id": "moonlight",
-    "name": "Лунный свет",
+    "name": "☾　euphoria",
     "colors": [
       "#9160EB",
       "#F18CD9"
@@ -289,7 +289,7 @@
   },
   {
     "id": "dawn",
-    "name": "Рассвет",
+    "name": "afterglow　✧",
     "colors": [
       "#F16F79",
       "#FFD486"
@@ -307,7 +307,7 @@
   },
   {
     "id": "cosmos",
-    "name": "Ворон",
+    "name": "⟡　celestial",
     "colors": [
       "#7065E8",
       "#64D9FF"
@@ -325,7 +325,7 @@
   },
   {
     "id": "kitsune",
-    "name": "Кицунэ",
+    "name": "reverie　୨ৎ",
     "colors": [
       "#E64965",
       "#B58AFF"
@@ -343,7 +343,7 @@
   },
   {
     "id": "ether",
-    "name": "Эфир",
+    "name": "𓂃　eternity",
     "colors": [
       "#83B5E8",
       "#F5E6D8"
@@ -361,7 +361,7 @@
   },
   {
     "id": "boy",
-    "name": "boy",
+    "name": "boy 𓂃",
     "colors": [
       "#5080F3",
       "#69DBF6"
@@ -373,7 +373,7 @@
   },
   {
     "id": "girl",
-    "name": "girl",
+    "name": "girl 𓂃",
     "colors": [
       "#D7479C",
       "#FF9CCA"
@@ -385,7 +385,7 @@
   },
   {
     "id": "events",
-    "name": "Ивенты",
+    "name": "events　.ᐟ",
     "colors": [
       "#E58B23",
       "#FFD36C"
@@ -397,7 +397,7 @@
   },
   {
     "id": "news",
-    "name": "Новости",
+    "name": "news　.ᐟ",
     "colors": [
       "#687AD8",
       "#D0D9FF"
@@ -409,7 +409,7 @@
   },
   {
     "id": "free_fire",
-    "name": "Free Fire",
+    "name": "free fire　.ᐟ",
     "colors": [
       "#F34B42",
       "#FFCD65"
@@ -433,7 +433,7 @@
   },
   {
     "id": "bot",
-    "name": "r!z3 bot",
+    "name": "bots 𓂃",
     "colors": [
       "#9063DE",
       "#D8A9F7"
@@ -445,7 +445,7 @@
   },
   {
     "id": "admin",
-    "name": "Админ",
+    "name": "admin　.ᐟ",
     "colors": [
       "#A62A68",
       "#F58EBF"
@@ -457,7 +457,7 @@
   },
   {
     "id": "member",
-    "name": "Участник",
+    "name": "𓂃　member",
     "colors": [
       "#6A7ACB",
       "#D3DFFF"

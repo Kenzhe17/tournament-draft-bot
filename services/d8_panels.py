@@ -432,7 +432,7 @@ async def publish_panel(
                 missing = [
                     p for p in art_paths if not _has_art(msg, p.name)]
                 if missing:
-                    edit_kwargs["attachments"] = [
+                    edit_kwargs["attachments"] = list(msg.attachments) + [
                         discord.File(str(p), filename=p.name)
                         for p in missing
                     ]
@@ -442,8 +442,9 @@ async def publish_panel(
                     **edit_kwargs,
                 )
                 return "updated"
-        except Exception:  # noqa: BLE001
-            logger.info("panel %s message %s unavailable; republishing",
+            return "foreign_message"
+        except discord.NotFound:
+            logger.info("panel %s message %s deleted; republishing",
                         slot, existing.message_id)
 
     send_kwargs: dict[str, Any] = {}

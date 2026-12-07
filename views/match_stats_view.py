@@ -3,6 +3,8 @@
 
 from __future__ import annotations
 
+from utils.tournament_names import short_nickname
+
 from config import replace_emojis, get_emoji
 
 from typing import TYPE_CHECKING
@@ -148,7 +150,7 @@ class CaptainStatsModal(Modal, title="Статистика команды"):
         # Create input fields for each player — строгий формат K/D
         for i, (player_name, circle) in enumerate(self.players):
             kd_input = TextInput(
-                label=player_name,
+                label=short_nickname(player_name),
                 placeholder="K/D (например: 7/4)",
                 required=True,
                 max_length=12
@@ -488,7 +490,7 @@ class AdminStatsModal(Modal, title="Статистика команды (Адм�
             )
 
             kd_input = TextInput(
-                label=player_name,
+                label=short_nickname(player_name),
                 placeholder="K/D (например: 7/4)",
                 required=True,
                 max_length=12,
