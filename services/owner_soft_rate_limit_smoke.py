@@ -96,6 +96,40 @@ async def run_smoke():
         ) == {"id": 42}
 
 
+
+
+def check_layout_verification():
+    from types import SimpleNamespace
+    from unittest.mock import patch
+    expected = "🪐⠀・начало."
+    text_type = discord.ChannelType.text
+    assert install.layout_name_matches(expected, expected, text_type)
+    assert install.layout_name_matches("🪐・начало", expected, text_type)
+    assert install.layout_name_matches("🪐-・начало.", expected, text_type)
+    assert not install.layout_name_matches("🪐・доступ", expected, text_type)
+    assert not install.layout_name_matches("🪐・начало..", expected, text_type)
+    assert not install.layout_name_matches("🪐・начало", expected, discord.ChannelType.voice)
+    assert install.layout_name_matches("🗝⠀・доступ.", "🗝️⠀・доступ.", text_type)
+    channel = SimpleNamespace(id=123, name="🪐・начало", type=text_type, category_id=456)
+    receipt = {"id": 123, "acl": [[11, 12, 13]], "parent": 456}
+    with patch.object(install, "channel_acl", return_value=[(11, 12, 13)]):
+        install.verify_layout_name(channel, expected, receipt, parent=456)
+        try:
+            install.verify_layout_name(channel, expected, receipt, parent=999)
+        except install.InstallBlocked:
+            pass
+        else:
+            raise AssertionError("Parent change was accepted")
+    with patch.object(install, "channel_acl", return_value=[(11, 12, 14)]):
+        try:
+            install.verify_layout_name(channel, expected, receipt, parent=456)
+        except install.InstallBlocked:
+            pass
+        else:
+            raise AssertionError("ACL change was accepted")
+
+
 if __name__ == "__main__":
+    check_layout_verification()
     asyncio.run(run_smoke())
     print("Soft create rate-limit journal smoke OK")
