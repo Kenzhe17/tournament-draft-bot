@@ -28,6 +28,7 @@ from storage.blackjack_store import (
     blackjack_store,
 )
 from utils.blackjack_render import render_round
+from utils.render_budget import render_blackjack
 from utils.design import DesignView
 
 logger = logging.getLogger(__name__)
@@ -78,19 +79,37 @@ def _dealer_display(stored) -> tuple[str, str]:
     return shown_txt, "**?**"
 
 
-def build_game_view(stored) -> tuple[DesignView, discord.File | None]:
+_RENDER_UNSET = object()
+
+
+async def build_game_view_async(stored):
+    game = stored.game
+    done = game.phase == "done"
+    png = await render_blackjack(
+        render_round,
+        [tuple(c) for c in game.player],
+        [tuple(c) for c in game.dealer],
+        reveal_dealer=done,
+        stake=stored.stake,
+        outcome=game.outcome if done else None,
+    )
+    return build_game_view(stored, png=png)
+
+
+def build_game_view(stored, *, png=_RENDER_UNSET) -> tuple[DesignView, discord.File | None]:
     """DesignView + опциональный PNG-файл для сообщения раздачи."""
     game = stored.game
     done = game.phase == "done"
     reveal = done
 
-    png = render_round(
-        [tuple(c) for c in game.player],
-        [tuple(c) for c in game.dealer],
-        reveal_dealer=reveal,
-        stake=stored.stake,
-        outcome=game.outcome if done else None,
-    )
+    if png is _RENDER_UNSET:
+        png = render_round(
+            [tuple(c) for c in game.player],
+            [tuple(c) for c in game.dealer],
+            reveal_dealer=reveal,
+            stake=stored.stake,
+            outcome=game.outcome if done else None,
+        )
     file = None
     if png:
         file = discord.File(

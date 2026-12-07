@@ -191,7 +191,7 @@ async def deal_round(
     без повторного списания — включая случай мгновенного natural,
     когда partial unique index уже не защищает от второй раздачи.
     """
-    from views.blackjack_view import build_game_view
+    from views.blackjack_view import build_game_view_async
 
     # Сразу ack на ephemeral-кнопку — дальше работа может занять >3с.
     try:
@@ -272,7 +272,7 @@ async def deal_round(
         # delivery_state pending/failed → повторная попытка доставки
         logger.info("blackjack op replay: redelivering %s", round_id)
 
-    view, png = build_game_view(stored)
+    view, png = await build_game_view_async(stored)
 
     # ---------- атомарная доставка ----------
     # CAS-захват права на отправку: только один обработчик (в т.ч.
@@ -545,7 +545,7 @@ async def sync_round_card(client: discord.Client, round_id: str) -> bool:
     При ошибке Discord API claim откатывается — следующий проход
     повторит (list_needing_sync). Финансовое состояние не трогается.
     """
-    from views.blackjack_view import build_game_view
+    from views.blackjack_view import build_game_view_async
     render_op = uuid.uuid4().hex
     try:
         stored = await blackjack_store.get_round(round_id)
@@ -567,11 +567,10 @@ async def sync_round_card(client: discord.Client, round_id: str) -> bool:
             if channel is None:
                 channel = await client.fetch_channel(fresh.channel_id)
             msg = await channel.fetch_message(fresh.message_id)
-            view, png = build_game_view(fresh)
+            view, png = await build_game_view_async(fresh)
             kwargs = {"view": view,
                       "allowed_mentions": discord.AllowedMentions.none()}
-            if png is not None:
-                kwargs["attachments"] = [png]
+            kwargs["attachments"] = [png] if png is not None else []
             await msg.edit(**kwargs)
         except Exception:
             try:
@@ -602,7 +601,7 @@ async def render_round_card(
     """Та же сериализация для deferred component-interaction:
     публичная карточка обновляется через edit_original_response
     под claim-CAS (hit/stand/close/stale-refresh)."""
-    from views.blackjack_view import build_game_view
+    from views.blackjack_view import build_game_view_async
     render_op = uuid.uuid4().hex
     try:
         if not await blackjack_store.claim_card_render(
@@ -614,11 +613,10 @@ async def render_round_card(
             await blackjack_store.finish_card_render(
                 stored.round_id, render_op, False)
             return False
-        view, f = build_game_view(fresh)
+        view, f = await build_game_view_async(fresh)
         kwargs = {"view": view,
                   "allowed_mentions": discord.AllowedMentions.none()}
-        if f is not None:
-            kwargs["attachments"] = [f]
+        kwargs["attachments"] = [f] if f is not None else []
         await interaction.edit_original_response(**kwargs)
     except Exception:
         try:
