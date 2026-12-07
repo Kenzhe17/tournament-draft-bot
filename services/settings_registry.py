@@ -545,6 +545,27 @@ _reg(key="discord.social_channel_id", type="int", default=0,
      module="discord", min=0, permission="discord.manage",
      description="Канал канонической социальной карточки (runtime через discord_cfg)")
 
+# D8 постоянные панели — канал канонической карточки каждого slot.
+# 0 = не настроено → publish fail-closed, никаких угаданных ID.
+for _pkey, _pdesc in (
+    ("discord.info_panel_channel_id", "Инфо-панель D8 (информация/правила/FAQ/VAC)"),
+    ("discord.roles_panel_channel_id", "Панель ролей D8 (ник/уведомления/бустеры)"),
+    ("discord.bots_panel_channel_id", "Панель ботов D8 (профиль/статистика/магазин/кошелёк)"),
+    ("discord.tickets_panel_channel_id", "Карточка тикетов D8"),
+    ("discord.ratings_panel_channel_id", "Рейтинги D8 (REP/войс/сообщения)"),
+    ("discord.org_panel_channel_id", "Панель организаторов D8"),
+    ("discord.rules_channel_id", "Канал правил — ссылка с инфо-панели"),
+    ("discord.chat_channel_id", "Основной чат — ссылка с панели ролей"),
+    ("discord.ticket_channel_id", "Канал тикетов — куда ведёт «Создать тикет»"),
+):
+    _reg(key=_pkey, type="int", default=0,
+         module="discord", min=0, permission="discord.manage",
+         description=_pdesc + " (runtime через discord_cfg)")
+
+_reg(key="discord.info_panel_text", type="str", default="",
+     module="discord", permission="discord.manage",
+     description="Описание сообщества для инфо-панели D8 (пусто = guild.description)")
+
 _reg(key="discord.notification_role_id", type="int", default=0,
      module="discord", min=0, permission="discord.manage",
      description="Роль для пинга в уведомлениях")

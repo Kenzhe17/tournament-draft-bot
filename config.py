@@ -72,6 +72,10 @@ ACCESS_MAX_HOLDERS = 10
 ACCESS_ROTATION_HOUR = 21          # Asia/Almaty
 ACCESS_NEW_HOLDER_PROTECT_HOURS = 72
 
+# Эксклюзивная роль бустеров (панель ролей D8). Роль не создаётся
+# ботом — только отображается в отключённом select до настройки выдачи.
+BOOSTER_ROLE_ID = int(os.getenv("BOOSTER_ROLE_ID", "1207709399016013887"))
+
 
 def _parse_channel_role_map(raw: str) -> dict[int, int]:
     """'cid:rid,cid:rid,...' → {channel_id: role_id}."""

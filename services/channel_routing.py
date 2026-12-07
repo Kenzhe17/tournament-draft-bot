@@ -11,6 +11,15 @@ ROUTE_SETTINGS = {
     'logs': 'discord.log_channel_id',
     'rep_logs': 'discord.rep_log_channel_id',
     'social': 'discord.social_channel_id',
+    'info': 'discord.info_panel_channel_id',
+    'roles': 'discord.roles_panel_channel_id',
+    'bots': 'discord.bots_panel_channel_id',
+    'tickets': 'discord.tickets_panel_channel_id',
+    'ratings': 'discord.ratings_panel_channel_id',
+    'org': 'discord.org_panel_channel_id',
+    'rules': 'discord.rules_channel_id',
+    'chat': 'discord.chat_channel_id',
+    'ticket': 'discord.ticket_channel_id',
 }
 
 def valid_id(value):

@@ -5,7 +5,10 @@ and supply a fresh view with authorized callbacks. Discord owns ephemeral visibi
 from __future__ import annotations
 from collections.abc import Mapping
 
-ROUTES={'bots':('profile','stats','shop','wallet'), 'social':('status','rep','birthdays','relationships')}
+ROUTES={'bots':('profile','stats','shop','wallet'),
+        'social':('status','rep','birthdays','relationships'),
+        'info':('faq',),
+        'tickets':('open',)}
 
 async def open_private(interaction, *, guild_id, channel_id, route, surface, factories, authorize, mentions):
     if surface not in ROUTES or route not in ROUTES[surface]: raise ValueError('unknown private route')
