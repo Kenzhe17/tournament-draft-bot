@@ -150,8 +150,14 @@ max payload ≤14KB.
 
 ## 6. Верификация
 
-- `python -m pytest tests/` на финальном SHA `97739adc`:
-  **4023 passed, 8 skipped, 0 failed** (16m44s, real-PG pgserver).
+- `python -m pytest tests/` на финальном SHA `95cfaa5f`
+  (после интеграции `d6bd8ee0`: ticket-система + social.jpg баннер):
+  **4034 passed, 8 skipped, 0 failed** (15m04s, real-PG pgserver).
+  Skipped — все окружение/условия, не дефекты:
+  7× `test_economy_bridge_pg.py` — `TEST_DATABASE_URL not set`
+  (нужен внешний DSN; pgserver-покрытие остальных PG-тестов есть);
+  1× `test_blackjack_store_pg.py:1062` — вероятностный guard
+  («deal не дал natural — тест не показателен»).
   Промежуточный прогон ловил флейк
   `test_snapshot_concurrent_with_financial_writes` (SerializationError
   под параллельной PG-нагрузкой; в изоляции и в финальном прогоне
