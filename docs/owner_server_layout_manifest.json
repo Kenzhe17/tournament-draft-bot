@@ -222,7 +222,9 @@
     "1566949895078940672",
     "1569740403522142258",
     "1569740435838992446",
-    "1569740427668758698"
+    "1569740427668758698",
+    "1418740743723421757",
+    "1454531896305254614"
   ],
   "role_names_source": "assets/roles/catalog.json",
   "role_bindings_source": "owner-provided IDs; booster bindings conditional, admin/organizer unresolved",
@@ -232,12 +234,12 @@
     "Preserve original role IDs when safe, create missing roles, delete confirmed obsolete roles only after dependencies/member audit; never delete managed roles or @everyone.",
     "Role names override catalog names; retain catalog IDs, PNGs and exact color pairs. Verify boost support, bot hierarchy and role icon API before changes. Extra roles without approved assets keep existing icons/colors; do not invent.",
     "Booster reuse requires full member enumeration; non-boosters must not retain booster-only colors. Create replacements if reuse unsafe. Do not map organizer catalog to an access role automatically; preserve numbered ORG roles.",
-    "Admin ID unresolved: verify both candidates and permissions, never merge/delete blindly.",
     "Keep say/r!z3/control emojis exactly as historical audit; live verify. TempVoice channels and AFK are protected from generic planner; separate name-only edits after integration verification. AFK remains separate.",
     "Staff category must be private; preserve effective ACLs on moves, sync_permissions=false, validate access before and after.",
     "Historical hidden renames only if fresh inventory confirms; MM remains hidden; dynamic rooms untouched.",
     "Use U+2800 before separator for text channels; test API echo/client rendering; voice uses normal space.",
-    "Preserve history/export before authorized deletion; update routes, persistent panels, role_map, and verify after changes. No live mutations from this plan."
+    "Preserve history/export before authorized deletion; update routes, persistent panels, role_map, and verify after changes. No live mutations from this plan.",
+    "Both old administrative roles are owner-protected; skip all mutations. Do not provision a duplicate admin role without separate approval."
   ],
   "create_categories": [
     {
@@ -484,5 +486,50 @@
     "cosmos",
     "kitsune",
     "ether"
-  ]
+  ],
+  "admin_policy": "Both existing administrative roles must remain untouched; no rename, delete, icon/color/position/permissions change or new owner role.",
+  "panel_publication": {
+    "mode": "explicit_migration_step",
+    "automatic": true,
+    "never_on_each_startup": true,
+    "duplicate_policy": "persist guild/route/message ID; edit verified bot-owned existing message, create only if confirmed missing, stop on uncertain delivery",
+    "routes": [
+      {
+        "key": "info",
+        "channel_id": "1468250268041871525",
+        "settings": [
+          "discord.info_panel_channel_id"
+        ]
+      },
+      {
+        "key": "roles",
+        "channel_id": "1563621362919276605",
+        "settings": [
+          "discord.roles_panel_channel_id"
+        ]
+      },
+      {
+        "key": "social",
+        "new_channel_key": "social_panel",
+        "settings": [
+          "discord.social_channel_id"
+        ]
+      },
+      {
+        "key": "bots",
+        "new_channel_key": "bot_panel",
+        "settings": [
+          "discord.bots_panel_channel_id",
+          "discord.tickets_panel_channel_id"
+        ]
+      },
+      {
+        "key": "voice_control",
+        "channel_id": "1556605952944513075",
+        "preserve_integration": true
+      }
+    ],
+    "emoji_upload": "reuse existing verified IDs; create missing approved assets only; no duplicate names; verify capacity and permissions first",
+    "retirement_gate": "all required cards published, settings and buttons verified before retiring legacy reputation"
+  }
 }
