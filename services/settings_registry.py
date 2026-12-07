@@ -584,3 +584,11 @@ _reg(key="discord.info_panel_text", type="str", default="",
 _reg(key="discord.notification_role_id", type="int", default=0,
      module="discord", min=0, permission="discord.manage",
      description="Роль для пинга в уведомлениях")
+
+# I8.8 — карта Discord role ID для утверждённого каталога ролей
+# (assets/roles/catalog.json). Заполняется владельцем после создания
+# ролей на сервере; пусто = селекты fail-closed. Env-fallback:
+# DISCORD_ROLE_MAP (JSON). Ключи — id из каталога (iskra, yantar, ...).
+_reg(key="discord.role_map", type="json", default={},
+     module="discord", permission="discord.manage",
+     description="I8.8: {role_key: discord_role_id} для каталога ролей")

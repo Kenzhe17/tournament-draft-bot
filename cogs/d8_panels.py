@@ -50,6 +50,14 @@ class D8PanelsCog(commands.Cog):
         except Exception:  # noqa: BLE001
             logger.warning("rating dynamic items registration failed",
                            exc_info=True)
+        # I8.8 — persistent селекты панели ролей (color/boost/
+        # notif/gender), stateless custom_id rz3:roles:{gid}:{kind}.
+        try:
+            from services.role_selects import RoleSelectItem
+            self.bot.add_dynamic_items(RoleSelectItem)
+        except Exception:  # noqa: BLE001
+            logger.warning("role select dynamic items failed",
+                           exc_info=True)
         for guild in self.bot.guilds:
             await self._register_guild_views(guild)
         if DB_ENABLED:

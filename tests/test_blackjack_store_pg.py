@@ -1051,15 +1051,19 @@ async def test_settled_undelivered_still_reconciles(pg_pool):
     reconcile обязан найти доставку, статус 'settled' не исключает."""
     from games import blackjack as bjgame
     await _set_balance(1000)
-    game = Round.deal_deck([("A", "♠"), ("K", "♥"),
-                            ("Q", "♦"), ("J", "♣"),
-                            ("10", "♠"), ("9", "♥")])
+    # deal_deck раздаёт с КОНЦА списка: player=[pop,pop] — два
+    # последних элемента обязаны давать natural (A+K), dealer —
+    # немедленный non-natural (9+10=19), чтобы тест был
+    # детерминированным, а не вероятностным.
+    game = Round.deal_deck([("2", "♣"), ("3", "♦"), ("Q", "♦"),
+                            ("J", "♣"), ("10", "♠"), ("9", "♥"),
+                            ("K", "♥"), ("A", "♠")])
+    assert game.phase == "done" and game.outcome == "win"
     rid, created = await bj.blackjack_store.create_round(
         G, U, 55, 500, game)
     assert created
     stored = await bj.blackjack_store.get_round(rid)
-    if stored.status == "active":
-        pytest.skip("deal не дал natural — тест не показателен")
+    assert stored.status == "settled"  # natural рассчитан сразу
     await bj.blackjack_store.mark_delivery(rid, "unknown")
     await _old_round(pg_pool, rid)
     msg = _FakeMessage(8888, f"-# ref {rid}")

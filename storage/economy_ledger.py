@@ -406,7 +406,7 @@ async def complete_op(conn, op_id: str, result: dict) -> None:
 # ---------------------------------------------------------------------------
 
 async def snapshot_opening_balances(
-    conn, *, guild_id: Optional[int] = None, _attempts: int = 3
+    conn, *, guild_id: Optional[int] = None, _attempts: int = 5
 ) -> dict:
     """Write 'opening' entries for every current balance row.
 

@@ -109,15 +109,20 @@ def build_welcome(member, *, count=None, rules_id=None, roles_id=None, social_id
                 allowed_mentions=discord.AllowedMentions(users=[member],roles=False,everyone=False,replied_user=False))
 
 
-def build_roles(color_select, notification_select, *, booster_select=None, guild_id=None, chat_id=None, top=None,bottom=None,nonce=None):
+def build_roles(color_select, notification_select, *, booster_select=None, guild_id=None, chat_id=None, top=None,bottom=None,nonce=None, gender_select=None, interactive=False):
     """Only render vetted selects. Mutual exclusion and allowlist handled outside.
-    No role assignment callback is created here; not safe to replace role buttons directly.
+    interactive=False (default) keeps the owner freeze — все select disabled.
+    interactive=True разрешает клики: назначение ролей выполняет
+    persistent dispatcher (services/role_catalog) с проверками прав
+    при каждом взаимодействии. gender_select — взаимоисключающая
+    пара пола, независима от цвета и уведомлений.
     """
     import discord
-    for item in (color_select,notification_select) + ((booster_select,) if booster_select is not None else ()):
+    selects=(color_select,notification_select) + ((booster_select,) if booster_select is not None else ()) + ((gender_select,) if gender_select is not None else ())
+    for item in selects:
         if not isinstance(item,discord.ui.Select): raise TypeError('expected authorized StringSelect')
         _fresh(item)
-        item.disabled=True  # Roles have not been created; explicit owner freeze.
+        if not interactive: item.disabled=True  # owner freeze unless I8.8 role map configured
         if not 1<=len(item.options)<=25: raise ValueError('invalid option count')
     if color_select.max_values!=1: raise ValueError('color must be single-select')
     if not 0<=notification_select.min_values<=notification_select.max_values<=len(notification_select.options):
@@ -127,10 +132,17 @@ def build_roles(color_select, notification_select, *, booster_select=None, guild
         if not 0<=booster_select.min_values<=booster_select.max_values<=len(booster_select.options):
             raise ValueError('invalid booster selection limits')
         _style().style_select(booster_select)
+    if gender_select is not None:
+        if not 0<=gender_select.min_values<=gender_select.max_values<=len(gender_select.options):
+            raise ValueError('invalid gender selection limits')
+        _style().style_select(gender_select)
     c=discord.ui.Container()
     if top: c.add_item(_gallery(top))
     c.add_item(discord.ui.TextDisplay(content='выбери роли, которые тебе подходят.'))
-    for title,desc,item in [('цвет ника','один оттенок для твоего ника',color_select),('уведомления','выбери, о чём хочешь получать уведомления',notification_select)]:
+    sections=[('цвет ника','один оттенок для твоего ника',color_select),('уведомления','выбери, о чём хочешь получать уведомления',notification_select)]
+    if gender_select is not None:
+        sections.append(('пол','укажи свой пол — роли взаимоисключающие',gender_select))
+    for title,desc,item in sections:
         c.add_item(discord.ui.Separator())
         c.add_item(discord.ui.TextDisplay(content=f'◜ {title}\n-# {desc}'))
         row=discord.ui.ActionRow();row.add_item(item);c.add_item(row)

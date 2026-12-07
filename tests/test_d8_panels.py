@@ -154,15 +154,47 @@ async def test_roles_view_selects_disabled():
 
 
 async def test_roles_view_booster_select_when_role_exists():
+    """I8.8: booster-секция — 5 эксклюзивных ЦВЕТОВЫХ ролей бустера.
+    Без настроенного discord.role_map опций нет → секция не рендерится,
+    селекты остаются disabled (owner freeze)."""
     view, reason = await d8_panels.build_slot_view(
         "roles", _guild(booster=True), CID)
     assert reason is None
     selects = _collect_selects(view)
-    assert len(selects) == 3
+    assert len(selects) == 2  # color + notif placeholders
     assert all(_is_disabled(s) for s in selects)
-    boost = [s for s in selects
-             if "boost" in str(s.get("custom_id", ""))][0]
-    assert "1207709399016013887" in str(boost.get("options"))
+    assert not [s for s in selects
+                if "boost" in str(s.get("custom_id", ""))]
+
+
+async def test_roles_view_interactive_when_role_map_configured(
+        monkeypatch):
+    """I8.8: настроенный discord.role_map → селекты активны,
+    опции = self-assign роли каталога с подтверждёнными ID."""
+    role_map = {
+        "iskra": 111, "yantar": 112, "moonlight": 211,
+        "events": 311, "news": 312, "boy": 411, "girl": 412,
+        "organizer": 511, "admin": 512, "bot": 513, "member": 514,
+    }
+    from services import role_catalog
+    monkeypatch.setattr(
+        role_catalog, "role_map", lambda gid: dict(role_map))
+    view, reason = await d8_panels.build_slot_view(
+        "roles", _guild(booster=True), CID)
+    assert reason is None
+    selects = _collect_selects(view)
+    cids = [str(s.get("custom_id", "")) for s in selects]
+    assert any(c.endswith(":color") for c in cids)
+    assert any(c.endswith(":notif") for c in cids)
+    assert any(c.endswith(":boost") for c in cids)
+    assert any(c.endswith(":gender") for c in cids)
+    # admin-only функциональные роли НЕ попадают в селекты
+    blob = str(selects)
+    assert "organizer" not in blob and '"admin"' not in blob
+    # активные (не disabled) — interactive mode
+    assert not all(_is_disabled(s) for s in selects)
+    color = [s for s in selects if cids[selects.index(s)].endswith(":color")][0]
+    assert "iskra" in str(color.get("options"))
 
 
 # ---------------------------------------------------------------- info card

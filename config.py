@@ -685,6 +685,70 @@ STANDARD_EMOJIS = {
     "a_dot_smaller": "⋮",
 }
 
+# ------------------------------------------------------------------
+# I8.8 — утверждённые core-эмодзи (15 шт., assets/emoji/*.png).
+# Env EMOJI_ASSET_<NAME> = Discord emoji ID (заполнает владелец после
+# загрузки PNG на сервер). Никаких выдуманных ID: без env — Unicode
+# fallback из ASSET_EMOJI_FALLBACKS. Существующие ключи реестра
+# (RANK/GAME/ICON) и rank-эмблемы не затрагиваются; GIF монеты
+# (assets/coin_flip) — отдельный ассет, не заменяется.
+ASSET_EMOJIS = {
+    "birthday":  os.getenv("EMOJI_ASSET_BIRTHDAY", ""),
+    "boost":     os.getenv("EMOJI_ASSET_BOOST", ""),
+    "cancel":    os.getenv("EMOJI_ASSET_CANCEL", ""),
+    "chat":      os.getenv("EMOJI_ASSET_CHAT", ""),
+    "coin":      os.getenv("EMOJI_ASSET_COIN", ""),
+    "confirm":   os.getenv("EMOJI_ASSET_CONFIRM", ""),
+    "flower":    os.getenv("EMOJI_ASSET_FLOWER", ""),
+    "guild_tag": os.getenv("EMOJI_ASSET_GUILD_TAG", ""),
+    "heart":     os.getenv("EMOJI_ASSET_HEART", ""),
+    "invite":    os.getenv("EMOJI_ASSET_INVITE", ""),
+    "moon":      os.getenv("EMOJI_ASSET_MOON", ""),
+    "rep":       os.getenv("EMOJI_ASSET_REP", ""),
+    "ring":      os.getenv("EMOJI_ASSET_RING", ""),
+    "sparkle":   os.getenv("EMOJI_ASSET_SPARKLE", ""),
+    "voice":     os.getenv("EMOJI_ASSET_VOICE", ""),
+}
+
+ASSET_EMOJI_FALLBACKS = {
+    "birthday": "🎂", "boost": "🚀", "cancel": "🚫", "chat": "💬",
+    "coin": "🪙", "confirm": "✔️", "flower": "🌸", "guild_tag": "🏷️",
+    "heart": "❤️", "invite": "✉️", "moon": "🌙", "rep": "⭐",
+    "ring": "💍", "sparkle": "✨", "voice": "🔊",
+}
+
+# Карта предполагаемого использования (docs/I8_8_ASSETS.md).
+ASSET_EMOJI_USAGE = {
+    "birthday": "поздравления/дни рождения",
+    "boost": "статус буста, бустерские поверхности",
+    "cancel": "отмена/закрытие операций",
+    "chat": "основной чат, сообщения",
+    "coin": "валюта/монеты в UI (НЕ gif монетки)",
+    "confirm": "подтверждение ставок/покупок",
+    "flower": "социальные/праздничные поверхности",
+    "guild_tag": "тег сервера, инвайты",
+    "heart": "репутация/социальные реакции",
+    "invite": "приглашения (/invites)",
+    "moon": "ночные/ивентовые поверхности",
+    "rep": "репутация, рейтинги",
+    "ring": "браки/отношения",
+    "sparkle": "премиум/новое",
+    "voice": "войс-активность, рейтинги",
+}
+
+
+def get_asset_emoji(name: str) -> str:
+    """I8.8 core-эмодзи: custom <:name:id> при настроенном env ID,
+    иначе Unicode fallback, иначе ''. Имя тега = ключ ассета —
+    PNG должны загружаться на сервер под этими именами."""
+    if name not in ASSET_EMOJIS:
+        return ""
+    custom_id = ASSET_EMOJIS[name]
+    if custom_id:
+        return _emoji_tag(name, custom_id)
+    return ASSET_EMOJI_FALLBACKS.get(name, "")
+
+
 # Эмодзи, используемые только для украшения интерфейса.
 # Всегда возвращают пустую строку, чтобы не попадать в CV2-карточки.
 # Смысловые эмодзи (валюта, рейтинги, игровые иконки, редкости) сюда не входят.

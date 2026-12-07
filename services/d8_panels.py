@@ -147,58 +147,97 @@ async def build_info_view(guild: discord.Guild, channel_id: int):
     )
 
 
-async def build_roles_view(guild: discord.Guild, channel_id: int):
-    """Панель ролей: select'ы существуют, но отключены (builder freeze).
+def _role_options(guild_id: int, group: str, limit: int = 25):
+    """SelectOption для self-assign ролей группы, у которых задан
+    Discord role ID в discord.role_map. Без ID — fail-closed."""
+    from services import role_catalog
+    rmap = role_catalog.role_map(guild_id)
+    opts = []
+    for asset in role_catalog.by_group(group):
+        if not asset.self_assign:
+            continue
+        rid = rmap.get(asset.id)
+        if rid is None:
+            continue
+        opts.append(discord.SelectOption(
+            label=asset.name[:100], value=asset.id[:100]))
+        if len(opts) >= limit:
+            break
+    return opts
 
-    Опции — только реальные источники: цветные роли из каталога
-    магазина, темы уведомлений — фиксированный список копии.
-    Роли не создаются и не выдаются автоматически.
+
+def _placeholder_select(placeholder: str, custom_id: str):
+    return discord.ui.Select(
+        placeholder=placeholder, custom_id=custom_id,
+        options=[discord.SelectOption(
+            label="не настроено", value="__none__")],
+        min_values=0, max_values=1)
+
+
+async def build_roles_view(guild: discord.Guild, channel_id: int):
+    """Панель ролей I8.8: селекты из утверждённого каталога ролей.
+
+    Опции — только роли с подтверждённым Discord ID
+    (``discord.role_map`` / env DISCORD_ROLE_MAP). Интерактивность
+    включается только когда есть хотя бы одна настроенная цветовая
+    роль; иначе сохраняется owner freeze (disabled). Назначение —
+    persistent dispatcher services/role_catalog с проверкой прав
+    при каждом клике (бустер-гейт, иерархия, взаимоисключение).
     """
     gid = guild.id
     chat_id = channel_routing.configured_id(gid, "chat") or None
 
-    # --- цвет ника: реальные color-role товары каталога ---
-    color_options = []
-    try:
-        from storage.shop_items import _color_role_items
-        for it in _color_role_items()[:24]:
-            color_options.append(discord.SelectOption(
-                label=str(it.name)[:100], value=str(it.id)[:100]))
-    except Exception:  # noqa: BLE001
-        color_options = []
-    if not color_options:
-        color_options = [discord.SelectOption(
-            label="цвет ника", value="none")]
-    color_select = discord.ui.Select(
-        placeholder="цвет", custom_id=f"rz3:roles:{gid}:color",
-        options=color_options, min_values=1, max_values=1)
+    from services import role_catalog
+    configured = role_catalog.configured_keys(gid)
 
-    # --- уведомления: фиксированные темы (UI отключён) ---
-    notif_select = discord.ui.Select(
-        placeholder="уведомления",
-        custom_id=f"rz3:roles:{gid}:notif",
-        options=[
-            discord.SelectOption(label="турниры", value="tournaments"),
-            discord.SelectOption(label="экономика", value="economy"),
-            discord.SelectOption(label="социальное", value="social"),
-        ],
-        min_values=0, max_values=3)
+    color_opts = _role_options(gid, role_catalog.GROUP_REGULAR)
+    if color_opts:
+        color_select = discord.ui.Select(
+            placeholder="цвет", custom_id=f"rz3:roles:{gid}:color",
+            options=color_opts, min_values=1, max_values=1)
+    else:
+        color_select = _placeholder_select(
+            "цвет", f"rz3:roles:{gid}:color")
 
-    # --- бустеры: единственная утверждённая роль, если есть на guild ---
-    from config import BOOSTER_ROLE_ID
+    notif_opts = _role_options(gid, role_catalog.GROUP_NOTIFICATION)
+    if notif_opts:
+        notif_select = discord.ui.Select(
+            placeholder="уведомления",
+            custom_id=f"rz3:roles:{gid}:notif",
+            options=notif_opts, min_values=0,
+            max_values=len(notif_opts))
+    else:
+        notif_select = _placeholder_select(
+            "уведомления", f"rz3:roles:{gid}:notif")
+
+    # пол — взаимоисключающая пара boy/girl (functional, self-assign)
+    gender_opts = _role_options(gid, role_catalog.GROUP_FUNCTIONAL)
+    gender_opts = [o for o in gender_opts
+                   if o.value in role_catalog.GENDER_KEYS]
+    gender_select = None
+    if gender_opts:
+        gender_select = discord.ui.Select(
+            placeholder="пол",
+            custom_id=f"rz3:roles:{gid}:gender",
+            options=gender_opts, min_values=0, max_values=1)
+
+    # --- бустеры: 5 эксклюзивных цветовых ролей, если бустер-роль есть ---
     booster_select = None
+    from config import BOOSTER_ROLE_ID
     booster = guild.get_role(BOOSTER_ROLE_ID)
-    if booster is not None:
+    boost_opts = _role_options(gid, role_catalog.GROUP_BOOSTER)
+    if booster is not None and boost_opts:
         booster_select = discord.ui.Select(
-            placeholder="бустеры",
+            placeholder="цвет бустера",
             custom_id=f"rz3:roles:{gid}:boost",
-            options=[discord.SelectOption(
-                label=booster.name[:100], value=str(BOOSTER_ROLE_ID))],
-            min_values=0, max_values=1)
+            options=boost_opts, min_values=1, max_values=1)
 
+    interactive = bool(color_opts)
     return social_panel_style.build_roles(
         color_select, notif_select,
         booster_select=booster_select,
+        gender_select=gender_select,
+        interactive=interactive,
         guild_id=gid, chat_id=chat_id,
         nonce=f"roles:{gid}",
     )

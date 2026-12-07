@@ -1,0 +1,470 @@
+[
+  {
+    "id": "iskra",
+    "name": "Разбитое сердце",
+    "colors": [
+      "#E53945",
+      "#FF8075"
+    ],
+    "group": "regular",
+    "file": "roles/iskra.png",
+    "bbox": [
+      4,
+      13,
+      124,
+      114
+    ],
+    "approved": true,
+    "color_status": "approved"
+  },
+  {
+    "id": "yantar",
+    "name": "Тигр",
+    "colors": [
+      "#E87A32",
+      "#FFB86C"
+    ],
+    "group": "regular",
+    "file": "roles/yantar.png",
+    "bbox": [
+      4,
+      10,
+      124,
+      117
+    ],
+    "approved": true,
+    "color_status": "approved"
+  },
+  {
+    "id": "sun",
+    "name": "Молния",
+    "colors": [
+      "#E5B32F",
+      "#FFE17A"
+    ],
+    "group": "regular",
+    "file": "roles/sun.png",
+    "bbox": [
+      9,
+      4,
+      118,
+      124
+    ],
+    "approved": true,
+    "color_status": "approved"
+  },
+  {
+    "id": "lime",
+    "name": "Кленовый лист",
+    "colors": [
+      "#87C23A",
+      "#D4ED73"
+    ],
+    "group": "regular",
+    "file": "roles/lime.png",
+    "bbox": [
+      4,
+      12,
+      124,
+      115
+    ],
+    "approved": true,
+    "color_status": "approved"
+  },
+  {
+    "id": "jade",
+    "name": "Клевер",
+    "colors": [
+      "#259C60",
+      "#76DB99"
+    ],
+    "group": "regular",
+    "file": "roles/jade.png",
+    "bbox": [
+      4,
+      4,
+      123,
+      124
+    ],
+    "approved": true,
+    "color_status": "approved"
+  },
+  {
+    "id": "mint",
+    "name": "Астрал",
+    "colors": [
+      "#40B9A2",
+      "#9AE8C9"
+    ],
+    "group": "regular",
+    "file": "roles/mint.png",
+    "bbox": [
+      4,
+      6,
+      124,
+      121
+    ],
+    "approved": true,
+    "color_status": "approved"
+  },
+  {
+    "id": "sky",
+    "name": "Оригами",
+    "colors": [
+      "#4897E4",
+      "#9FD9FF"
+    ],
+    "group": "regular",
+    "file": "roles/sky.png",
+    "bbox": [
+      4,
+      17,
+      124,
+      110
+    ],
+    "approved": true,
+    "color_status": "approved"
+  },
+  {
+    "id": "sapphire",
+    "name": "Сюрикен",
+    "colors": [
+      "#4062DB",
+      "#819AFF"
+    ],
+    "group": "regular",
+    "file": "roles/sapphire.png",
+    "bbox": [
+      4,
+      5,
+      124,
+      123
+    ],
+    "approved": true,
+    "color_status": "approved"
+  },
+  {
+    "id": "iris",
+    "name": "Лотос",
+    "colors": [
+      "#7752D5",
+      "#B08AFF"
+    ],
+    "group": "regular",
+    "file": "roles/iris.png",
+    "bbox": [
+      4,
+      15,
+      124,
+      112
+    ],
+    "approved": true,
+    "color_status": "approved"
+  },
+  {
+    "id": "wisteria",
+    "name": "Медуза",
+    "colors": [
+      "#A18AD6",
+      "#D8C4F5"
+    ],
+    "group": "regular",
+    "file": "roles/wisteria.png",
+    "bbox": [
+      11,
+      4,
+      117,
+      124
+    ],
+    "approved": true,
+    "color_status": "approved"
+  },
+  {
+    "id": "sakura",
+    "name": "Поцелуй",
+    "colors": [
+      "#DF83A5",
+      "#FAC2D8"
+    ],
+    "group": "regular",
+    "file": "roles/sakura.png",
+    "bbox": [
+      4,
+      20,
+      124,
+      107
+    ],
+    "approved": true,
+    "color_status": "approved"
+  },
+  {
+    "id": "ruby",
+    "name": "Комета",
+    "colors": [
+      "#B92C70",
+      "#F05EAA"
+    ],
+    "group": "regular",
+    "file": "roles/ruby.png",
+    "bbox": [
+      4,
+      10,
+      124,
+      118
+    ],
+    "approved": true,
+    "color_status": "approved"
+  },
+  {
+    "id": "maple",
+    "name": "Лапа",
+    "colors": [
+      "#AA7250",
+      "#DFB287"
+    ],
+    "group": "regular",
+    "file": "roles/maple.png",
+    "bbox": [
+      4,
+      9,
+      124,
+      118
+    ],
+    "approved": true,
+    "color_status": "approved"
+  },
+  {
+    "id": "pearl",
+    "name": "Череп",
+    "colors": [
+      "#B7BDC8",
+      "#F3F3F5"
+    ],
+    "group": "regular",
+    "file": "roles/pearl.png",
+    "bbox": [
+      9,
+      4,
+      118,
+      124
+    ],
+    "approved": true,
+    "color_status": "approved"
+  },
+  {
+    "id": "shadow",
+    "name": "Фантом",
+    "colors": [
+      "#646879",
+      "#A6A9B6"
+    ],
+    "group": "regular",
+    "file": "roles/shadow.png",
+    "bbox": [
+      13,
+      4,
+      115,
+      124
+    ],
+    "approved": true,
+    "color_status": "approved"
+  },
+  {
+    "id": "moonlight",
+    "name": "Лунный свет",
+    "colors": [
+      "#9160EB",
+      "#F18CD9"
+    ],
+    "group": "booster",
+    "file": "roles/moonlight.png",
+    "bbox": [
+      4,
+      8,
+      124,
+      119
+    ],
+    "approved": true,
+    "color_status": "approved"
+  },
+  {
+    "id": "dawn",
+    "name": "Рассвет",
+    "colors": [
+      "#F16F79",
+      "#FFD486"
+    ],
+    "group": "booster",
+    "file": "roles/dawn.png",
+    "bbox": [
+      5,
+      4,
+      122,
+      124
+    ],
+    "approved": true,
+    "color_status": "approved"
+  },
+  {
+    "id": "cosmos",
+    "name": "Ворон",
+    "colors": [
+      "#7065E8",
+      "#64D9FF"
+    ],
+    "group": "booster",
+    "file": "roles/cosmos.png",
+    "bbox": [
+      4,
+      9,
+      124,
+      119
+    ],
+    "approved": true,
+    "color_status": "approved"
+  },
+  {
+    "id": "kitsune",
+    "name": "Кицунэ",
+    "colors": [
+      "#E64965",
+      "#B58AFF"
+    ],
+    "group": "booster",
+    "file": "roles/kitsune.png",
+    "bbox": [
+      14,
+      4,
+      113,
+      124
+    ],
+    "approved": true,
+    "color_status": "approved"
+  },
+  {
+    "id": "ether",
+    "name": "Эфир",
+    "colors": [
+      "#83B5E8",
+      "#F5E6D8"
+    ],
+    "group": "booster",
+    "file": "roles/ether.png",
+    "bbox": [
+      4,
+      15,
+      124,
+      113
+    ],
+    "approved": true,
+    "color_status": "approved"
+  },
+  {
+    "id": "boy",
+    "name": "boy",
+    "colors": [
+      "#5080F3",
+      "#69DBF6"
+    ],
+    "group": "functional",
+    "file": "roles/boy.png",
+    "color_status": "approved",
+    "source": "r_z3_дополнительные_роли_иконки.png"
+  },
+  {
+    "id": "girl",
+    "name": "girl",
+    "colors": [
+      "#D7479C",
+      "#FF9CCA"
+    ],
+    "group": "functional",
+    "file": "roles/girl.png",
+    "color_status": "approved",
+    "source": "r_z3_дополнительные_роли_иконки.png"
+  },
+  {
+    "id": "events",
+    "name": "Ивенты",
+    "colors": [
+      "#E58B23",
+      "#FFD36C"
+    ],
+    "group": "notification",
+    "file": "roles/events.png",
+    "color_status": "approved",
+    "source": "a_clean_graphic_design_illustration_in_the_exact_s.png"
+  },
+  {
+    "id": "news",
+    "name": "Новости",
+    "colors": [
+      "#687AD8",
+      "#D0D9FF"
+    ],
+    "group": "notification",
+    "file": "roles/news.png",
+    "color_status": "approved",
+    "source": "a_clean_graphic_design_illustration_in_the_exact_s.png"
+  },
+  {
+    "id": "free_fire",
+    "name": "Free Fire",
+    "colors": [
+      "#F34B42",
+      "#FFCD65"
+    ],
+    "group": "notification",
+    "file": "roles/free_fire.png",
+    "color_status": "approved",
+    "source": "a_clean_graphic_design_illustration_in_the_exact_s.png"
+  },
+  {
+    "id": "organizer",
+    "name": "Организатор",
+    "colors": [
+      "#087B91",
+      "#70DBD9"
+    ],
+    "group": "functional",
+    "file": "roles/organizer.png",
+    "color_status": "approved",
+    "source": "Radiant Icons in Motion.webp"
+  },
+  {
+    "id": "bot",
+    "name": "r!z3 bot",
+    "colors": [
+      "#9063DE",
+      "#D8A9F7"
+    ],
+    "group": "functional",
+    "file": "roles/bot.png",
+    "color_status": "approved",
+    "source": "r_z3_дополнительные_роли_иконки.png"
+  },
+  {
+    "id": "admin",
+    "name": "Админ",
+    "colors": [
+      "#A62A68",
+      "#F58EBF"
+    ],
+    "group": "functional",
+    "file": "roles/admin.png",
+    "color_status": "approved",
+    "source": "Radiant Icons in Motion.webp"
+  },
+  {
+    "id": "member",
+    "name": "Участник",
+    "colors": [
+      "#6A7ACB",
+      "#D3DFFF"
+    ],
+    "group": "functional",
+    "file": "roles/member.png",
+    "color_status": "approved",
+    "source": "Radiant Icons in Motion.webp"
+  }
+]
