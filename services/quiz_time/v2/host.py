@@ -1175,37 +1175,29 @@ class QuizTimeV2Host:
             return "no_session"
         _, engine = found
         gate = getattr(engine, "gate", None)
-        guard = getattr(gate, "guard", None)
-        if guard is None or not hasattr(guard, "exempt_new_surface"):
+        if gate is None or not hasattr(gate, "refresh_isolation"):
             return "unsupported"
-        guild = getattr(channel, "guild", None)
-        if guild is None:
+        channel_id = int(getattr(engine, "channel_id", 0) or 0)
+        if not channel_id:
             return "no_guild"
-        rule_ids: set[int] = set()
-        for rq in list(getattr(engine, "current", []) or []):
-            g = getattr(rq, "gate", None)
-            meta = getattr(g, "meta", None) or {}
-            rid = meta.get("rule_id") or meta.get("automod_rule_id")
-            if rid:
-                rule_ids.add(int(rid))
-        if not rule_ids:
-            return "no_active_rule"
-        worst = "exempted"
-        order = {"exempted": 0, "covered": 1, "missing": 1,
-                 "no_active_rule": 2, "limit": 3, "error": 3,
-                 "unsupported": 3, "no_session": 3, "no_guild": 3}
-        for rid in rule_ids:
-            try:
-                res = await guard.exempt_new_surface(
-                    guild=guild, channel=channel, rule_id=rid)
-            except Exception:
-                logger.exception("qt2 v2 exempt_new_surface failed")
-                res = "error"
-            if order.get(res, 3) > order.get(worst, 0):
-                worst = res
-        if worst in {"limit", "error"}:
+        failed = False
+        try:
+            stats = await gate.refresh_isolation(
+                guild_id=int(guild_id), channel_id=channel_id)
+        except Exception:
+            logger.exception("qt2 v2 refresh_isolation failed")
+            stats = {"errors": 1}
+            failed = True
+        if stats.get("errors") or failed:
+            # Изоляция не подтверждена — fail closed: safety abort,
+            # как требует контракт refresh_isolation.
             try:
                 engine.request_cancel("surface_isolation_failed")
             except Exception:
-                logger.exception("qt2 v2 cancel after exempt failure")
-        return worst
+                logger.exception("qt2 v2 cancel after refresh failure")
+            return "error"
+        if stats.get("missing"):
+            return "missing"
+        if stats.get("updated"):
+            return "exempted"
+        return "covered"
