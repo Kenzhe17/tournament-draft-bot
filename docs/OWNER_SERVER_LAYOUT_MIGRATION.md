@@ -22,3 +22,11 @@ Authoritative target: [owner_server_layout_manifest.json](owner_server_layout_ma
 - tools/discord_provision.py is the older create-by-name provisioner, NOT a migration tool. Do not run its apply against production as a shortcut: it can create duplicate roles instead of reusing owner IDs.
 - The existing production connector does not expose a Discord write action or shell in the running service. A local authenticated bot process or authorized deployment runner is required for live migration.
 - No live Discord mutation is claimed by this document. CI and staging must be verified on the final SHA.
+
+## Phase 1 runner
+`python tools/owner_soft_live.py --token-env DISCORD_TOKEN` — live GET only, prints eligible cosmetic changes, blockers and plan fingerprint. Token must already exist in the trusted execution environment. Never paste or expose it in chat.
+After independent review, the explicit invocation is:
+```sh
+python tools/owner_soft_live.py --token-env DISCORD_TOKEN --apply-fingerprint REVIEWED_SHA256 --journal /secure/path/soft-phase1.jsonl
+```
+The runner recomputes the plan and refuses a changed fingerprint. It only PATCHes eligible retained IDs; role permissions, member assignments, positions and channel ACL are not changed. It verifies response name/visual and nonvisual fields, journals each operation and stops on failure. Protected external voice controls, booster candidates, admin/organizer ambiguity and all create/move/delete/routing/publish operations remain gated. This is not a full migration or a rollback guarantee. Test on fixtures and staging before using production credentials.
