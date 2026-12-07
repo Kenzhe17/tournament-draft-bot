@@ -1251,7 +1251,7 @@ class QuizTimeCog(commands.GroupCog, group_name="quiz",
         pause="Пауза между вопросами, сек (V2: 5-120, default 10)",
         prize="Призовой фонд в монетах (0 = без наград)",
         channel="Канал проведения (default — текущий)",
-        categories="Категории через запятую: anime,memes,games,mobile,music,kz,movies (необязательно; несколько = сбалансированно)",
+        categories="Категории через запятую: anime,memes,games,mobile,music,kz,kpop,dorama,movies (необязательно; несколько = сбалансированно)",
         collections="Review-коллекции через запятую (необязательно)",
     )
     async def quiz_start(self, interaction: discord.Interaction,
@@ -1486,8 +1486,8 @@ class QuizTimeCog(commands.GroupCog, group_name="quiz",
             if categories.strip() and not cat_list and not col_list:
                 await interaction.followup.send(
                     f"Неизвестные категории: `{categories}`. "
-                    "Доступно: anime, memes, games, mobile, "
-                    "music, kz, movies.", ephemeral=True)
+                    "Доступно: anime, memes, games, mobile, music, "
+                    "kz, kpop, dorama, movies.", ephemeral=True)
                 return None
         return {"pack_ids": pack_ids, "topic_list": topic_list,
                 "cat_list": cat_list, "col_list": col_list}
