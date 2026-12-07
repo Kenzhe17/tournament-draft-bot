@@ -67,10 +67,51 @@ def _user_state(row) -> dict:
     }
 
 
+_USAGE_TTL = 30.0
+_usage_cache: dict = {"ts": 0.0, "data": None}
+
+
+async def _usage_counts() -> dict[str, int] | None:
+    """Популярность шаблонов: уникальные пользователи с подтверждённой
+    активной сессией (тот же предикат, что и connected в _user_state).
+
+    Один агрегирующий запрос на все шаблоны, кэш 30 секунд.
+    None при недоступности БД — UI не должен показывать ложные нули.
+    """
+    import time
+
+    now = time.time()
+    cached = _usage_cache["data"]
+    if cached is not None and now - _usage_cache["ts"] < _USAGE_TTL:
+        return cached
+    try:
+        rows = await db.fetch_all(
+            """SELECT template_id, count(DISTINCT discord_id)::int AS n
+               FROM presence.users
+               WHERE enabled = true
+                 AND status = 'active'
+                 AND session_at IS NOT NULL
+                 AND template_id IS NOT NULL
+               GROUP BY template_id"""
+        )
+    except Exception:  # noqa: BLE001
+        logger.warning("presence usage stats unavailable")
+        return None
+    data = {str(r["template_id"]): int(r["n"]) for r in rows}
+    _usage_cache["ts"] = now
+    _usage_cache["data"] = data
+    return data
+
+
 @router.get("/catalog", dependencies=[Depends(require_internal)])
 async def get_catalog() -> dict:
+    templates = catalog.public_list(SETTINGS.public_url)
+    usage = await _usage_counts()
+    if usage is not None:
+        for t in templates:
+            t["users"] = usage.get(t["id"], 0)
     return {
-        "templates": catalog.public_list(SETTINGS.public_url),
+        "templates": templates,
         "invite_url": await _refresh_invite_link(),
         "kill_switch": await db.kv_get("kill_switch", SETTINGS.kill_switch),
     }

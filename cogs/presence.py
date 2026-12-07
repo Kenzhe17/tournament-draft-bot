@@ -119,10 +119,12 @@ class StatusView(discord.ui.LayoutView):
             lines=[f'-# {activity_heading(tpl)}',f"**{tpl['details']}**"]
             if tpl.get('state'): lines.append(tpl['state'])
             if tpl.get('timer')=='elapsed': lines.append('-# с таймером')
+            if 'users' in tpl: lines.append(f"-# Используют : {tpl['users']}")
             # URL is the existing server-hosted HTTPS image, not attachment://.
             c.add_item(discord.ui.Section(discord.ui.TextDisplay(content='\n'.join(lines)),accessory=discord.ui.Thumbnail(media=tpl['image'])))
             if tpl.get('button_label'): text(f"-# Ссылка в активности : {tpl['button_label']} · r!z3")
-            opts=[discord.SelectOption(label=t['display_name'],value=t['id'],default=t['id']==self.selected) for t in self.catalog['templates']]
+            opts=[discord.SelectOption(label=t['display_name'],value=t['id'],default=t['id']==self.selected,
+                    description=(f"Используют: {t['users']}" if 'users' in t else None)) for t in self.catalog['templates']]
             select=discord.ui.Select(placeholder='Выбери оформление',custom_id='st:v3:select',options=opts,min_values=1,max_values=1)
             select.callback=self._select
             c.add_item(self._row(select))
