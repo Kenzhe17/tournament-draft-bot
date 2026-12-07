@@ -242,3 +242,107 @@ async def publish_cards(bot, guild, journal):
 
         results[slot] = await journal.once("panel:" + slot, action, verify)
     return results
+
+
+async def install_roles(guild, journal, actor_id):
+    """Install catalog roles without granting permissions or touching admin roles.
+
+    Reuse explicit owner IDs, not names. New roles get zero permissions.
+    Booster replacement leaves legacy roles intact for reviewed cleanup.
+    """
+    require_guild(guild)
+    spec = manifest()
+    features = set(guild.features)
+    if not {"ROLE_ICONS", "ENHANCED_ROLE_COLORS"} <= features:
+        raise InstallBlocked("Сервер не подтверждает иконки и улучшенные цвета ролей.")
+    live = {r.id: r for r in await guild.fetch_roles()}
+    protected = set(map(int, spec["protected_role_ids"]))
+    top = guild.me.top_role
+    channels = await guild.fetch_channels()
+    acl = {target.id for ch in channels for target in ch.overwrites}
+    if not getattr(guild._state._intents, 'members', False):
+        raise InstallBlocked("Для проверки бустеров требуется Members intent.")
+    members = [m async for m in guild.fetch_members(limit=None)]
+    if guild.member_count is None or len({m.id for m in members}) != guild.member_count:
+        raise InstallBlocked("Полный список участников не подтверждён.")
+    booster = int(spec["booster_role_id"])
+    if booster not in live:
+        raise InstallBlocked("Системная роль бустера отсутствует.")
+    holders = {}
+    for member in members:
+        for role in member.roles:
+            holders.setdefault(role.id, []).append(member)
+    mapping = role_catalog.role_map(guild.id)
+    result = {}
+    candidates = []
+    for asset in role_catalog.load_catalog():
+        if asset.id in ("admin", "organizer"):
+            continue
+        old_id = int(spec["role_bindings"].get(asset.id, 0))
+        old = live.get(old_id)
+        if old is not None and (
+            old.id in protected or old.managed or old >= top
+            or old.permissions.value != 0
+            or (asset.group in role_catalog.COLOR_GROUPS and old.id in acl)
+        ):
+            raise InstallBlocked("Небезопасная роль для замены: " + asset.id)
+        replacement = bool(old and asset.group == "booster" and any(
+            booster not in {r.id for r in m.roles} for m in holders.get(old.id, [])
+        ))
+        prior = mapping.get(asset.id)
+        if prior and prior != old_id:
+            # A previous provisioned binding is not silently overwritten.
+            prior_role = live.get(prior)
+            if prior_role is not None:
+                if (prior_role.name != asset.name or prior_role.id in protected
+                        or prior_role.managed or prior_role >= top
+                        or prior_role.permissions.value or prior_role.id in acl):
+                    raise InstallBlocked("Конфликт существующего role_map: " + asset.id)
+                if asset.group == "booster" and any(
+                    booster not in {r.id for r in m.roles} for m in holders.get(prior, [])
+                ):
+                    raise InstallBlocked("Небезопасный действующий бустерский ID: " + asset.id)
+                old, replacement = prior_role, False
+        icon = (ROOT / "assets/roles" / Path(asset.file).name).read_bytes()
+        if not icon.startswith(bytes.fromhex("89504e470d0a1a0a")):
+            raise InstallBlocked("Некорректный PNG: " + asset.id)
+        candidates.append((asset, old, replacement, icon))
+    for asset, old, replacement, icon in candidates:
+        primary = int(asset.colors[0][1:], 16)
+        secondary = int(asset.colors[1][1:], 16) if asset.group in role_catalog.COLOR_GROUPS else None
+
+        async def verify(record):
+            roles = {r.id: r for r in await guild.fetch_roles()}
+            role = roles.get(record["id"])
+            actual_secondary = getattr(role, "secondary_color", None)
+            if (role is None or role.name != asset.name or role.permissions.value != 0
+                    or role.managed or role >= guild.me.top_role or role.id in protected
+                    or role.color.value != primary or role.icon is None
+                    or (secondary is not None and getattr(actual_secondary, "value", actual_secondary) != secondary)):
+                raise InstallBlocked("Discord не подтвердил оформление: " + asset.id)
+
+        async def action():
+            kwargs = dict(name=asset.name, color=discord.Color(primary),
+                          secondary_color=discord.Color(secondary) if secondary is not None else None,
+                          display_icon=icon, reason=REASON)
+            if old is not None and not replacement:
+                role = await old.edit(**kwargs)
+            else:
+                existing = [r for r in await guild.fetch_roles() if r.name == asset.name]
+                if existing:
+                    raise InstallBlocked("Конфликт имени роли: " + asset.name)
+                role = await guild.create_role(permissions=discord.Permissions.none(),
+                                               mentionable=False, hoist=False, **kwargs)
+            return {"id": role.id, "legacy_id": old.id if replacement else None}
+
+        record = await journal.once("role:" + asset.id, action, verify)
+        result[asset.id] = record["id"]
+    # No role assignment mutations here. Reused IDs preserve assignments.
+    # The journal retains legacy IDs of unsafe booster replacements for cleanup.
+    # Retain unrelated bindings only if they do not alias the new IDs.
+    merged = {**mapping, **result}
+    if len(set(merged.values())) != len(merged):
+        raise InstallBlocked("Дублирующиеся ID в role_map.")
+    await settings_service.settings_service.set(
+        guild.id, "discord.role_map", merged, actor_id=actor_id, correlation_id=VERSION)
+    return result
