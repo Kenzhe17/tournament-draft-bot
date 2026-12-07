@@ -253,6 +253,7 @@ async def publish_cards(bot, guild, journal):
             return {"id": binding.message_id, "channel_id": cid}
 
         results[slot] = await journal.once("panel:" + slot, action, verify)
+    results["voice_control"] = await publish_voice_card(bot, guild, journal)
     return results
 
 
@@ -528,3 +529,32 @@ async def verify_all_cards(bot, guild, journal):
             raise InstallBlocked("Сообщение не подтверждено: " + slot)
         results[slot] = binding.message_id
     return results
+
+
+async def publish_voice_card(bot, guild, journal):
+    from services import voice_control as vc
+    cog = bot.get_cog("VoiceControlCog")
+    cid = 1556605952944513075
+    channel = await channel_routing.resolve_explicit(guild, cid, send=True)
+    if cog is None or channel is None:
+        raise InstallBlocked("Voice Control недоступен.")
+
+    async def verify(result):
+        binding = await vc.db.panel(guild.id)
+        if not binding or binding["channel_id"] != cid or binding["message_id"] != result["id"]:
+            raise InstallBlocked("Voice Control: не подтверждена привязка.")
+        msg = await channel.fetch_message(result["id"])
+        if msg.author.id != bot.user.id or not msg.components:
+            raise InstallBlocked("Voice Control: карточка не подтверждена.")
+
+    async def action():
+        binding = await vc.db.panel(guild.id)
+        if binding and binding["channel_id"] != cid:
+            raise InstallBlocked("Voice Control: существующая карточка в другом канале.")
+        await cog.publish_public_panel_to(guild, channel)
+        binding = await vc.db.panel(guild.id)
+        if binding is None:
+            raise InstallBlocked("Voice Control: не сохранена привязка.")
+        return {"id": binding["message_id"], "channel_id": cid}
+
+    return await journal.once("panel:voice_control", action, verify)
