@@ -36,6 +36,7 @@ class OwnerSoftMigration(commands.Cog):
     @app_commands.choices(phase=[
         app_commands.Choice(name="Статус", value="status"),
         app_commands.Choice(name="Эмодзи", value="emojis"),
+        app_commands.Choice(name="Роли", value="roles"),
         app_commands.Choice(name="Новые каналы и настройки", value="channels"),
         app_commands.Choice(name="Публикация карточек", value="cards"),
     ])
@@ -68,6 +69,9 @@ class OwnerSoftMigration(commands.Cog):
                     elif phase == "emojis":
                         mapping = await install.upload_emojis(interaction.guild, journal)
                         summary = f"Подтверждено эмодзи: {len(mapping)}"
+                    elif phase == "roles":
+                        mapping = await install.install_roles(interaction.guild, journal, interaction.user.id)
+                        summary = f"Подтверждено ролей: {len(mapping)}. Старые административные роли не изменены."
                     elif phase == "channels":
                         ids = await install.prepare_channels(
                             interaction.guild, journal, interaction.user.id)
