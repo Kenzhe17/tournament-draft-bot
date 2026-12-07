@@ -84,8 +84,12 @@ Status: **candidate, не production**. Никаких prod-импортов,
    kpop_idol +23, kpop_fandom +23, kpop_mv +30 new unique.
    Free Fire: контента не существует (0 hits).
    Импорт в prod — ТОЛЬКО через `scripts/qt3_selective_import.py`
-   (dry-run default, dedup по sha256/source_digest, storage
-   budget, checksums vs bundle meta, ledger + rollback-run).
+   по owner-approved selection manifest (question-level filtered
+   IR, guild-scoped pack, offline prepared assets — никакого
+   ffmpeg в prod, destination-volume budgeting, original+prepared
+   checksums, question fingerprint dedup vs prod+run, fsync
+   journal `qt3_import_journal.jsonl`, transactional rollback с
+   защитой referenced revisions). Dry-run default.
    `scripts/qt3_index_discovery_bundles.py` — локальная
    индексация в Review Center (pgserver, проверено: 32/32 OK).
 
@@ -119,11 +123,11 @@ recovery. `/quiztest` не затрагивается. Подробности:
 
 ## Рекомендуемый порядок релиза
 
-1. Owner: прогнать WM-2 corpus gate против prod DB
-   (read-only) → подтвердить misses_admitted=0 (exclusions
-   уже в коде; legacy-контракт) или решить про включение
-   `QT2_ANSWER_CONTRACT=wm-2` (снимает exclusions, строже
-   matching — отдельное продуктовое решение).
+1. ~~Owner: WM-2 corpus gate~~ — ВЫПОЛНЕНО read-only против prod
+   (Railway tunnel): `QT2_ANSWER_CONTRACT=wm-2` подтверждён в prod
+   env; gate на фактическом prod-корпусе (2 ревизии / 400 вопросов)
+   → misses_admitted=0, coverage_miss=0. Артефакт:
+   `corpus_gate_prod_wm2.json`.
 2. Staging: Discord E2E трёх режимов + /quiztest.
 3. Owner: Review Center → одобрить бандлы →
    `scripts/qt3_selective_import.py --apply` (dry-run сначала).

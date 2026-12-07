@@ -61,3 +61,24 @@ Runner: `scripts/qt3_corpus_gate_local.py` (pgserver + реальный `import_
 Верификация: `tests/test_quiz_time_v2_session.py::test_legacy_contract_excludes_unsafe_specs` + `test_legacy_contract_exclusions_do_not_overreach`.
 
 Примечание: smart `alias_miss=3229` — shadow-аппроксимация (class guards не реплеятся, задокументированный residual); release gate смотрит на legacy `misses_admitted`.
+## Prod gate — ФАКТИЧЕСКИЙ прогон (2025, read-only)
+
+Prod env проверен через `railway variables` (проект riz3-classic /
+production): **`QT2_ANSWER_CONTRACT=wm-2`** — активен; значение
+не менялось.
+
+Прогон `scripts/qt2_corpus_diff.py` против **фактической prod БД**
+(read-only SELECT, SSH tunnel `railway connect Postgres
+--tunnel-only`, артефакт `corpus_gate_prod_wm2.json`):
+
+- ревизий в prod: **2** (supported=1, PARTIAL=1)
+- вопросов: **400**, admitted=353 (admission_rate=0.8825)
+- **`misses_admitted = 0`**, coverage_miss=0, over_coverage=0
+- legacy-excluded: 47 native_uncoverable / 46
+  source_alias_uncovered / 46 no_patterns (fail-closed, не playable)
+- smart: compiled=400, coverage_full=387, issues=0
+
+Вывод: на фактическом prod-корпусе под активным wm-2 контракте
+известных admitted-расхождений engine↔AutoMod **нет**.
+Оговорка: prod-корпус сейчас мал (2 ревизии); локальный gate на
+полном 194-пак корпусе остаётся аппроксимацией для будущих импортов.
