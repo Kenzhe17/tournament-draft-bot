@@ -352,6 +352,139 @@ def test_apply_json_twice_is_noop(tmp_path):
     assert plan3["bundle_fixes"] == {}
 
 
+# ------------------------------------------------- case economy (P0)
+
+
+class _Bal:
+    def __init__(self):
+        self.grants: dict[str, int] = {}
+        self.adds: list[int] = []
+
+    async def get_balance(self, g, u):
+        return 0
+
+    async def add_balance(self, g, u, amount):
+        self.adds.append(amount)
+
+    async def add_balance_once(self, g, u, amount, key):
+        if key in self.grants:
+            return self.grants[key]
+        self.grants[key] = amount
+        self.adds.append(amount)
+        return amount
+
+    async def subtract_balance(self, g, u, amount):
+        pass
+
+
+class _Inv:
+    def __init__(self, owned):
+        self._owned = owned
+
+    def get_player_inventory(self, g, u):
+        return list(self._owned)
+
+    def add_cosmetic(self, c):
+        self._owned.append(c)
+        return True
+
+
+class _Shop:
+    def __init__(self, items):
+        self._items = {i.id: i for i in items}
+
+    def get_items_by_rarity(self, rarity):
+        return [i for i in self._items.values() if i.rarity == rarity]
+
+    def get_item(self, iid):
+        return self._items.get(iid)
+
+
+@pytest.mark.asyncio
+async def test_case_duplicate_pays_sell_price_not_full(tmp_path, monkeypatch):
+    """P0: дубликат предмета в кейсе → компенсация = sell_price (50%),
+    а не 100% цены. Идемпотентно по grant_key."""
+    import storage.case_store as cs
+    from models.case import Case
+    from models.shop_item import PlayerCosmetic
+
+    monkeypatch.setattr(cs, "CASES_FILE", tmp_path / "cases.json")
+    monkeypatch.setattr(cs, "CASE_HISTORY_FILE", tmp_path / "hist.json")
+
+    badge = next(i for i in badge_shop_items()
+                 if i.rarity == CosmeticRarity.BASIC)
+    owned = [PlayerCosmetic(guild_id=1, user_id=2,
+                            item_id=badge.id, equipped=False)]
+    bal = _Bal()
+    monkeypatch.setattr(cs, "user_balance_store", bal)
+    monkeypatch.setattr(cs, "inventory_store", _Inv(owned))
+    monkeypatch.setattr(cs, "shop_store", _Shop([badge]))
+
+    store = cs.CaseStore()
+    store._cases["t"] = Case(
+        id="t", name="T", description="", price=100,
+        drop_rates={"item_basic": 1.0}, is_active=True)
+
+    res = await store.open_case(1, 2, "t", None, precharged=True,
+                                grant_key="caseop:op1")
+    assert res["type"] == "coins"
+    assert res["value"] == badge.sell_price == badge.price // 2
+    assert res["value"] != badge.price
+    # Начисление идемпотентно: повторная доставка не дублирует
+    assert bal.grants == {"caseop:op1:dup": badge.sell_price}
+
+
+@pytest.mark.asyncio
+async def test_case_open_never_calls_pet_store(tmp_path, monkeypatch):
+    """P0: бонусы питомцев (Золотая лапа/Мимик) не применяются
+    в кейсах — pet_store не вызывается вообще."""
+    import storage.case_store as cs
+    from models.case import Case
+    import storage.pet_store as pet_mod
+
+    monkeypatch.setattr(cs, "CASES_FILE", tmp_path / "cases.json")
+    monkeypatch.setattr(cs, "CASE_HISTORY_FILE", tmp_path / "hist.json")
+
+    calls = []
+
+    async def _boom(*a, **k):
+        calls.append(1)
+        raise AssertionError("pet_store must not be used")
+
+    monkeypatch.setattr(pet_mod.pet_store, "get_user_pet", _boom)
+    monkeypatch.setattr(pet_mod.pet_store, "consume_energy_for_ability",
+                        _boom)
+
+    badge = next(i for i in badge_shop_items()
+                 if i.rarity == CosmeticRarity.BASIC)
+    bal = _Bal()
+    monkeypatch.setattr(cs, "user_balance_store", bal)
+    monkeypatch.setattr(cs, "inventory_store", _Inv([]))
+    monkeypatch.setattr(cs, "shop_store", _Shop([badge]))
+
+    store = cs.CaseStore()
+    store._cases["t"] = Case(
+        id="t", name="T", description="", price=100,
+        drop_rates={"coins_100": 1.0}, is_active=True)
+    await store.open_case(1, 2, "t", None, precharged=True,
+                          grant_key="caseop:op2")
+    assert calls == []
+    assert bal.grants.get("caseop:op2") == 100
+
+
+def test_sell_price_property():
+    it = ShopItem(id="x", name="x", description="", price=5950,
+                  cosmetic_type=CosmeticType.ICON,
+                  rarity=CosmeticRarity.SPECIAL, value="v",
+                  category="icons")
+    assert it.sell_price == 2975 == int(5950 * 0.5)
+    it2 = ShopItem(id="y", name="y", description="", price=701,
+                   cosmetic_type=CosmeticType.TAG,
+                   rarity=CosmeticRarity.BASIC, value="[Y]",
+                   category="tags")
+    assert it2.sell_price == 350  # floor(701*0.5)
+
+
 def test_dry_run_writes_nothing(tmp_path, monkeypatch, capsys):
     data_dir = tmp_path / "data"
     data_dir.mkdir()

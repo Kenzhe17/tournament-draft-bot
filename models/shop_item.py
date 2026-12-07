@@ -1,8 +1,13 @@
 """Модели для системы магазина и косметики."""
 
+import math
 from dataclasses import dataclass
 from enum import Enum
 from typing import Any
+
+# Доля цены предмета при продаже: /economy sell и компенсация
+# дубликата в кейсах используют ОДИН расчёт (I9.7).
+SELL_RATE = 0.5
 
 
 class CosmeticType(str, Enum):
@@ -41,6 +46,15 @@ class ShopItem:
     available_until: str | None = None  # ISO-дата конца сезонной продажи
     bundle: list[str] | None = None  # ID компонентов для набора
     rep_price: int | None = None  # Фиксированная цена REP (None = по тарифу)
+
+    @property
+    def sell_price(self) -> int:
+        """Выручка при продаже: floor(price * SELL_RATE).
+
+        Единый расчёт для cogs/sell и компенсации дубликата
+        при открытии кейса (I9.7 P0).
+        """
+        return math.floor(self.price * SELL_RATE)
 
     def to_dict(self) -> dict[str, Any]:
         """Сериализовать в словарь."""

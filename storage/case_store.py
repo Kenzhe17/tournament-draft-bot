@@ -261,7 +261,9 @@ class CaseStore:
         else:
             drop_type = "nothing"
 
-        # Обработать результат
+        # Обработать результат. Бонусы питомцев выведены из активной
+        # механики (R1.3) — pet_bonus_info остаётся пустым для
+        # совместимости с отображением результата.
         pet_bonus_info = {"golden_fox_bonus": 0, "golden_fox_name": None, "mimic_bonus": 0, "mimic_name": None}
 
         async def _persist_reward(desc: dict) -> None:
@@ -287,53 +289,6 @@ class CaseStore:
             result = {"type": "nothing", "value": "Ничего", "rarity": "common"}
         elif drop_type.startswith("coins_"):
             coins_amount = int(drop_type.split("_")[1])
-
-            # Применить бонус питомца к монетам (Золотая лапа)
-            try:
-                from storage.pet_store import pet_store
-                pet = await pet_store.get_user_pet(guild_id, user_id)
-
-                if pet:
-                    # Списать энергию за использование способности
-                    energy_consumed = await pet_store.consume_energy_for_ability(guild_id, user_id, "case_open")
-
-                    if energy_consumed:
-                        from storage.pet_store import pet_catalog
-                        pet_def = pet_catalog.get_pet(pet.pet_type.value)
-
-                        if pet_def:  # Способности открыты с 1 возраста
-                            ability = pet_def["abilities"][1]
-                            if ability["name"] == "Золотая лапа":
-                                bonus_percent = ability.get("max_val", 0)
-                                bonus_coins = int(coins_amount * (bonus_percent / 100))
-                                coins_amount += bonus_coins
-                                pet_bonus_info["golden_fox_bonus"] = bonus_percent
-                                pet_bonus_info["golden_fox_name"] = pet.pet_name
-            except Exception as e:
-                logger.error(f"Error applying pet bonus to case: {e}")
-
-            # Применить Секретный тайник (Мимик-собиратель) - только к монетам
-            # Работает только если энергии достаточно
-            try:
-                from storage.pet_store import pet_store
-                pet = await pet_store.get_user_pet(guild_id, user_id)
-
-                if pet and pet.energy >= 30:
-                    from storage.pet_store import pet_catalog
-                    pet_def = pet_catalog.get_pet(pet.pet_type.value)
-
-                    if pet_def and pet_def["id"] == "mimic_collector":
-                        ability_mimic = pet_def["abilities"][1]
-                        if ability_mimic["name"] == "Секретный тайник":
-                            mimic_chance = ability_mimic.get("max_val", 0)
-                            if random.random() < (mimic_chance / 100):
-                                bonus_range = random.uniform(0.25, 0.5)
-                                extra_coins = int(coins_amount * bonus_range)
-                                coins_amount += extra_coins
-                                pet_bonus_info["mimic_bonus"] = extra_coins
-                                pet_bonus_info["mimic_name"] = pet.pet_name
-            except Exception as e:
-                logger.error(f"Error applying mimic bonus to case: {e}")
 
             await _persist_reward({"kind": "coins", "amount": coins_amount, "gkey": grant_key or ""})
             await _grant_coins(coins_amount)
@@ -368,10 +323,12 @@ class CaseStore:
                     has_item = any(cosmetic.item_id == item.id for cosmetic in player_inventory)
 
                     if has_item:
-                        # Предмет уже есть - выдать полную стоимость
-                        await _persist_reward({"kind": "coins", "amount": item.price, "key_suffix": ":dup", "gkey": (grant_key or "") + ":dup"})
-                        await _grant_coins(item.price, ":dup")
-                        result = {"type": "coins", "value": item.price, "rarity": "common", "pet_bonus": pet_bonus_info}
+                        # Дубликат: компенсация = цена продажи (SELL_RATE),
+                        # единый расчёт с /economy sell (I9.7 P0).
+                        dup_coins = item.sell_price
+                        await _persist_reward({"kind": "coins", "amount": dup_coins, "key_suffix": ":dup", "gkey": (grant_key or "") + ":dup"})
+                        await _grant_coins(dup_coins, ":dup")
+                        result = {"type": "coins", "value": dup_coins, "rarity": "common", "pet_bonus": pet_bonus_info}
                     else:
                         # Добавить в инвентарь
                         await _persist_reward({"kind": "item", "item_id": item.id})
@@ -392,31 +349,6 @@ class CaseStore:
 
         # Записать в историю
         self._add_to_history(guild_id, user_id, case_id, result)
-
-        # Проверить дополнительную награду от питомца (Секретный тайник)
-        try:
-            from storage.pet_store import pet_store
-            pet = await pet_store.get_user_pet(guild_id, user_id)
-            
-            if pet and pet.fullness > 0:
-                from storage.pet_store import pet_catalog
-                pet_def = pet_catalog.get_pet(pet.pet_type.value)
-                
-                if pet_def:  # Способности открыты с 1 возраста
-                    ability = pet_def["abilities"][1]
-                    if ability["name"] == "Секретный тайник":
-                        bonus_chance = ability.get("max_val", 0)
-
-                        if random.random() < (bonus_chance / 100):
-                            # Дополнительная награда: 25-50% от базовой
-                            if result["type"] == "coins":
-                                base_value = result["value"]
-                                extra_percent = random.uniform(0.25, 0.50)
-                                extra_value = int(base_value * extra_percent)
-                                await user_balance_store.add_balance(guild_id, user_id, extra_value)
-                                result["extra_reward"] = extra_value
-        except Exception as e:
-            logger.error(f"Error applying pet extra reward: {e}")
 
         return result
 

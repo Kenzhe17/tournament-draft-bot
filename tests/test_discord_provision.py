@@ -25,7 +25,9 @@ def test_desired_counts():
     emojis = dp.desired_emojis()
     assert len(roles) == 29           # 20 цветовых + 9 доп.
     assert sum(1 for r in roles if r["is_color"]) == 20
-    assert len(emojis) == 35          # 15 core + 20 badge_* (I9.7)
+    assert len(emojis) == 35           # 15 core + 20 badge_* (I9.7)
+    badge_names = {e["name"] for e in emojis if e["name"].startswith("badge_")}
+    assert len(badge_names) == 20
     groups = {}
     for r in roles:
         groups[r["group"]] = groups.get(r["group"], 0) + 1
