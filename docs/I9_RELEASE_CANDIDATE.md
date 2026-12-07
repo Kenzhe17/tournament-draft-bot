@@ -158,6 +158,58 @@ build/smoke) → staging E2E → owner approval → production deploy.
   (pytest + panel + docker smoke).
 - Подробности: `docs/I9_6_RELEASE_READINESS.md`.
 
+## 9a. I9.7 — Badge Catalog Reset (поверх интеграции I8/I9.6)
+
+Ветка `feat/i9-7-badge-catalog`, финальный SHA **`f51f9876`**
+(merge `245bea1e` с `integration/presence-social-i8` + фиксы
+`5cd43a8c`, `f51f9876`). Полная регрессия `pytest tests/` на
+этом SHA: **4089 passed, 7 skipped, 0 failed** (998s,
+real-PG pgserver) — §11.
+
+- **Каталог**: 20 коллекционных значков `badge_<key>` из 20 PNG
+  цветовых ролей I8.8 (`services/badge_catalog.py`,
+  `assets/roles/catalog.json`), rarity 5/5/5/5, цены
+  700/1750/3500/5950. Старые `icon_*` удаляются миграцией.
+- **Эмодзи**: 20 `EMOJI_BADGE_*` env + Unicode fallbacks;
+  provisioning — 35 эмодзи (15 core + 20 badge); реестр
+  64 назначения / 44 уникальных изображения.
+- **Кейсы**: 4 стандартных кейса — новые `drop_rates`
+  (`DEFAULT_CASE_DROP_RATES`): 45% ничего / 40% монеты /
+  15% предмет; пулы `item_<rarity>` = значки+теги своей
+  редкости. Цена 200/500/1000/2000.
+- **P0 duplicate payout**: компенсация дубликата =
+  `item.sell_price` = `floor(price*0.5)` — единый расчёт с
+  `/economy sell` (`ShopItem.sell_price`, `SELL_RATE=0.5`).
+  Атомарно: `case_reward` фиксируется до выдачи, грант —
+  `add_balance_once` (`caseop:{op}:dup`), recovery не
+  дублирует. RTP: 84.1% / 79.8% / 78.7% / 72.3% — все <100%
+  независимо от коллекции.
+- **P0 legacy pets**: бонусы «Золотая лапа»/«Мимик» убраны из
+  продажи и кейсов (включая dup-компенсацию) — питомцы
+  выведены в R1.3. Способности в rob/gift — отдельная
+  механика на уже существующих питомцах (вне scope, покрыта
+  `test_rob_pet_bonuses.py`).
+- **Миграция** `tools/badge_catalog_reset.py`: dry-run по
+  умолчанию, `--apply` с backup в `data/backups/`, чистит
+  каталог/инвентарь(вкл. equipped)/favorites/bundle-списки,
+  досеивает `badge_*`, обновляет 4 кейса. Идемпотентна;
+  post-apply `post_check` показывает остатки; кастомные кейсы
+  не могут ссылаться на id значков (только rarity-корзины).
+  PG-ветка — одна транзакция. Production-сброс — только в окне
+  обслуживания, с разрешения владельца.
+- **Отображение**: без новых мест — `format_player_name` /
+  `get_emoji(item.value)`; устаревший хардкод шансов кейсов
+  (50/20/30) заменён расчётом из `drop_rates`.
+- **Тесты**: `tests/test_badge_catalog_i97.py` — 21 тест
+  (каталог, эмодзи, миграция JSON apply/idempotency/bundle/
+  backup-restore, dup=50%, pet_store не вызывается).
+- **Документация**: `docs/I9_7_BADGE_CATALOG.md`;
+  превью — секция I9.7 в `docs/riz3_final_preview.html`
+  (реальные PNG, каталог, коллекция, кейсы, примеры ников).
+- **Не выполнено (по ограничениям)**: production-сброс, создание
+  Discord-эмодзи, деплой — ждут разрешения владельца; цены и
+  вероятности кейсов — предложения, требуют утверждения.
+
 ## 10. Оставшиеся блокеры
 
 1. **Discord role/emoji IDs** — 44 сущности ждут создания владельцем
@@ -169,3 +221,17 @@ build/smoke) → staging E2E → owner approval → production deploy.
 5. **Auto-strip booster-цвета при потере буст-статуса** — сейчас
    блокируется выбор; автоматическое снятие выданной роли требует
    отдельного согласованного плана (member_update listener).
+
+## 11. I9.7 — финальный gate
+
+- `pytest tests/` на `f51f9876`: **4089 passed, 7 skipped,
+  0 failed** — полный прогон на едином итоговом SHA
+  (заменяет прогоны на `245bea1e`/`5cd43a8c`).
+- CI/Docker: workflow `reconstruction.yml` срабатывает на push в
+  `integration/presence-social-i8` (pytest + panel build +
+  docker build/smoke) — сработает при финальном merge;
+  локального Docker нет, как и в I9.6.
+- Превью: `docs/riz3_final_preview.html` регенерирован
+  (`tools/final_preview.py`), секция I9.7 с реальными PNG.
+- Экономика кейсов пересчитана под dup=50%: RTP
+  84.1/79.8/78.7/72.3% — все ниже 100% при любой коллекции.
