@@ -463,6 +463,8 @@ async def _tracker_module(monkeypatch):
         return pdb.pool()
 
     monkeypatch.setattr(sdb, "get_pool", fake_get_pool)
+    monkeypatch.setattr(tr, "DB_ENABLED", True)
+    monkeypatch.setattr(tr, "PRESENCE_GUILD_ID", 1)
     return tr
 
 
