@@ -589,6 +589,9 @@ _reg(key="discord.notification_role_id", type="int", default=0,
 # (assets/roles/catalog.json). Заполняется владельцем после создания
 # ролей на сервере; пусто = селекты fail-closed. Env-fallback:
 # DISCORD_ROLE_MAP (JSON). Ключи — id из каталога (iskra, yantar, ...).
+_reg(key="discord.asset_emoji_map", type="json", default={}, scope="guild",
+     module="discord", permission="discord.manage",
+     description="Owner Soft: approved uploaded asset emoji IDs")
 _reg(key="discord.role_map", type="json", default={},
      module="discord", permission="discord.manage",
      description="I8.8: {role_key: discord_role_id} для каталога ролей")
