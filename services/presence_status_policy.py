@@ -59,6 +59,8 @@ def state_text(user, catalog):
     name = tpl['display_name'] if tpl else 'Оформление не выбрано'
     if user.get('enabled') and user.get('connected'):
         return f'**{name}** · сессия активна'
+    if user.get('enabled') and user.get('status') == 'offline':
+        return f'**{name}** · не в сети · опубликуется при входе'
     if user.get('enabled'):
         return f'**{name}** · публикация не подтверждена'
     return 'Активность выключена'

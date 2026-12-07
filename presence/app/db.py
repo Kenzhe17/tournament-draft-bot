@@ -132,6 +132,25 @@ CREATE TABLE IF NOT EXISTS presence.install_ops (
 );
 CREATE INDEX IF NOT EXISTS presence_install_ops_user_idx
     ON presence.install_ops (discord_id, created_at);
+
+-- Discord-session timer (I8): реальный online-статус участника.
+-- Пишет бот (gateway on_presence_update + READY seed) в общий PG;
+-- presence-сервис использует его как единственный источник истины
+-- для таймера активности. 'invisible' маппится в 'offline' —
+-- режим невидимости не обходится.
+CREATE TABLE IF NOT EXISTS presence.user_presence (
+    discord_id   text PRIMARY KEY,
+    status       text NOT NULL,
+    online_since timestamptz,
+    updated_at   timestamptz NOT NULL DEFAULT now()
+);
+
+-- Момент, для которого опубликован текущий elapsed-таймер
+-- (= online_since на момент publish). Worker перепубликует, если
+-- разошлось с текущим online_since — таймер не сбрасывается
+-- при смене оформления и рестартах.
+ALTER TABLE presence.users
+    ADD COLUMN IF NOT EXISTS activity_started_at timestamptz;
 """
 
 

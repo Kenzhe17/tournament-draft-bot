@@ -134,7 +134,23 @@ async def user_status(discord_id: str) -> dict:
     )
     if row is None:
         return {"connected": False, "linked": False}
-    return _user_state(row)
+    state = _user_state(row)
+    # Реальный Discord-статус из gateway (бот → presence.user_presence).
+    # None — трекер ещё не видел пользователя: не показываем ложный
+    # «оффлайн», UI опирается на connected/session.
+    try:
+        pres = await db.fetch_one(
+            "SELECT status FROM presence.user_presence WHERE discord_id = $1",
+            discord_id,
+        )
+        state["online"] = (
+            pres["status"] in ("online", "idle", "dnd")
+            if pres
+            else None
+        )
+    except Exception:  # noqa: BLE001
+        state["online"] = None
+    return state
 
 
 async def _ensure_not_killed() -> None:
@@ -209,6 +225,17 @@ async def publish(body: PublishBody) -> dict:
     )
     if row is None:
         raise HTTPException(status_code=409, detail="not_connected")
+    # Начало онлайн-сессии для elapsed-таймера: явная установка не
+    # должна сбрасывать таймер Discord-присутствия.
+    pres = await db.fetch_one(
+        "SELECT online_since FROM presence.user_presence WHERE discord_id = $1",
+        body.discord_id,
+    )
+    session_start = (
+        pres["online_since"].timestamp()
+        if pres and pres["online_since"]
+        else None
+    )
     if body.op_id:
         # Операция должна существовать и быть 'charged': запоздавший
         # publish не должен устанавливать оформление по операции,
@@ -284,7 +311,8 @@ async def publish(body: PublishBody) -> dict:
                 "SELECT * FROM presence.users WHERE discord_id = $1", body.discord_id
             ))
             result = await presence.publish_user(
-                user, SETTINGS.public_url, invite_url=await _refresh_invite_link()
+                user, SETTINGS.public_url, invite_url=await _refresh_invite_link(),
+                session_start=session_start,
             )
         finally:
             await lock_conn.execute(

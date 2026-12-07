@@ -138,6 +138,9 @@ class TournamentBot(commands.Bot):
         intents = discord.Intents.default()
         intents.members = True
         intents.message_content = True
+        # GUILD_PRESENCES — privileged intent: должен быть включён
+        # и в Dev Portal, иначе gateway login упадёт.
+        intents.presences = True
         if hasattr(intents, "auto_moderation_execution"):
             intents.auto_moderation_execution = True
         super().__init__(
@@ -348,6 +351,10 @@ class TournamentBot(commands.Bot):
             await self.load_extension("cogs.social_panels")
         except Exception as exc:
             logger.warning("social_panels cog load failed: %s", exc)
+        try:
+            await self.load_extension("cogs.presence_tracker")
+        except Exception as exc:
+            logger.warning("presence_tracker cog load failed: %s", exc)
         try:
             await self.load_extension("cogs.social_tickets")
         except Exception as exc:

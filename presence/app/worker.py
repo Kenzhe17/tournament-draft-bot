@@ -6,13 +6,24 @@ import asyncio
 import logging
 import time
 
-from . import db, discord_api, presence
+from . import catalog, db, discord_api, presence
 from .config import SETTINGS
 
 logger = logging.getLogger(__name__)
 
 TICK_SECONDS = 60
 INVITE_POLL_SECONDS = 300
+
+# Discord-session timer: реальный статус из gateway (бот пишет в
+# presence.user_presence). 'invisible' бот маппит в 'offline' —
+# обхода невидимости нет. heartbeat/токены/рестарты таймер не трогают.
+ONLINE_STATUSES = ("online", "idle", "dnd")
+OFFLINE_GRACE_SECONDS = 60
+SESSION_REFRESH_SECONDS = 14 * 60
+TOKEN_REFRESH_MARGIN_SECONDS = 10 * 60
+# Если presence-трекер молчит дольше — данные недостоверны:
+# не публикуем и не завершаем сессии (fail-safe, без флаппинга).
+TRACKER_STALE_SECONDS = 600
 
 _task: asyncio.Task | None = None
 _stop = asyncio.Event()
@@ -64,17 +75,17 @@ async def _tick() -> None:
     except Exception:  # noqa: BLE001
         pass
     now = time.time()
+    tracker_alive = await _tracker_alive()
     rows = await db.fetch_all(
-        """SELECT * FROM presence.users
-           WHERE enabled = true
-             AND status <> 'disabled'
-             AND (next_retry_at IS NULL OR next_retry_at < now())
-             AND (status <> 'error' OR next_retry_at < now())
-             AND (session_at IS NULL
-                  OR session_at < now() - interval '14 minutes'
-                  OR token_expires_at < now() + interval '10 minutes'
-                  OR next_retry_at < now())
-           ORDER BY session_at NULLS FIRST
+        """SELECT u.*, p.status AS presence_status,
+                  p.online_since, p.updated_at AS presence_seen_at
+           FROM presence.users u
+           LEFT JOIN presence.user_presence p
+             ON p.discord_id = u.discord_id
+           WHERE u.enabled = true
+             AND u.status <> 'disabled'
+             AND (u.next_retry_at IS NULL OR u.next_retry_at < now())
+           ORDER BY u.session_at NULLS FIRST
            LIMIT 200"""
     )
     sem = asyncio.Semaphore(8)
@@ -82,14 +93,85 @@ async def _tick() -> None:
     async def _one(row) -> None:
         async with sem:
             try:
-                await presence.publish_user(
-                    dict(row), SETTINGS.public_url, record=False,
-                    invite_url=await _refresh_invite_link(),
-                )
+                await _handle_user(dict(row), tracker_alive)
             except Exception:  # noqa: BLE001
-                logger.exception("publish failed for %s", row["discord_id"])
+                logger.exception(
+                    "presence tick failed for %s", row["discord_id"])
 
     await asyncio.gather(*(_one(r) for r in rows))
+
+
+async def _tracker_alive() -> bool:
+    """Бот-трекер присутствия жив? kv-метка, обновляется событиями
+    и периодическим sync-loop'ом (один цикл на всех, не per-user)."""
+    try:
+        seen = await db.kv_get("presence_tracker_alive")
+        ts = float((seen or {}).get("at", 0) or 0)
+        return bool(ts) and (time.time() - ts) < TRACKER_STALE_SECONDS
+    except Exception:  # noqa: BLE001
+        return False
+
+
+async def _session_start(row: dict) -> float | None:
+    """Начало онлайн-сессии → epoch для elapsed-таймера активности."""
+    online_since = row.get("online_since")
+    if online_since is None:
+        return None
+    try:
+        return online_since.timestamp()
+    except Exception:  # noqa: BLE001
+        return None
+
+
+def _timer_mismatch(row: dict) -> bool:
+    """Опубликованный таймер не соответствует текущему online_since —
+    нужна републикация (возврат после offline, пропущенное событие)."""
+    tpl = catalog.get(row.get("template_id") or "")
+    if tpl is None or getattr(tpl, "timer", "none") != "elapsed":
+        return False
+    started = row.get("activity_started_at")
+    online_since = row.get("online_since")
+    if started is None or online_since is None:
+        return False
+    # float→datetime roundtrip даёт суб-микросекундный дрейф —
+    # сравниваем с секундным допуском, иначе репаблиш каждый тик.
+    return abs((started - online_since).total_seconds()) > 1.0
+
+
+async def _handle_user(row: dict, tracker_alive: bool) -> None:
+    """Один пользователь за тик: publish / teardown / пропуск."""
+    if not tracker_alive:
+        return
+    pstatus = row.get("presence_status")
+    session_enc = row.get("session_token") or ""
+    has_session = bool(session_enc)
+
+    if pstatus in ONLINE_STATUSES:
+        session_at = row.get("session_at")
+        token_exp = row.get("token_expires_at")
+        exp_ts = token_exp.timestamp() if token_exp else 0
+        needs_publish = (
+            not has_session
+            or session_at is None
+            or (time.time() - session_at.timestamp()) > SESSION_REFRESH_SECONDS
+            or exp_ts - time.time() < TOKEN_REFRESH_MARGIN_SECONDS
+            or _timer_mismatch(row)
+        )
+        if needs_publish:
+            await presence.publish_user(
+                row, SETTINGS.public_url, record=False,
+                invite_url=await _refresh_invite_link(),
+                session_start=await _session_start(row),
+            )
+        return
+
+    if pstatus == "offline" and has_session:
+        seen_at = row.get("presence_seen_at")
+        if seen_at is None:
+            return
+        offline_for = time.time() - seen_at.timestamp()
+        if offline_for > OFFLINE_GRACE_SECONDS:
+            await presence.end_activity(row["discord_id"])
 
 
 async def _loop() -> None:

@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import logging
 import time
+from datetime import UTC, datetime
 from typing import Any
 
 from . import catalog, crypto, db, discord_api
@@ -16,11 +17,20 @@ HEARTBEAT_EVERY = 14 * 60
 TOKEN_REFRESH_MARGIN = 300  # обновлять access token за 5 минут до истечения
 
 
-def build_activity(user: Any, public_url: str, invite_url: str | None) -> dict[str, Any]:
+def build_activity(
+    user: Any,
+    public_url: str,
+    invite_url: str | None,
+    session_start: float | None = None,
+) -> dict[str, Any]:
     """Rich Presence активность.
 
     Все ссылки ведут напрямую на инвайт сервера — без /go-редиректов,
     click-tracking и Discord ID пользователя в URL.
+
+    session_start — начало онлайн-сессии в Discord (epoch): elapsed-
+    таймер отражает время в Discord, а не момент публикации. Смена
+    оформления и heartbeat его не сбрасывают.
     """
     tpl = catalog.get(user["template_id"])
     link = invite_url or None
@@ -49,8 +59,15 @@ def build_activity(user: Any, public_url: str, invite_url: str | None) -> dict[s
         if link:
             activity["state_url"] = link
     if tpl.timer == "elapsed":
-        # POC шлёт start строкой миллисекунд — Discord валидирует тип
-        activity["timestamps"] = {"start": str(int(time.time() * 1000))}
+        # start — начало онлайн-сессии Discord (не момент publish):
+        # таймер не сбрасывается при смене оформления, heartbeat,
+        # рефреше токенов и рестартах сервиса.
+        start_ts = (
+            int(session_start)
+            if session_start
+            else int(time.time())
+        )
+        activity["timestamps"] = {"start": str(start_ts * 1000)}
     return activity
 
 
@@ -113,7 +130,13 @@ async def ensure_fresh_token(user: dict[str, Any]) -> str | None:
     return tokens.access_token
 
 
-async def publish_user(user: dict[str, Any], public_url: str, record: bool = True, invite_url: str | None = None) -> dict[str, Any]:
+async def publish_user(
+    user: dict[str, Any],
+    public_url: str,
+    record: bool = True,
+    invite_url: str | None = None,
+    session_start: float | None = None,
+) -> dict[str, Any]:
     """Создать/обновить headless-сессию пользователя.
 
     Возвращает {'ok': bool, 'error': str|None, 'retry_after': float}.
@@ -144,7 +167,9 @@ async def publish_user(user: dict[str, Any], public_url: str, record: bool = Tru
         except RuntimeError:
             session_token = None
 
-    activity = _with_app_id(build_activity(user, public_url, invite_url))
+    activity = _with_app_id(
+        build_activity(user, public_url, invite_url, session_start)
+    )
 
     refreshed = False
     recreated = False
@@ -156,6 +181,7 @@ async def publish_user(user: dict[str, Any], public_url: str, record: bool = Tru
                    SET session_token = $2, session_at = now(), fail_count = 0,
                        last_error = NULL, status = 'active',
                        next_retry_at = NULL, updated_at = now(),
+                       activity_started_at = COALESCE($4, activity_started_at),
                        first_install_used = true,
                        last_installed_template_id =
                            COALESCE($3, last_installed_template_id)
@@ -163,6 +189,11 @@ async def publish_user(user: dict[str, Any], public_url: str, record: bool = Tru
                 discord_id,
                 crypto.encrypt(result.session_token or session_token or ""),
                 user.get("template_id"),
+                (
+                    datetime.fromtimestamp(session_start, UTC)
+                    if session_start
+                    else None
+                ),
             )
             if record:
                 await _event(discord_id, user["template_id"], "publish")
@@ -248,6 +279,39 @@ async def disable_user(discord_id: str) -> None:
         discord_id,
     )
     await _event(discord_id, user["template_id"], "disable")
+
+
+async def end_activity(discord_id: str) -> None:
+    """Завершить активность по таймеру Discord (пользователь offline).
+
+    В отличие от disable_user: enabled/template/токены сохраняются —
+    при возвращении онлайн worker автоматически опубликует выбранное
+    оформление с новым таймером. История установок не трогается.
+    """
+    user = await db.fetch_one(
+        "SELECT * FROM presence.users WHERE discord_id = $1", discord_id
+    )
+    if user is None:
+        return
+    session_enc = user["session_token"] or ""
+    if session_enc:
+        try:
+            session_token = crypto.decrypt(session_enc)
+            access = await ensure_fresh_token(dict(user))
+            if access and session_token:
+                await discord_api.headless_delete(access, session_token)
+        except Exception:  # noqa: BLE001
+            logger.warning("session delete failed for %s", discord_id)
+    await db.execute(
+        """UPDATE presence.users
+           SET session_token = NULL, session_at = NULL,
+               activity_started_at = NULL,
+               status = 'offline', next_retry_at = NULL,
+               updated_at = now()
+           WHERE discord_id = $1""",
+        discord_id,
+    )
+    await _event(discord_id, user["template_id"], "offline_end")
 
 
 async def delete_user_data(discord_id: str) -> None:
