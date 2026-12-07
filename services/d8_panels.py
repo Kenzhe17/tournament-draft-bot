@@ -39,6 +39,41 @@ from storage import ui_bindings_store
 
 logger = logging.getLogger(__name__)
 
+# Утверждённые иллюстрации постоянных карточек (I9.6 handoff).
+# Файлы — точные копии owner-ассетов, без перегенерации.
+PANEL_ART_DIR = (
+    __import__("pathlib").Path(__file__).resolve().parent.parent
+    / "assets" / "panels"
+)
+
+# slot -> имена файлов (порядок = порядок в карточке).
+PANEL_ART: dict[str, tuple[str, ...]] = {
+    "info": ("info.webp",),
+    "roles": ("roles_top.webp", "roles_bottom.webp"),
+}
+
+
+def _art_ref(filename: str) -> str | None:
+    """attachment:// ref, только если файл реально есть на диске."""
+    if (PANEL_ART_DIR / filename).exists():
+        return f"attachment://{filename}"
+    return None
+
+
+def _art_paths(slot: str) -> list:
+    return [
+        PANEL_ART_DIR / name
+        for name in PANEL_ART.get(slot, ())
+        if (PANEL_ART_DIR / name).exists()
+    ]
+
+
+def _has_art(message, filename: str) -> bool:
+    for att in getattr(message, "attachments", None) or []:
+        if getattr(att, "filename", "") == filename:
+            return True
+    return False
+
 
 # ---------------------------------------------------------------- helpers
 
@@ -137,7 +172,7 @@ async def build_info_view(guild: discord.Guild, channel_id: int):
             rules_btn, faq_btn,
             guild_id=gid, roles_id=roles_id,
             description=description,
-            art=None, nonce=nonce,
+            art=_art_ref("info.webp"), nonce=nonce,
             ticket_channel_id=(
                 ticket_ids[0] if ticket_ids else None),
             ticket_message_id=(
@@ -239,6 +274,8 @@ async def build_roles_view(guild: discord.Guild, channel_id: int):
         gender_select=gender_select,
         interactive=interactive,
         guild_id=gid, chat_id=chat_id,
+        top=_art_ref("roles_top.webp"),
+        bottom=_art_ref("roles_bottom.webp"),
         nonce=f"roles:{gid}",
     )
 
@@ -383,21 +420,41 @@ async def publish_panel(
     if view is None:
         return reason or "not_publishable"
 
+    # Утверждённые иллюстрации: attachment:// в view + File при
+    # send; при edit — только отсутствующие вложения.
+    art_paths = _art_paths(slot)
+
     if existing and existing.active and existing.channel_id == channel_id:
         try:
             msg = await channel.fetch_message(existing.message_id)
             if msg.author.id == bot.user.id:
+                edit_kwargs: dict[str, Any] = {}
+                missing = [
+                    p for p in art_paths if not _has_art(msg, p.name)]
+                if missing:
+                    edit_kwargs["attachments"] = [
+                        discord.File(str(p), filename=p.name)
+                        for p in missing
+                    ]
                 await msg.edit(
                     view=view,
                     allowed_mentions=discord.AllowedMentions.none(),
+                    **edit_kwargs,
                 )
                 return "updated"
         except Exception:  # noqa: BLE001
             logger.info("panel %s message %s unavailable; republishing",
                         slot, existing.message_id)
 
+    send_kwargs: dict[str, Any] = {}
+    if art_paths:
+        files = [
+            discord.File(str(p), filename=p.name) for p in art_paths]
+        send_kwargs["files" if len(files) > 1 else "file"] = (
+            files if len(files) > 1 else files[0])
     msg = await channel.send(
-        view=view, allowed_mentions=discord.AllowedMentions.none())
+        view=view, allowed_mentions=discord.AllowedMentions.none(),
+        **send_kwargs)
     try:
         await ui_bindings_store.bind(
             gid, slot, channel_id, msg.id, expected_generation=expected)

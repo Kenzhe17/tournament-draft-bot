@@ -263,6 +263,25 @@ async def test_publish_roles_binds_slot(pg, monkeypatch):
     assert status == "published"
     b = await bindings.get(GID, "roles")
     assert b.active and b.channel_id == ROLES_CID and b.message_id == MID
+    # I9.6: утверждённые иллюстрации прикрепляются к публикации.
+    files = sent.get("files") or ([sent["file"]] if "file" in sent else [])
+    names = sorted(getattr(f, "filename", "") for f in files)
+    assert names == ["roles_bottom.webp", "roles_top.webp"]
+    comps = str(sent["view"].to_components())
+    assert "attachment://roles_top.webp" in comps
+    assert "attachment://roles_bottom.webp" in comps
+
+
+async def test_publish_info_binds_slot(pg, monkeypatch):
+    sent = {}
+    _patch_channel(monkeypatch, sent)
+    status = await d8_panels.publish_panel(_bot(), _guild(), "info")
+    assert status == "published"
+    b = await bindings.get(GID, "info")
+    assert b.active and b.channel_id == CID and b.message_id == MID
+    files = sent.get("files") or ([sent["file"]] if "file" in sent else [])
+    assert [getattr(f, "filename", "") for f in files] == ["info.webp"]
+    assert "attachment://info.webp" in str(sent["view"].to_components())
 
 
 async def test_publish_no_channel_fail_closed(pg, monkeypatch):
