@@ -1,0 +1,352 @@
+"""D8 permanent panels: slots, publishers, ratings, stores.
+
+Real PostgreSQL через pgserver (как test_social_panels).
+Discord-слой замокан: channel/guild/bot — простые фейки.
+"""
+
+from __future__ import annotations
+
+import os
+from datetime import date, timedelta
+from types import SimpleNamespace
+
+import pytest
+import pytest_asyncio
+
+os.environ.setdefault(
+    "DATABASE_URL", "postgresql://unused:unused@localhost/unused"
+)
+
+pgserver = pytest.importorskip("pgserver")
+asyncpg = pytest.importorskip("asyncpg")
+
+from storage import db as dbmod  # noqa: E402
+from storage import ui_bindings_store as bindings  # noqa: E402
+from services import d8_panels, ratings_board  # noqa: E402
+from services import profile_settings  # noqa: E402
+
+pytestmark = pytest.mark.asyncio
+
+GID = 1196165488565289012
+CID = 555000111222333444
+RID = 555000111222333445
+ROLES_CID = 555000111222333446
+CHAT_CID = 555000111222333447
+MID = 999000111222333444
+UID = 777000111222333444
+
+
+@pytest.fixture(scope="module")
+def pg_uri(tmp_path_factory):
+    pgdata = tmp_path_factory.mktemp("pgdata_d8_panels")
+    srv = pgserver.get_server(str(pgdata))
+    return srv.get_uri()
+
+
+@pytest_asyncio.fixture(autouse=True)
+async def pg(pg_uri, monkeypatch):
+    monkeypatch.setattr(dbmod, "DATABASE_URL", pg_uri)
+    monkeypatch.setattr(dbmod, "_pool", None)
+    await bindings.install_schema()
+    pool = await dbmod.get_pool()
+    async with pool.acquire() as conn:
+        await conn.execute("TRUNCATE ui_panel_bindings")
+        await conn.execute(
+            "CREATE TABLE IF NOT EXISTS reputation_transactions ("
+            " id BIGSERIAL PRIMARY KEY, guild_id BIGINT NOT NULL,"
+            " user_id BIGINT NOT NULL, source TEXT NOT NULL,"
+            " amount INTEGER NOT NULL, actor_user_id BIGINT NOT NULL DEFAULT 0,"
+            " subject_user_id BIGINT NOT NULL DEFAULT 0,"
+            " event_key TEXT NOT NULL UNIQUE,"
+            " created_at TIMESTAMPTZ NOT NULL DEFAULT now())"
+        )
+        await conn.execute("DELETE FROM reputation_transactions")
+        await conn.execute(
+            "CREATE TABLE IF NOT EXISTS banner_voice_daily ("
+            " guild_id BIGINT NOT NULL, user_id BIGINT NOT NULL,"
+            " day DATE NOT NULL, seconds INTEGER NOT NULL DEFAULT 0,"
+            " PRIMARY KEY (guild_id, user_id, day))"
+        )
+        await conn.execute("DELETE FROM banner_voice_daily")
+        await conn.execute(
+            "CREATE TABLE IF NOT EXISTS panel_message_daily ("
+            " guild_id BIGINT NOT NULL, user_id BIGINT NOT NULL,"
+            " day DATE NOT NULL, count INTEGER NOT NULL DEFAULT 0,"
+            " PRIMARY KEY (guild_id, user_id, day))"
+        )
+        await conn.execute("DELETE FROM panel_message_daily")
+    yield
+    await dbmod.close_pool()
+
+
+# ---------------------------------------------------------------- slots
+
+
+async def test_all_slots_registered():
+    expected = {
+        "info", "roles", "profile_hub", "shop_hub", "ticket_hub",
+        "ratings_rep", "ratings_voice", "ratings_msgs", "org",
+    }
+    assert expected <= set(d8_panels.ALL_SLOTS)
+    for slot in ("ratings_rep", "ratings_voice", "ratings_msgs"):
+        assert d8_panels.PANEL_BUILDERS[slot]["route"] == "ratings"
+    assert d8_panels.PANEL_BUILDERS["org"]["route"] == "org"
+
+
+# ---------------------------------------------------------------- roles card
+
+
+def _guild(*, description="Сообщество тестовое", booster=False):
+    role = SimpleNamespace(id=1207709399016013887, name="Бустер")
+    return SimpleNamespace(
+        id=GID,
+        description=description,
+        get_member=lambda uid: SimpleNamespace(id=uid, display_name="T"),
+        get_role=lambda rid: role if booster else None,
+    )
+
+
+def _collect_selects(view):
+    """Select-компоненты LayoutView — to_components отдаёт dict-дерево."""
+    found = []
+
+    def walk(node):
+        if isinstance(node, dict):
+            cid = node.get("custom_id") or ""
+            if str(cid).startswith("rz3:roles:"):
+                found.append(node)
+            for v in node.values():
+                walk(v)
+        elif isinstance(node, (list, tuple)):
+            for v in node:
+                walk(v)
+        else:
+            cid = getattr(node, "custom_id", "") or ""
+            if str(cid).startswith("rz3:roles:"):
+                found.append(node)
+            for attr in ("children", "items", "components"):
+                val = getattr(node, attr, None)
+                if callable(val):
+                    try:
+                        val = val()
+                    except Exception:
+                        continue
+                if isinstance(val, (list, tuple, dict)):
+                    walk(val)
+
+    walk(view.to_components())
+    return found
+
+
+def _is_disabled(item) -> bool:
+    if isinstance(item, dict):
+        return item.get("disabled") is True
+    return getattr(item, "disabled", None) is True
+
+
+async def test_roles_view_selects_disabled():
+    view, reason = await d8_panels.build_slot_view(
+        "roles", _guild(), CID)
+    assert reason is None and view is not None
+    selects = _collect_selects(view)
+    assert len(selects) == 2  # цвет + уведомления; бустер-роли нет на guild
+    assert all(_is_disabled(s) for s in selects)
+
+
+async def test_roles_view_booster_select_when_role_exists():
+    view, reason = await d8_panels.build_slot_view(
+        "roles", _guild(booster=True), CID)
+    assert reason is None
+    selects = _collect_selects(view)
+    assert len(selects) == 3
+    assert all(_is_disabled(s) for s in selects)
+    boost = [s for s in selects
+             if "boost" in str(s.get("custom_id", ""))][0]
+    assert "1207709399016013887" in str(boost.get("options"))
+
+
+# ---------------------------------------------------------------- info card
+
+
+def _route_map(gid, route, **kw):
+    return {
+        "info": CID, "roles": ROLES_CID, "bots": CID, "tickets": CID,
+        "ratings": CID, "org": CID, "rules": RID, "chat": CHAT_CID,
+    }.get(route, 0)
+
+
+async def test_info_view_fail_closed_without_channels(monkeypatch):
+    monkeypatch.setattr(
+        d8_panels.channel_routing, "configured_id",
+        lambda gid, route, **kw: 0,
+    )
+    view, reason = await d8_panels.build_slot_view(
+        "info", _guild(), CID)
+    assert view is None and reason == "no_rules_channel"
+
+
+async def test_info_view_builds_links(monkeypatch):
+    monkeypatch.setattr(
+        d8_panels.channel_routing, "configured_id", _route_map)
+    view, reason = await d8_panels.build_slot_view(
+        "info", _guild(), CID)
+    assert reason is None and view is not None
+    text = str(view.to_components())
+    assert f"/channels/{GID}/{RID}" in text  # правила — реальная ссылка
+    assert f"/channels/{GID}/{ROLES_CID}" in text  # роли — реальная ссылка
+
+
+# ---------------------------------------------------------------- publish
+
+
+def _bot():
+    return SimpleNamespace(user=SimpleNamespace(id=42))
+
+
+def _patch_channel(monkeypatch, sent):
+    async def fake_resolve(guild, cid, send=False):
+        return SimpleNamespace(
+            id=cid,
+            send=lambda **kw: _send(kw, sent),
+            fetch_message=lambda mid: _raise(),
+        )
+
+    async def _send(kw, sent):
+        sent.update(kw)
+        return SimpleNamespace(id=MID, author=SimpleNamespace(id=42))
+
+    async def _raise(mid):
+        raise Exception("gone")
+
+    monkeypatch.setattr(
+        d8_panels.channel_routing, "configured_id", _route_map)
+    monkeypatch.setattr(
+        d8_panels.channel_routing, "resolve_explicit", fake_resolve)
+
+
+async def test_publish_roles_binds_slot(pg, monkeypatch):
+    sent = {}
+    _patch_channel(monkeypatch, sent)
+    status = await d8_panels.publish_panel(_bot(), _guild(), "roles")
+    assert status == "published"
+    b = await bindings.get(GID, "roles")
+    assert b.active and b.channel_id == ROLES_CID and b.message_id == MID
+
+
+async def test_publish_no_channel_fail_closed(pg, monkeypatch):
+    monkeypatch.setattr(
+        d8_panels.channel_routing, "configured_id",
+        lambda gid, route, **kw: 0,
+    )
+    status = await d8_panels.publish_panel(_bot(), _guild(), "roles")
+    assert status == "no_channel"
+
+
+async def test_publish_ratings_binds_and_paginates(pg, monkeypatch):
+    sent = {}
+    _patch_channel(monkeypatch, sent)
+    status = await d8_panels.publish_panel(_bot(), _guild(), "ratings_rep")
+    assert status == "published"
+    b = await bindings.get(GID, "ratings_rep")
+    assert b.active and b.channel_id == CID
+    comps = str(sent["view"].to_components())
+    assert "rz3:rt:rep:" in comps
+
+
+async def test_publish_unknown_slot(pg, monkeypatch):
+    status = await d8_panels.publish_panel(_bot(), _guild(), "nope")
+    assert status == "unknown_slot"
+
+
+# ---------------------------------------------------------------- ratings
+
+
+def _rating_guild():
+    member = SimpleNamespace(id=UID, display_name="Top")
+    return SimpleNamespace(
+        id=GID,
+        get_member=lambda uid: member if uid == UID else None,
+    )
+
+
+async def test_ratings_week_start_almaty():
+    from datetime import datetime, timezone
+    # Среда 15.10.2025 → понедельник 13.10.2025
+    d = ratings_board.week_start_almaty(
+        datetime(2025, 10, 15, 12, 0, tzinfo=timezone.utc))
+    assert d == date(2025, 10, 13)
+
+
+async def test_ratings_rep_weekly_real_source(pg):
+    pool = await dbmod.get_pool()
+    async with pool.acquire() as conn:
+        await conn.execute(
+            "INSERT INTO reputation_transactions"
+            " (guild_id, user_id, source, amount, event_key, created_at)"
+            " VALUES ($1,$2,'MANUAL',50,'k1', now()),"
+            "        ($1,$2,'BOOST',30,'k2', now()),"
+            "        ($1,$3,'MANUAL',-10,'k3', now()),"
+            "        ($1,$3,'MANUAL',999,'k4',"
+            "          now() - interval '30 days')",
+            GID, UID, UID + 1,
+        )
+    view = await ratings_board.render_card("rep", _rating_guild(), 0)
+    text = str(view.to_components())
+    assert "80 REP" in text          # только положительные за неделю
+    assert "999" not in text         # старые начисления не входят
+    assert "-10" not in text
+
+
+async def test_ratings_voice_and_msgs(pg):
+    from storage.message_activity_store import message_activity_store
+
+    start = ratings_board.week_start_almaty()
+    pool = await dbmod.get_pool()
+    async with pool.acquire() as conn:
+        await conn.execute(
+            "INSERT INTO banner_voice_daily"
+            " (guild_id, user_id, day, seconds) VALUES ($1,$2,$3,$4)",
+            GID, UID, start, 5400,
+        )
+    await message_activity_store.add_batch(
+        GID, start, [(UID, 7), (UID + 1, 3)])
+    await message_activity_store.add_batch(
+        GID, start - timedelta(days=14), [(UID + 2, 100)])
+
+    voice = await ratings_board.render_card("voice", _rating_guild(), 0)
+    assert "1 ч 30 мин" in str(voice.to_components())
+    msgs = await ratings_board.render_card("msgs", _rating_guild(), 0)
+    mtext = str(msgs.to_components())
+    assert "7 сообщ." in mtext
+    assert "100 сообщ." not in mtext  # прошлая неделя не считается
+
+
+async def test_ratings_pagination_bounds(pg):
+    view = await ratings_board.render_card("msgs", _rating_guild(), 5)
+    text = str(view.to_components())
+    # страниц нет → clamp к 0, «следующая» disabled
+    assert "страница 1/1" in text
+
+
+# ---------------------------------------------------------------- misc
+
+
+async def test_message_activity_batch_and_week(pg):
+    from storage.message_activity_store import message_activity_store
+
+    day = date(2025, 10, 14)
+    await message_activity_store.add_batch(GID, day, [(UID, 2), (UID, 3)])
+    await message_activity_store.add_batch(GID, day, [(UID, 4)])
+    rows, total = await message_activity_store.weekly_leaderboard(
+        GID, day - timedelta(days=day.weekday()))
+    assert (UID, 9) in rows and total >= 1
+
+
+async def test_profile_settings_validation():
+    assert await profile_settings.set_description(
+        GID, UID, "T", "") == (False, "Описание не может быть пустым.")
+    ok, _ = await profile_settings.set_description(
+        GID, UID, "T", "x" * (profile_settings.BIO_MAX + 1))
+    assert ok is False
+    ok, _ = await profile_settings.set_birthday(GID, UID, "T", "32.13.2020")
+    assert ok is False
