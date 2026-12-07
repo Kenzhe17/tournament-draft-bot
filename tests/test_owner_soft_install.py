@@ -188,3 +188,8 @@ def test_role_recovery_uses_original_backup_name_not_guessed_label():
 def test_create_limit_smoke():
     from services.owner_soft_rate_limit_smoke import run_smoke
     asyncio.run(run_smoke())
+
+
+def test_layout_name_normalization_preserves_acl_and_parent():
+    from services.owner_soft_rate_limit_smoke import check_layout_verification
+    check_layout_verification()

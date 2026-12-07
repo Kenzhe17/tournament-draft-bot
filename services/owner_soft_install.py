@@ -9,6 +9,8 @@ import asyncio
 import json
 import logging
 import math
+import re
+import unicodedata
 import time
 from datetime import datetime, timezone
 from pathlib import Path
@@ -282,7 +284,7 @@ async def prepare_channels(guild, journal, actor_id):
             ch = await guild.fetch_channel(r["id"])
             if (not isinstance(ch, discord.TextChannel) or ch.guild.id != guild.id
                     or ch.category_id != category.id or ch.topic != marker
-                    or ch.name != spec["name"]):
+                    or not layout_name_matches(ch.name, spec["name"], ch.type)):
                 raise InstallBlocked("Неверная привязка нового канала: " + key)
             if not ch.permissions_for(guild.me).send_messages:
                 raise InstallBlocked("Бот не может публиковать: " + key)
@@ -303,6 +305,7 @@ async def prepare_channels(guild, journal, actor_id):
 
         result = await journal.once("channel:" + key, action, verify, retry_pre_dispatch=True)
         route_ids[route] = result["id"]
+        log.info("Soft install confirmed channel:%s id=%s", key, result["id"])
     route_ids["tickets"] = route_ids["bots"]
     route_ids["chat"] = 1200125075156910181
     service = settings_service.settings_service
@@ -440,6 +443,7 @@ async def publish_cards(bot, guild, journal):
             return {"id": binding.message_id, "channel_id": cid}
 
         results[slot] = await journal.once("panel:" + slot, action, verify)
+        log.info("Soft install confirmed panel:%s id=%s", slot, results[slot]["id"])
     results["voice_control"] = await publish_voice_card(bot, guild, journal)
     return results
 
@@ -606,6 +610,47 @@ def channel_acl(channel):
                   for target, ow in channel.overwrites.items())
 
 
+def layout_name_matches(actual, expected, kind):
+    """Allow only cosmetic Discord text-name normalization, not label changes."""
+    if actual == expected:
+        return True
+    if kind not in (discord.ChannelType.text, discord.ChannelType.news, discord.ChannelType.forum):
+        return False
+
+    def canonical(value):
+        value = unicodedata.normalize("NFC", value).replace("\ufe0e", "").replace("\ufe0f", "")
+        # Only whitespace or a replacement dash directly around the approved
+        # separator may vary. Never strip arbitrary words or other punctuation.
+        value = re.sub(r"[ \u2800\u3000-]*・[ \u2800\u3000-]*", "・", value)
+        if value.endswith("."):
+            value = value[:-1]
+        return value
+
+    return "・" in expected and canonical(actual) == canonical(expected)
+
+
+def verify_layout_name(channel, expected, receipt, *, parent):
+    """Separate formatting from ACL and category integrity; never mutate ACL."""
+    actual_acl = channel_acl(channel)
+    expected_acl = sorted(tuple(x) for x in receipt["acl"])
+    if channel.id != receipt["id"] or actual_acl != expected_acl:
+        log.warning("Soft install channel %s ACL mismatch expected_count=%s actual_count=%s",
+                    channel.id, len(expected_acl), len(actual_acl))
+        raise InstallBlocked("Права канала не совпадают с журналом: " + str(channel.id))
+    actual_parent = getattr(channel, "category_id", None)
+    if actual_parent != parent:
+        log.warning("Soft install channel %s parent mismatch expected=%s actual=%s",
+                    channel.id, parent, actual_parent)
+        raise InstallBlocked("Категория канала не совпадает с журналом: " + str(channel.id))
+    if not layout_name_matches(channel.name, expected, channel.type):
+        log.warning("Soft install channel %s name mismatch expected=%r actual=%r",
+                    channel.id, expected, channel.name)
+        raise InstallBlocked("Имя канала не совпадает с утверждённым: " + str(channel.id))
+    if channel.name != expected:
+        log.info("Soft install channel %s accepted cosmetic normalization expected=%r actual=%r",
+                 channel.id, expected, channel.name)
+
+
 def preserve_emoji(current, label, voice=False):
     # Only extract a visibly existing emoji prefix. Never synthesize an
     # emoji for these three owner-protected channels.
@@ -655,18 +700,27 @@ async def apply_layout(guild, journal):
     for cid, name, acl, parent in planned:
         async def verify(r):
             ch = await guild.fetch_channel(cid)
-            if (ch.name != name or channel_acl(ch) != [tuple(x) for x in r["acl"]]):
-                raise InstallBlocked("Изменение прав/категории или имени: " + str(cid))
+            expected_parent = r["parent"]
+            # Replaying after the separately journalled staff move is valid.
+            # The staff move still has its own ACL and target verification.
+            if await journal.completed("layout:staff_move:" + str(cid)):
+                staff_receipt = await journal.confirmed_result("layout:staff")
+                expected_parent = staff_receipt["id"]
+            verify_layout_name(ch, name, r, parent=expected_parent)
 
         async def action():
             ch = await guild.fetch_channel(cid)
             if channel_acl(ch) != acl or getattr(ch, "category_id", None) != parent:
                 raise InstallBlocked("ACL изменился до операции: " + str(cid))
-            if ch.name != name:
-                await ch.edit(name=name, reason=REASON)
+            if not layout_name_matches(ch.name, name, ch.type):
+                edited = await ch.edit(name=name, reason=REASON)
+                if edited is not None:
+                    log.info("Soft install channel %s rename response expected=%r actual=%r",
+                             cid, name, edited.name)
             return {"id": cid, "acl": acl, "parent": parent}
 
         await journal.once("layout:name:" + str(cid), action, verify, retry_pre_dispatch=True)
+        log.info("Soft install confirmed layout:name:%s", cid)
 
     # Staff is a new private category. The category itself never grants access
     # to participants. Existing channel ACLs are retained explicitly on move.
@@ -687,6 +741,7 @@ async def apply_layout(guild, journal):
         return {"id": cat.id}
 
     staff = await journal.once("layout:staff", create_staff, verify_staff, retry_pre_dispatch=True)
+    log.info("Soft install confirmed layout:staff id=%s", staff["id"])
     target = await guild.fetch_channel(staff["id"])
     for row in spec["move_channels"]:
         cid = int(row["id"])
@@ -712,6 +767,7 @@ async def apply_layout(guild, journal):
             return {"id": cid, "acl": acl}
 
         await journal.once("layout:staff_move:" + str(cid), move, verify_move)
+        log.info("Soft install confirmed layout:staff_move:%s", cid)
     return {"renamed": len(planned), "skipped_ids": skipped, "staff": staff["id"]}
 
 
