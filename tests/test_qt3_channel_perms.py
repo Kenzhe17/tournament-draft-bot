@@ -1,4 +1,6 @@
 """V3 session channel permissions — apply/restore/recovery."""
+from types import SimpleNamespace
+
 import discord
 import pytest
 
@@ -22,6 +24,8 @@ class FakeGuild:
         self.default_role = FakeRole(gid)  # @everyone id == guild.id
         self._roles = {}
         self._members = {}
+        self._fetch_queue = None
+        self.fetch_member_calls = []
 
     def get_role(self, rid):
         return self._roles.get(rid) or (
@@ -30,7 +34,18 @@ class FakeGuild:
     def get_member(self, mid):
         return self._members.get(mid)
 
+    async def fetch_member(self, mid):
+        self.fetch_member_calls.append(int(mid))
+        m = self._members.get(int(mid))
+        if m is None:
+            raise discord.NotFound(
+                SimpleNamespace(status=404, reason="nf", message="nf"),
+                "nf")
+        return m
+
     async def fetch_channel(self, cid):
+        if self._fetch_queue:
+            return self._fetch_queue.pop(0)
         return self._channel
 
 
@@ -276,3 +291,189 @@ async def test_restore_pending_keeps_obligation_on_api_error():
     res = await cp.restore_session_permissions(ch, session, store=store)
     assert res == "pending"
     assert session["channel_overwrites"] is not None
+
+
+@pytest.mark.asyncio
+async def test_apply_fetches_uncached_member_target():
+    """Member overwrite granting perms, member NOT in cache:
+    get_member -> None, fetch_member resolves -> deny applied."""
+    g = FakeGuild()
+    member = FakeMember(777)
+    # uncached: only fetch_member knows him
+    async def _fm(mid):
+        return member if int(mid) == 777 else (_ for _ in ()).throw(
+            discord.NotFound(SimpleNamespace(status=404, reason="nf", message="nf"), "nf"))
+    g.fetch_member = _fm
+    ghost = discord.Object(id=777, type=discord.User)
+    ch = FakeChannel(guild=g)
+    # category-level member overwrite: target НЕ в channel overwrites
+    # -> единственный путь резолва через guild.fetch_member
+    ch.category.overwrites = {
+        ghost: _ow(allow={"send_voice_messages": True})}
+    session = {"id": "s8", "channel_overwrites": None}
+    store = FakeStore(session)
+    res = await cp.apply_session_permissions(ch, session_id="s8",
+                                             store=store)
+    assert res["ok"] is True, res
+    applied = set(session["channel_overwrites"]["applied"])
+    assert "role:777" in applied  # Object классифицируется как role
+    assert _mask_deny(ch.overwrites[member]) == int(
+        discord.Permissions(
+            **{p: True for p in PERMS3}).value)
+
+
+@pytest.mark.asyncio
+async def test_apply_inert_member_target_skipped_safely():
+    """fetch_member -> NotFound: member вышел, overwrite инертен —
+    skip с записью, apply успешен."""
+    g = FakeGuild()
+    ghost = discord.Object(id=778, type=discord.User)
+    ch = FakeChannel(guild=g)
+    ch.category.overwrites = {ghost: _ow(allow={PERM: True})}
+    session = {"id": "s9", "channel_overwrites": None}
+    store = FakeStore(session)
+    res = await cp.apply_session_permissions(ch, session_id="s9",
+                                             store=store)
+    assert res["ok"] is True, res
+    assert "role:778" not in set(
+        session["channel_overwrites"]["applied"])
+    assert _mask_deny(ch.overwrites[g.default_role]) > 0
+
+
+@pytest.mark.asyncio
+async def test_apply_target_resolve_error_fails_closed():
+    """fetch_member временно падает (не NotFound) -> abort, БЕЗ
+    записи obligation и БЕЗ edit."""
+    g = FakeGuild()
+    async def _fm(mid):
+        raise RuntimeError("api down")
+    g.fetch_member = _fm
+    ghost = discord.Object(id=779, type=discord.User)
+    ch = FakeChannel(guild=g)
+    ch.category.overwrites = {ghost: _ow(allow={PERM: True})}
+    session = {"id": "s10", "channel_overwrites": None}
+    store = FakeStore(session)
+    res = await cp.apply_session_permissions(ch, session_id="s10",
+                                             store=store)
+    assert res["ok"] is False
+    assert "target_unresolved" in res["reason"]
+    assert session["channel_overwrites"] is None
+    assert ch.edits == []
+
+
+@pytest.mark.asyncio
+async def test_restore_unverified_keeps_obligation():
+    """Restore edit прошёл, но verify-fetch показывает старое
+    состояние -> pending, obligation НЕ снят (багфикс: verify=None
+    или mismatch больше не очищает ledger)."""
+    g = FakeGuild()
+    ch = FakeChannel(guild=g)
+    session = {"id": "s11", "channel_overwrites": None}
+    store = FakeStore(session)
+    await cp.apply_session_permissions(ch, session_id="s11",
+                                       store=store)
+    # verify-fetch возвращает ДРУГОЙ объект, где denies ещё висят
+    # (edit "не дошёл" с точки зрения verify)
+    stale = FakeChannel(cid=ch.id, guild=g)
+    stale.overwrites = dict(ch.overwrites)
+    ch2 = FakeChannel(cid=ch.id, guild=g)
+    ch2.overwrites = dict(ch.overwrites)
+    g._fetch_queue = [ch2, stale]
+    res = await cp.restore_session_permissions(ch, session, store=store)
+    assert res == "pending"
+    assert session["channel_overwrites"] is not None
+
+
+@pytest.mark.asyncio
+async def test_restore_verify_fetch_failure_uses_local_object():
+    """fresh_channel fail-open: verify-fetch упал -> возвращается
+    локальный (уже отредактированный) объект -> restored. Документирует
+    семантику: обязательство снимается только когда локальный объект
+    подтверждает целевое состояние."""
+    g = FakeGuild()
+    ch = FakeChannel(guild=g)
+    session = {"id": "s12", "channel_overwrites": None}
+    store = FakeStore(session)
+    await cp.apply_session_permissions(ch, session_id="s12",
+                                       store=store)
+    real_fetch = g.fetch_channel
+    calls = {"n": 0}
+
+    async def flaky(cid):
+        calls["n"] += 1
+        # 1-й fetch = restore read (ok), 2-й = verify (fail ->
+        # fresh_channel возвращает локальный объект)
+        if calls["n"] >= 2:
+            raise RuntimeError("verify fetch down")
+        return await real_fetch(cid)
+    g.fetch_channel = flaky
+    res = await cp.restore_session_permissions(ch, session, store=store)
+    assert res == "restored"
+    assert session["channel_overwrites"] is None
+
+
+@pytest.mark.asyncio
+async def test_category_grant_gets_channel_deny_category_untouched():
+    """Category-level allow -> channel-level deny для того же
+    таргета; category overwrites НЕ модифицируются."""
+    g = FakeGuild()
+    cat_role = FakeRole(301)
+    g._roles[301] = cat_role
+    ch = FakeChannel(guild=g)
+    ch.category.overwrites = {
+        cat_role: _ow(allow={"create_private_threads": True,
+                             "manage_messages": True}),
+    }
+    cat_before = dict(ch.category.overwrites)
+    session = {"id": "s13", "channel_overwrites": None}
+    store = FakeStore(session)
+    res = await cp.apply_session_permissions(ch, session_id="s13",
+                                             store=store)
+    assert res["ok"] is True, res
+    assert "role:301" in set(
+        session["channel_overwrites"]["applied"])
+    deny_ow = ch.overwrites[cat_role]
+    assert _mask_deny(deny_ow) == int(discord.Permissions(
+        **{p: True for p in PERMS3}).value)
+    # созданный channel overwrite: deny только на 3 права,
+    # allow пуст (category allow не копируем — channel deny её
+    # перекрывает, unrelated биты не трогаем)
+    a, _d = deny_ow.pair()
+    assert not a.manage_messages
+    # category не тронута
+    assert ch.category.overwrites == cat_before
+    # restore возвращает точное исходное (нет channel overwrite ->
+    # созданный снимается)
+    res = await cp.restore_session_permissions(ch, session, store=store)
+    assert res == "restored"
+    assert cat_role not in ch.overwrites
+
+
+@pytest.mark.asyncio
+async def test_dynamic_admin_grant_preserved_through_restore():
+    """Admin выдаёт НОВЫЙ granting overwrite mid-session -> restore
+    сохраняет его (reconciliation по applied-keys, не по снимку)."""
+    g = FakeGuild()
+    ch = FakeChannel(guild=g)
+    session = {"id": "s14", "channel_overwrites": None}
+    store = FakeStore(session)
+    await cp.apply_session_permissions(ch, session_id="s14",
+                                       store=store)
+    # admin mid-session: новый role overwrite с allow + unrelated deny
+    admin_role = FakeRole(401)
+    g._roles[401] = admin_role
+    cur = dict(ch.overwrites)
+    cur[admin_role] = discord.PermissionOverwrite.from_pair(
+        discord.Permissions(create_public_threads=True,
+                            manage_messages=True),
+        discord.Permissions(send_messages=True))
+    ch.overwrites = cur
+    res = await cp.restore_session_permissions(ch, session, store=store)
+    assert res == "restored"
+    # admin overwrite сохранён bit-precise
+    a, d = ch.overwrites[admin_role].pair()
+    assert a.create_public_threads is True
+    assert a.manage_messages is True
+    assert d.send_messages is True
+    # наши denies сняты
+    assert g.default_role not in ch.overwrites

@@ -132,27 +132,68 @@ def _resolve_target(guild: Any, key: str) -> Any | None:
     return role or (get_member(tid) if get_member else None)
 
 
-def _desired_apply(channel: Any, guild_id: int
-                   ) -> tuple[dict[Any, Any], list[str]]:
-    """(новая карта overwrites, applied keys) — deny на @everyone и
-    на каждый таргет, разрешающий запрещённые права."""
+async def _resolve_target_full(guild: Any, key: str
+                               ) -> tuple[Any | None, str | None]:
+    """Полный резолв таргета: sync-кэш -> fetch_member для
+    uncached-member Object'ов.
+
+    Возвращает (target, status): status None = resolved;
+    "inert" = таргет доказуемо не существует (удалённая роль /
+    вышедший member — Discord инертит такой overwrite, skip safe);
+    "error:<type>" = временная ошибка API (fail closed)."""
+    target = _resolve_target(guild, key)
+    if target is not None:
+        return target, None
+    kind, _, sid = key.partition(":")
+    tid = int(sid or 0)
+    fetch_member = getattr(guild, "fetch_member", None)
+    if kind in ("member", "role") and fetch_member is not None:
+        try:
+            return await fetch_member(tid), None
+        except discord.NotFound:
+            return None, "inert"
+        except Exception as e:
+            return None, f"error:{type(e).__name__}"
+    return None, "unresolved"
+
+
+async def _desired_apply(channel: Any, guild_id: int
+                         ) -> tuple[dict[Any, Any], list[str],
+                                    list[str], str | None]:
+    """(новая карта overwrites, applied keys, inert-skipped keys,
+    error). deny на @everyone и на каждый таргет, разрешающий
+    запрещённые права.
+
+    Неразрешённый granting-таргет — НЕ silent skip: member-таргеты
+    доезжают через fetch_member; доказуемо инертные (deleted role /
+    departed member) пропускаются с записью в inert; временная
+    ошибка API -> error (caller abort, fail closed)."""
     desired = dict(_overwrites_map(channel))
     guild = getattr(channel, "guild", None)
     needed = _granting_keys(channel, guild_id) | {f"everyone:{guild_id}"}
     applied: list[str] = []
+    inert: list[str] = []
     for key in sorted(needed):
         target = None
         for t in desired:
             if _target_key(t, guild_id) == key:
                 target = t
                 break
+        status = None
         if target is None and guild is not None:
-            target = _resolve_target(guild, key)
+            target, status = await _resolve_target_full(guild, key)
         if target is None:
-            # Таргет недоступен (вышедший member и т.п.) — пропускаем;
-            # @everyone всегда резолвится, его отсутствие = ошибка
-            # выше по стеку.
-            continue
+            if status == "inert":
+                inert.append(key)
+                continue
+            if key == f"everyone:{guild_id}":
+                # @everyone проверяется applied-контролем ниже —
+                # здесь просто не резолвится.
+                continue
+            # granting-таргет не резолвится и не доказан inert —
+            # deny применить нельзя -> fail closed, не silent skip.
+            return desired, applied, inert, \
+                f"target_unresolved:{key}:{status or 'no_resolver'}"
         ow = desired.get(target)
         if ow is not None:
             allow, deny = ow.pair()
@@ -164,7 +205,7 @@ def _desired_apply(channel: Any, guild_id: int
         desired[target] = discord.PermissionOverwrite.from_pair(
             allow, deny)
         applied.append(key)
-    return desired, applied
+    return desired, applied, inert, None
 
 
 async def apply_session_permissions(
@@ -199,7 +240,13 @@ async def apply_session_permissions(
             # snapshot — источник истины, повторный edit не нужен.
             return {"ok": True, "already": True,
                     "snapshot": existing}
-        desired, applied = _desired_apply(ch, guild_id)
+        desired, applied, inert, err = await _desired_apply(
+            ch, guild_id)
+        if err:
+            return {"ok": False, "reason": err}
+        if inert:
+            logger.info("qt2 perms inert targets skipped session=%s "
+                        "keys=%s", session_id, inert)
         if f"everyone:{guild_id}" not in applied:
             # @everyone — базовый deny; без него ограничения не
             # применены безопасно -> abort startup (fail closed).
@@ -335,8 +382,11 @@ async def restore_session_permissions(
             verify = await fresh_channel(ch)
         except Exception:
             verify = None
-        if verify is not None and not _verify_restored(
+        if verify is None or not _verify_restored(
                 verify, snapshot):
+            # Обязательство НЕ снимаем: либо fetch не подтвердил
+            # состояние, либо биты не совпали — watchdog/emergency
+            # повторит restore.
             logger.warning("qt2 perms restore unverified session=%s",
                            session.get("id"))
             return "pending"

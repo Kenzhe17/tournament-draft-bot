@@ -47,15 +47,28 @@ channels, roles, tournaments and spontaneous events are untouched.
   blindly granted.
 - Apply is a single `channel.edit(overwrites=...)` — atomic, no
   partial state; failure → startup abort + obligation retained.
+- Unresolvable granting targets are NOT silently skipped:
+  channel-overwrite targets resolve via the overwrite map itself;
+  category-level targets resolve via `get_role`/`get_member`, then
+  `fetch_member` for uncached-member `Object`s. Proven-inert targets
+  (deleted role / departed member → Discord ignores the overwrite)
+  are skipped and logged; API errors or unresolvable non-@everyone
+  granting targets abort startup (fail closed). `@everyone`
+  unresolvable → abort.
 - Verification: fresh `fetch_channel` after edit/restore; unverified
-  → obligation stays `pending` for watchdog.
+  → obligation stays `pending` for watchdog. Restore clears the
+  durable obligation ONLY when the post-edit state verifies — a
+  failed/mismatched verify keeps it (watchdog/emergency retry).
+  `fresh_channel` fails open to the local (just-edited) object, so
+  "restored" always reflects API-acknowledged state.
 
 ## Documented platform limits
 
-- **Discord Administrator, guild owner and Manage-roles holders
-  bypass channel overwrites by design** — they cannot be blocked
-  without removing their privileges; this is intended Discord
-  behavior, not a defect.
+- **Discord Administrator and the guild owner bypass channel
+  overwrites by design** — they cannot be blocked without removing
+  their privileges; this is intended Discord behavior, not a
+  defect. `Manage Roles` does NOT bypass overwrites — it only lets
+  a member edit them (which our bit-precise restore preserves).
 - A member whose ONLY grant is a *category-level member overwrite*
   AND who is not in the member cache cannot be resolved to a
   `Member` object for a channel overwrite — residual edge, logged;
@@ -65,6 +78,11 @@ channels, roles, tournaments and spontaneous events are untouched.
 
 `tests/test_qt3_channel_perms.py` — @everyone+role+category grants,
 unrelated-bit preservation, idempotent apply, exact restore with
-mid-session admin edits, created-overwrite removal to inherited
-state, apply failure → obligation retained, crash-between-edit-and-
-verify recovery, pending-on-API-error.
+mid-session admin edits (incl. NEW granting overwrite created
+mid-session — preserved bit-precise), created-overwrite removal to
+inherited state, apply failure → obligation retained, crash-between-
+edit-and-verify recovery, pending-on-API-error, uncached-member
+fetch resolution, inert departed-member skip, resolve-error fail-
+closed, restore-unverified keeps obligation, verify-fetch-failure
+local-object semantics, category grant → channel deny with category
+untouched, dynamic admin grant reconciliation.
