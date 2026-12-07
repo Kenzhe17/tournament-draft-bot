@@ -8,10 +8,12 @@ intermissions → results) в игровом канале запрещаются
 
 Модель угроз/прав:
 
-- Discord Administrator, server owner и Manage-roles-пользователи
-  обходят overwrite'ы по дизайну платформы — зафиксировано в
-  документации, заблокировать их overwrite'ами нельзя (и не нужно:
-  это privileged-роли, а не обычные участники).
+- Discord Administrator и guild owner обходят overwrite'ы по
+  дизайну платформы — зафиксировано в документации, заблокировать
+  их overwrite'ами нельзя (это privileged-роли, а не участники).
+  Manage Roles НЕ обходит channel overwrites: он лишь позволяет
+  редактировать их — участник с Manage Roles, но без самих
+  запрещаемых прав, overwrite'ами по-прежнему ограничен.
 - ``@everyone`` deny — база, но НЕ достаточна: role/member
   allow-overwrite'ы (на уровне канала ИЛИ категории) повторно
   выдают разрешение. Поэтому для КАЖДОГО overwrite-таргета
@@ -19,19 +21,30 @@ intermissions → results) в игровом канале запрещаются
   запрещаемыми правами, ставится channel-level DENY — deny на
   канале побеждает allow категории, а deny на роли/участнике
   побеждает allow других ролей.
-- Снимок ВСЕХ исходных channel overwrites + список затронутых
-  таргетов (``applied``) пишется в ``quiz_sessions.channel_overwrites``
+- Снимок ВСЕХ исходных channel overwrites + category overwrites +
+  список затронутых таргетов (``applied``) и пропущенных инертных
+  (``inert``) пишется в ``quiz_sessions.channel_overwrites``
   (JSONB) ДО первого edit — durable obligation, как
-  ``slowmode_original``.
+  ``slowmode_original``. Category state сохраняется для аудита и
+  последующей dynamic reconciliation (сами category overwrites
+  никогда не изменяются).
+- Dynamic reconciliation: пока сессия активна, periodic pass
+  (``reconcile_session_permissions``) заново вычисляет granting
+  таргеты по СВЕЖИМ channel+category overwrites — admin, добавивший
+  granting overwrite или снявший наш deny mid-session, не может
+  обойти restrictions до конца сессии. Новые таргеты получают
+  channel-level deny; их pre-reconcile состояние дописывается в
+  snapshot, чтобы restore вернул admin-значения, а не unset.
 - Restore — побитовый: для каждого затронутого таргета
   восстанавливаются ТОЛЬКО биты трёх запрещённых прав к
   snapshot-значениям (или unset для созданных overwrite'ов);
   все остальные биты сохраняют ТЕКУЩИЕ значения — изменения
   администраторов во время сессии не затираются.
-- Применение — один ``channel.edit(overwrites=...)``: атомарно,
-  частичного применения не бывает. При любой ошибке apply —
-  abort startup (caller решает), obligation остаётся для
-  watchdog/emergency.
+- Применение/восстановление/verify используют STRICT fresh fetch
+  (``_strict_fresh``): ошибка API — исключение, локальный
+  (возможно устаревший) объект никогда не подтверждает состояние.
+  При любой ошибке apply — abort startup (caller решает),
+  obligation остаётся для watchdog/emergency.
 """
 
 from __future__ import annotations
@@ -41,7 +54,7 @@ from typing import Any
 
 import discord
 
-from services.quiz_time.v2.restrictions import channel_lock, fresh_channel
+from services.quiz_time.v2.restrictions import channel_lock
 from storage.quiz_time_store import quiz_time_store
 
 logger = logging.getLogger(__name__)
@@ -81,11 +94,12 @@ def _target_key(target: Any, guild_id: int) -> str:
     return f"{kind}:{int(getattr(target, 'id', 0) or 0)}"
 
 
-def _snapshot_overwrites(channel: Any) -> list[dict[str, Any]]:
-    """Полный снимок ТЕКУЩИХ channel overwrites (allow/deny биты)."""
-    guild_id = int(getattr(getattr(channel, "guild", None), "id", 0) or 0)
+def _snapshot_ows(overwrites: dict[Any, Any], guild_id: int
+                 ) -> list[dict[str, Any]]:
+    """Снимок списка overwrite'ов (allow/deny биты) для любой
+    цели — channel или category."""
     out: list[dict[str, Any]] = []
-    for target, ow in _overwrites_map(channel).items():
+    for target, ow in overwrites.items():
         allow, deny = ow.pair()
         out.append({
             "key": _target_key(target, guild_id),
@@ -97,6 +111,45 @@ def _snapshot_overwrites(channel: Any) -> list[dict[str, Any]]:
             "deny": int(deny.value),
         })
     return out
+
+
+def _snapshot_overwrites(channel: Any) -> list[dict[str, Any]]:
+    """Полный снимок ТЕКУЩИХ channel overwrites (allow/deny биты)."""
+    guild_id = int(getattr(getattr(channel, "guild", None), "id", 0) or 0)
+    return _snapshot_ows(_overwrites_map(channel), guild_id)
+
+
+def _snapshot_category(channel: Any) -> dict[str, Any] | None:
+    """Снимок category overwrites — сохраняется durable для аудита
+    и reconciliation; category никогда не редактируется."""
+    cat = getattr(channel, "category", None)
+    if cat is None:
+        return None
+    guild_id = int(getattr(getattr(channel, "guild", None), "id", 0) or 0)
+    return {
+        "id": int(getattr(cat, "id", 0) or 0),
+        "overwrites": _snapshot_ows(
+            dict(getattr(cat, "overwrites", None) or {}), guild_id),
+    }
+
+
+async def _strict_fresh(channel: Any) -> Any:
+    """Строгий fresh fetch для permission-critical путей.
+
+    В отличие от ``fresh_channel`` (fail-open к переданному
+    объекту при ошибке API), здесь сбой fetch — исключение:
+    apply/verify/restore не должны подтверждать или изменять
+    состояние по потенциально устаревшему кэшированному
+    объекту. Без fetch API (тестовые фейки) — локальный объект."""
+    guild = getattr(channel, "guild", None)
+    fetch = getattr(guild, "fetch_channel", None)
+    cid = getattr(channel, "id", None)
+    if fetch is None or cid is None:
+        return channel
+    fresh = await fetch(int(cid))
+    if fresh is None:
+        raise RuntimeError("fetch_channel returned None")
+    return fresh
 
 
 def _mask_bits(value: int) -> int:
@@ -227,7 +280,13 @@ async def apply_session_permissions(
         return {"ok": False, "reason": "channel_has_no_guild"}
     cid = int(getattr(channel, "id", 0) or 0)
     async with channel_lock(cid):
-        ch = await fresh_channel(channel)
+        try:
+            ch = await _strict_fresh(channel)
+        except Exception as e:
+            # Strict fetch: без свежего состояния не snapshot'им
+            # и не edit'им — fail closed до любых изменений.
+            return {"ok": False,
+                    "reason": f"fetch_failed:{type(e).__name__}"}
         try:
             session = await store.get_session(session_id)
         except Exception:
@@ -257,7 +316,9 @@ async def apply_session_permissions(
             "channel_id": cid,
             "guild_id": guild_id,
             "applied": applied,
+            "inert": inert,
             "overwrites": _snapshot_overwrites(ch),
+            "category": _snapshot_category(ch),
         }
         # Durable obligation ДО изменения канала.
         try:
@@ -274,9 +335,10 @@ async def apply_session_permissions(
             logger.exception("qt2 perms apply failed channel=%s", cid)
             return {"ok": False,
                     "reason": f"apply_failed:{type(e).__name__}"}
-        # Подтверждение факта свежим fetch — только по applied keys.
+        # Подтверждение факта СТРОГИМ fresh fetch — кэшированный
+        # объект не может «подтвердить» применённые denies.
         try:
-            verify = await fresh_channel(ch)
+            verify = await _strict_fresh(ch)
             ok = _verify_applied(verify, guild_id, applied)
         except Exception:
             ok = False
@@ -363,7 +425,12 @@ async def restore_session_permissions(
         return "none"
     cid = int(getattr(channel, "id", 0) or 0)
     async with channel_lock(cid):
-        ch = await fresh_channel(channel)
+        try:
+            ch = await _strict_fresh(channel)
+        except Exception:
+            # Без свежего состояния restore не подтверждаем и не
+            # выполняем — obligation сохраняется для retry.
+            return "pending"
         desired = _desired_restore(ch, snapshot)
         if desired is None:
             # Guild/таргеты недоступны — obligation сохраняем,
@@ -379,7 +446,7 @@ async def restore_session_permissions(
             logger.exception("qt2 perms restore failed channel=%s", cid)
             return "pending"
         try:
-            verify = await fresh_channel(ch)
+            verify = await _strict_fresh(ch)
         except Exception:
             verify = None
         if verify is None or not _verify_restored(
@@ -445,6 +512,98 @@ def _verify_restored(channel: Any, snapshot: dict[str, Any]) -> bool:
                  != (int(snap["deny"]) & _DENY_MASK)):
             return False
     return True
+
+
+async def reconcile_session_permissions(
+        channel: Any, *, session_id: str,
+        store: Any | None = None) -> dict[str, Any]:
+    """In-session dynamic reconciliation granting-таргетов.
+
+    Пока сессия активна admin может добавить granting overwrite
+    (channel или category) или снять наш deny — periodic pass
+    пересчитывает эффективные grants по СВЕЖЕМУ состоянию и
+    повторно выставляет denies. ``status``: "none" (обязательства
+    нет), "clean" (drift нет), "reapplied" (drift исправлен,
+    snapshot дополнен). Никогда не бросает."""
+    store = store or quiz_time_store
+    try:
+        session = await store.get_session(session_id)
+    except Exception:
+        session = None
+    snap = (session or {}).get("channel_overwrites")
+    if not snap:
+        return {"ok": True, "status": "none"}
+    cid = int(getattr(channel, "id", 0) or 0)
+    async with channel_lock(cid):
+        try:
+            ch = await _strict_fresh(channel)
+        except Exception as e:
+            return {"ok": False,
+                    "reason": f"fetch_failed:{type(e).__name__}"}
+        guild_id = int(snap.get("guild_id")
+                       or getattr(getattr(ch, "guild", None), "id", 0)
+                       or 0)
+        desired, applied_now, inert, err = await _desired_apply(
+            ch, guild_id)
+        if err:
+            return {"ok": False, "reason": err}
+        if _overwrites_equal(ch, desired):
+            return {"ok": True, "status": "clean"}
+        # Pre-reconcile состояние НОВЫХ таргетов (нет в snapshot
+        # overwrites и не наших applied) фиксируем как baseline —
+        # restore вернёт admin-значения, а не inherited/unset.
+        snap_ow_keys = {str(o["key"]) for o in
+                        snap.get("overwrites") or []}
+        snap_applied = {str(k) for k in snap.get("applied") or []}
+        new_entries = [
+            o for o in _snapshot_overwrites(ch)
+            if o["key"] in set(applied_now)
+            and o["key"] not in snap_ow_keys
+            and o["key"] not in snap_applied]
+        try:
+            await ch.edit(overwrites=desired,
+                          reason="Quiz Time session restrictions")
+        except Exception as e:
+            return {"ok": False,
+                    "reason": f"edit_failed:{type(e).__name__}"}
+        try:
+            verify = await _strict_fresh(ch)
+            ok = _verify_applied(verify, guild_id, applied_now)
+        except Exception:
+            ok = False
+        if not ok:
+            logger.warning("qt2 perms reconcile unverified "
+                           "session=%s", session_id)
+            return {"ok": False, "reason": "verify_failed"}
+        # Дополнить durable snapshot: applied ∪, overwrites += новые
+        # baseline-записи, inert ∪. CAS по исходному snapshot —
+        # параллельный restore/reconcile не затирается.
+        added = sorted(set(applied_now) - snap_applied)
+        if added or new_entries or inert:
+            merged = dict(snap)
+            merged["applied"] = sorted(snap_applied | set(applied_now))
+            merged["inert"] = sorted(
+                {str(k) for k in snap.get("inert") or []}
+                | set(inert))
+            have = {str(o["key"]) for o in
+                    merged.get("overwrites") or []}
+            merged["overwrites"] = list(snap.get("overwrites") or []) \
+                + [o for o in new_entries
+                   if str(o["key"]) not in have]
+            try:
+                fresh = await store.get_session(session_id)
+                if fresh is not None and \
+                        fresh.get("channel_overwrites") == snap:
+                    await store.update_session(
+                        session_id, channel_overwrites=merged)
+            except Exception:
+                logger.exception(
+                    "qt2 perms reconcile snapshot merge failed "
+                    "session=%s", session_id)
+        if added or inert:
+            logger.info("qt2 perms reconciled session=%s added=%s "
+                        "inert=%s", session_id, added, inert)
+        return {"ok": True, "status": "reapplied", "added": added}
 
 
 async def _cas_clear(store: Any, session: dict[str, Any] | None) -> None:

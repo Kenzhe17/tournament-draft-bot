@@ -25,7 +25,8 @@ channels, roles, tournaments and spontaneous events are untouched.
   `_announcement()`; `PreflightFailed("channel_permissions_unsafe")`
   aborts startup fail-closed; restore in `finally` (covers normal
   completion, manual stop, cancel, failed startup, AutoMod safety
-  abort, engine crash).
+  abort, engine crash); `_perms_reconcile_loop` — periodic
+  in-session drift check (15 s) cancelled before restore.
 - `cogs/quiz_time.py` — `_emergency_cleanup` + `_watchdog_loop`
   sweep sessions with `channel_overwrites IS NOT NULL` whose V2
   runtime is dead (restart/crash recovery).
@@ -55,12 +56,29 @@ channels, roles, tournaments and spontaneous events are untouched.
   are skipped and logged; API errors or unresolvable non-@everyone
   granting targets abort startup (fail closed). `@everyone`
   unresolvable → abort.
-- Verification: fresh `fetch_channel` after edit/restore; unverified
-  → obligation stays `pending` for watchdog. Restore clears the
-  durable obligation ONLY when the post-edit state verifies — a
-  failed/mismatched verify keeps it (watchdog/emergency retry).
-  `fresh_channel` fails open to the local (just-edited) object, so
-  "restored" always reflects API-acknowledged state.
+- **Strict fresh fetch** (`_strict_fresh`) is used for apply,
+  restore and every verify — unlike `fresh_channel` (fail-open to
+  the cached object), an API failure raises and can never confirm
+  state from stale local data. Apply fetch failure → abort before
+  any change; restore/verify failure → `pending`, obligation kept.
+- Verification: strict `fetch_channel` after edit/restore;
+  unverified → obligation stays `pending` for watchdog. Restore
+  clears the durable obligation ONLY when the post-edit state
+  verifies — a failed/mismatched verify keeps it
+  (watchdog/emergency retry).
+- **Dynamic reconciliation during the session**: every 15 s
+  `reconcile_session_permissions` re-derives granting targets from
+  FRESH channel+category overwrites. An admin who adds a granting
+  overwrite or removes our deny mid-session gets the denies
+  re-asserted — restrictions hold until session end. Newly covered
+  targets are CAS-merged into the durable snapshot: targets with a
+  pre-existing channel overwrite get their pre-reconcile bits
+  recorded as the restore baseline (admin values come back
+  bit-exact); targets granted only via category keep no channel
+  baseline → restore removes our created overwrite → inherited
+  category state returns. Category overwrites themselves are never
+  modified; the snapshot also durably records the category
+  overwrite state (`snapshot["category"]`) for audit.
 
 ## Documented platform limits
 
@@ -83,6 +101,8 @@ mid-session — preserved bit-precise), created-overwrite removal to
 inherited state, apply failure → obligation retained, crash-between-
 edit-and-verify recovery, pending-on-API-error, uncached-member
 fetch resolution, inert departed-member skip, resolve-error fail-
-closed, restore-unverified keeps obligation, verify-fetch-failure
-local-object semantics, category grant → channel deny with category
-untouched, dynamic admin grant reconciliation.
+closed, restore-unverified keeps obligation, strict-fetch failure
+semantics (apply abort / restore pending), category state snapshot,
+reconcile clean/reapply/new-grant roundtrip with admin-value
+restore, category grant → channel deny with category untouched,
+dynamic admin grant reconciliation.

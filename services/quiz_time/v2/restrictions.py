@@ -413,6 +413,26 @@ class QuizChannelControl:
             ch, session_id=self.session_id, store=self.store)
         return bool(res.get("ok"))
 
+    async def reconcile_session_permissions(self) -> bool:
+        """Periodic in-session drift check: admin может добавить
+        granting overwrite или снять deny mid-session — restrictions
+        обязаны держаться до конца сессии. True — clean/reapplied
+        или обязательства нет; False — transient API failure
+        (следующий pass повторит)."""
+        from services.quiz_time.v2 import channel_perms as _cp
+        ch = await self._channel()
+        if ch is None:
+            return False
+        try:
+            session = await self.store.get_session(self.session_id)
+        except Exception:
+            session = None
+        if session is None or not session.get("channel_overwrites"):
+            return True
+        res = await _cp.reconcile_session_permissions(
+            ch, session_id=self.session_id, store=self.store)
+        return bool(res.get("ok"))
+
     async def restore_session_permissions(self) -> bool:
         """Восстановить overwrites по snapshot (conflict-aware,
         admin-изменения сохраняются). True — подтверждено или

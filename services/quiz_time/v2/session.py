@@ -1061,6 +1061,9 @@ class V2SessionEngine:
         self._seq_counter = 0
         self._slowmode_original: int | None = None
         self._slowmode_saved = False
+        # Periodic channel-permission reconciliation task (active
+        # only while session permissions obligation exists).
+        self._perms_reconcile_task: asyncio.Task | None = None
         # Publication circuit breaker: подряд идущие publish-сбои —
         # системная ошибка (Discord/renderer), а не «плохой вопрос».
         # После порога сессия безопасно останавливается вместо сжигания
@@ -1197,6 +1200,31 @@ class V2SessionEngine:
             await asyncio.sleep(0.1)
         return not self.stop_event.is_set()
 
+    async def _perms_reconcile_loop(self) -> None:
+        """Periodic channel-permission drift check пока сессия
+        активна (15s). Снятие deny или новый granting overwrite
+        mid-session -> reconcile_session_permissions переприменяет
+        denies и дополняет durable snapshot. Ошибки — только лог:
+        restrictions уже применены, transient API failure не должен
+        ронять сессию."""
+        interval = 15.0
+        while not self.stop_event.is_set():
+            try:
+                await asyncio.wait_for(
+                    self.stop_event.wait(), timeout=interval)
+            except TimeoutError:
+                pass
+            if self.stop_event.is_set() \
+                    or self.channel_control is None:
+                break
+            try:
+                await self.channel_control \
+                    .reconcile_session_permissions()
+            except asyncio.CancelledError:
+                raise
+            except Exception:
+                logger.exception("v2 perms reconcile failed")
+
     # ------------------------------------------------------------ run
 
     async def run(self) -> None:
@@ -1211,10 +1239,21 @@ class V2SessionEngine:
                 _apply_perms = getattr(
                     self.channel_control, "apply_session_permissions",
                     None)
-                if _apply_perms is not None and \
-                        not await _apply_perms():
-                    raise c.PreflightFailed(
-                        "channel_permissions_unsafe")
+                if _apply_perms is not None:
+                    if not await _apply_perms():
+                        raise c.PreflightFailed(
+                            "channel_permissions_unsafe")
+                    # Dynamic reconciliation DURING the session:
+                    # admin, добавивший granting overwrite или
+                    # снявший deny mid-session, не обходит
+                    # restrictions до конца сессии.
+                    _reconcile = getattr(
+                        self.channel_control,
+                        "reconcile_session_permissions", None)
+                    if _reconcile is not None:
+                        self._perms_reconcile_task = \
+                            asyncio.create_task(
+                                self._perms_reconcile_loop())
             await self._announcement()
             groups = list(self.plan.groups)
             gi = 0
@@ -1293,6 +1332,18 @@ class V2SessionEngine:
             await self._notify_owner_failure(e)
             await self._finalize(cancelled=True)
         finally:
+            # Остановить reconcile ДО restore — иначе periodic pass
+            # может re-apply denies поверх подтверждённого restore.
+            _prt = self._perms_reconcile_task
+            if _prt is not None:
+                self._perms_reconcile_task = None
+                _prt.cancel()
+                try:
+                    await _prt
+                except asyncio.CancelledError:
+                    pass
+                except Exception:
+                    logger.exception("v2 perms reconcile cancel failed")
             # Session permissions restore — после финала/отмены/
             # падения. Pending-обязательство остаётся в ledger для
             # watchdog/emergency (restore_session_permissions сам

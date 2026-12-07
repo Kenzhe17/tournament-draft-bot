@@ -385,11 +385,10 @@ async def test_restore_unverified_keeps_obligation():
 
 
 @pytest.mark.asyncio
-async def test_restore_verify_fetch_failure_uses_local_object():
-    """fresh_channel fail-open: verify-fetch упал -> возвращается
-    локальный (уже отредактированный) объект -> restored. Документирует
-    семантику: обязательство снимается только когда локальный объект
-    подтверждает целевое состояние."""
+async def test_restore_verify_fetch_failure_keeps_pending():
+    """STRICT fresh fetch: verify-fetch упал -> состояние НЕ
+    подтверждено -> pending, obligation сохраняется (fail closed,
+    кэшированный объект не «подтверждает» restore)."""
     g = FakeGuild()
     ch = FakeChannel(guild=g)
     session = {"id": "s12", "channel_overwrites": None}
@@ -402,14 +401,14 @@ async def test_restore_verify_fetch_failure_uses_local_object():
     async def flaky(cid):
         calls["n"] += 1
         # 1-й fetch = restore read (ok), 2-й = verify (fail ->
-        # fresh_channel возвращает локальный объект)
+        # strict fetch -> pending, НЕ restored)
         if calls["n"] >= 2:
             raise RuntimeError("verify fetch down")
         return await real_fetch(cid)
     g.fetch_channel = flaky
     res = await cp.restore_session_permissions(ch, session, store=store)
-    assert res == "restored"
-    assert session["channel_overwrites"] is None
+    assert res == "pending"
+    assert session["channel_overwrites"] is not None
 
 
 @pytest.mark.asyncio
@@ -477,3 +476,182 @@ async def test_dynamic_admin_grant_preserved_through_restore():
     assert d.send_messages is True
     # наши denies сняты
     assert g.default_role not in ch.overwrites
+
+
+# ------------------------------------------- strict fetch / reconcile
+
+@pytest.mark.asyncio
+async def test_apply_strict_fetch_failure_aborts():
+    """Strict fresh fetch: fetch_channel упал на входе apply ->
+    ok=False ДО любых изменений (ни snapshot, ни edit)."""
+    g = FakeGuild()
+    ch = FakeChannel(guild=g)
+
+    async def down(cid):
+        raise RuntimeError("api down")
+    g.fetch_channel = down
+    session = {"id": "s20", "channel_overwrites": None}
+    store = FakeStore(session)
+    res = await cp.apply_session_permissions(ch, session_id="s20",
+                                             store=store)
+    assert res["ok"] is False
+    assert "fetch_failed" in res["reason"]
+    assert session["channel_overwrites"] is None
+    assert ch.edits == []
+
+
+@pytest.mark.asyncio
+async def test_apply_verify_strict_fetch_failure_pending():
+    """Edit применён, но verify strict-fetch упал -> ok=False,
+    obligation сохранён для watchdog."""
+    g = FakeGuild()
+    ch = FakeChannel(guild=g)
+    session = {"id": "s21", "channel_overwrites": None}
+    store = FakeStore(session)
+    real_fetch = g.fetch_channel
+    calls = {"n": 0}
+
+    async def flaky(cid):
+        calls["n"] += 1
+        if calls["n"] >= 2:  # 1=apply read, 2=verify
+            raise RuntimeError("verify down")
+        return await real_fetch(cid)
+    g.fetch_channel = flaky
+    res = await cp.apply_session_permissions(ch, session_id="s21",
+                                             store=store)
+    assert res["ok"] is False
+    assert res["reason"] == "verify_failed"
+    assert session["channel_overwrites"] is not None
+
+
+@pytest.mark.asyncio
+async def test_snapshot_preserves_category_state():
+    """Snapshot durable содержит category overwrites — состояние
+    синхронизации category сохранено для аудита/reconciliation."""
+    g = FakeGuild()
+    cat_role = FakeRole(501)
+    g._roles[501] = cat_role
+    ch = FakeChannel(guild=g)
+    ch.category.overwrites = {
+        cat_role: _ow(allow={"send_messages": True}),
+    }
+    session = {"id": "s22", "channel_overwrites": None}
+    store = FakeStore(session)
+    res = await cp.apply_session_permissions(ch, session_id="s22",
+                                             store=store)
+    assert res["ok"] is True
+    snap = session["channel_overwrites"]
+    assert snap["category"] is not None
+    assert snap["category"]["overwrites"] == [
+        {"key": "role:501", "id": 501, "kind": "role",
+         "allow": int(discord.Permissions(send_messages=True).value),
+         "deny": 0}]
+    assert snap["inert"] == []
+
+
+@pytest.mark.asyncio
+async def test_reconcile_clean_state_no_edit():
+    """Drift нет -> status clean, ни одного edit."""
+    g = FakeGuild()
+    ch = FakeChannel(guild=g)
+    session = {"id": "s23", "channel_overwrites": None}
+    store = FakeStore(session)
+    await cp.apply_session_permissions(ch, session_id="s23",
+                                       store=store)
+    edits_before = len(ch.edits)
+    res = await cp.reconcile_session_permissions(
+        ch, session_id="s23", store=store)
+    assert res["ok"] is True and res["status"] == "clean"
+    assert len(ch.edits) == edits_before
+
+
+@pytest.mark.asyncio
+async def test_reconcile_reapplies_removed_deny():
+    """Admin снял наш deny mid-session -> reconcile возвращает
+    denies; snapshot applied не меняется (таргет уже записан)."""
+    g = FakeGuild()
+    ch = FakeChannel(guild=g)
+    session = {"id": "s24", "channel_overwrites": None}
+    store = FakeStore(session)
+    await cp.apply_session_permissions(ch, session_id="s24",
+                                       store=store)
+    snap_before = dict(session["channel_overwrites"])
+    # admin "откатил" @everyone overwrite — deny пропал
+    ch.overwrites = {}
+    res = await cp.reconcile_session_permissions(
+        ch, session_id="s24", store=store)
+    assert res["ok"] is True and res["status"] == "reapplied"
+    assert _mask_deny(ch.overwrites[g.default_role]) == int(
+        discord.Permissions(**{p: True for p in PERMS3}).value)
+    assert session["channel_overwrites"]["applied"] == \
+        snap_before["applied"]
+
+
+@pytest.mark.asyncio
+async def test_reconcile_new_admin_grant_denied_and_restored():
+    """Admin добавил granting overwrite + category grant mid-session
+    -> reconcile ставит channel deny, snapshot дополняется
+    pre-reconcile baseline; restore возвращает admin-значения."""
+    g = FakeGuild()
+    ch = FakeChannel(guild=g)
+    session = {"id": "s25", "channel_overwrites": None}
+    store = FakeStore(session)
+    await cp.apply_session_permissions(ch, session_id="s25",
+                                       store=store)
+    # admin mid-session: новый channel overwrite с grant
+    admin_role = FakeRole(601)
+    g._roles[601] = admin_role
+    cur = dict(ch.overwrites)
+    cur[admin_role] = discord.PermissionOverwrite.from_pair(
+        discord.Permissions(create_public_threads=True,
+                            manage_messages=True),
+        discord.Permissions())
+    ch.overwrites = cur
+    # и новый category grant для другой роли
+    cat_role = FakeRole(602)
+    g._roles[602] = cat_role
+    ch.category.overwrites = {
+        cat_role: _ow(allow={"send_voice_messages": True})}
+    res = await cp.reconcile_session_permissions(
+        ch, session_id="s25", store=store)
+    assert res["ok"] is True and res["status"] == "reapplied"
+    assert "role:601" in res["added"] and "role:602" in res["added"]
+    # denies стоят на обоих
+    assert _mask_deny(ch.overwrites[admin_role]) == int(
+        discord.Permissions(**{p: True for p in PERMS3}).value)
+    assert _mask_deny(ch.overwrites[cat_role]) == int(
+        discord.Permissions(**{p: True for p in PERMS3}).value)
+    snap = session["channel_overwrites"]
+    assert "role:601" in snap["applied"] and "role:602" in snap["applied"]
+    # pre-reconcile baseline admin_role записан (allow сохранён)
+    base = {o["key"]: o for o in snap["overwrites"]}["role:601"]
+    assert base["allow"] == int(discord.Permissions(
+        create_public_threads=True, manage_messages=True).value)
+    # category grant role:602 НЕ имеет channel overwrite baseline
+    # (её grant жил в category) -> restore снял наш deny ->
+    # category allow снова effective.
+    res = await cp.restore_session_permissions(ch, session,
+                                               store=store)
+    assert res == "restored"
+    # admin channel overwrite возвращён к pre-reconcile битам
+    a, _d = ch.overwrites[admin_role].pair()
+    assert a.create_public_threads is True
+    assert a.manage_messages is True
+    assert not _mask_deny(ch.overwrites[admin_role])
+    # category-only таргет: наш созданный overwrite снят полностью
+    assert cat_role not in ch.overwrites
+    # category не тронута — grant остался
+    ca, _cd = ch.category.overwrites[cat_role].pair()
+    assert ca.send_voice_messages is True
+
+
+@pytest.mark.asyncio
+async def test_reconcile_no_session_is_noop():
+    g = FakeGuild()
+    ch = FakeChannel(guild=g)
+    session = {"id": "s26", "channel_overwrites": None}
+    store = FakeStore(session)
+    res = await cp.reconcile_session_permissions(
+        ch, session_id="s26", store=store)
+    assert res == {"ok": True, "status": "none"}
+    assert ch.edits == []
