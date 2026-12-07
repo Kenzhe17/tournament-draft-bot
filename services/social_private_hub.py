@@ -9,11 +9,17 @@ ROUTES={'bots':('profile','stats','shop','wallet'), 'social':('status','rep','bi
 
 async def open_private(interaction, *, guild_id, channel_id, route, surface, factories, authorize, mentions):
     if surface not in ROUTES or route not in ROUTES[surface]: raise ValueError('unknown private route')
-    # Check authoritative binding and authorization before generating data.
-    if interaction.guild_id != guild_id or interaction.channel_id != channel_id or not await authorize(interaction,route):
-        await interaction.response.send_message('Недоступно.',ephemeral=True,allowed_mentions=mentions)
+    # Defer до любых PG/Discord проверок — Discord даёт 3 секунды на ответ.
+    await interaction.response.defer(ephemeral=True, thinking=True)
+    try:
+        # Authoritative binding + authorization before generating data.
+        allowed = (interaction.guild_id == guild_id and interaction.channel_id == channel_id
+                   and await authorize(interaction, route))
+    except Exception:
+        allowed = False
+    if not allowed:
+        await interaction.followup.send('Недоступно.',ephemeral=True,allowed_mentions=mentions)
         return False
-    await interaction.response.defer(ephemeral=True,thinking=True)
     try:
         kwargs=await factories[route](interaction)
         if not isinstance(kwargs,Mapping): raise TypeError('renderer must return message kwargs')

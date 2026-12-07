@@ -541,6 +541,9 @@ _reg(key="discord.squad_hub_channel_id", type="int", default=0,
 _reg(key="discord.recruitment_channel_id", type="int", default=0,
      module="discord", min=0, permission="discord.manage",
      description="Канал рекрутинговых карточек команд (runtime через discord_cfg)")
+_reg(key="discord.social_channel_id", type="int", default=0,
+     module="discord", min=0, permission="discord.manage",
+     description="Канал канонической социальной карточки (runtime через discord_cfg)")
 
 _reg(key="discord.notification_role_id", type="int", default=0,
      module="discord", min=0, permission="discord.manage",

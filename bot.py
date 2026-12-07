@@ -382,6 +382,10 @@ class TournamentBot(commands.Bot):
             await self.load_extension("cogs.presence")
         except Exception as exc:
             logger.warning("presence cog load failed: %s", exc)
+        try:
+            await self.load_extension("cogs.social_panels")
+        except Exception as exc:
+            logger.warning("social_panels cog load failed: %s", exc)
 
         # Регистрация общих групп команд (/player, /economy, /games, ...)
         from cogs.groups import ROOT_GROUPS

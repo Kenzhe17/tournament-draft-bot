@@ -178,7 +178,7 @@ def build_social_guide(buttons, *,art=None,nonce=None,status_button=None):
     c.add_item(discord.ui.TextDisplay(content='наше сообщество немного ближе ♡\n-# благодарность участника сообщества'))
     if status_button is not None:
         c.add_item(discord.ui.Separator(spacing=discord.SeparatorSpacing.small))
-        c.add_item(discord.ui.TextDisplay(content='◜ статус\n-# 15 бесплатных оформлений активности в профиле'))
+        c.add_item(discord.ui.TextDisplay(content='◜ статус\n-# Оформления активности в профиле'))
         c.add_item(_button_row([status_button],['Выбрать статус']))
     for (label,desc),btn in zip(sections,buttons):
         c.add_item(discord.ui.Separator())
