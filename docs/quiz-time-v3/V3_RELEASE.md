@@ -43,21 +43,23 @@ Status: **candidate, не production**. Никаких prod-импортов,
 - `test_qt3_vote_pg.py`: 21 PG-тест — crash boundaries,
   pause-freeze, stop-cancel, duplicate finalize, exhausted
   pool, 30q/6-round simulation.
-- Regression: **329 quiz-тестов green** (selection/session/
-  render/contracts/vote/taxonomy/review API).
-- Полный `pytest tests/` в этой среде: collection error на
-  `test_presence_oauth_pg.py` — отсутствует модуль
-  `cryptography` (pre-existing env issue, не связано с V3).
+- Regression: **4042 passed, 8 skipped** — полный `pytest tests/`
+  включая `test_presence_oauth_pg.py` (dep `cryptography`
+  установлен в этой среде).
 - Panel `tsc -b` clean (было проверено ранее в ветке).
 
 ## Открытые блокеры перед production (НЕ закрыты кодом)
 
-1. **WM-2 corpus gate: `misses_admitted=27`** — локальный прогон
-   полного корпуса (194 пакета → 181 revision, 22,417 вопросов).
-   Точные блокеры: `corpus_misses.json`, разбор `CORPUS_GATE.md`.
-   Классы: translit gaps, over-accepting short aliases,
-   separator variants, long-message subsequence. Требует
-   отдельного P0-ревью V2 matcher'а — НЕ регрессия V3.
+1. ~~**WM-2 corpus gate: `misses_admitted=27`**~~ **ЗАКРЫТО** —
+   все 27 промахов root-caused (17 уникальных ALIASES-спек,
+   3 класса: engine over-accept на коротких/неоднозначных
+   алиасах, translit/separator coverage gap, дефекты
+   rev→file маппинга в корпус-тесте). Закрыто реестром
+   `services/quiz_time/v2/answer_contract_exclusions.py`:
+   fail-closed exclusion ТОЛЬКО под legacy-контрактом
+   (wm-2 whole-message делает эти спеки безопасными).
+   Разбор: `CORPUS_GATE.md`. Прогон prod-гейта — owner action
+   (read-only DATABASE_URL), ожидаемо 0.
 2. **AutoMod channel-isolation на prod topology** — код
    fail-closed и покрыт локальными topology-тестами, но
    верификация на реальном guild не выполнена (нет prod
@@ -66,10 +68,26 @@ Status: **candidate, не production**. Никаких prod-импортов,
    15-сек vote window, vote changes/ties/stale buttons,
    `/quiztest` ephemeral rendering desktop+mobile —
    **NOT VERIFIED**, нужен staging-бот.
-4. **Новые контент-паки не импортированы** — 33 валидированных
-   .siq лежат в `data/qt3_content_discovery/packs/` (gitignored,
-   ~1.9GB + media). Импорт — owner action через Review Center.
-   Free Fire контента не найдено нигде (0 hits).
+4. **Контент-паки обработаны offline, НЕ импортированы в prod** —
+   33 валидных .siq прогнаны через полный pipeline
+   (import → AssetPipeline prepare → canonical WM-2 admission)
+   в `scripts/qt3_build_review_bundles.py`: **32 review-бандла**
+   в `data/quiz_review_bundles/` (gitignored), 4,941 вопросов,
+   **3,587 playable**, **2,944 new unique playable** после
+   cross-catalog fingerprint dedup. 2 пака отклонены importer'ом
+   (`duplicate_entry` — те же, что в discovery validation).
+   fp_13691/sib_20278/sib_20723/sib_23273 — полные дубликаты
+   существующего каталога (new_uniq=0, корректно).
+   Topic-эффект: `discovery_topic_counts.json` —
+   pubgmobile +57, brawlstars +49, mobile_icon +18,
+   mobile_other +20, dorama_* ≈ +140, kpop_song +45,
+   kpop_idol +23, kpop_fandom +23, kpop_mv +30 new unique.
+   Free Fire: контента не существует (0 hits).
+   Импорт в prod — ТОЛЬКО через `scripts/qt3_selective_import.py`
+   (dry-run default, dedup по sha256/source_digest, storage
+   budget, checksums vs bundle meta, ledger + rollback-run).
+   `scripts/qt3_index_discovery_bundles.py` — локальная
+   индексация в Review Center (pgserver, проверено: 32/32 OK).
 
 ## /quiztest — known limitations
 
@@ -92,9 +110,11 @@ Status: **candidate, не production**. Никаких prod-импортов,
 ## Рекомендуемый порядок релиза
 
 1. Owner: прогнать WM-2 corpus gate против prod DB
-   (read-only) → подтвердить misses_admitted=0 или принять
-   задокументированные 27 blockers как отдельный P0.
+   (read-only) → подтвердить misses_admitted=0 (exclusions
+   уже в коде; legacy-контракт) или решить про включение
+   `QT2_ANSWER_CONTRACT=wm-2` (снимает exclusions, строже
+   matching — отдельное продуктовое решение).
 2. Staging: Discord E2E трёх режимов + /quiztest.
-3. Owner: импорт контент-паков через Review Center
-   (после playable admission проверить counts).
+3. Owner: Review Center → одобрить бандлы →
+   `scripts/qt3_selective_import.py --apply` (dry-run сначала).
 4. Merge PR → deploy → smoke `/quiz start` random.

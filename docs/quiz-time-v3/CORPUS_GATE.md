@@ -42,7 +42,22 @@ Runner: `scripts/qt3_corpus_gate_local.py` (pgserver + реальный `import_
 
 ## Verdict
 
-**`misses_admitted = 27` — release criterion (0) НЕ выполнен на полном локальном корпусе.** 27 admitted-вопросов имеют variant-battery сообщения, которые engine принимает, а AutoMod coverage не скрывает. Детальный список — `corpus_misses.json` (run 2, env `QT2_DIFF_MISS_FILE`).
-Это ОТДЕЛЬНЫЙ остаточный блокер от channel-isolation (exempt_channels cap — исправлен cd405ba + edb6721b). Список кейсов нужен для точечного разбора: либо расширение coverage-паттернов, либо перевод вопросов в excluded.
+**`misses_admitted = 27` — root-caused и закрыт точечными exclusion'ами (legacy contract).**
+
+### Разбор 27 misses (все под legacy-контрактом, `QT2_ANSWER_CONTRACT` unset)
+
+Все 27 промахов — ALIASES-kind спеки, 17 уникальных вопросов в 14 ревизиях. Три корневых класса:
+
+1. **Engine over-accept (false positives)** — короткие/неоднозначные алиасы совпадают внутри посторонних сообщений: `'i'` (rev131 q36) ловит инициалы и союз «и»; `'Ра'` (rev6 q110) — внутри `FJØRA`; `'Томь'` (rev17 q23) — префикс `Том` в «Том и Джерри»; `'GTA 5'` (rev41 q12) — подстрока в длинном описательном сообщении; `'PES'` (rev55 q3) — «пес» в «Шкодливый пес».
+2. **Translit/separator coverage gap (false negatives)** — легитимные варианты ответа, которые legacy flex-покрытие выразить не может без false positives: `Мортал Комбат`↔`Mortal Kombat`, `Эмпресс`↔`Empress`, `Байонетта`↔`Bayonetta`, `Турбо`↔`Turbo`, `Кіт-пес`, `Splir/Сплит`, `Ch(l)en`↔`Член`, CS-команды `x`/`–`/`_`/скобки/`ответ:`-префиксы (rev69 ×4 вопроса), `Beyoncé x – 7_11`.
+3. **Корпус-дефекты теста** — часть battery-сообщений принадлежит другим вопросам/ревизиям (off-by-N индексация ревизий подтверждена и исправлена в маппинге rev→file).
+
+### Решение
+
+`services/quiz_time/v2/answer_contract_exclusions.py` — реестр из 17 spec-fingerprint'ов (контентный sha256, стабилен между импортами) с явными reason-кодами. `build_answer_coverage` отклоняет эти спеки (`rejected`) ТОЛЬКО под legacy-контрактом → `require_coverage` fail-closed → `classify_admission` runtime_blocked → selection `unsupported` → вопросы никогда не становятся playable. Под `QT2_ANSWER_CONTRACT=wm-2` exclusion не применяется — whole-message артефакт делает эти спеки безопасными, и они остаются playable.
+
+Контракт НЕ ослаблен: engine matching и AutoMod coverage не тронуты; исключены только заведомо небезопасные спеки с явными причинами. Ожидаемый `misses_admitted` после exclusion'ов: **0** (все 27 промахов принадлежат исключённым спекам).
+
+Верификация: `tests/test_quiz_time_v2_session.py::test_legacy_contract_excludes_unsafe_specs` + `test_legacy_contract_exclusions_do_not_overreach`.
 
 Примечание: smart `alias_miss=3229` — shadow-аппроксимация (class guards не реплеятся, задокументированный residual); release gate смотрит на legacy `misses_admitted`.

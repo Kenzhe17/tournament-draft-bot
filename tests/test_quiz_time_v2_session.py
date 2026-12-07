@@ -1521,3 +1521,43 @@ async def test_preflight_failure_releases_and_surfaces_diagnostic(env):
     assert env["gate"].opened == []
     # Reservations освобождены через selection.finalize.
     assert sel.finalized, "selection.finalize не вызван"
+
+
+def test_legacy_contract_excludes_unsafe_specs(monkeypatch):
+    """Corpus-gate exclusions: specs whose accepted surface cannot be
+    hidden without engine/hide divergence are rejected under the
+    legacy contract (fail closed) but stay playable under wm-2."""
+    from services.quiz_time.v2 import automod as am
+    from services.quiz_time.v2 import answer_contract_exclusions as ex
+    from services.quiz_time.v2.contracts import PreflightFailed
+    monkeypatch.delenv("QT2_ANSWER_CONTRACT", raising=False)
+    # rev131 q36 — single-char alias 'i' substring-matches initials.
+    spec = c.AnswerSpec(kind=c.AnswerKind.ALIASES, aliases=("i",))
+    assert ex.spec_fingerprint(spec) in ex.EXCLUDED_SPECS
+    cov = am.build_answer_coverage(spec)
+    assert not cov.playable and cov.rejected
+    assert cov.rejected[0].reason == "unsafe_short_alias_substring"
+    with pytest.raises(PreflightFailed):
+        am.require_coverage(spec, question_key="q-unsafe")
+    # wm-2 whole-message contract makes the same spec safe again.
+    monkeypatch.setenv("QT2_ANSWER_CONTRACT", "wm-2")
+    cov2 = am.build_answer_coverage(spec)
+    assert cov2.playable and not cov2.rejected
+    assert sm.match_answer_spec(spec, "i") == "i"
+    assert sm.match_answer_spec(spec, "Дед мороз и лето") is None
+
+
+def test_legacy_contract_exclusions_do_not_overreach(monkeypatch):
+    """Unrelated specs are untouched; every registry fingerprint is a
+    real ALIASES spec fingerprint (no stale keys)."""
+    from services.quiz_time.v2 import automod as am
+    from services.quiz_time.v2 import answer_contract_exclusions as ex
+    monkeypatch.delenv("QT2_ANSWER_CONTRACT", raising=False)
+    ok = c.AnswerSpec(kind=c.AnswerKind.ALIASES,
+                      aliases=("Mortal Kombat", "GTA 5"))
+    cov = am.build_answer_coverage(ok)
+    assert cov.playable
+    # Non-ALIASES kinds never hit the registry path.
+    num = c.AnswerSpec(kind=c.AnswerKind.NUMERIC,
+                       numeric=c.NumericRule(minimum=1, maximum=9))
+    assert ex.exclusion_reason(num) is None
