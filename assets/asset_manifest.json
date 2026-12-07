@@ -746,5 +746,41 @@
     ],
     "bytes": 3330,
     "sha256": "32dd949471c042f190fd17a51ef3c972d0d977bd3217dd593c3c03010777a39c"
+  },
+  {
+    "file": "panels/info.webp",
+    "name": "info.webp",
+    "group": "panel_illustration",
+    "dimensions": [
+      736,
+      414
+    ],
+    "bytes": 36438,
+    "sha256": "3c2d7ee59e1e322bf877075ae79e7758a415fc8af28decb2f69f86def8310f7d",
+    "source": "owner handoff riz3_I9_6_approved_visual_handoff"
+  },
+  {
+    "file": "panels/roles_top.webp",
+    "name": "roles_top.webp",
+    "group": "panel_illustration",
+    "dimensions": [
+      716,
+      256
+    ],
+    "bytes": 38244,
+    "sha256": "9493ae65680fab771edda789045eecaab4be7605d5305d61aaf03fc64e913711",
+    "source": "owner handoff riz3_I9_6_approved_visual_handoff"
+  },
+  {
+    "file": "panels/roles_bottom.webp",
+    "name": "roles_bottom.webp",
+    "group": "panel_illustration",
+    "dimensions": [
+      716,
+      256
+    ],
+    "bytes": 21860,
+    "sha256": "ff14101a524f811092aa16ca5c7f0dab85845cd11e5097fc60012065be910812",
+    "source": "owner handoff riz3_I9_6_approved_visual_handoff"
   }
 ]
