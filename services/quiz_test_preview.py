@@ -480,8 +480,8 @@ async def handle_preview_interaction(cog: Any,
                 n = len(state.items[state.idx].qp.hints)
                 if shown < n:
                     state.hints_shown[state.idx] = shown + 1
-        await _send_current(interaction, state,
-                            host=cog._quiztest_host())
+        _host, _herr = cog._quiztest_host()
+        await _send_current(interaction, state, host=_host)
     except Exception:
         logger.exception("qt3test interaction failed")
         try:
