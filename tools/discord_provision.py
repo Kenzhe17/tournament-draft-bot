@@ -116,6 +116,19 @@ def desired_emojis() -> list[dict[str, Any]]:
     return out
 
 
+def desired_role_menu_emojis() -> list[dict[str, Any]]:
+    """Five additional self-assign icons; not collectible/shop badges."""
+    keys = {"events", "news", "free_fire", "boy", "girl"}
+    out = []
+    for asset in role_catalog.load_catalog():
+        if asset.id in keys and asset.self_assign:
+            path = ROLE_ICON_DIR / Path(asset.file).name
+            name = f"role_menu_{asset.id}"
+            out.append({"key": name, "name": name, "file": str(path),
+                        "exists": path.exists()})
+    return out
+
+
 # ------------------------------------------------------------- snapshot
 
 

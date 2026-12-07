@@ -401,3 +401,41 @@ async def test_profile_settings_validation():
     assert ok is False
     ok, _ = await profile_settings.set_birthday(GID, UID, "T", "32.13.2020")
     assert ok is False
+
+
+async def test_role_menu_uses_verified_approved_custom_emoji(monkeypatch):
+    from services import role_catalog
+    from services.settings_service import settings_service
+    import config
+
+    assets = [a for a in role_catalog.load_catalog() if a.self_assign]
+    assert len(assets) == 25
+    names = {a.id: ("badge_" if a.group in role_catalog.COLOR_GROUPS
+                    else "role_menu_") + a.id for a in assets}
+    mapping = {n: str(900000 + i) for i, n in enumerate(names.values())}
+    monkeypatch.setattr(role_catalog, "role_map",
+                        lambda gid: {a.id: i + 100 for i, a in enumerate(assets)})
+    monkeypatch.setattr(config, "BADGE_EMOJIS", {})
+    monkeypatch.setattr(settings_service, "peek",
+                        lambda gid, key: mapping if key == "discord.asset_emoji_map" else None)
+    guild = _guild(booster=True)
+    async def fetch():
+        return [SimpleNamespace(id=int(eid), name=name, animated=False,
+                                available=True, roles=[])
+                for name, eid in mapping.items()]
+    guild.fetch_emojis = fetch
+    view, reason = await d8_panels.build_slot_view("roles", guild, CID)
+    assert reason is None
+    options = [o for select in _collect_selects(view) for o in select.get("options", [])]
+    assert len(options) == 25
+    for option in options:
+        expected = names[option["value"]]
+        assert option["emoji"]["name"] == expected
+        assert int(option["emoji"]["id"]) == int(mapping[expected])
+
+    # Stale or wrong-name emoji must never be serialized into a select.
+    async def wrong():
+        return [SimpleNamespace(id=int(mapping["badge_iskra"]), name="wrong",
+                                animated=False, available=True, roles=[])]
+    guild.fetch_emojis = wrong
+    assert await d8_panels.role_menu_emojis(guild) == {}

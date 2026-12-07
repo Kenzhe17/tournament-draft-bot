@@ -221,8 +221,10 @@ async def prepare_channels(guild, journal, actor_id):
 
 async def upload_emojis(guild, journal):
     require_guild(guild)
-    from tools.discord_provision import desired_emojis
-    want = desired_emojis()
+    from tools.discord_provision import desired_emojis, desired_role_menu_emojis
+    want = desired_emojis() + desired_role_menu_emojis()
+    if len(want) != 40:
+        raise InstallBlocked("Неполный каталог эмодзи и значков меню.")
     live = await guild.fetch_emojis()
     missing = [x for x in want if not any(e.name == x["name"] for e in live)]
     if sum(not e.animated for e in live) + len(missing) > guild.emoji_limit:
@@ -300,6 +302,12 @@ async def publish_cards(bot, guild, journal):
     routes = {s: ("social" if s == "social" else d8_panels.PANEL_BUILDERS[s]["route"]) for s in SLOTS}
     results = {}
     for slot in SLOTS:
+        if slot == "roles":
+            menu = await d8_panels.role_menu_emojis(guild)
+            expected = {("badge_" if a.group in role_catalog.COLOR_GROUPS else "role_menu_") + a.id
+                        for a in role_catalog.load_catalog() if a.self_assign}
+            if len(expected) != 25 or not expected <= menu.keys():
+                raise InstallBlocked("Не подтверждены все 25 значков меню ролей.")
         route = routes[slot]
         cid = channel_routing.configured_id(guild.id, route)
         channel = await channel_routing.resolve_explicit(guild, cid, send=True)

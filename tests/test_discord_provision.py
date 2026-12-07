@@ -100,3 +100,14 @@ def test_journal_written(tmp_path, monkeypatch):
     assert jp.exists()
     line = json.loads(jp.read_text(encoding="utf-8").splitlines()[0])
     assert line["event"] == "audit_snapshot"
+
+
+def test_additional_role_menu_icons_are_not_collectible_badges():
+    from pathlib import Path
+    extra = dp.desired_role_menu_emojis()
+    assert {e["name"] for e in extra} == {
+        "role_menu_events", "role_menu_news", "role_menu_free_fire",
+        "role_menu_boy", "role_menu_girl",
+    }
+    assert all(e["exists"] and Path(e["file"]).is_file() for e in extra)
+    assert not ({e["name"] for e in extra} & {e["name"] for e in dp.desired_emojis()})
