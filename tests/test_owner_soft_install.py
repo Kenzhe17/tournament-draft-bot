@@ -165,3 +165,21 @@ def test_explicit_recovery_keeps_original_intent():
         assert await j.once("role:yantar", fail, verify, recover=recover) == {"id": 1390656868254351463}
         assert list(conn.rows.values())[0]["state"] == "done"
     asyncio.run(run())
+
+
+def test_role_recovery_uses_original_backup_name_not_guessed_label():
+    from types import SimpleNamespace
+    from services.owner_soft_install import verify_recovery_role
+    role = SimpleNamespace(id=1390656868254351463, name="Charm ✧",
+                           managed=False, permissions=SimpleNamespace(value=0))
+    backup = {"guild_id": 1, "roles": [{"id": role.id, "name": "Charm ✧",
+                                       "managed": False, "permissions": 0}]}
+    verify_recovery_role(backup, 1, role, "amber　𓂃")
+    role.name = "amber　𓂃"
+    verify_recovery_role(backup, 1, role, "amber　𓂃")
+    role.name = "unexpected"
+    with pytest.raises(InstallBlocked):
+        verify_recovery_role(backup, 1, role, "amber　𓂃")
+    role.name = "Charm ✧"
+    with pytest.raises(InstallBlocked):
+        verify_recovery_role(backup, 2, role, "amber　𓂃")
