@@ -3363,6 +3363,24 @@ class QuizTimeCog(commands.GroupCog, group_name="quiz",
                         str(s["id"]), slowmode_original=None)
         except Exception as e:
             stats["slowmode_error"] = str(e)[:200]
+        # Session permission overwrites (V2 threads/voice denies):
+        # обязательства мёртвых сессий — бесхозные, восстанавливаем
+        # по snapshot; живые V2-сессии пропускаем.
+        try:
+            from services.quiz_time.v2 import channel_perms as _cp
+            perm_sessions = await quiz_time_store \
+                .sessions_with_channel_overwrites(guild_id)
+            live_v2p = self._live_v2_session_ids(perm_sessions)
+            perm_sessions = [s for s in perm_sessions
+                             if str(s.get("id") or "") not in live_v2p]
+            stats["perms_pending"] = len(perm_sessions)
+            for s in perm_sessions:
+                ch = await self._channel(guild_id, int(s["channel_id"]))
+                if ch is None:
+                    continue
+                await _cp.restore_session_permissions(ch, s)
+        except Exception as e:
+            stats["perms_error"] = str(e)[:200]
         return stats
 
     async def _watchdog_loop(self) -> None:
@@ -3544,6 +3562,29 @@ class QuizTimeCog(commands.GroupCog, group_name="quiz",
                                 str(s["id"]), slowmode_original=None)
                 except Exception:
                     logger.exception("quiz slowmode watchdog failed")
+                # Session permission-overwrite recovery: обязательства
+                # мёртвых V2-сессий (crash/restart). Живые сессии
+                # восстанавливают сами в engine finally.
+                try:
+                    from services.quiz_time.v2 import channel_perms as _cp
+                    perm_sessions = await quiz_time_store \
+                        .sessions_with_channel_overwrites()
+                    live_v2p = self._live_v2_session_ids(perm_sessions)
+                    for s in perm_sessions:
+                        if str(s.get("id") or "") in live_v2p:
+                            continue
+                        ch = await self._channel(int(s["guild_id"]),
+                                                 int(s["channel_id"]))
+                        if ch is None:
+                            continue
+                        res = await _cp.restore_session_permissions(
+                            ch, s)
+                        if res in {"restored", "already", "none"}:
+                            logger.info(
+                                "quiz perms watchdog session=%s -> %s",
+                                s.get("id"), res)
+                except Exception:
+                    logger.exception("quiz perms watchdog failed")
             except asyncio.CancelledError:
                 raise
             except Exception:

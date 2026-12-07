@@ -20,7 +20,7 @@ logger = logging.getLogger(__name__)
 # JSONB-колонки возвращаются asyncpg как str (codec не зарегистрирован).
 # Декодируем централизованно здесь — не трогая глобальный pool codec.
 _JSONB_KEYS = frozenset({
-    "config", "pack_ids", "topic_filter",
+    "config", "pack_ids", "topic_filter", "channel_overwrites",
     "right_answers", "wrong_answers", "sources", "media",
     "authors", "tags", "patterns",
 })
@@ -125,6 +125,7 @@ CREATE TABLE IF NOT EXISTS quiz_sessions (
     question_index INTEGER NOT NULL DEFAULT 0,
     prize_pool INTEGER NOT NULL DEFAULT 0,
     slowmode_original INTEGER,
+    channel_overwrites JSONB,
     finalized_at TIMESTAMPTZ,
     stats_applied BOOLEAN NOT NULL DEFAULT FALSE,
     announcement_message_id BIGINT,
@@ -278,6 +279,9 @@ class QuizTimeStore:
             await conn.execute(
                 "ALTER TABLE quiz_automod_state "
                 "ADD COLUMN IF NOT EXISTS contract_version TEXT")
+            await conn.execute(
+                "ALTER TABLE quiz_sessions "
+                "ADD COLUMN IF NOT EXISTS channel_overwrites JSONB")
             self._ddl_done.add(_key)
 
     # ------------------------------------------------ packs/questions
@@ -622,7 +626,8 @@ class QuizTimeStore:
     async def update_session(self, session_id: str, **fields: Any) -> None:
         allowed = {"state", "config", "pack_ids", "topic_filter",
                    "question_count", "question_index", "prize_pool",
-                   "slowmode_original", "announcement_message_id",
+                   "slowmode_original", "channel_overwrites",
+                   "announcement_message_id",
                    "current_round_id", "started_at", "finished_at"}
         sets = []
         vals: list[Any] = []
@@ -630,7 +635,9 @@ class QuizTimeStore:
             if k not in allowed:
                 continue
             sets.append(f"{k} = ${len(vals)+2}")
-            if k in {"config", "pack_ids", "topic_filter"} and not isinstance(v, str):
+            if k in {"config", "pack_ids", "topic_filter",
+                     "channel_overwrites"} \
+                    and v is not None and not isinstance(v, str):
                 vals.append(json.dumps(v, ensure_ascii=False))
             else:
                 vals.append(v)
@@ -1084,6 +1091,25 @@ class QuizTimeStore:
                 rows = await conn.fetch(
                     "SELECT * FROM quiz_sessions "
                     "WHERE guild_id=$1 AND slowmode_original IS NOT NULL",
+                    guild_id)
+            return _decode_rows(rows)
+
+    async def sessions_with_channel_overwrites(
+            self, guild_id: int | None = None
+    ) -> list[dict[str, Any]]:
+        """Сессии с неприменённым обязательством восстановления
+        канальных permission-overwrites (V2 session restrictions)."""
+        pool = await get_pool()
+        async with pool.acquire() as conn:
+            await self._ensure_ddl(conn)
+            if guild_id is None:
+                rows = await conn.fetch(
+                    "SELECT * FROM quiz_sessions "
+                    "WHERE channel_overwrites IS NOT NULL")
+            else:
+                rows = await conn.fetch(
+                    "SELECT * FROM quiz_sessions "
+                    "WHERE guild_id=$1 AND channel_overwrites IS NOT NULL",
                     guild_id)
             return _decode_rows(rows)
 

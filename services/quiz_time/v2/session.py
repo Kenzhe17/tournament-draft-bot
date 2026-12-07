@@ -1204,6 +1204,17 @@ class V2SessionEngine:
         restart — см. ``recover_session``."""
         try:
             await self._preflight()
+            # Session channel permissions (threads/voice deny) —
+            # ДО announcement, на всю сессию. Fail closed: нельзя
+            # безопасно ограничить канал -> сессия не стартует.
+            if self.channel_control is not None:
+                _apply_perms = getattr(
+                    self.channel_control, "apply_session_permissions",
+                    None)
+                if _apply_perms is not None and \
+                        not await _apply_perms():
+                    raise c.PreflightFailed(
+                        "channel_permissions_unsafe")
             await self._announcement()
             groups = list(self.plan.groups)
             gi = 0
@@ -1282,6 +1293,19 @@ class V2SessionEngine:
             await self._notify_owner_failure(e)
             await self._finalize(cancelled=True)
         finally:
+            # Session permissions restore — после финала/отмены/
+            # падения. Pending-обязательство остаётся в ledger для
+            # watchdog/emergency (restore_session_permissions сам
+            # решает, confirmed или нет).
+            try:
+                if self.channel_control is not None:
+                    _restore_perms = getattr(
+                        self.channel_control,
+                        "restore_session_permissions", None)
+                    if _restore_perms is not None:
+                        await _restore_perms()
+            except Exception:
+                logger.exception("v2 session perms restore failed")
             self.stop_event.set()
 
     async def _preflight(self) -> None:

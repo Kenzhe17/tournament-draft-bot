@@ -89,6 +89,16 @@ Status: **candidate, не production**. Никаких prod-импортов,
    `scripts/qt3_index_discovery_bundles.py` — локальная
    индексация в Review Center (pgserver, проверено: 32/32 OK).
 
+## Session channel permissions
+
+Во время активной V2-сессии игровой канал запрещает
+`create_public_threads` / `create_private_threads` /
+`send_voice_messages` — до announcement, на всю сессию, restore
+по snapshot с сохранением admin-изменений. Все режимы
+(random/custom/vote), все exit-paths + watchdog/emergency
+recovery. `/quiztest` не затрагивается. Подробности:
+`CHANNEL_PERMS.md`. Тесты: `test_qt3_channel_perms.py` (7).
+
 ## /quiztest — known limitations
 
 - CV2 для image/video; audio → classic embed+attachment

@@ -400,6 +400,37 @@ class QuizChannelControl:
                 return None
             return original
 
+    async def apply_session_permissions(self) -> bool:
+        """Session-level channel permission restrictions
+        (threads/voice) — durable snapshot в quiz_sessions
+        .channel_overwrites ДО edit. False — caller обязан
+        abort startup (fail closed)."""
+        from services.quiz_time.v2 import channel_perms as _cp
+        ch = await self._channel()
+        if ch is None:
+            return False
+        res = await _cp.apply_session_permissions(
+            ch, session_id=self.session_id, store=self.store)
+        return bool(res.get("ok"))
+
+    async def restore_session_permissions(self) -> bool:
+        """Восстановить overwrites по snapshot (conflict-aware,
+        admin-изменения сохраняются). True — подтверждено или
+        обязательства не было."""
+        from services.quiz_time.v2 import channel_perms as _cp
+        ch = await self._channel()
+        if ch is None:
+            return False
+        try:
+            session = await self.store.get_session(self.session_id)
+        except Exception:
+            session = None
+        if session is None or not session.get("channel_overwrites"):
+            return True
+        res = await _cp.restore_session_permissions(
+            ch, session, store=self.store)
+        return res in {"restored", "already", "none"}
+
     async def restore_slowmode(self, original: int | None) -> bool:
         if original is None:
             return False
