@@ -22,12 +22,25 @@
    из storage.case_store.DEFAULT_CASE_DROP_RATES. Кастомные
    кейсы не изменяются. Содержимое кейсов задано на уровне
    редкости (item_<rarity>), ссылок на конкретные id нет.
+   Кастомные кейсы с неизвестными ключами drop_rates
+   (не item_<4 редкости>/coins_<N>/nothing — в т.ч. ссылки
+   на удалённые icon_*) попадают в отчёт custom_case_warnings;
+   при открытии они дают «ничего».
 
 Режимы:
-- по умолчанию — dry-run: отчёт без единой записи;
+- по умолчанию — dry-run: отчёт без единой записи (он же
+  post-verify: повторный dry-run после apply показывает
+  ``clean: true`` в post_check);
 - ``--apply`` — реальное применение. Production-сброс только
-  с отдельного разрешения владельца; инструмент сам по себе
-  ничего в Discord не создаёт и не деплоит.
+  в согласованное окно обслуживания при ОСТАНОВЛЕННЫХ
+  экономических операциях (бот выключен / ког с shop
+  недоступен): JSON-план строится по snapshot файлов,
+  конкурентные правки каталога между plan и apply не
+  учитываются. Каждый файл пишется атомарно (tmp+replace),
+  PG-ветка — одной транзакцией; прерывание между шагами
+  безопасно — повторный ``--apply`` доводит миграцию до конца
+  (post_check покажет остатки). Сам инструмент ничего в
+  Discord не создаёт и не деплоит.
 
 Резервная копия: перед apply копируются затрагиваемые файлы в
 ``data/backups/badge_reset_<utc-ts>/``. Сбой на любом шаге
@@ -132,6 +145,37 @@ def plan_reset(
             if case.get("drop_rates") != rates_new:
                 cases_update[cid] = rates_new
 
+    # Кастомные кейсы: drop_rates не должны ссылаться на
+    # конкретные id предметов — механика знает только
+    # item_<rarity>/coins_<N>/nothing. Неизвестные ключи
+    # (в т.ч. удалённые icon_*/badge_*) при открытии дают
+    # «ничего» — фиксируем в отчёте, кейс не трогаем.
+    import re as _re
+    known = set(rates)
+    case_warnings: dict[str, list[str]] = {}
+    if isinstance(cases, dict):
+        for cid, case in cases.items():
+            if cid in known or not isinstance(case, dict):
+                continue
+            dr = case.get("drop_rates")
+            if not isinstance(dr, dict):
+                continue
+            bad = []
+            for key in dr:
+                ok = (
+                    key == "nothing"
+                    or _re.fullmatch(r"coins_\d+", str(key))
+                    or (
+                        str(key).startswith("item_")
+                        and str(key)[5:] in
+                        ("basic", "premium", "elite", "special")
+                    )
+                )
+                if not ok:
+                    bad.append(str(key))
+            if bad:
+                case_warnings[cid] = sorted(bad)
+
     # Наборы: чистим bundle-списки от удаляемых id.
     bundle_fixes: dict[str, dict[str, Any]] = {}
     for iid, it in shop_items.items():
@@ -160,6 +204,7 @@ def plan_reset(
         "favorites_removed": fav_removed,
         "favorites_total_removed": sum(fav_removed.values()),
         "cases_updated": sorted(cases_update),
+        "custom_case_warnings": case_warnings,
         "badges_to_seed": badges_to_seed,
         "badge_dicts": badges,
         "case_drop_rates": cases_update,
@@ -404,6 +449,7 @@ def _report(plan: dict[str, Any], data_dir: Path) -> dict[str, Any]:
         "favorites_users_affected": len(plan["favorites_removed"]),
         "favorites_entries_removed": plan["favorites_total_removed"],
         "cases_to_update": plan["cases_updated"],
+        "custom_case_warnings": plan.get("custom_case_warnings", {}),
         "badges_to_seed": len(plan["badges_to_seed"]),
         "preserved": [
             "balances", "financial history (shop_ops ops, "
@@ -441,11 +487,27 @@ def main() -> int:
         backup = backup_files(data_dir)
         applied = apply_json(data_dir, plan)
         pg = asyncio.run(apply_pg(plan))
+        # Post-check: перечитываем файлы и пересчитываем план —
+        # при прерывании между операциями остатки видны сразу,
+        # повторный --apply доводит миграцию до конца.
+        post = plan_reset(**_load_all(data_dir))
         report.update({
             "mode": "applied",
             "backup_dir": str(backup),
             "json": applied,
             "pg": pg,
+            "post_check": {
+                "legacy_remaining": len(post["legacy_badge_ids"]),
+                "badges_missing": len(post["badges_to_seed"]),
+                "cases_pending": post["cases_updated"],
+                "bundles_pending": sorted(post.get("bundle_fixes", {})),
+                "clean": (
+                    not post["legacy_badge_ids"]
+                    and not post["badges_to_seed"]
+                    and not post["cases_updated"]
+                    and not post.get("bundle_fixes")
+                ),
+            },
         })
 
     text = json.dumps(report, ensure_ascii=False, indent=2, default=str)
