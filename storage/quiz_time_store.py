@@ -259,10 +259,12 @@ CREATE INDEX IF NOT EXISTS quiz_automod_state_round_idx
 
 class QuizTimeStore:
     def __init__(self) -> None:
-        self._ddl_done = False
+        self._ddl_done: set[str] = set()
 
     async def _ensure_ddl(self, conn) -> None:
-        if not self._ddl_done:
+        from storage import db as _dbmod
+        _key = _dbmod.DATABASE_URL or "default"
+        if _key not in self._ddl_done:
             await conn.execute(DDL)
             # Миграции для существующих БД (CREATE TABLE IF NOT EXISTS
             # не добавляет колонки в уже созданные таблицы).
@@ -276,7 +278,7 @@ class QuizTimeStore:
             await conn.execute(
                 "ALTER TABLE quiz_automod_state "
                 "ADD COLUMN IF NOT EXISTS contract_version TEXT")
-            self._ddl_done = True
+            self._ddl_done.add(_key)
 
     # ------------------------------------------------ packs/questions
 
@@ -555,7 +557,15 @@ class QuizTimeStore:
         """Session insert INSIDE caller's transaction — composes
         atomically with selection ``reserve_plan_tx`` (Agent 09):
         session row + frozen reservations commit or roll back
-        together, eliminating the reserve/session race."""
+        together, eliminating the reserve/session race.
+
+        Mutual exclusion (quiz × spontaneous events): xact advisory
+        lock на guild + durable-проверка активных событий ДО insert
+        — одновременный старт с событием невозможен; блокировка
+        снимается сама при терминальном state сессии."""
+        from storage import activity_exclusion as _ax
+        await _ax.lock_guild_tx(conn, guild_id)
+        await _ax.check_or_raise(conn, guild_id, ignore="quiz")
         await conn.execute(
             """
             INSERT INTO quiz_sessions
@@ -578,12 +588,14 @@ class QuizTimeStore:
         pool = await get_pool()
         async with pool.acquire() as conn:
             await self._ensure_ddl(conn)
-            await self.create_session_tx(
-                conn, session_id=session_id, guild_id=guild_id,
-                channel_id=channel_id, owner_id=owner_id,
-                config=config, pack_ids=pack_ids,
-                topic_filter=topic_filter,
-                question_count=question_count, prize_pool=prize_pool)
+            async with conn.transaction():
+                await self.create_session_tx(
+                    conn, session_id=session_id, guild_id=guild_id,
+                    channel_id=channel_id, owner_id=owner_id,
+                    config=config, pack_ids=pack_ids,
+                    topic_filter=topic_filter,
+                    question_count=question_count,
+                    prize_pool=prize_pool)
 
     async def get_session(self, session_id: str) -> dict[str, Any] | None:
         pool = await get_pool()

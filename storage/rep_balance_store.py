@@ -108,13 +108,15 @@ def rep_price_for_amount(coins: int, rep_price: int | None = None) -> int:
 
 class RepBalanceStore:
     def __init__(self) -> None:
-        self._ddl_done = False
+        self._ddl_done: set[str] = set()
 
     async def _ensure_ddl(self, conn) -> None:
-        if not self._ddl_done:
+        from storage import db as _dbmod
+        _key = _dbmod.DATABASE_URL or "default"
+        if _key not in self._ddl_done:
             await conn.execute(DDL)
             await conn.execute(GRANT_DDL)
-            self._ddl_done = True
+            self._ddl_done.add(_key)
 
     async def _conn(self):
         from storage.db import get_pool

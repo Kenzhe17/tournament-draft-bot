@@ -98,14 +98,16 @@ ADD COLUMN IF NOT EXISTS result_message_id BIGINT
 
 class EventStore:
     def __init__(self) -> None:
-        self._ddl_done = False
+        self._ddl_done: set[str] = set()
 
     async def _pool(self):
         from storage.db import get_pool
         return await get_pool()
 
     async def _ensure_ddl(self, conn) -> None:
-        if not self._ddl_done:
+        from storage import db as _dbmod
+        _key = _dbmod.DATABASE_URL or "default"
+        if _key not in self._ddl_done:
             # Advisory lock сериализует DDL между процессами:
             # DROP+CREATE UNIQUE INDEX иначе может гоняться
             # и оставить канал без защиты от двойных active.
@@ -118,7 +120,7 @@ class EventStore:
                 await conn.execute(EVENT_ALTER_DDL)
             finally:
                 await conn.execute("SELECT pg_advisory_unlock(727001)")
-            self._ddl_done = True
+            self._ddl_done.add(_key)
 
     # ---------------------------------------------------------- события
 
@@ -137,28 +139,35 @@ class EventStore:
 
         Возвращает строку события или None — активное событие на
         этом канале уже существует (частичный UNIQUE-индекс).
-        """
+        Бросает ``activity_exclusion.GuildBusyError('quiz')`` —
+        guild занят квизом (mutual exclusion, проверка и insert
+        в одной tx под advisory lock)."""
+        from storage import activity_exclusion as _ax
         pool = await self._pool()
         async with pool.acquire() as conn:
             await self._ensure_ddl(conn)
-            row = await conn.fetchrow(
-                """
-                INSERT INTO spontaneous_events
-                    (event_id, guild_id, channel_id, game_type,
-                     prize, config, state, deadline_at, close_at)
-                VALUES ($1, $2, $3, $4, $5::jsonb, $6::jsonb,
-                        'active', $7, $8)
-                ON CONFLICT (guild_id, channel_id)
-                    WHERE state IN ('active', 'settling')
-                DO NOTHING
-                RETURNING *
-                """,
-                event_id, guild_id, channel_id, game_type,
-                json.dumps(prize, ensure_ascii=False),
-                json.dumps(config, ensure_ascii=False),
-                deadline_at, close_at,
-            )
-            return dict(row) if row else None
+            async with conn.transaction():
+                await _ax.lock_guild_tx(conn, guild_id)
+                await _ax.check_or_raise(conn, guild_id,
+                                         ignore="event")
+                row = await conn.fetchrow(
+                    """
+                    INSERT INTO spontaneous_events
+                        (event_id, guild_id, channel_id, game_type,
+                         prize, config, state, deadline_at, close_at)
+                    VALUES ($1, $2, $3, $4, $5::jsonb, $6::jsonb,
+                            'active', $7, $8)
+                    ON CONFLICT (guild_id, channel_id)
+                        WHERE state IN ('active', 'settling')
+                    DO NOTHING
+                    RETURNING *
+                    """,
+                    event_id, guild_id, channel_id, game_type,
+                    json.dumps(prize, ensure_ascii=False),
+                    json.dumps(config, ensure_ascii=False),
+                    deadline_at, close_at,
+                )
+                return dict(row) if row else None
 
     async def get(self, event_id: str) -> dict[str, Any] | None:
         pool = await self._pool()

@@ -55,7 +55,7 @@ async def pg_pool(pg_uri, monkeypatch):
         await conn.execute("DELETE FROM drop_coin_rewards")
         await conn.execute("DELETE FROM match_coin_grants")
         await conn.execute("DELETE FROM user_balance")
-    monkeypatch.setattr(drs.drop_reward_store, "_ddl_done", False)
+    monkeypatch.setattr(drs.drop_reward_store, "_ddl_done", set())
     try:
         yield pool
     finally:

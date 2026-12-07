@@ -55,6 +55,7 @@ class Candidate:
     fingerprint_version: str = ""
     source_index: int = 0          # stable order within its revision
     unsupported_reason: str | None = None
+    group: str = ""                 # category/collection bucket (optional)
 
 
 @dataclass(frozen=True)
@@ -315,6 +316,7 @@ def select(
     history: Mapping[str, HistoryHit] | None = None,
     reservations: Iterable[str] | None = None,
     now_digest_salt: str | None = None,
+    balance_groups: bool = False,
 ) -> SelectionResult:
     """Apply selection policy. ``history`` maps fp_key -> HistoryHit
     for hits inside the guild window; ``reservations`` — active
@@ -416,7 +418,27 @@ def select(
                 secrets.token_bytes(32) if now_digest_salt is None
                 else f"{SELECTION_ALGO_VERSION}:{now_digest_salt}")
         rng.shuffle(pool)
-        chosen = pool[: int(policy.count)]
+        if balance_groups:
+            # Сбалансированное распределение по group (категориям):
+            # round-robin по перемешанным внутри групп очередям —
+            # большие категории не доминируют.
+            groups: dict[str, list[Candidate]] = {}
+            for c in pool:
+                groups.setdefault(c.group or "_", []).append(c)
+            queues = [groups[k] for k in sorted(groups)]
+            chosen = []
+            while queues and len(chosen) < int(policy.count):
+                nxt = []
+                for q in queues:
+                    if q:
+                        chosen.append(q.pop(0))
+                        if len(chosen) >= int(policy.count):
+                            break
+                    if q:
+                        nxt.append(q)
+                queues = nxt
+        else:
+            chosen = pool[: int(policy.count)]
 
     # seq is 1-based plan position (matches QuestionPlan.seq).
     items = tuple(

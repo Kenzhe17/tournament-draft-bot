@@ -830,6 +830,18 @@ class CoinDropCog(commands.Cog):
         async with self._drop_lock:
             if self._active_for(gid, cid) is not None:
                 return "active"
+            # Mutual exclusion quiz × events: ранний UX-отказ;
+            # авторитетная проверка — в event_store.create tx.
+            from storage import activity_exclusion as _ax
+            try:
+                from storage.db import get_pool as _gp
+                _pool = await _gp()
+                async with _pool.acquire() as _c:
+                    _quiz_busy = await _ax.active_quiz(_c, gid)
+            except Exception:  # noqa: BLE001 — precheck best-effort,
+                _quiz_busy = False  # авторитетно в create tx
+            if _quiz_busy:
+                return "quiz_active"
             if natural:
                 # Кулдаун — persisted, от успешного старта.
                 if await event_store.cooldown_active(gid, cid):
@@ -975,6 +987,12 @@ class CoinDropCog(commands.Cog):
                     datetime.fromtimestamp(deadline_ts, timezone.utc),
                     (datetime.fromtimestamp(close_ts, timezone.utc)
                      if close_ts else None))
+            except _ax.GuildBusyError:
+                # Quiz Time стартовал в окне между precheck и tx —
+                # сериализовано advisory lock'ом; событие пропускаем
+                # (естественный триггер оценится на следующем
+                # сообщении, бэклога нет).
+                return "quiz_active"
             except Exception:
                 logger.exception("event create failed guild=%s", gid)
                 # Резервирование записи каталога снимаем —
@@ -3530,6 +3548,9 @@ class CoinDropCog(commands.Cog):
             "started": "✅ Событие запущено!",
             "active": "⛔ На канале уже идёт событие — дубликат "
                       "не создан.",
+            "quiz_active": "⛔ Сейчас идёт Quiz Time — событие "
+                           "не запущено. Попробуйте после "
+                           "завершения квиза.",
             "cooldown": "⏳ Кулдаун ещё активен.",
             "disabled": "⛔ Спонтанные события выключены "
                         "(feature.coin_drop_enabled).",

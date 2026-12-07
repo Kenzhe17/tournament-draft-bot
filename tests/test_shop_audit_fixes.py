@@ -182,7 +182,7 @@ def catalog_env(monkeypatch, tmp_path, pg_pool):
         ubs_mod.decay_tracker, "mark_processed", lambda g, u: None
     )
     purchase_ops_store._use_db = True
-    purchase_ops_store._ddl_done = False
+    purchase_ops_store._ddl_done = set()
 
     shop = ShopStore()
     inv = InventoryStore()

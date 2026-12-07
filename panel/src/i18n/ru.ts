@@ -12,6 +12,7 @@ const ru: Record<string, string> = {
   "nav.shop": "Магазин",
   "nav.eventContent": "Event Content",
   "nav.quizLibrary": "Quiz Library",
+  "nav.quizReview": "Quiz Review",
   "nav.games": "Игры",
   "nav.settings": "Настройки",
   "nav.featureFlags": "Feature Flags",

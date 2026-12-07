@@ -72,7 +72,7 @@ async def event_db(pool, monkeypatch):
                 pass
     prev = dbmod._pool
     dbmod._pool = pool
-    monkeypatch.setattr(es.event_store, "_ddl_done", False)
+    monkeypatch.setattr(es.event_store, "_ddl_done", set())
     try:
         yield es.event_store
     finally:
