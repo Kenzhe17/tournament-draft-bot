@@ -229,6 +229,10 @@ async def publish(body: PublishBody) -> dict:
     )
     if row is None:
         raise HTTPException(status_code=409, detail="not_connected")
+    # Session Timer действует только для scoped-пользователей:
+    # non-scoped получают прежнюю семантику — без presence-gate
+    # и без online_since-таймера (start = момент publish).
+    scoped = SETTINGS.timer_active_for(body.discord_id)
     # Начало онлайн-сессии для elapsed-таймера: явная установка не
     # должна сбрасывать таймер Discord-присутствия.
     pres = await db.fetch_one(
@@ -240,6 +244,8 @@ async def publish(body: PublishBody) -> dict:
         if pres and pres["online_since"]
         else None
     )
+    if not scoped:
+        session_start = None
     if body.op_id:
         # Операция должна существовать и быть 'charged': запоздавший
         # publish не должен устанавливать оформление по операции,
@@ -314,20 +320,24 @@ async def publish(body: PublishBody) -> dict:
             user = dict(await lock_conn.fetchrow(
                 "SELECT * FROM presence.users WHERE discord_id = $1", body.discord_id
             ))
-            # Presence-gate: публикуем только при ДОСТОВЕРНОМ online
-            # (gateway-статус + живой tracker). Иначе — deferred:
-            # оформление сохранено (template_id/REP-операция),
-            # worker опубликует при переходе в online
-            # (last_installed_template_id != template_id).
-            pres_status = await lock_conn.fetchval(
-                "SELECT status FROM presence.user_presence WHERE discord_id = $1",
-                body.discord_id,
-            )
-            tracker = await db.kv_get("presence_tracker_alive") or {}
-            if (
-                pres_status in ONLINE_STATUSES
-                and _tracker_alive(tracker)
-            ):
+            # Presence-gate (только timer-scoped пользователи):
+            # публикуем при ДОСТОВЕРНОМ online (gateway-статус +
+            # живой tracker). Иначе — deferred: оформление
+            # сохранено, worker опубликует при переходе в online.
+            # Non-scoped — legacy: publish сразу, как раньше.
+            if scoped:
+                pres_status = await lock_conn.fetchval(
+                    "SELECT status FROM presence.user_presence WHERE discord_id = $1",
+                    body.discord_id,
+                )
+                tracker = await db.kv_get("presence_tracker_alive") or {}
+                can_publish = (
+                    pres_status in ONLINE_STATUSES
+                    and _tracker_alive(tracker)
+                )
+            else:
+                can_publish = True
+            if can_publish:
                 result = await presence.publish_user(
                     user, SETTINGS.public_url,
                     invite_url=await _refresh_invite_link(),
@@ -389,16 +399,22 @@ async def toggle(body: ToggleBody) -> dict:
                 "SELECT online_since, status FROM presence.user_presence WHERE discord_id = $1",
                 body.discord_id,
             )
+            scoped = SETTINGS.timer_active_for(body.discord_id)
             session_start = (
                 pres["online_since"].timestamp()
-                if pres and pres["online_since"] else None
+                if pres and pres["online_since"] and scoped else None
             )
-            # Presence-gate: как в /publish — только достоверный online.
+            # Presence-gate: только timer-scoped пользователи
+            # публикуют при достоверном online; non-scoped — legacy
+            # publish сразу, как раньше.
             tracker = await db.kv_get("presence_tracker_alive") or {}
             if (
-                pres is not None
-                and pres["status"] in ONLINE_STATUSES
-                and _tracker_alive(tracker)
+                not scoped
+                or (
+                    pres is not None
+                    and pres["status"] in ONLINE_STATUSES
+                    and _tracker_alive(tracker)
+                )
             ):
                 result = await presence.publish_user(
                     user, SETTINGS.public_url,

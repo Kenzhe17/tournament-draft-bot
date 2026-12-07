@@ -64,6 +64,7 @@ def patched(pg_uri):
         token_encryption_key=os.environ["TOKEN_ENCRYPTION_KEY"],
         internal_token="test-internal-token",
         public_url="http://test.local/status",
+        timer_mode="all",
     )
     for mod in (pdb, pconfig, discord_api, auth_router, internal_router,
                 worker):
@@ -1080,3 +1081,129 @@ async def test_worker_stop_drains_inflight(monkeypatch):
     await stopper
     assert len(worker._inflight) == 0
     assert calls["n"] == 2             # ни одна задача не потеряна
+
+
+# ==================================================== PRESENCE_TIMER flag
+
+
+def _timer_cfg(mode: str, ids=()):
+    """SETTINGS с заданным timer-режимом (остальное — patched fixture)."""
+    import dataclasses
+
+    return dataclasses.replace(
+        worker.SETTINGS,
+        timer_mode=mode,
+        timer_user_ids=frozenset(str(i) for i in ids),
+    )
+
+
+async def _stale_session(discord_id: str = DID) -> None:
+    """Heartbeat-просрочка: session_at старше 14 минут."""
+    await pdb.execute(
+        """UPDATE presence.users
+           SET session_at = now() - interval '20 minutes'
+           WHERE discord_id = $1""",
+        discord_id,
+    )
+
+
+async def test_flag_off_worker_legacy_heartbeat_no_teardown(monkeypatch):
+    """PRESENCE_TIMER_MODE=off: прежняя семантика — worker рефрешит
+    heartbeat независимо от Discord-статуса, teardown нет, таймер
+    = момент publish (не online_since)."""
+    monkeypatch.setattr(worker, "SETTINGS", _timer_cfg("off"))
+    calls = _mock_discord(monkeypatch)
+    await _connect()
+    await _enable()
+    since = datetime.now(UTC) - timedelta(minutes=40)
+    await _set_presence(DID, "online", online_since=since)
+    await _mark_tracker_alive()
+
+    await worker._tick()
+    assert len(calls["activities"]) == 1
+    # Legacy: start ≈ момент publish, а НЕ online_since (40 мин назад).
+    assert _start_ms(calls["activities"][0]) // 1000 > int(
+        since.timestamp()) + 60
+
+    # Offline >60с + просроченный heartbeat → republish, НЕ teardown.
+    await _set_presence(DID, "offline", offline_age_seconds=120)
+    await _stale_session()
+    await worker._tick()
+
+    assert len(calls["activities"]) == 2
+    assert calls["deletes"] == 0
+    u = await _user()
+    assert u["session_token"] and u["status"] == "active"
+
+
+async def test_flag_allowlist_scopes_timer_per_user(monkeypatch):
+    """allowlist: scoped-пользователь — timer-логика (teardown по
+    offline), non-scoped — legacy heartbeat даже в оффлайне."""
+    did2 = "555555555555555555"
+    monkeypatch.setattr(
+        worker, "SETTINGS", _timer_cfg("allowlist", ids={DID}))
+    calls = _mock_discord(monkeypatch)
+    await _connect()
+    await _connect(did2)
+    await _enable()
+    await _enable(did2)
+    await _set_presence(DID, "online")
+    await _set_presence(did2, "online")
+    await _mark_tracker_alive()
+
+    await worker._tick()
+    assert len(calls["activities"]) == 2
+
+    # Оба offline >60с, heartbeat просрочен у обоих.
+    await _set_presence(DID, "offline", offline_age_seconds=120)
+    await _set_presence(did2, "offline", offline_age_seconds=120)
+    await _stale_session()
+    await _stale_session(did2)
+
+    await worker._tick()
+
+    u1 = await _user()
+    u2 = await _user(did2)
+    # Scoped DID: teardown — сессия удалена, enabled сохранён.
+    assert u1["session_token"] is None
+    assert u1["enabled"] is True
+    # Non-scoped DID2: legacy republish — сессия жива.
+    assert u2["session_token"]
+    assert calls["deletes"] == 1      # ровно один teardown (DID)
+
+
+async def test_flag_off_publish_endpoint_no_defer(monkeypatch):
+    """off: /publish в оффлайне публикует сразу (legacy), без
+    deferred и без online_since-таймера."""
+    cfg = _timer_cfg("off")
+    monkeypatch.setattr(worker, "SETTINGS", cfg)
+    monkeypatch.setattr(internal_router, "SETTINGS", cfg)
+    calls = _mock_discord(monkeypatch)
+    await _connect()
+    await _set_presence(DID, "offline", offline_age_seconds=5)
+    await _mark_tracker_alive()
+
+    r = await internal_router.publish(
+        PublishBody(discord_id=DID, template_id=TPL_A, op_id=None))
+    assert r["ok"] is True
+    assert "deferred" not in r
+    assert len(calls["activities"]) == 1
+
+
+async def test_flag_allowlist_publish_non_scoped_no_defer(monkeypatch):
+    """allowlist: non-scoped пользователь в allowlist-режиме —
+    /publish сразу, без deferred (scoped-ветка не применяется)."""
+    did2 = "666666666666666666"
+    cfg = _timer_cfg("allowlist", ids={DID})
+    monkeypatch.setattr(worker, "SETTINGS", cfg)
+    monkeypatch.setattr(internal_router, "SETTINGS", cfg)
+    calls = _mock_discord(monkeypatch)
+    await _connect(did2)
+    await _set_presence(did2, "offline", offline_age_seconds=5)
+    await _mark_tracker_alive()
+
+    r = await internal_router.publish(
+        PublishBody(discord_id=did2, template_id=TPL_A, op_id=None))
+    assert r["ok"] is True
+    assert "deferred" not in r
+    assert len(calls["activities"]) == 1

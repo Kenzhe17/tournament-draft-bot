@@ -163,15 +163,17 @@ async def auth_callback(
                 "WHERE discord_id = $1",
                 discord_id,
             )
+            scoped = SETTINGS.timer_active_for(discord_id)
             tracker = await db.kv_get("presence_tracker_alive") or {}
-            if (
+            if not scoped or (
                 pres is not None
                 and pres["status"] in ONLINE_STATUSES
                 and _tracker_alive(tracker)
             ):
                 session_start = (
                     pres["online_since"].timestamp()
-                    if pres["online_since"] else None
+                    if pres and pres["online_since"] and scoped
+                    else None
                 )
                 invite_url = await _invite_url()
                 async with presence.user_lock(discord_id):

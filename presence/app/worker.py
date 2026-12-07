@@ -120,7 +120,14 @@ def _schedule(
 # и online-пользователи со свежей сессией НЕ попадают в выборку —
 # starvation исключён по построению. Publish-backoff (next_retry_at)
 # применяется ТОЛЬКО к publish-ветке: teardown им не блокируется.
-_ACTIONABLE_SQL = """
+#
+# Feature flag PRESENCE_TIMER_*: scoped-пользователи (timer_mode
+# all/allowlist) обрабатываются по presence-логике; остальные —
+# по legacy heartbeat-семантике (рефреш каждые 14 мин независимо
+# от Discord-статуса, без teardown). $3 = scoped ids, $4 = scoped_all.
+_SCOPED_IDS = "($4::boolean OR u.discord_id = ANY($3::text[]))"
+
+_ACTIONABLE_SQL = f"""
 SELECT u.*, p.status AS presence_status,
        p.online_since, p.offline_since,
        p.updated_at AS presence_seen_at
@@ -130,27 +137,36 @@ LEFT JOIN presence.user_presence p
 WHERE u.enabled = true
   AND u.status <> 'disabled'
   AND (
-    (p.status IN ('online','idle','dnd') AND (
-        u.session_token IS NULL
-        OR u.session_at IS NULL
+    ({_SCOPED_IDS} AND (
+        (p.status IN ('online','idle','dnd') AND (
+            u.session_token IS NULL
+            OR u.session_at IS NULL
+            OR u.session_at < now() - interval '14 minutes'
+            OR u.token_expires_at < now() + interval '10 minutes'
+            OR (u.template_id IS NOT NULL
+                AND u.last_installed_template_id
+                    IS DISTINCT FROM u.template_id)
+            OR (p.online_since IS NOT NULL AND (
+                u.activity_started_at IS NULL
+                OR abs(extract(epoch from
+                       (u.activity_started_at - p.online_since))) > 1))))
+        OR (p.status = 'offline' AND u.session_token IS NOT NULL
+            AND COALESCE(p.offline_since, p.updated_at)
+                < now() - interval '60 seconds')
+    ) AND (
+        (p.status = 'offline' AND u.session_token IS NOT NULL
+            AND COALESCE(p.offline_since, p.updated_at)
+                < now() - interval '60 seconds')
+        OR (p.status IN ('online','idle','dnd')
+            AND (u.next_retry_at IS NULL OR u.next_retry_at < now()))
+    ))
+    OR
+    (NOT {_SCOPED_IDS} AND (
+        u.session_at IS NULL
         OR u.session_at < now() - interval '14 minutes'
         OR u.token_expires_at < now() + interval '10 minutes'
-        OR (u.template_id IS NOT NULL
-            AND u.last_installed_template_id IS DISTINCT FROM u.template_id)
-        OR (p.online_since IS NOT NULL AND (
-            u.activity_started_at IS NULL
-            OR abs(extract(epoch from
-                   (u.activity_started_at - p.online_since))) > 1))))
-    OR (p.status = 'offline' AND u.session_token IS NOT NULL
-        AND COALESCE(p.offline_since, p.updated_at)
-            < now() - interval '60 seconds')
-  )
-  AND (
-    (p.status = 'offline' AND u.session_token IS NOT NULL
-        AND COALESCE(p.offline_since, p.updated_at)
-            < now() - interval '60 seconds')
-    OR (p.status IN ('online','idle','dnd')
-        AND (u.next_retry_at IS NULL OR u.next_retry_at < now()))
+        OR u.next_retry_at < now()
+    ) AND (u.next_retry_at IS NULL OR u.next_retry_at < now()))
   )
 """
 
@@ -269,7 +285,7 @@ async def _tick() -> dict:
     tracker_alive = _tracker_alive(health)
     stats["tracker_alive"] = tracker_alive
     stats["tracker_state"] = health.get("state")
-    invite_url = await _refresh_invite_link() if tracker_alive else None
+    invite_url = await _refresh_invite_link()
 
     if tracker_alive:
         deadline = time.time() + TICK_BUDGET_SECONDS
@@ -284,12 +300,17 @@ async def _tick() -> dict:
         # обработчики продолжают работать между тиками под общим
         # lifecycle semaphore — concurrency и DB pool ограничены
         # глобально, а не на тик.
+        scoped_all = SETTINGS.timer_mode == "all"
+        scoped_ids = (
+            sorted(SETTINGS.timer_user_ids)
+            if SETTINGS.timer_mode == "allowlist" else []
+        )
         while time.time() < deadline:
             rows = await db.fetch_all(
                 _ACTIONABLE_SQL
                 + " AND u.discord_id <> ALL($2::text[]) "
                 + _ACTIONABLE_ORDER,
-                BATCH_LIMIT, seen,
+                BATCH_LIMIT, seen, scoped_ids, scoped_all,
             )
             if not rows:
                 break
@@ -375,11 +396,14 @@ def _timer_mismatch(row: dict) -> bool:
     return abs((started - online_since).total_seconds()) > 1.0
 
 
-async def _publish(row: dict, invite_url: str | None) -> str:
+async def _publish(row: dict, invite_url: str | None,
+                   session_timer: bool = True) -> str:
     result = await presence.publish_user(
         row, SETTINGS.public_url, record=False,
         invite_url=invite_url,
-        session_start=_session_start(row),
+        session_start=(
+            _session_start(row) if session_timer else None
+        ),
     )
     if result.get("ok"):
         # Deferred-установка materialized: install_ops 'deferred' →
@@ -399,8 +423,35 @@ async def _publish(row: dict, invite_url: str | None) -> str:
     return "published" if result.get("ok") else "publish_failed"
 
 
+async def _decide_legacy(row: dict, invite_url: str | None) -> str:
+    """Прежняя семантика Presence (до Session Timer): heartbeat-
+    рефреш enabled-пользователя каждые 14 мин / при протухании
+    токена, независимо от Discord-статуса. Никакого teardown —
+    активность живёт, пока включена."""
+    retry_at = row.get("next_retry_at")
+    now = time.time()
+    if retry_at is not None and retry_at.timestamp() > now:
+        return "skipped"
+    session_at = row.get("session_at")
+    token_exp = row.get("token_expires_at")
+    exp_ts = token_exp.timestamp() if token_exp else 0
+    needs_publish = (
+        session_at is None
+        or (now - session_at.timestamp()) > SESSION_REFRESH_SECONDS
+        or exp_ts - now < TOKEN_REFRESH_MARGIN_SECONDS
+        or row.get("next_retry_at") is not None
+    )
+    if needs_publish:
+        # session_timer=False: прежняя семантика — start = момент
+        # publish, без привязки к online_since.
+        return await _publish(row, invite_url, session_timer=False)
+    return "skipped"
+
+
 async def _decide(row: dict, invite_url: str | None) -> str:
     """Решение по свежей строке (внутри advisory lock)."""
+    if not SETTINGS.timer_active_for(row["discord_id"]):
+        return await _decide_legacy(row, invite_url)
     pstatus = row.get("presence_status")
     session_enc = row.get("session_token") or ""
     has_session = bool(session_enc)
@@ -459,7 +510,9 @@ async def _handle_user(
     /publish endpoint): устаревший snapshot не опубликует отключённую
     активность, не перезапишет новый шаблон и не удалит новую сессию.
     """
-    if not tracker_alive:
+    # Tracker health гейтит ТОЛЬКО timer-scoped пользователей:
+    # legacy-ветка работает по heartbeat независимо от gateway.
+    if not tracker_alive and SETTINGS.timer_active_for(discord_id):
         return "skipped"
     # Тот же advisory lock, что у /publish//toggle/disable/revoke —
     # свежая строка внутри блокировки, устаревший snapshot не может

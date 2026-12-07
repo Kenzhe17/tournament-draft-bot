@@ -76,6 +76,7 @@ def patched(pg_uri):
         token_encryption_key=os.environ["TOKEN_ENCRYPTION_KEY"],
         internal_token="test-internal-token",
         public_url="http://test.local/status",
+        timer_mode="all",
     )
     for mod in (pdb, pconfig, discord_api, crypto, auth_router,
                 internal_router, presence_worker):

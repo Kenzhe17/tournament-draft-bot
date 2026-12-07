@@ -27,6 +27,22 @@ class Settings:
     heartbeat_seconds: int
     kill_switch: bool
     port: int
+    # Discord Session Timer feature flag — ОТДЕЛЬНО от kill_switch.
+    # off (default) — прежняя работа Presence: worker рефрешит
+    # heartbeat всем enabled независимо от gateway-статуса,
+    # /publish не gated по presence.
+    # allowlist — timer-логика только для PRESENCE_TIMER_USER_IDS.
+    # all — timer-логика для всех enabled.
+    timer_mode: str
+    timer_user_ids: frozenset
+
+    def timer_active_for(self, discord_id) -> bool:
+        """Попадает ли пользователь под Discord Session Timer."""
+        if self.timer_mode == "all":
+            return True
+        if self.timer_mode == "allowlist":
+            return str(discord_id) in self.timer_user_ids
+        return False
 
 
 def load() -> Settings:
@@ -50,6 +66,12 @@ def load() -> Settings:
         heartbeat_seconds=int(_env("PRESENCE_HEARTBEAT_SECONDS", "840") or 840),
         kill_switch=_env("PRESENCE_KILL_SWITCH", "").lower() in {"1", "true", "yes"},
         port=int(_env("PORT", "8080") or 8080),
+        timer_mode=_env("PRESENCE_TIMER_MODE", "off").lower(),
+        timer_user_ids=frozenset(
+            x.strip()
+            for x in _env("PRESENCE_TIMER_USER_IDS").split(",")
+            if x.strip()
+        ),
     )
 
 

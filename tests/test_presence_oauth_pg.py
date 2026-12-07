@@ -63,6 +63,7 @@ def patched_settings(pg_uri):
         token_encryption_key=os.environ["TOKEN_ENCRYPTION_KEY"],
         internal_token="test-internal-token",
         public_url="http://test.local/status",
+        timer_mode="all",
     )
     mp.setattr(pdb, "SETTINGS", new)
     mp.setattr(pconfig, "SETTINGS", new)
