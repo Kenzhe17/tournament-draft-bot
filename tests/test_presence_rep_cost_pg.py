@@ -776,3 +776,97 @@ async def test_concurrent_rep_spend_shop_and_presence(monkeypatch):
     winners = (pres["status"] == "charged") + (1 if shop else 0)
     assert winners == 1
     assert info["balance"] == 0
+
+
+async def test_stale_op_publish_rejected_as_superseded(monkeypatch):
+    """Запоздавший publish старой операции не перезаписывает более
+    новую подтверждённую установку: 409 'superseded', шаблон и REP
+    остаются у новой операции."""
+    _mock_headless(monkeypatch)
+    await _connect()
+    await _seed_rep(20)
+    await _install(TPL_A)
+    # Op A оплачена, publish «задержан» (например, ретрай после таймаута).
+    op_a = cost_store.new_op_id()
+    ra = await cost_store.commit_install(
+        op_id=op_a, guild_id=GID, user_id=UID, discord_id=DID,
+        template_id=TPL_B, expected_cost=INSTALL_COST_REP,
+    )
+    assert ra["status"] == "charged"
+    # Op B — более новая, проходит полный цикл и подтверждается.
+    await _install(TPL_C, expected=INSTALL_COST_REP)
+    st = await _status()
+    assert st["last_installed_template_id"] == TPL_C
+
+    from fastapi import HTTPException
+
+    with pytest.raises(HTTPException) as ei:
+        await _publish(TPL_B, op_id=op_a)
+    assert ei.value.status_code == 409
+    assert ei.value.detail == "superseded"
+    # C не перезаписан; template_id тоже не тронут отклонённым publish.
+    st = await _status()
+    assert st["last_installed_template_id"] == TPL_C
+    assert st["template_id"] == TPL_C
+    # Bot-side fail_install вернёт REP за A.
+    await cost_store.fail_install(
+        op_id=op_a, guild_id=GID, user_id=UID, discord_id=DID,
+        cost=ra["cost"], claimed_first=ra["claimed_first"],
+    )
+    info = await _rep_info()
+    # 20 − A(3) − C(3) + refund A(3) = 17.
+    assert info["balance"] == 20 - INSTALL_COST_REP
+
+
+async def test_fail_install_after_confirmed_publish_settles(monkeypatch):
+    """Publish фактически прошёл на сервере, но ответ потерян
+    (timeout): bot зовёт fail_install — install_ops 'confirmed'
+    → settle done, REP НЕ возвращаются."""
+    _mock_headless(monkeypatch)
+    await _connect()
+    await _seed_rep(10)
+    await _install(TPL_A)
+    op_id = cost_store.new_op_id()
+    res = await cost_store.commit_install(
+        op_id=op_id, guild_id=GID, user_id=UID, discord_id=DID,
+        template_id=TPL_B, expected_cost=INSTALL_COST_REP,
+    )
+    assert res["status"] == "charged"
+    r = await _publish(TPL_B, op_id=op_id)  # ok, settle «не дошёл»
+    assert r["ok"] is True
+    await cost_store.fail_install(
+        op_id=op_id, guild_id=GID, user_id=UID, discord_id=DID,
+        cost=res["cost"], claimed_first=res["claimed_first"],
+    )
+    o = await ops_mod.purchase_ops_store.get(op_id)
+    assert o["status"] == "done"
+    info = await _rep_info()
+    assert info["balance"] == 10 - INSTALL_COST_REP
+
+
+async def test_publish_heartbeat_blocks_recovery_race(monkeypatch):
+    """Publish освежает updated_at операции под замком до начала
+    publish_user + пишет install_ops 'attempted' — recovery не
+    может refund'ить оп, чей publish выполняется прямо сейчас."""
+    _mock_headless(monkeypatch)
+    await _connect()
+    await _seed_rep(10)
+    await _install(TPL_A)
+    op_id = cost_store.new_op_id()
+    await cost_store.commit_install(
+        op_id=op_id, guild_id=GID, user_id=UID, discord_id=DID,
+        template_id=TPL_B, expected_cost=INSTALL_COST_REP,
+    )
+    # Операция «старая» — до heartbeat recovery её видит как stale.
+    await _age_op(op_id)
+    r = await _publish(TPL_B, op_id=op_id)
+    assert r["ok"] is True
+    # Heartbeat освежил updated_at — recovery пропускает свежую op;
+    # после повторного старения видит install_ops confirmed → settle.
+    stats = await cost_store.recover_stale()
+    assert stats["refunded"] == 0
+    await _age_op(op_id)
+    stats = await cost_store.recover_stale()
+    assert stats["settled"] == 1 and stats["refunded"] == 0
+    o = await ops_mod.purchase_ops_store.get(op_id)
+    assert o["status"] == "done"

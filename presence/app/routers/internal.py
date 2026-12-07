@@ -209,19 +209,11 @@ async def publish(body: PublishBody) -> dict:
     )
     if row is None:
         raise HTTPException(status_code=409, detail="not_connected")
-    # Явная установка шаблона = включение активности.
-    await db.execute(
-        "UPDATE presence.users SET template_id = $2, enabled = true, updated_at = now() WHERE discord_id = $1",
-        body.discord_id,
-        body.template_id,
-    )
-    user = dict(await db.fetch_one(
-        "SELECT * FROM presence.users WHERE discord_id = $1", body.discord_id
-    ))
     if body.op_id:
         # Операция должна существовать и быть 'charged': запоздавший
         # publish не должен устанавливать оформление по операции,
-        # которую recovery уже вернул/закрыл.
+        # которую recovery уже вернул/закрыл. Fail-fast проверка;
+        # авторитетная — повторно под advisory lock ниже.
         op = await db.fetch_one(
             "SELECT status FROM shop_operations WHERE op_id = $1", body.op_id
         )
@@ -229,12 +221,6 @@ async def publish(body: PublishBody) -> dict:
             raise HTTPException(status_code=409, detail="operation_missing")
         if op["status"] != "charged":
             raise HTTPException(status_code=409, detail="operation_closed")
-        await db.execute(
-            """INSERT INTO presence.install_ops (op_id, discord_id, template_id, status)
-               VALUES ($1, $2, $3, 'attempted')
-               ON CONFLICT (op_id) DO NOTHING""",
-            body.op_id, body.discord_id, body.template_id,
-        )
     # Сериализация publish на пользователя: advisory lock на уровне БД —
     # работает между процессами/репликами, в отличие от asyncio-lock.
     # Два параллельных install не перезапишут друг друга: headless-
@@ -246,6 +232,57 @@ async def publish(body: PublishBody) -> dict:
             "SELECT pg_advisory_lock(hashtext($1)::bigint)", lock_key
         )
         try:
+            if body.op_id:
+                # Под замком: heartbeat + перепроверка статуса. Recovery
+                # не тронет оп, свежую по updated_at, а op, закрытую
+                # между pre-check и lock (refund), — отклоняем.
+                alive = await lock_conn.fetchval(
+                    """UPDATE shop_operations SET updated_at=now()
+                       WHERE op_id=$1 AND status='charged'
+                       RETURNING op_id""",
+                    body.op_id,
+                )
+                if alive is None:
+                    raise HTTPException(
+                        status_code=409, detail="operation_closed"
+                    )
+                # Устаревшая операция: более новая op того же
+                # пользователя уже charged/done/unknown — её publish
+                # победит, этот запоздавший не должен перезаписывать.
+                superseded = await lock_conn.fetchval(
+                    """SELECT 1 FROM shop_operations newer
+                       WHERE newer.kind = 'presence_template'
+                         AND newer.op_id <> $1
+                         AND newer.status IN ('charged','done','unknown')
+                         AND newer.payload->>'discord_id' = $2
+                         AND newer.created_at > (
+                             SELECT created_at FROM shop_operations
+                             WHERE op_id = $1)
+                       LIMIT 1""",
+                    body.op_id, str(body.discord_id),
+                )
+                if superseded:
+                    raise HTTPException(
+                        status_code=409, detail="superseded"
+                    )
+                await lock_conn.execute(
+                    """INSERT INTO presence.install_ops
+                           (op_id, discord_id, template_id, status)
+                       VALUES ($1, $2, $3, 'attempted')
+                       ON CONFLICT (op_id) DO NOTHING""",
+                    body.op_id, body.discord_id, body.template_id,
+                )
+            # Явная установка шаблона = включение активности.
+            # Под замком и только для прошедших проверку операций —
+            # отклонённый publish не должен менять template_id.
+            await lock_conn.execute(
+                "UPDATE presence.users SET template_id = $2, enabled = true, updated_at = now() WHERE discord_id = $1",
+                body.discord_id,
+                body.template_id,
+            )
+            user = dict(await lock_conn.fetchrow(
+                "SELECT * FROM presence.users WHERE discord_id = $1", body.discord_id
+            ))
             result = await presence.publish_user(
                 user, SETTINGS.public_url, invite_url=await _refresh_invite_link()
             )

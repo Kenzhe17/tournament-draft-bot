@@ -222,6 +222,19 @@ async def _unclaim_first_install(discord_id: str) -> None:
         )
 
 
+async def _install_op_row(op_id: str):
+    pool = await dbmod.get_pool()
+    async with pool.acquire() as conn:
+        try:
+            return await conn.fetchrow(
+                "SELECT status, template_id FROM presence.install_ops "
+                "WHERE op_id=$1",
+                op_id,
+            )
+        except Exception:  # noqa: BLE001
+            return None
+
+
 async def fail_install(
     *,
     op_id: str,
@@ -231,8 +244,17 @@ async def fail_install(
     cost: int,
     claimed_first: bool,
 ) -> None:
-    """Publish не удался: refund REP (идемпотентно) + unclaim + статус."""
+    """Publish не удался: refund REP (идемпотентно) + unclaim + статус.
+
+    Исключение: install_ops 'confirmed' — publish фактически прошёл
+    на сервере, а ответ потерялся (timeout/обрыв). REP не возвращаем,
+    операция завершается как done.
+    """
     try:
+        iop = await _install_op_row(op_id)
+        if iop is not None and iop["status"] == "confirmed":
+            await settle(op_id, iop["template_id"])
+            return
         if cost:
             await refund(op_id, guild_id, user_id, cost)
         else:
