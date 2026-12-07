@@ -117,6 +117,21 @@ UPDATE presence.users SET last_installed_template_id = template_id
 WHERE last_installed_template_id IS NULL
   AND template_id IS NOT NULL
   AND session_at IS NOT NULL;
+
+-- Per-operation подтверждение установки (REP hardening): publish
+-- привязан к уникальному op_id Durable-операции бота. last_installed_
+-- template_id НЕ является доказательством — пользователь мог уже
+-- переключиться на другое оформление.
+CREATE TABLE IF NOT EXISTS presence.install_ops (
+    op_id        text PRIMARY KEY,
+    discord_id   text NOT NULL,
+    template_id  text NOT NULL,
+    status       text NOT NULL DEFAULT 'attempted',
+    created_at   timestamptz NOT NULL DEFAULT now(),
+    confirmed_at timestamptz
+);
+CREATE INDEX IF NOT EXISTS presence_install_ops_user_idx
+    ON presence.install_ops (discord_id, created_at);
 """
 
 

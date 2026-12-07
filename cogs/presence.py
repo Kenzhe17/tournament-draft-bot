@@ -10,7 +10,7 @@ from typing import Any
 import aiohttp
 import discord
 from discord import app_commands
-from discord.ext import commands
+from discord.ext import commands, tasks
 from services.presence_status_policy import (validate_catalog, validate_state,
     template_by_id, state_text, activity_heading, oauth_url, state_fingerprint,
     install_cost, is_current_install, INSTALL_COST_REP)
@@ -93,6 +93,9 @@ class StatusView(discord.ui.LayoutView):
         self.link=link
         self.rep_balance=rep_balance
         self.confirm_cost=confirm_cost
+        # Цена, показанная пользователю при рендере — ожидание для
+        # commit_install: фактическая выше → требуется новое подтверждение.
+        self.shown_cost=install_cost(user,self.selected) if user and user.get('linked') else 0
         self._render()
 
     async def interaction_check(self, interaction):
@@ -237,43 +240,51 @@ class StatusView(discord.ui.LayoutView):
                 await self._replace(i,link=self.link,notice='Авторизация ещё не подтверждена.');return
             if not fresh['linked']:
                 await self._replace(i,notice='Сначала подключи Discord.');return
-            rep_charge=None
             if action=='install':
-                # Цена решается по СВЕЖЕМУ состоянию внутри lock: подтверждение
-                # стоимости — обязателен ровно один раз перед платной сменой.
+                # Подтверждение показываем до любых списаний; финальную
+                # цену авторитетно пересчитывает commit_install внутри
+                # транзакции (row-lock presence.users, все процессы).
                 cost=install_cost(fresh,self.selected)
                 if cost and not self.confirm_cost:
                     self.user=fresh
                     self.rep_balance=await _rep_balance(self.guild_id,self.discord_id)
                     await self._replace(i,confirm_cost=True);return
-                if cost:
-                    if self.guild_id is None:
-                        await self._replace(i,notice='Оплата недоступна вне сервера.');return
-                    try:
-                        from storage import presence_cost_store
-                        op_id=presence_cost_store.new_op_id()
-                        await presence_cost_store.create_op(op_id,self.guild_id,self.discord_id,str(self.discord_id),self.selected,cost)
-                        charge=await presence_cost_store.charge_rep(op_id,self.guild_id,self.discord_id,cost)
-                    except Exception:
-                        logger.exception('presence rep charge failed')
-                        await self._replace(i,notice='Не удалось проверить оплату. Повтори позже.');return
-                    if charge=='insufficient_rep':
-                        self.rep_balance=await _rep_balance(self.guild_id,self.discord_id)
-                        await self._replace(i,notice='Недостаточно репутации.');return
-                    if charge!='charged':
-                        await self._replace(i,notice='Не удалось проверить оплату. Повтори позже.');return
-                    rep_charge=(op_id,cost)
-                r=await _api('POST','/publish',{**body,'template_id':self.selected})
-                if rep_charge:
-                    op_id,cost=rep_charge
-                    try:
-                        if _ok(r):
-                            await presence_cost_store.settle(op_id,self.selected)
-                        else:
-                            await presence_cost_store.refund(op_id,self.guild_id,self.discord_id,cost)
-                    except Exception:
-                        logger.exception('presence rep settle/refund failed op=%s',op_id)
+                if self.guild_id is None:
+                    await self._replace(i,notice='Оплата недоступна вне сервера.');return
+                from storage import presence_cost_store
+                op_id=presence_cost_store.new_op_id()
+                try:
+                    res=await presence_cost_store.commit_install(
+                        op_id=op_id,guild_id=self.guild_id,user_id=self.discord_id,
+                        discord_id=str(self.discord_id),template_id=self.selected,
+                        expected_cost=self.shown_cost)
+                except Exception:
+                    logger.exception('presence rep commit failed')
+                    await self._replace(i,notice='Не удалось проверить оплату. Повтори позже.');return
+                st=res.get('status')
+                if st=='changed':
+                    self.user=fresh
                     self.rep_balance=await _rep_balance(self.guild_id,self.discord_id)
+                    await self._replace(i,notice='Условия изменились · проверь и подтверди заново.');return
+                if st=='insufficient_rep':
+                    self.rep_balance=res.get('balance')
+                    await self._replace(i,notice='Недостаточно репутации.');return
+                if st=='not_connected':
+                    await self._replace(i,notice='Сначала подключи Discord.');return
+                if st!='charged':
+                    await self._replace(i,notice='Не удалось проверить оплату. Повтори позже.');return
+                cost=res['cost']; claimed=res['claimed_first']
+                r=await _api('POST','/publish',{**body,'template_id':self.selected,'op_id':op_id})
+                try:
+                    if _ok(r):
+                        await presence_cost_store.settle(op_id,self.selected)
+                    else:
+                        await presence_cost_store.fail_install(
+                            op_id=op_id,guild_id=self.guild_id,user_id=self.discord_id,
+                            discord_id=str(self.discord_id),cost=cost,claimed_first=claimed)
+                except Exception:
+                    logger.exception('presence rep settle/fail failed op=%s',op_id)
+                self.rep_balance=await _rep_balance(self.guild_id,self.discord_id)
             elif action=='disable':
                 r=await _api('POST','/toggle',{**body,'enabled':False})
             elif action=='revoke' and self.confirm_revoke:
@@ -315,15 +326,25 @@ class PresenceCog(commands.Cog):
     def __init__(self,bot): self.bot=bot
 
     async def cog_load(self):
-        # Возврат REP по операциям, брошенным при падении между
-        # списанием и publish — идемпотентно через add_rep_once.
+        # Периодическое восстановление брошенных REP-операций:
+        # cog_load (после рестарта) + каждые 10 минут. Идемпотентно.
+        self._rep_recovery = tasks.loop(minutes=10)(self._rep_recovery_once)
+        self._rep_recovery.start()
+        await self._rep_recovery_once()
+
+    async def cog_unload(self):
+        task=getattr(self,'_rep_recovery',None)
+        if task is not None:
+            task.cancel()
+
+    async def _rep_recovery_once(self):
         try:
             from storage import presence_cost_store
-            restored = await presence_cost_store.recover_stale()
-            if restored:
-                logger.info('presence rep recovery: %s op(s) refunded', restored)
+            stats=await presence_cost_store.recover_stale()
+            if any(stats.values()):
+                logger.info('presence rep recovery: %s',stats)
         except Exception:
-            logger.warning('presence rep recovery failed', exc_info=True)
+            logger.warning('presence rep recovery failed',exc_info=True)
 
     @app_commands.command(name='status',description='Оформление активности в Discord')
     async def status_cmd(self,interaction:discord.Interaction):

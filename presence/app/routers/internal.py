@@ -39,6 +39,9 @@ class LinkFinishBody(BaseModel):
 class PublishBody(BaseModel):
     discord_id: str = Field(min_length=5, max_length=30)
     template_id: str = Field(min_length=1, max_length=60)
+    # Durable op_id REP-списания: сервис фиксирует attempted→confirmed/
+    # failed — recovery бота отличает успешную установку от неудачной.
+    op_id: str | None = Field(default=None, pattern=r"^[A-Za-z0-9_-]{8,64}$")
 
 
 class ToggleBody(BaseModel):
@@ -212,7 +215,22 @@ async def publish(body: PublishBody) -> dict:
     user = dict(await db.fetch_one(
         "SELECT * FROM presence.users WHERE discord_id = $1", body.discord_id
     ))
+    if body.op_id:
+        await db.execute(
+            """INSERT INTO presence.install_ops (op_id, discord_id, template_id, status)
+               VALUES ($1, $2, $3, 'attempted')
+               ON CONFLICT (op_id) DO NOTHING""",
+            body.op_id, body.discord_id, body.template_id,
+        )
     result = await presence.publish_user(user, SETTINGS.public_url, invite_url=await _refresh_invite_link())
+    if body.op_id:
+        await db.execute(
+            """UPDATE presence.install_ops
+               SET status = $2,
+                   confirmed_at = CASE WHEN $2 = 'confirmed' THEN now() ELSE confirmed_at END
+               WHERE op_id = $1""",
+            body.op_id, "confirmed" if result["ok"] else "failed",
+        )
     return {"ok": result["ok"], "error": result["error"]}
 
 

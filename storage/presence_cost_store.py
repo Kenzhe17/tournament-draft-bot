@@ -1,14 +1,31 @@
-"""REP-стоимость смены Presence-оформлений: durable-операции и возвраты.
+"""REP-стоимость смены Presence-оформлений: атомарные durable-операции.
 
-Журнал — существующий `shop_operations` (kind='presence_template',
-rep_amount в payload) — тот же источник истины, что и REP-покупки.
-Списание REP — через rep_balance_store.spend_in_tx внутри одной
-транзакции с переводом операции reserved→charged: либо всё, либо
-ничего. Возвраты идемпотентны через rep_balance_store.add_rep_once
-с grant_key `presencerefund:{op_id}`.
+Модель (всё в одной транзакции на общем PostgreSQL):
 
-Строка 'charged' старше STALE_AFTER без settle — признак падения
-между списанием и publish: recover_stale() возвращает REP один раз.
+1. `commit_install` — блокирует строку presence.users FOR UPDATE
+   (сериализация между ЛЮБЫМИ процессами, не только per-user asyncio
+   lock), авторитетно пересчитывает стоимость по свежим
+   first_install_used/last_installed_template_id, списывает REP через
+   rep_balance_store.spend_in_tx, создаёт shop_operations op со
+   статусом 'charged' и атомарно «клеймит» бесплатную первую установку
+   (first_install_used=true до publish — повторное использование
+   бесплатной установки исключено).
+
+2. Бот вызывает /api/internal/publish с op_id — сервис пишет
+   presence.install_ops attempted→confirmed/failed. Это per-op
+   доказательство: last_installed_template_id НЕ используется,
+   т.к. пользователь мог уже переключиться дальше.
+
+3. `finish_install` — publish ok → settle 'done'; publish fail →
+   refund REP (add_rep_once, идемпотентно) + op 'refunded'/'failed' +
+   unclaim first_install_used (если не подтверждена другая установка).
+
+4. `recover_stale` — периодический (cog_load + tasks.loop):
+   'charged'/'unknown' старше STALE_AFTER:
+     install_ops confirmed → settle done (без повторного списания)
+     install_ops failed / отсутствует → refund + unclaim
+     install_ops attempted → 'unknown', БЕЗ refund — исход publish
+       неопределён, авто-возврат запрещён.
 """
 
 from __future__ import annotations
@@ -21,6 +38,7 @@ from typing import Any
 from storage import db as dbmod
 from storage import shop_purchase_ops_store as ops_store_mod
 from storage.rep_balance_store import rep_balance_store
+from services.presence_status_policy import INSTALL_COST_REP
 
 logger = logging.getLogger(__name__)
 
@@ -39,67 +57,119 @@ async def _ensure_ddl(conn) -> None:
     await rep_balance_store._ensure_ddl(conn)
 
 
-async def create_op(
+def _payload(row) -> dict[str, Any]:
+    payload = row["payload"] if hasattr(row, "keys") else row.get("payload")
+    if isinstance(payload, str):
+        try:
+            payload = json.loads(payload)
+        except json.JSONDecodeError:
+            payload = {}
+    return payload or {}
+
+
+# ---------------------------------------------------------------- commit
+
+
+async def commit_install(
+    *,
     op_id: str,
     guild_id: int,
     user_id: int,
     discord_id: str,
     template_id: str,
-    rep_amount: int,
-) -> None:
-    """Операция reserved — идемпотентно по op_id."""
-    await _ops.create(
-        op_id,
-        guild_id,
-        user_id,
-        KIND,
-        template_id,
-        0,
-        payload={"discord_id": str(discord_id), "rep_amount": int(rep_amount)},
-        rep_amount=rep_amount,
-    )
+    expected_cost: int,
+) -> dict[str, Any]:
+    """Атомарно: quote → списание REP → op 'charged' → claim free.
 
-
-async def charge_rep(
-    op_id: str, guild_id: int, user_id: int, rep_amount: int
-) -> str:
-    """Атомарно списать REP и перевести op reserved→charged.
-
-    «charged» / «insufficient_rep» / «exists» (op уже charged/done —
-    повторная обработка, двойного списания нет) / «missing» / «error».
+    Возвращает:
+      charged         — {cost, claimed_first}; publish можно вызывать
+      changed         — фактическая цена > expected_cost: состояние
+                        изменилось после показа цены, нужно новое
+                        подтверждение. Ничего не списано.
+      insufficient_rep— не хватает REP (op помечена failed)
+      exists          — op_id уже обработан
+      not_connected   — пользователя нет в presence.users
+      error           — сбой БД
     """
-    if rep_amount <= 0:
-        return "charged"
     pool = await dbmod.get_pool()
     async with pool.acquire() as conn:
         async with conn.transaction():
             await _ensure_ddl(conn)
-            op_row = await conn.fetchrow(
-                "SELECT status FROM shop_operations WHERE op_id=$1 FOR UPDATE",
-                op_id,
+            # FOR UPDATE на presence.users — сериализация всех
+            # установок пользователя между процессами.
+            row = await conn.fetchrow(
+                """SELECT first_install_used, last_installed_template_id
+                   FROM presence.users WHERE discord_id=$1 FOR UPDATE""",
+                discord_id,
             )
-            if op_row is None:
-                return "missing"
-            if op_row["status"] != "reserved":
-                return "exists"
-            rep_balance = await rep_balance_store._migrate_and_lock(
-                conn, guild_id, user_id
+            if row is None:
+                return {"status": "not_connected"}
+            first_used = bool(row["first_install_used"])
+            last_tid = row["last_installed_template_id"]
+            cost = (
+                0
+                if (not first_used) or last_tid == template_id
+                else INSTALL_COST_REP
             )
-            if rep_balance < rep_amount:
-                await conn.execute(
-                    """
-                    UPDATE shop_operations
-                    SET status='failed', updated_at=now(),
-                        payload = payload ||
-                            '{"reason":"insufficient_rep"}'::jsonb
-                    WHERE op_id=$1
-                    """,
-                    op_id,
+            if cost > expected_cost:
+                return {"status": "changed", "cost": cost}
+
+            ins = await conn.fetchrow(
+                """
+                INSERT INTO shop_operations
+                    (op_id, guild_id, user_id, kind, item_id, price,
+                     status, payload)
+                VALUES ($1,$2,$3,$4,$5,0,'reserved',$6::jsonb)
+                ON CONFLICT (op_id) DO NOTHING
+                RETURNING op_id
+                """,
+                op_id, guild_id, user_id, KIND, template_id,
+                json.dumps(
+                    {
+                        "discord_id": str(discord_id),
+                        "rep_amount": cost,
+                        "expected_cost": expected_cost,
+                    }
+                ),
+            )
+            if ins is None:
+                return {"status": "exists"}
+
+            if cost:
+                rep_balance = await rep_balance_store._migrate_and_lock(
+                    conn, guild_id, user_id
                 )
-                return "insufficient_rep"
-            await rep_balance_store.spend_in_tx(
-                conn, guild_id, user_id, rep_amount
-            )
+                if rep_balance < cost:
+                    await conn.execute(
+                        """
+                        UPDATE shop_operations
+                        SET status='failed', updated_at=now(),
+                            payload = payload ||
+                                '{"reason":"insufficient_rep"}'::jsonb
+                        WHERE op_id=$1
+                        """,
+                        op_id,
+                    )
+                    return {
+                        "status": "insufficient_rep",
+                        "balance": rep_balance,
+                    }
+                await rep_balance_store.spend_in_tx(
+                    conn, guild_id, user_id, cost
+                )
+
+            # Атомарный claim бесплатной первой установки: до publish
+            # первый_install_used уже true — параллельная установка
+            # увидит cost=3 и не сможет повторно использовать free.
+            claimed_first = False
+            if not first_used:
+                await conn.execute(
+                    """UPDATE presence.users SET first_install_used = true,
+                           updated_at = now() WHERE discord_id=$1""",
+                    discord_id,
+                )
+                claimed_first = True
+
             await conn.execute(
                 """
                 UPDATE shop_operations
@@ -108,23 +178,75 @@ async def charge_rep(
                 WHERE op_id=$1
                 """,
                 op_id,
-                json.dumps({"charged_at": time.time()}),
+                json.dumps(
+                    {
+                        "charged_at": time.time(),
+                        "rep_amount": cost,
+                        "claimed_first": claimed_first,
+                    }
+                ),
             )
-            return "charged"
+            return {
+                "status": "charged",
+                "cost": cost,
+                "claimed_first": claimed_first,
+            }
+
+
+# ---------------------------------------------------------------- finish
 
 
 async def settle(op_id: str, template_id: str) -> None:
-    """Publish подтверждён — операция завершена."""
+    """Publish подтверждён (install_ops confirmed) — операция done."""
     await _ops.set_status(
         op_id, "done", payload={"installed_template_id": template_id}
     )
 
 
-async def refund(op_id: str, guild_id: int, user_id: int, rep_amount: int) -> int:
-    """Идемпотентный возврат REP за неудавшуюся установку.
+async def _unclaim_first_install(discord_id: str) -> None:
+    """Откат claim'а первой установки после неудачного publish.
 
-    Возвращает фактически возвращённую сумму (0 при повторе).
+    Не трогаем, если за это время подтверждена ДРУГАЯ установка —
+    тогда first_install_used=true установлен легитимно.
     """
+    pool = await dbmod.get_pool()
+    async with pool.acquire() as conn:
+        await conn.execute(
+            """UPDATE presence.users SET first_install_used = false,
+                   updated_at = now()
+               WHERE discord_id=$1 AND first_install_used = true
+                 AND NOT EXISTS (
+                     SELECT 1 FROM presence.install_ops
+                     WHERE discord_id=$1 AND status='confirmed')""",
+            discord_id,
+        )
+
+
+async def fail_install(
+    *,
+    op_id: str,
+    guild_id: int,
+    user_id: int,
+    discord_id: str,
+    cost: int,
+    claimed_first: bool,
+) -> None:
+    """Publish не удался: refund REP (идемпотентно) + unclaim + статус."""
+    try:
+        if cost:
+            await refund(op_id, guild_id, user_id, cost)
+        else:
+            await _ops.set_status(
+                op_id, "failed", payload={"reason": "publish_failed"}
+            )
+        if claimed_first:
+            await _unclaim_first_install(discord_id)
+    except Exception:  # noqa: BLE001
+        logger.exception("presence install fail-handling failed op=%s", op_id)
+
+
+async def refund(op_id: str, guild_id: int, user_id: int, rep_amount: int) -> int:
+    """Идемпотентный возврат REP за неудавшуюся установку."""
     if rep_amount <= 0:
         return 0
     repaid = await rep_balance_store.add_rep_once(
@@ -138,12 +260,31 @@ async def refund(op_id: str, guild_id: int, user_id: int, rep_amount: int) -> in
     return int(repaid or 0)
 
 
-async def recover_stale() -> int:
-    """Вернуть REP по charged-операциям, брошенным при падении.
+# ---------------------------------------------------------------- recovery
 
-    'charged' старше STALE_AFTER без 'done'/'refunded' — процесс
-    умер между списанием и publish-исходом. add_rep_once делает
-    возврат идемпотентным: повторный запуск безопасен.
+
+async def _install_op_status(op_id: str) -> str | None:
+    pool = await dbmod.get_pool()
+    async with pool.acquire() as conn:
+        try:
+            return await conn.fetchval(
+                "SELECT status FROM presence.install_ops WHERE op_id=$1",
+                op_id,
+            )
+        except Exception:  # noqa: BLE001
+            return None
+
+
+async def recover_stale() -> dict[str, int]:
+    """Периодическое восстановление брошенных операций.
+
+    'charged'/'unknown' старше STALE_AFTER — процесс умер между
+    списанием и publish-исходом. Решение ТОЛЬКО по per-op доказательству
+    presence.install_ops, никогда по last_installed_template_id:
+
+      confirmed → settle done (publish прошёл — REP не возвращаем)
+      failed / нет строки → refund + unclaim (publish не состоялся)
+      attempted → 'unknown' без refund — исход неопределён
     """
     pool = await dbmod.get_pool()
     async with pool.acquire() as conn:
@@ -152,58 +293,67 @@ async def recover_stale() -> int:
             """
             SELECT op_id, guild_id, user_id, item_id, payload
             FROM shop_operations
-            WHERE kind=$1 AND status='charged'
+            WHERE kind=$1 AND status IN ('charged','unknown')
               AND updated_at < now() - ($2 || ' seconds')::interval
             """,
             KIND,
             str(STALE_AFTER_SECONDS),
         )
-    restored = 0
-    settled = 0
+    stats = {"settled": 0, "refunded": 0, "unknown": 0, "errors": 0}
     for row in rows:
-        payload = row["payload"]
-        if isinstance(payload, str):
-            try:
-                payload = json.loads(payload)
-            except json.JSONDecodeError:
-                payload = {}
-        payload = payload or {}
+        payload = _payload(row)
         rep_amount = int(payload.get("rep_amount") or 0)
         discord_id = str(payload.get("discord_id") or "")
+        claimed_first = bool(payload.get("claimed_first"))
         try:
-            # Тот же Postgres: если установка реально прошла до падения
-            # процесса — закрываем операцию, REP не возвращаем.
-            if discord_id:
-                installed = None
-                try:
-                    pool = await dbmod.get_pool()
-                    async with pool.acquire() as conn:
-                        installed = await conn.fetchrow(
-                            """SELECT last_installed_template_id
-                               FROM presence.users WHERE discord_id=$1""",
-                            discord_id,
-                        )
-                except Exception:  # noqa: BLE001
-                    installed = None
-                if (
-                    installed is not None
-                    and installed["last_installed_template_id"] == row["item_id"]
-                ):
-                    await _ops.set_status(
-                        row["op_id"], "done",
-                        payload={"installed_template_id": row["item_id"],
-                                 "recovered": True},
+            op_status = await _install_op_status(row["op_id"])
+            if op_status == "confirmed":
+                await _ops.set_status(
+                    row["op_id"], "done",
+                    payload={"installed_template_id": row["item_id"],
+                             "recovered": True},
+                )
+                stats["settled"] += 1
+            elif op_status == "attempted":
+                # Publish мог пройти, ответ потерян — авто-refund
+                # запрещён до выяснения результата.
+                await _ops.set_status(
+                    row["op_id"], "unknown",
+                    payload={"reason": "publish_outcome_unknown"},
+                )
+                logger.warning(
+                    "presence rep recovery: op=%s outcome unknown "
+                    "(install_ops attempted) — manual review",
+                    row["op_id"],
+                )
+                stats["unknown"] += 1
+            else:
+                # 'failed' или install_ops отсутствует — publish
+                # точно не подтверждён: возврат безопасен.
+                if rep_amount:
+                    repaid = await rep_balance_store.add_rep_once(
+                        int(row["guild_id"]),
+                        int(row["user_id"]),
+                        rep_amount,
+                        f"presencerefund:{row['op_id']}",
                     )
-                    settled += 1
-                    continue
-            repaid = await refund(
-                row["op_id"], row["guild_id"], row["user_id"], rep_amount
-            )
-            restored += 1 if repaid else 0
+                    stats["refunded"] += 1 if repaid else 0
+                    await _ops.set_status(
+                        row["op_id"], "refunded",
+                        payload={"reason": "recovery_no_confirm"},
+                    )
+                else:
+                    await _ops.set_status(
+                        row["op_id"], "failed",
+                        payload={"reason": "recovery_no_confirm"},
+                    )
+                if claimed_first and discord_id:
+                    await _unclaim_first_install(discord_id)
         except Exception:  # noqa: BLE001
-            logger.exception("presence rep recovery failed op=%s", row["op_id"])
-    if restored or settled:
-        logger.info(
-            "presence rep recovery: %s refunded, %s settled", restored, settled
-        )
-    return restored
+            stats["errors"] += 1
+            logger.exception(
+                "presence rep recovery failed op=%s", row["op_id"]
+            )
+    if any(stats.values()):
+        logger.info("presence rep recovery: %s", stats)
+    return stats

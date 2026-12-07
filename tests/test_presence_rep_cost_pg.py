@@ -3,10 +3,15 @@
 Тот же pgserver-инстанс для presence.* и public.* — как в проде
 (одно общее PostgreSQL). Discord API замокан; REP — настоящий
 rep_balance/shop_operations через storage.db.
+
+Покрывает hardened-модель: атомарный commit_install (row-lock +
+пересчёт цены + claim free), per-op install_ops доказательство,
+settle/refund/unclaim, recovery по op_id, параллельные установки.
 """
 
 from __future__ import annotations
 
+import asyncio
 import os
 from datetime import UTC, datetime, timedelta
 
@@ -83,16 +88,26 @@ def patched(pg_uri):
 async def clean(patched):
     await pdb.init()
     await dbmod.get_pool()
-    for t in ("users", "link_sessions", "events", "kv", "oauth_states"):
+    for t in (
+        "users", "link_sessions", "events", "kv", "oauth_states",
+        "install_ops",
+    ):
         await pdb.execute(f"DELETE FROM presence.{t}")
     pool = await dbmod.get_pool()
     async with pool.acquire() as conn:
+        # Синглтоны помнят _ddl_done от других тестовых БД в полном
+        # прогоне — сбрасываем, чтобы DDL выполнился на этом pgserver.
+        ops_mod.purchase_ops_store._ddl_done = False
+        rep_balance_store._ddl_done = False
         await ops_mod.purchase_ops_store._ensure_ddl(conn)
         await rep_balance_store._ensure_ddl(conn)
         await conn.execute("DELETE FROM shop_operations")
         await conn.execute("DELETE FROM rep_balance")
         await conn.execute("DELETE FROM rep_balance_grants")
     yield
+    # Не оставлять _ddl_done=True для следующих тестовых БД.
+    ops_mod.purchase_ops_store._ddl_done = False
+    rep_balance_store._ddl_done = False
     await pdb.close()
     await dbmod.close_pool()
 
@@ -129,8 +144,10 @@ async def _connect(discord_id: str = DID) -> None:
         discord_api.exchange_code, discord_api.get_user = old_ex, old_usr
 
 
-def _mock_headless(monkeypatch, ok=True, status=200):
+def _mock_headless(monkeypatch, ok=True, status=200, calls=None):
     async def fake(access, activity, session_token):
+        if calls is not None:
+            calls["n"] = calls.get("n", 0) + 1
         return discord_api.HeadlessResult(
             ok=ok, session_token="sess", status=status,
             error=None if ok else "boom",
@@ -139,9 +156,9 @@ def _mock_headless(monkeypatch, ok=True, status=200):
     monkeypatch.setattr(discord_api, "headless_session", fake)
 
 
-async def _publish(template_id: str, discord_id: str = DID):
+async def _publish(template_id: str, discord_id: str = DID, op_id=None):
     return await internal_router.publish(
-        PublishBody(discord_id=discord_id, template_id=template_id)
+        PublishBody(discord_id=discord_id, template_id=template_id, op_id=op_id)
     )
 
 
@@ -167,56 +184,86 @@ async def _rep_info(guild_id: int = GID, user_id: int = UID):
     return await rep_balance_store.get_info(guild_id, user_id)
 
 
-async def _charge_flow(discord_id: str, template_id: str, guild_id: int = GID):
-    """Эмуляция bot-side ветки _mutate: cost → op → charge → publish → settle/refund."""
-    st = await _status(discord_id)
-    cost = install_cost(st, template_id)
-    if not cost:
-        r = await _publish(template_id, discord_id)
-        return {"cost": 0, "rep": None, "publish": r}
-    op_id = cost_store.new_op_id()
-    await cost_store.create_op(
-        op_id, guild_id, UID, discord_id, template_id, cost
+async def _install(
+    template_id: str,
+    discord_id: str = DID,
+    guild_id: int = GID,
+    user_id: int = UID,
+    expected: int = 0,
+    settle: bool = True,
+    op_id: str | None = None,
+):
+    """Полный bot-flow: commit_install → publish(op_id) → settle/fail."""
+    op_id = op_id or cost_store.new_op_id()
+    res = await cost_store.commit_install(
+        op_id=op_id, guild_id=guild_id, user_id=user_id,
+        discord_id=discord_id, template_id=template_id,
+        expected_cost=expected,
     )
-    charge = await cost_store.charge_rep(op_id, guild_id, UID, cost)
-    assert charge == "charged"
-    r = await _publish(template_id, discord_id)
-    if r.get("ok"):
+    if res["status"] != "charged":
+        return {"commit": res, "op_id": op_id}
+    r = await _publish(template_id, discord_id, op_id=op_id)
+    if r.get("ok") and settle:
         await cost_store.settle(op_id, template_id)
-    else:
-        await cost_store.refund(op_id, guild_id, UID, cost)
-    return {"cost": cost, "rep": op_id, "publish": r}
+    elif not r.get("ok"):
+        await cost_store.fail_install(
+            op_id=op_id, guild_id=guild_id, user_id=user_id,
+            discord_id=discord_id, cost=res["cost"],
+            claimed_first=res["claimed_first"],
+        )
+    return {"commit": res, "publish": r, "op_id": op_id}
+
+
+async def _install_ops(op_id: str):
+    pool = await dbmod.get_pool()
+    async with pool.acquire() as conn:
+        return await conn.fetchrow(
+            "SELECT * FROM presence.install_ops WHERE op_id=$1", op_id
+        )
+
+
+async def _age_op(op_id: str, interval: str = "1 hour") -> None:
+    pool = await dbmod.get_pool()
+    async with pool.acquire() as conn:
+        await conn.execute(
+            f"UPDATE shop_operations SET updated_at = now() - interval '{interval}' WHERE op_id=$1",
+            op_id,
+        )
 
 
 # ---------------------------------------------------------------- tests
 
 
-async def test_first_install_is_free_and_marks_history(monkeypatch):
+async def test_first_install_free_claims_and_confirms(monkeypatch):
     _mock_headless(monkeypatch)
     await _connect()
-    st = await _status()
-    assert install_cost(st, TPL_A) == 0
-
-    r = await _publish(TPL_A)
-    assert r["ok"] is True
+    res = await _install(TPL_A, expected=0)
+    assert res["commit"]["status"] == "charged"
+    assert res["commit"]["cost"] == 0
+    assert res["commit"]["claimed_first"] is True
+    assert res["publish"]["ok"] is True
 
     st = await _status()
     assert st["first_install_used"] is True
     assert st["last_installed_template_id"] == TPL_A
-    # Повтор последнего — бесплатно; смена — 3 REP.
+    iop = await _install_ops(res["op_id"])
+    assert iop["status"] == "confirmed"
+    op = await ops_mod.purchase_ops_store.get(res["op_id"])
+    assert op["status"] == "done"
     assert install_cost(st, TPL_A) == 0
     assert install_cost(st, TPL_B) == INSTALL_COST_REP
     assert is_current_install(st, TPL_A) is True
 
 
-async def test_paid_switch_charges_settles_and_updates_history(monkeypatch):
+async def test_paid_switch_charges_settles_and_binds_op(monkeypatch):
     _mock_headless(monkeypatch)
     await _connect()
     await _seed_rep(10)
-    await _publish(TPL_A)  # бесплатно
+    await _install(TPL_A)
 
-    res = await _charge_flow(DID, TPL_B)
-    assert res["cost"] == INSTALL_COST_REP
+    res = await _install(TPL_B, expected=INSTALL_COST_REP)
+    assert res["commit"]["cost"] == INSTALL_COST_REP
+    assert res["commit"]["claimed_first"] is False
     assert res["publish"]["ok"] is True
 
     info = await _rep_info()
@@ -225,182 +272,375 @@ async def test_paid_switch_charges_settles_and_updates_history(monkeypatch):
 
     st = await _status()
     assert st["last_installed_template_id"] == TPL_B
-    # Возврат к A теперь платный — бесплатным было только последнее (B).
-    assert install_cost(st, TPL_A) == INSTALL_COST_REP
+    assert install_cost(st, TPL_A) == INSTALL_COST_REP  # A больше не «последнее»
     assert install_cost(st, TPL_B) == 0
 
-    op = await ops_mod.purchase_ops_store.get(res["rep"])
+    op = await ops_mod.purchase_ops_store.get(res["op_id"])
     assert op["status"] == "done"
     assert op["kind"] == "presence_template"
-    assert op["payload"]["rep_amount"] == INSTALL_COST_REP
+    iop = await _install_ops(res["op_id"])
+    assert iop["status"] == "confirmed" and iop["template_id"] == TPL_B
 
 
 async def test_insufficient_rep_blocks_before_publish(monkeypatch):
     calls = {"n": 0}
-
-    async def fake(access, activity, session_token):
-        calls["n"] += 1
-        return discord_api.HeadlessResult(ok=True, session_token="s", status=200)
-
-    monkeypatch.setattr(discord_api, "headless_session", fake)
+    _mock_headless(monkeypatch, calls=calls)
     await _connect()
     await _seed_rep(2)
-    await _publish(TPL_A)
+    await _install(TPL_A)
+    calls["n"] = 0
 
-    st = await _status()
-    cost = install_cost(st, TPL_B)
-    assert cost == INSTALL_COST_REP
-    op_id = cost_store.new_op_id()
-    await cost_store.create_op(op_id, GID, UID, DID, TPL_B, cost)
-    charge = await cost_store.charge_rep(op_id, GID, UID, cost)
-    assert charge == "insufficient_rep"
+    res = await _install(TPL_B, expected=INSTALL_COST_REP)
+    assert res["commit"]["status"] == "insufficient_rep"
     info = await _rep_info()
-    assert info["balance"] == 2  # ничего не списано
+    assert info["balance"] == 2
     assert info["spent_total"] == 0
-    # publish не вызывался — headless только для первой установки
-    assert calls["n"] == 1
+    assert calls["n"] == 0  # publish не вызывался
+    op = await ops_mod.purchase_ops_store.get(res["op_id"])
+    assert op["status"] == "failed"
 
 
-async def test_failed_publish_refunds_rep(monkeypatch):
+async def test_failed_first_install_refunds_and_unclaims(monkeypatch):
     _mock_headless(monkeypatch, ok=True)
     await _connect()
+    await _install(TPL_A)
+    # Теперь paid switch падает → refund; затем и free-путь проверим
+    # на новом пользователе ниже.
     await _seed_rep(10)
-    await _publish(TPL_A)
-
-    # Вторая установка падает на стороне Discord.
     _mock_headless(monkeypatch, ok=False, status=500)
-    res = await _charge_flow(DID, TPL_B)
-    assert res["cost"] == INSTALL_COST_REP
+    res = await _install(TPL_B, expected=INSTALL_COST_REP)
     assert res["publish"]["ok"] is False
-
     info = await _rep_info()
-    assert info["balance"] == 10  # REP возвращены
+    assert info["balance"] == 10
     assert info["spent_total"] == 0
-    op = await ops_mod.purchase_ops_store.get(res["rep"])
+    op = await ops_mod.purchase_ops_store.get(res["op_id"])
     assert op["status"] == "refunded"
-    # Неудачная установка не считается: last_installed остался A.
     st = await _status()
     assert st["last_installed_template_id"] == TPL_A
+
+
+async def test_failed_first_install_restores_free_claim(monkeypatch):
+    """Crash/fail первой установки: claim откатывается — free не сгорает."""
+    _mock_headless(monkeypatch, ok=False, status=500)
+    await _connect()
+    res = await _install(TPL_A, expected=0)
+    assert res["publish"]["ok"] is False
+    st = await _status()
+    assert st["first_install_used"] is False  # unclaim сработал
+    iop = await _install_ops(res["op_id"])
+    assert iop["status"] == "failed"
+    # Повторная попытка снова бесплатна.
+    _mock_headless(monkeypatch, ok=True)
+    res2 = await _install(TPL_A, expected=0)
+    assert res2["commit"]["cost"] == 0
+    assert res2["publish"]["ok"] is True
 
 
 async def test_same_template_reinstall_is_free(monkeypatch):
     _mock_headless(monkeypatch)
     await _connect()
     await _seed_rep(0)
-    await _publish(TPL_A)
-    # Повторная установка того же оформления — без списания даже при 0 REP.
+    await _install(TPL_A)
     r = await _publish(TPL_A)
     assert r["ok"] is True
     info = await _rep_info()
     assert info["spent_total"] == 0
 
 
-async def test_disable_keeps_history_and_reenable_is_free(monkeypatch):
+async def test_disable_keeps_history_reenable_free(monkeypatch):
     _mock_headless(monkeypatch)
     await _connect()
     await _seed_rep(0)
-    await _publish(TPL_A)
+    await _install(TPL_A)
     await internal_router.toggle(ToggleBody(discord_id=DID, enabled=False))
     st = await _status()
     assert st["enabled"] is False
     assert st["first_install_used"] is True
-    assert install_cost(st, TPL_A) == 0  # повтор последнего — бесплатно
+    assert install_cost(st, TPL_A) == 0
     assert install_cost(st, TPL_B) == INSTALL_COST_REP
-
-    # Вернуться к A после отключения — бесплатно.
-    r = await _publish(TPL_A)
-    assert r["ok"] is True
-    info = await _rep_info()
-    assert info["spent_total"] == 0
-
-
-async def test_charge_idempotent_no_double_spend(monkeypatch):
-    await _connect()
-    await _seed_rep(10)
-    op_id = cost_store.new_op_id()
-    await cost_store.create_op(op_id, GID, UID, DID, TPL_B, INSTALL_COST_REP)
-    assert await cost_store.charge_rep(op_id, GID, UID, INSTALL_COST_REP) == "charged"
-    # Повтор той же операции — 'exists', баланс не меняется.
-    assert await cost_store.charge_rep(op_id, GID, UID, INSTALL_COST_REP) == "exists"
-    info = await _rep_info()
-    assert info["balance"] == 10 - INSTALL_COST_REP
-    assert info["spent_total"] == INSTALL_COST_REP
+    r = await _install(TPL_A, expected=0)
+    assert r["commit"]["cost"] == 0
+    assert r["publish"]["ok"] is True
+    assert (await _rep_info())["spent_total"] == 0
 
 
 async def test_return_to_older_template_costs(monkeypatch):
     _mock_headless(monkeypatch)
     await _connect()
     await _seed_rep(20)
-    await _publish(TPL_A)
-    await _charge_flow(DID, TPL_B)   # A→B платно
-    await _charge_flow(DID, TPL_C)   # B→C платно
+    await _install(TPL_A)
+    await _install(TPL_B, expected=INSTALL_COST_REP)
+    await _install(TPL_C, expected=INSTALL_COST_REP)
     info = await _rep_info()
     assert info["balance"] == 20 - 2 * INSTALL_COST_REP
     st = await _status()
-    assert st["last_installed_template_id"] == TPL_C
-    # Возврат к A (не последнему) — снова 3 REP.
     assert install_cost(st, TPL_A) == INSTALL_COST_REP
+
+
+async def test_stale_free_confirmation_becomes_changed(monkeypatch):
+    """Пользователь видел «Бесплатно», но free уже израсходован →
+    commit возвращает changed, REP не тронуты."""
+    _mock_headless(monkeypatch)
+    await _connect()
+    await _seed_rep(10)
+    await _install(TPL_A)  # free израсходован
+    # «Устаревший» клик со старой карточки: expected_cost=0.
+    res = await _install(TPL_B, expected=0)
+    assert res["commit"]["status"] == "changed"
+    assert res["commit"]["cost"] == INSTALL_COST_REP
+    info = await _rep_info()
+    assert info["balance"] == 10 and info["spent_total"] == 0
+    # op не создана — ничего не списано.
+    op = await ops_mod.purchase_ops_store.get(res["op_id"])
+    assert op is None
+
+
+async def test_commit_idempotent_exists(monkeypatch):
+    _mock_headless(monkeypatch)
+    await _connect()
+    await _seed_rep(10)
+    await _install(TPL_A)  # free израсходован — дальше платно
+    op_id = cost_store.new_op_id()
+    r1 = await cost_store.commit_install(
+        op_id=op_id, guild_id=GID, user_id=UID, discord_id=DID,
+        template_id=TPL_B, expected_cost=INSTALL_COST_REP,
+    )
+    assert r1["status"] == "charged"
+    r2 = await cost_store.commit_install(
+        op_id=op_id, guild_id=GID, user_id=UID, discord_id=DID,
+        template_id=TPL_B, expected_cost=INSTALL_COST_REP,
+    )
+    assert r2["status"] == "exists"
+    info = await _rep_info()
+    assert info["balance"] == 10 - INSTALL_COST_REP
+    assert info["spent_total"] == INSTALL_COST_REP
+
+
+async def test_parallel_first_installs_only_one_free(monkeypatch):
+    """Два параллельных commit на первую установку: row-lock +
+    атомарный claim → ровно одна бесплатная."""
+    _mock_headless(monkeypatch)
+    await _connect()
+    await _seed_rep(0)
+
+    async def go(tpl):
+        return await cost_store.commit_install(
+            op_id=cost_store.new_op_id(), guild_id=GID, user_id=UID,
+            discord_id=DID, template_id=tpl, expected_cost=0,
+        )
+
+    r1, r2 = await asyncio.gather(go(TPL_A), go(TPL_B))
+    statuses = sorted(x["status"] for x in (r1, r2))
+    costs = [x.get("cost") for x in (r1, r2)]
+    # Один — charged cost=0 (claim), второй — changed (cost=3>expected=0)
+    # либо insufficient/charged по факту сериализации.
+    charged = [x for x in (r1, r2) if x["status"] == "charged"]
+    assert len(charged) == 1
+    assert charged[0]["cost"] == 0
+    other = r2 if charged[0] is r1 else r1
+    assert other["status"] in ("changed", "insufficient_rep")
+    st = await _status()
+    assert st["first_install_used"] is True  # claim закоммичен
+
+
+async def test_parallel_paid_switches_balance_lock(monkeypatch):
+    _mock_headless(monkeypatch)
+    """Два параллельных платных commit при балансе 4 REP (< 6):
+    FOR UPDATE на rep_balance → ровно один charged."""
+    await _connect()
+    await _seed_rep(4)
+    await _install(TPL_A)
+
+    async def go(tpl):
+        return await cost_store.commit_install(
+            op_id=cost_store.new_op_id(), guild_id=GID, user_id=UID,
+            discord_id=DID, template_id=tpl, expected_cost=INSTALL_COST_REP,
+        )
+
+    r1, r2 = await asyncio.gather(go(TPL_B), go(TPL_C))
+    charged = [x for x in (r1, r2) if x["status"] == "charged"]
+    insufficient = [x for x in (r1, r2) if x["status"] == "insufficient_rep"]
+    assert len(charged) == 1
+    assert len(insufficient) == 1
+    info = await _rep_info()
+    assert info["balance"] == 4 - INSTALL_COST_REP  # не ниже нуля
+    assert info["spent_total"] == INSTALL_COST_REP
+
+
+async def test_recover_refunds_charge_without_publish(monkeypatch):
+    _mock_headless(monkeypatch)
+    """Crash после списания, до publish: install_ops нет → refund."""
+    await _connect()
+    await _seed_rep(10)
+    await _install(TPL_A)
+    res = await cost_store.commit_install(
+        op_id=(op := cost_store.new_op_id()), guild_id=GID, user_id=UID,
+        discord_id=DID, template_id=TPL_B,
+        expected_cost=INSTALL_COST_REP,
+    )
+    assert res["status"] == "charged"
+    await _age_op(op)
+    stats = await cost_store.recover_stale()
+    assert stats["refunded"] == 1
+    info = await _rep_info()
+    assert info["balance"] == 10
+    o = await ops_mod.purchase_ops_store.get(op)
+    assert o["status"] == "refunded"
+
+
+async def test_recover_settles_confirmed_without_refund(monkeypatch):
+    """Crash после успешного publish, до settle: install_ops confirmed
+    → recovery завершает op, REP НЕ возвращаются."""
+    _mock_headless(monkeypatch)
+    await _connect()
+    await _seed_rep(10)
+    await _install(TPL_A)
+    op_id = cost_store.new_op_id()
+    res = await cost_store.commit_install(
+        op_id=op_id, guild_id=GID, user_id=UID, discord_id=DID,
+        template_id=TPL_B, expected_cost=INSTALL_COST_REP,
+    )
+    assert res["status"] == "charged"
+    r = await _publish(TPL_B, op_id=op_id)  # publish ok, settle «потерян»
+    assert r["ok"] is True
+    await _age_op(op_id)
+    stats = await cost_store.recover_stale()
+    assert stats["settled"] == 1
+    info = await _rep_info()
+    assert info["balance"] == 10 - INSTALL_COST_REP  # списание сохранено
+    o = await ops_mod.purchase_ops_store.get(op_id)
+    assert o["status"] == "done"
+
+
+async def test_recover_unknown_on_attempted_no_refund(monkeypatch):
+    _mock_headless(monkeypatch)
+    """Publish timeout, результат неизвестен (install_ops attempted):
+    recovery → 'unknown', авто-refund запрещён."""
+    await _connect()
+    await _seed_rep(10)
+    await _install(TPL_A)
+    op_id = cost_store.new_op_id()
+    await cost_store.commit_install(
+        op_id=op_id, guild_id=GID, user_id=UID, discord_id=DID,
+        template_id=TPL_B, expected_cost=INSTALL_COST_REP,
+    )
+    # Имитируем: сервис получил publish, записал attempted, ответ потерян.
+    pool = await dbmod.get_pool()
+    async with pool.acquire() as conn:
+        await conn.execute(
+            """INSERT INTO presence.install_ops (op_id, discord_id, template_id, status)
+               VALUES ($1,$2,$3,'attempted')""",
+            op_id, DID, TPL_B,
+        )
+    await _age_op(op_id)
+    stats = await cost_store.recover_stale()
+    assert stats["unknown"] == 1
+    assert stats["refunded"] == 0
+    info = await _rep_info()
+    assert info["balance"] == 10 - INSTALL_COST_REP  # НЕ возвращено
+    o = await ops_mod.purchase_ops_store.get(op_id)
+    assert o["status"] == "unknown"
+    # Повторный recovery — остаётся unknown, ничего не меняет.
+    stats2 = await cost_store.recover_stale()
+    assert stats2["unknown"] == 1 or stats2 == {"settled":0,"refunded":0,"unknown":0,"errors":0}
+
+
+async def test_recover_idempotent_and_skips_fresh_ops(monkeypatch):
+    _mock_headless(monkeypatch)
+    await _connect()
+    await _seed_rep(10)
+    await _install(TPL_A)
+    op_id = cost_store.new_op_id()
+    await cost_store.commit_install(
+        op_id=op_id, guild_id=GID, user_id=UID, discord_id=DID,
+        template_id=TPL_B, expected_cost=INSTALL_COST_REP,
+    )
+    # Свежая операция — recovery не трогает (гонка с живым publish).
+    stats = await cost_store.recover_stale()
+    assert stats["refunded"] == 0
+    await _age_op(op_id)
+    s1 = await cost_store.recover_stale()
+    s2 = await cost_store.recover_stale()
+    assert s1["refunded"] == 1
+    assert sum(s2.values()) == 0  # повторный recovery — no-op
+    info = await _rep_info()
+    assert info["balance"] == 10
+
+
+async def test_recover_a_then_b_sequence(monkeypatch):
+    """Успешная A, затем успешная B до recovery операции A:
+    per-op install_ops различает — A settle, а не путается с B."""
+    _mock_headless(monkeypatch)
+    await _connect()
+    await _seed_rep(20)
+    await _install(TPL_A)
+    op_a = cost_store.new_op_id()
+    await cost_store.commit_install(
+        op_id=op_a, guild_id=GID, user_id=UID, discord_id=DID,
+        template_id=TPL_B, expected_cost=INSTALL_COST_REP,
+    )
+    await _publish(TPL_B, op_id=op_a)  # settle «потерян» — crashed
+    # Пользователь переключился на C — новая оплаченная установка.
+    await _install(TPL_C, expected=INSTALL_COST_REP)
+    st = await _status()
+    assert st["last_installed_template_id"] == TPL_C
+    await _age_op(op_a)
+    stats = await cost_store.recover_stale()
+    assert stats["settled"] >= 1
+    o = await ops_mod.purchase_ops_store.get(op_a)
+    assert o["status"] == "done"  # A подтверждена по op_id, не по last_*
+    info = await _rep_info()
+    # A бесплатна; B и C оплачены (6 REP), B не возвращён.
+    assert info["balance"] == 20 - 2 * INSTALL_COST_REP
 
 
 async def test_migration_backfill_marks_existing_installs(monkeypatch):
     _mock_headless(monkeypatch)
     await _connect()
-    await _publish(TPL_A)
-    # Имитируем «старые» данные: сбрасываем флаги, затем миграция init()
-    # должна восстановить first_install_used по publish-событию/сессии.
+    await _install(TPL_A)
     await pdb.execute(
         """UPDATE presence.users
            SET first_install_used = false, last_installed_template_id = NULL"""
     )
-    await pdb.init()  # SCHEMA_SQL идемпотентен — backfill прогоняется снова
+    await pdb.execute("DELETE FROM presence.install_ops")
+    await pdb.init()  # идемпотентная миграция — backfill снова
     st = await _status()
     assert st["first_install_used"] is True
     assert st["last_installed_template_id"] == TPL_A
 
 
-async def test_recover_stale_refunds_unpublished_charge(monkeypatch):
-    await _connect()
-    await _seed_rep(10)
-    op_id = cost_store.new_op_id()
-    await cost_store.create_op(op_id, GID, UID, DID, TPL_B, INSTALL_COST_REP)
-    assert await cost_store.charge_rep(op_id, GID, UID, INSTALL_COST_REP) == "charged"
-    # «Старим» операцию и запускаем recovery — publish не было.
-    pool = await dbmod.get_pool()
-    async with pool.acquire() as conn:
-        await conn.execute(
-            "UPDATE shop_operations SET updated_at = now() - interval '1 hour' WHERE op_id=$1",
-            op_id,
-        )
-    restored = await cost_store.recover_stale()
-    assert restored == 1
-    info = await _rep_info()
-    assert info["balance"] == 10
-    op = await ops_mod.purchase_ops_store.get(op_id)
-    assert op["status"] == "refunded"
-    # Повторный recovery — ничего не делает (идемпотентно).
-    assert await cost_store.recover_stale() == 0
-
-
-async def test_recover_stale_settles_if_install_actually_happened(monkeypatch):
+async def test_concurrent_rep_spend_shop_and_presence(monkeypatch):
     _mock_headless(monkeypatch)
+    """Одновременное списание REP «магазином» (тот же примитив
+    spend_in_tx) и Presence: баланс не уходит в минус."""
     await _connect()
-    await _seed_rep(10)
-    await _publish(TPL_A)
-    # Оплата прошла, publish прошёл, но процесс «умер» до settle.
-    op_id = cost_store.new_op_id()
-    await cost_store.create_op(op_id, GID, UID, DID, TPL_B, INSTALL_COST_REP)
-    assert await cost_store.charge_rep(op_id, GID, UID, INSTALL_COST_REP) == "charged"
-    # last_installed = A ≠ B → возврат. Для settle-кейса публикуем B
-    # напрямую (минуя settle) и старим op.
-    await _publish(TPL_B)
+    await _seed_rep(3)
+    await _install(TPL_A)
+
     pool = await dbmod.get_pool()
-    async with pool.acquire() as conn:
-        await conn.execute(
-            "UPDATE shop_operations SET updated_at = now() - interval '1 hour' WHERE op_id=$1",
-            op_id,
-        )
-    await cost_store.recover_stale()
-    op = await ops_mod.purchase_ops_store.get(op_id)
-    assert op["status"] == "done"  # установка подтверждена — REP не возвращены
+
+    async def shop_spend():
+        async with pool.acquire() as conn:
+            async with conn.transaction():
+                bal = await rep_balance_store._migrate_and_lock(conn, GID, UID)
+                if bal < INSTALL_COST_REP:
+                    return False
+                await rep_balance_store.spend_in_tx(
+                    conn, GID, UID, INSTALL_COST_REP
+                )
+                return True
+
+    pres, shop = await asyncio.gather(
+        cost_store.commit_install(
+            op_id=cost_store.new_op_id(), guild_id=GID, user_id=UID,
+            discord_id=DID, template_id=TPL_B,
+            expected_cost=INSTALL_COST_REP,
+        ),
+        shop_spend(),
+    )
     info = await _rep_info()
-    assert info["balance"] == 10 - INSTALL_COST_REP
+    assert info["balance"] >= 0
+    # Ровно один из двух спишет 3 REP при балансе 3.
+    winners = (pres["status"] == "charged") + (1 if shop else 0)
+    assert winners == 1
+    assert info["balance"] == 0
