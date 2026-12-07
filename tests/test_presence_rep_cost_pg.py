@@ -97,8 +97,8 @@ async def clean(patched):
     async with pool.acquire() as conn:
         # Синглтоны помнят _ddl_done от других тестовых БД в полном
         # прогоне — сбрасываем, чтобы DDL выполнился на этом pgserver.
-        ops_mod.purchase_ops_store._ddl_done = False
-        rep_balance_store._ddl_done = False
+        ops_mod.purchase_ops_store._ddl_done = set()
+        rep_balance_store._ddl_done = set()
         await ops_mod.purchase_ops_store._ensure_ddl(conn)
         await rep_balance_store._ensure_ddl(conn)
         await conn.execute("DELETE FROM shop_operations")
@@ -106,8 +106,8 @@ async def clean(patched):
         await conn.execute("DELETE FROM rep_balance_grants")
     yield
     # Не оставлять _ddl_done=True для следующих тестовых БД.
-    ops_mod.purchase_ops_store._ddl_done = False
-    rep_balance_store._ddl_done = False
+    ops_mod.purchase_ops_store._ddl_done = set()
+    rep_balance_store._ddl_done = set()
     await pdb.close()
     await dbmod.close_pool()
 
