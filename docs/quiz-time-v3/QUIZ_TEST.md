@@ -9,64 +9,92 @@ V3 внутри Discord. Команда: `/quiztest start` с параметра
 ## Архитектура
 
 - `cogs/quiz_test.py` — `QuizTestCog`, группа `/quiztest`,
-  команда `start`, роутинг `qt3test:*` component interactions.
+  `start`, роутинг `qt3test:*` interactions, лимиты и sweep.
 - `services/quiz_test_preview.py` — snapshot, render, navigation,
-  auth, vote-poll preview.
+  auth, vote-poll preview, pool cache.
 
 ## Read-only гарантии
 
 - Никакой `quiz_sessions` row, reservation, exposure-history,
   scoring, XP, AutoMod-правил, slowmode — preview не вызывает
-  engine/session/host publish paths вообще.
+  engine/session/host publish paths.
 - Выборка — `host.load_vote_pool` (playable admission + STORED
-  asset gate, тот же что vote-mode) + `_plan_question` (playable
-  admission, stages, hints, `public_question`). История 30 дней
-  НЕ применяется — владелец видит весь eligible pool (это
-  preview, не игра).
-- In-memory `PreviewSession` per user; TTL 14 мин (Discord
-  ephemeral живёт ~15 мин).
-- Каждый component interaction проверяет: session существует,
-  `user.id == owner`, guild совпадает, owner/admin
-  (`BOT_OWNER_ID`, `ADMIN_USER_IDS`, `administrator`,
-  `manage_guild`).
+  asset gate) + `_plan_question`. История 30 дней НЕ применяется:
+  владелец видит весь eligible pool.
+- In-memory `PreviewSession` per user; TTL 14 мин; лимит
+  `MAX_GLOBAL_SESSIONS=10`, 1 preview на пользователя,
+  `asyncio.Semaphore(2)` на параллельные library-загрузки,
+  фоновый sweep каждые 120 с + lazy-check на каждом interaction.
 
-## Рендер
+## Производительность
 
-Production-путь: `QuizTimeRenderer.compile(plan, media=resolver)`
-с тем же asset stack, что `start_vote` (`AssetStore` →
-`compositions_from_entries` → `AssetResolver` →
-`_PlanMediaResolver`), затем `_classic_embed` + `_fresh_files`.
+- `_POOL_CACHE`: `(pool, renderer, media)` кэшируются на 10 мин
+  по набору pack_ids (max 4 записи) — повторные превью того же
+  scope не перечитывают library. IR/manifests живут в кэше,
+  не дублируются на сессию.
+- Снапшот хранит только `count` вопросов (≤50), не весь pool.
 
-- QUESTION: `build_render_plan(q, QUESTION, merged=True)`;
-  показанные подсказки подмешиваются в `plan.items` в исходном
-  порядке документа (deferred `publish_after_ms` items).
-- ANSWER reveal: `build_render_plan(q, ANSWER, merged=True)` +
-  items ANSWER/EXPLANATION фаз + accepted aliases — как
-  `engine._reveal`.
-- `mode=vote`: отдельное ephemeral сообщение с текстом poll UI
-  (`vote.render_poll_text`), рендеренным из реальных eligible
-  topics снапшота. Реальный poll НЕ создаётся.
+## Рендер — visual parity
+
+Production-путь без изменений renderer'а:
+
+- `QuizTimeRenderer.compile(plan, media=_PlanMediaResolver)` —
+  тот же asset stack, что `start_vote`.
+- **CV2**: если `renderer._decide_payload(drafts) == "cv2"`
+  (весь media — image/video), карточка = `renderer._cv2_view`
+  LayoutView → MediaGallery native players, TextDisplay,
+  accent color — идентично боевому сообщению.
+- **Classic**: audio и смешанные media → `_classic_embed` +
+  attachments — та же ветка, что production fallback. Discord
+  рендерит audio-attachment inline-плеером.
+- QUESTION: `build_render_plan(merged=True)`; показанные
+  подсказки подмешиваются в `plan.items` в исходном порядке.
+- ANSWER reveal: как `engine._reveal` + accepted aliases.
+- `mode=vote`: ephemeral текст poll UI из реальных eligible
+  topics; poll НЕ создаётся.
+
+## Два сообщения, разделённые роли
+
+- **Карточка** — чистый контент вопроса (CV2 LayoutView или
+  classic embed), БЕЗ кнопок внутри.
+- **Nav-панель** — отдельное ephemeral сообщение: `n/N`,
+  тема/pack/rev, кнопки Назад/Ответ/Далее/Рандом/Подсказка/
+  Закрыть.
+
+Это осознанно: Discord не даёт менять флаг `IS_COMPONENTS_V2`
+на edit — смешанная карточка потребовала бы delete+resend при
+каждой смене флейвора.
+
+## Media lifecycle
+
+- `followup.edit_message(card_id, attachments=files or [])`:
+  `[]` явно удаляет старые attachments → нет stale media при
+  переходе media→text.
+- Смена флейвора (cv2↔classic) → `delete_message` + resend —
+  одно карточное сообщение, без дублей.
+- Multi-draft хвосты (редко, merged обычно 1 draft) — отдельные
+  ephemeral.
 
 ## Discord-ограничения (честно)
 
-- **CV2 component-gallery не воспроизводится**: ephemeral
-  превью использует classic embed+attachments ветку renderer'а
-  (легальный production fallback). Layout/кнопки ответа внутри
-  карточки не показываются — вместо них наши nav-кнопки.
-- **Audio/video**: Discord ephemeral attachments играют
-  inline для image/GIF/video; audio-файлы приходят как
-  вложения (не inline player).
-- **Edit-in-place**: discord.py 2.7 `edit_original_response`
-  принимает `attachments=[File]` — карточка переиспользует
-  ОДНО ephemeral сообщение включая media. Редкие multi-draft
-  хвосты уходят отдельными ephemeral сообщениями.
-- **TTL**: через ~15 мин ephemeral сообщение и сессия истекают;
-  кнопки отвечают "превью истекло".
-- Лимит: 50 вопросов на снапшот, 1 активный preview на
-  пользователя.
+- **Inline audio**: production renderer сам не поддерживает
+  audio в CV2 (MediaGallery — только image/video; File component
+  download-only). Preview повторяет production: audio идёт
+  classic embed + audio attachment, который Discord-клиенты
+  играют inline-плеером. Полного parity с «CV2 audio» не
+  существует и в бою.
+- **Edit CV2**: для edit LayoutView discord.py требует явно
+  передавать `content=None`, `embeds=[]`, `attachments=[...]` —
+  реализовано.
+- **TTL** ~15 мин: ephemeral исчезает, сессия помечается
+  expired; кнопки отвечают "запустите заново".
+- **Верификация desktop/mobile**: не выполнена — нет живого
+  staging-бота; CV2/edit семантика проверена по коду
+  discord.py 2.7.1 и renderer internals, не по живому клиенту.
 
-## Известные ограничения
+## Авторизация
 
-- `collection` фильтр — по имени review-коллекции (read-only
-  `QuizReviewStore`); не найденная коллекция → пустой результат.
-- `category` — substring match по-русски без учёта регистра.
+Каждый `qt3test:*` interaction: session lookup по owner_id →
+`user.id == owner` → guild match → owner/admin
+(`BOT_OWNER_ID`/`ADMIN_USER_IDS`/`administrator`/`manage_guild`)
+→ TTL check → defer → действие.

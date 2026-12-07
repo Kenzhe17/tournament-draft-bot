@@ -6,6 +6,7 @@ embed + attachments). См. ``services/quiz_test_preview.py``.
 """
 from __future__ import annotations
 
+import asyncio
 import logging
 from typing import Any
 
@@ -27,6 +28,27 @@ class QuizTestCog(commands.Cog):
         self.bot = bot
         # key: owner user_id -> PreviewSession (in-memory, ephemeral).
         self._quiztest_sessions: dict[int, Any] = {}
+        # Параллельных load_vote_pool не больше двух — тяжёлый
+        # library scan не должен класться на игру.
+        self._build_sem = asyncio.Semaphore(2)
+        self._sweep_task: asyncio.Task | None = None
+
+    async def cog_load(self) -> None:
+        self._sweep_task = asyncio.create_task(self._sweep_loop())
+
+    async def cog_unload(self) -> None:
+        if self._sweep_task is not None:
+            self._sweep_task.cancel()
+
+    async def _sweep_loop(self) -> None:
+        while True:
+            try:
+                await asyncio.sleep(120)
+                QTP.sweep_expired_sessions(self)
+            except asyncio.CancelledError:
+                raise
+            except Exception:
+                logger.exception("quiztest sweep failed")
 
     # -- plumbing ----------------------------------------------------
 
@@ -88,6 +110,14 @@ class QuizTestCog(commands.Cog):
             return
         await interaction.response.defer(ephemeral=True)
         try:
+            QTP.sweep_expired_sessions(self)
+            if (len(self._quiztest_sessions)
+                    >= QTP.MAX_GLOBAL_SESSIONS):
+                await interaction.followup.send(
+                    "Слишком много активных превью — закройте "
+                    "старые (/quiztest start → Закрыть).",
+                    ephemeral=True)
+                return
             pack_ids = await self._resolve_pack_ids(interaction, pack)
             if pack_ids is None:
                 await interaction.followup.send(
@@ -97,12 +127,14 @@ class QuizTestCog(commands.Cog):
                 await interaction.followup.send(
                     "Нет пакетов для превью.", ephemeral=True)
                 return
-            state = await QTP.build_snapshot(
-                host, owner_id=int(interaction.user.id),
-                guild_id=int(interaction.guild_id),
-                channel_id=int(interaction.channel_id or 0),
-                count=count, category=category, topic=topic,
-                pack_ids=pack_ids, collection=collection, mode=mode)
+            async with self._build_sem:
+                state = await QTP.build_snapshot(
+                    host, owner_id=int(interaction.user.id),
+                    guild_id=int(interaction.guild_id),
+                    channel_id=int(interaction.channel_id or 0),
+                    count=count, category=category, topic=topic,
+                    pack_ids=pack_ids, collection=collection,
+                    mode=mode)
             if not state.items:
                 await interaction.followup.send(
                     "Под фильтры не попало ни одного playable "

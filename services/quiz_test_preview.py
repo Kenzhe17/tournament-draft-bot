@@ -55,9 +55,17 @@ class PreviewSession:
     idx: int = 0
     revealed: set[int] = field(default_factory=set)
     hints_shown: dict[int, int] = field(default_factory=dict)
+    # Последние ephemeral message id: карточка вопроса (чистый
+    # контент) и nav-сообщение с кнопками — раздельные, чтобы
+    # controls не смешивались с вопросом и флейвор карточки
+    # (cv2/classic) не менялся на edit.
+    card_message_id: int | None = None
+    card_mode: str | None = None      # "cv2" | "classic"
+    nav_message_id: int | None = None
     created_at: float = field(default_factory=time.monotonic)
     _renderer: Any = None
     _media: Any = None
+    _pool: Any = None
 
 
 async def build_snapshot(host: Any, *, owner_id: int, guild_id: int,
@@ -118,8 +126,36 @@ async def build_snapshot(host: Any, *, owner_id: int, guild_id: int,
     sess = PreviewSession(owner_id=owner_id, guild_id=guild_id,
                           channel_id=channel_id, mode=mode,
                           items=items)
-    sess._renderer, sess._media = _build_render_stack(host, pool)
+    sess._renderer, sess._media, sess._pool = \
+        await _pool_stack(host, pack_ids, cfg)
     return sess
+
+
+# ------------------------------------------------- pool stack cache
+#
+# load_vote_pool читает ВСЕ ревизии выбранных паков — тяжело.
+# Кэшируем (pool, renderer, media) на 10 минут по набору pack_ids:
+# повторные превью того же scope не перечитывают library.
+
+_POOL_CACHE: dict[tuple[int, ...], tuple[float, Any, Any, Any]] = {}
+_POOL_CACHE_TTL_S = 600.0
+_POOL_CACHE_MAX = 4
+
+
+async def _pool_stack(host: Any, pack_ids: list[int], cfg: Any
+                      ) -> tuple[Any, Any, Any]:
+    key = tuple(sorted(int(p) for p in pack_ids))
+    now = time.monotonic()
+    hit = _POOL_CACHE.get(key)
+    if hit is not None and now - hit[0] < _POOL_CACHE_TTL_S:
+        return hit[1], hit[2], hit[3]
+    pool = await host.load_vote_pool(pack_ids=list(key), config=cfg)
+    renderer, media = _build_render_stack(host, pool)
+    if len(_POOL_CACHE) >= _POOL_CACHE_MAX:
+        oldest = min(_POOL_CACHE, key=lambda k: _POOL_CACHE[k][0])
+        _POOL_CACHE.pop(oldest, None)
+    _POOL_CACHE[key] = (now, renderer, media, pool)
+    return renderer, media, pool
 
 
 def _build_render_stack(host: Any, pool: VotePool) -> tuple[Any, Any]:
@@ -206,15 +242,16 @@ async def _filter_collection(entries: list[VotePoolEntry],
 # ------------------------------------------------------------- render
 
 async def render_step(host: Any, session: PreviewSession,
-                      qi: PreviewQuestion, *, kind: str,
-                      hint_index: int | None = None
-                      ) -> list[tuple[discord.Embed | None,
-                                      list[discord.File]]]:
+                      qi: PreviewQuestion, *, kind: str
+                      ) -> list[dict[str, Any]]:
     """Скомпилировать ОДИН шаг вопроса через production renderer.
 
-    ``kind``: ``question`` | ``hint`` | ``answer``.
-    Возвращает [(embed, files)] — по одному на MessageDraft
-    (обычно ровно один).
+    ``kind``: ``question`` | ``answer``.
+    Возвращает карточки ``{"mode": "cv2"|"classic", "view"|"embed",
+    "files"}`` — mode повторяет ``renderer._decide_payload``:
+    CV2 только когда весь media — image/video (MediaGallery);
+    audio и прочее — classic embed+attachments (production сам
+    не может inline-audio в CV2 — File component download-only).
     """
     from services.quiz_time.v2 import render as R
     from dataclasses import replace
@@ -268,27 +305,30 @@ async def render_step(host: Any, session: PreviewSession,
     else:
         raise ValueError(f"unknown render kind {kind!r}")
     comp = await renderer.compile(plan, media=resolver)
-    out: list[tuple[discord.Embed | None, list[discord.File]]] = []
+    use_cv2 = renderer._decide_payload(comp.drafts) == "cv2"
+    out: list[dict[str, Any]] = []
     for draft in comp.drafts:
         files = renderer._fresh_files(draft)
-        embed = renderer._classic_embed(
-            draft, phase=plan.phase,
-            step_index=draft.index, steps_total=len(comp.drafts),
-            duration_ms=None, ctx=comp.context)
-        out.append((embed, files))
+        if use_cv2:
+            view, _n = renderer._cv2_view(
+                draft, phase=plan.phase,
+                step_index=draft.index,
+                steps_total=len(comp.drafts),
+                duration_ms=None, ctx=comp.context)
+            out.append({"mode": "cv2", "view": view,
+                        "files": files})
+        else:
+            embed = renderer._classic_embed(
+                draft, phase=plan.phase,
+                step_index=draft.index,
+                steps_total=len(comp.drafts),
+                duration_ms=None, ctx=comp.context)
+            out.append({"mode": "classic", "embed": embed,
+                        "files": files})
     return out
 
 
 # ------------------------------------------------------------- UI text
-
-def header_text(session: PreviewSession) -> str:
-    n = len(session.items)
-    mode_ru = {"random": "случайные", "vote": "vote-mode",
-               "custom": "фильтр"}.get(session.mode, session.mode)
-    return (f"**r!z3 ・ Quiz Test** — превью ({mode_ru})\n"
-            f"Вопрос {session.idx + 1}/{n} ・ "
-            f"read-only, без эффектов игры")
-
 
 def reveal_footer(session: PreviewSession,
                   qi: PreviewQuestion) -> str:
@@ -335,6 +375,19 @@ def nav_view(owner_id: int, session: PreviewSession
 
 # -------------------------------------------------------- interactions
 
+MAX_GLOBAL_SESSIONS = 10
+
+
+def sweep_expired_sessions(cog: Any) -> int:
+    """Удалить просроченные preview-сессии (ephemeral TTL)."""
+    now = time.monotonic()
+    dead = [k for k, s in cog._quiztest_sessions.items()
+            if now - s.created_at > EPHEMERAL_TTL_S]
+    for k in dead:
+        cog._quiztest_sessions.pop(k, None)
+    return len(dead)
+
+
 async def handle_preview_interaction(cog: Any,
                                      interaction: discord.Interaction,
                                      *, action: str, owner_id: int,
@@ -363,20 +416,15 @@ async def handle_preview_interaction(cog: Any,
             "Превью истекло (эфемерные сообщения живут ~15 мин). "
             "Запустите /quiztest start заново.")
         return True
-    # Component interaction: defer = DEFERRED_UPDATE на то же
-    # ephemeral-сообщение; карточка дальше правится через
-    # ``edit_original_response`` (attachments поддерживаются).
+    # Component interaction: defer = DEFERRED_UPDATE на nav-
+    # сообщение (кнопки живут там); карточка правится отдельно.
     try:
         await interaction.response.defer()
     except Exception:
         pass
     try:
         if action == "close":
-            cog._quiztest_sessions.pop(int(owner_id), None)
-            try:
-                await interaction.delete_original_response()
-            except Exception:
-                pass
+            await _close_preview(cog, interaction, state)
             return True
         if action == "prev":
             state.idx = max(0, state.idx - 1)
@@ -408,48 +456,126 @@ async def handle_preview_interaction(cog: Any,
     return True
 
 
+async def _close_preview(cog: Any, interaction: discord.Interaction,
+                         state: PreviewSession) -> None:
+    cog._quiztest_sessions.pop(int(state.owner_id), None)
+    if state.card_message_id:
+        try:
+            await interaction.followup.delete_message(
+                int(state.card_message_id))
+        except Exception:
+            pass
+    try:
+        await interaction.delete_original_response()
+    except Exception:
+        pass
+
+
 async def send_initial(interaction: discord.Interaction,
                        state: PreviewSession, *,
                        host: Any, poll_text: str = "") -> bool:
-    """Первый ответ ``/quiztest start`` — ephemeral message(и)
-    с карточкой вопроса + навигацией. ``poll_text`` (mode=vote)
-    уходит отдельным ephemeral сообщением ДО карточки."""
+    """Первый ответ ``/quiztest start`` (после ephemeral defer):
+    poll-text → карточка вопроса → nav-панель. Три ephemeral
+    сообщения максимум; карточка и nav дальше живут раздельно."""
     if poll_text:
         try:
             await interaction.followup.send(
                 poll_text[:1900], ephemeral=True)
         except Exception:
             pass
-    await _send_current(interaction, state, host=host,
-                        via="followup")
+    await _send_current(interaction, state, host=host, via="initial")
     return True
+
+
+def nav_panel(state: PreviewSession) -> tuple[str, discord.ui.View]:
+    """Nav-сообщение: компактный статус + кнопки. Отделено от
+    карточки вопроса — controls не смешиваются с контентом."""
+    n = len(state.items)
+    mode_ru = {"random": "случайные", "vote": "vote-mode",
+               "custom": "фильтр"}.get(state.mode, state.mode)
+    qi = state.items[state.idx] if state.items else None
+    footer = reveal_footer(state, qi) if qi is not None else ""
+    text = (f"**r!z3 ・ Quiz Test** — {mode_ru} "
+            f"{state.idx + 1}/{n}\n"
+            f"{footer}\n"
+            f"-# read-only превью, без эффектов игры")
+    return text, nav_view(state.owner_id, state)
+
+
+def _card_kwargs(card: dict[str, Any]) -> dict[str, Any]:
+    """kwargs для send/edit карточки. cv2 — LayoutView+files;
+    classic — embed+files. ``attachments``/``files`` всегда
+    передаём явно: ``[]`` на edit удаляет старые media
+    (stale-media guard при смене вопроса)."""
+    files = list(card.get("files") or [])
+    if card.get("mode") == "cv2":
+        return {"view": card["view"], "files": files or None}
+    return {"embed": card.get("embed"), "files": files or None}
+
+
+async def _upsert_card(interaction: discord.Interaction,
+                       state: PreviewSession,
+                       card: dict[str, Any]) -> None:
+    """Создать или обновить ephemeral карточку вопроса.
+
+    - Тот же флейвор (cv2/classic) → edit на месте
+      (``followup.edit_message`` с attachments — замена media,
+      ``[]`` чистит stale).
+    - Смена флейвора → delete + resend (IS_COMPONENTS_V2 флаг
+      на edit не меняется).
+    """
+    mode = card.get("mode") or "classic"
+    files = list(card.get("files") or [])
+    cid = state.card_message_id
+    if cid and state.card_mode == mode:
+        try:
+            if mode == "cv2":
+                await interaction.followup.edit_message(
+                    int(cid), content=None, embeds=[],
+                    attachments=files, view=card["view"])
+            else:
+                await interaction.followup.edit_message(
+                    int(cid), content=None,
+                    embed=card.get("embed"),
+                    attachments=files, view=None)
+            return
+        except Exception:
+            logger.info("qt3test card edit failed -> resend",
+                        exc_info=True)
+    if cid:
+        try:
+            await interaction.followup.delete_message(int(cid))
+        except Exception:
+            pass
+    kwargs = _card_kwargs(card)
+    kwargs["ephemeral"] = True
+    kwargs["wait"] = True
+    try:
+        msg = await interaction.followup.send(**kwargs)
+        state.card_message_id = int(getattr(msg, "id", 0) or 0)
+        state.card_mode = mode
+    except Exception:
+        logger.exception("qt3test card send failed")
+        state.card_message_id = None
+        state.card_mode = None
 
 
 async def _send_current(interaction: discord.Interaction,
                         state: PreviewSession, *,
                         host: Any, via: str = "edit") -> None:
-    """Одна ephemeral карточка текущего шага.
+    """Обновить карточку + nav-панель текущего шага.
 
-    - ``via="response"`` — ``/quiztest start``: response.
-      send_message (files+embed+view).
-    - ``via="followup"`` — после poll-text: followup.send.
-    - ``via="edit"`` (default, component interaction) — карточка
-      редактируется НА МЕСТЕ через ``edit_original_response``:
-      Discord 2.7 поддерживает ``attachments=[File]`` на edit,
-      поэтому media-шаги тоже переиспользуют одно сообщение.
+    ``via="initial"`` — первая отправка (followup.send);
+    ``via="edit"`` — component interaction: карточка через
+    ``followup.edit_message``, nav через
+    ``edit_original_response`` (кнопки живут на nav-сообщении).
     """
     if host is None or not state.items:
-        text = "Превью недоступно — V2 library не поднят."
-        if via == "response":
-            await interaction.response.send_message(
-                text, ephemeral=True)
-        else:
-            await interaction.followup.send(text, ephemeral=True)
+        await interaction.followup.send(
+            "Превью недоступно — V2 library не поднят.",
+            ephemeral=True)
         return
     qi = state.items[state.idx]
-    view = nav_view(state.owner_id, state)
-    head = header_text(state) + "\n" + reveal_footer(state, qi)
-
     revealed = state.idx in state.revealed
     try:
         steps = await render_step(host, state, qi,
@@ -459,50 +585,32 @@ async def _send_current(interaction: discord.Interaction,
         logger.exception("qt3test render failed idx=%s", state.idx)
         steps = []
     if not steps:
-        steps = [(None, [])]
+        steps = [{"mode": "classic", "embed": None, "files": []}]
 
-    embed, files = steps[0]
-    # Content: компактный header (embed уже несёт r!z3-шапку фазы).
-    content = head[:1900] if embed is None else ""
-    kwargs: dict[str, Any] = {"content": content or None,
-                              "embed": embed,
-                              "attachments": files or None,
-                              "view": view,
-                              "allowed_mentions":
-                                  discord.AllowedMentions.none()}
-    kwargs = {k: v for k, v in kwargs.items() if v is not None}
+    await _upsert_card(interaction, state, steps[0])
+    nav_text, view = nav_panel(state)
 
-    if via == "response":
-        kwargs["ephemeral"] = True
-        kwargs["files"] = kwargs.pop("attachments") \
-            if "attachments" in kwargs else files or None
-        await interaction.response.send_message(**kwargs)
-    elif via == "followup":
-        kwargs.pop("attachments", None)
-        if files:
-            kwargs["files"] = files
-        await interaction.followup.send(
-            ephemeral=True, **kwargs)
-        for emb2, files2 in steps[1:]:
-            try:
-                await interaction.followup.send(
-                    embed=emb2, files=files2 or None,
-                    ephemeral=True)
-            except Exception:
-                pass
-        return
+    if via == "initial":
+        try:
+            await interaction.followup.send(
+                nav_text, view=view, ephemeral=True)
+        except Exception:
+            logger.exception("qt3test nav send failed")
     else:
-        # Component interaction после defer(): правим исходное
-        # ephemeral-сообщение на месте (attachments=[File]).
-        await interaction.edit_original_response(**kwargs)
-        # Редкие multi-draft хвосты — отдельными ephemeral.
-        for emb2, files2 in steps[1:]:
-            try:
-                await interaction.followup.send(
-                    embed=emb2, files=files2 or None,
-                    ephemeral=True)
-            except Exception:
-                pass
+        try:
+            await interaction.edit_original_response(
+                content=nav_text, view=view)
+        except Exception:
+            logger.exception("qt3test nav edit failed")
+
+    # Редкие multi-draft хвосты — отдельными ephemeral сообщениями.
+    for extra in steps[1:]:
+        try:
+            kw = _card_kwargs(extra)
+            kw["ephemeral"] = True
+            await interaction.followup.send(**kw)
+        except Exception:
+            pass
 
 
 async def _safe_respond(interaction: discord.Interaction,
