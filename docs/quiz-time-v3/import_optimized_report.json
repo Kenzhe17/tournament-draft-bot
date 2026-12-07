@@ -16,11 +16,11 @@
  "approve": true,
  "bundles_scanned": 100,
  "bundles_used": 81,
- "questions_pool": 9566,
- "duplicates_skipped": 1143,
- "questions_selected": 1327,
+ "questions_pool": 8793,
+ "duplicates_skipped": 1048,
+ "questions_selected": 1322,
  "budget_mib": 150.0,
- "budget_skip_count": 8239,
+ "budget_skip_count": 7471,
  "per_category_pool": {
   "anime": 1159,
   "doramas": 73,
@@ -32,19 +32,19 @@
   "mobile": 602,
   "movies": 1293,
   "music": 765,
-  "unclassified": 5594
+  "unclassified": 4726
  },
  "per_category_selected": {
-  "anime": 216,
+  "anime": 214,
   "doramas": 29,
-  "games": 209,
+  "games": 208,
   "general": 91,
   "kpop": 39,
   "kz": 13,
   "memes": 67,
-  "mobile": 75,
+  "mobile": 73,
   "movies": 65,
-  "music": 54,
+  "music": 53,
   "unclassified": 623
  },
  "category_samples": {
@@ -90,35 +90,35 @@
    "sib24668: Назовите самую длинную железнодорожную магистраль в мире, которая соединяет Москву и Владивосток."
   ]
  },
- "storage_bytes_est": 157286090,
+ "storage_bytes_est": 157286391,
  "storage_mib_est": 150.0,
  "prepared_only": true,
- "exact_prepared_files": 450,
- "exact_prepared_bytes": 157286090,
+ "exact_prepared_files": 445,
+ "exact_prepared_bytes": 157286391,
  "exact_prepared_mib": 150.0,
- "originals_skipped_bytes": 129118446,
- "originals_skipped_mib": 123.1,
+ "originals_skipped_bytes": 129015945,
+ "originals_skipped_mib": 123.0,
  "media_kinds": {
   "image": {
-   "files": 266,
-   "bytes": 47014166
-  },
-  "audio": {
-   "files": 56,
-   "bytes": 29597029
+   "files": 261,
+   "bytes": 47014467
   },
   "video": {
    "files": 128,
    "bytes": 80674895
+  },
+  "audio": {
+   "files": 56,
+   "bytes": 29597029
   }
  },
- "multi_category_questions": 142,
+ "multi_category_questions": 141,
  "vote_topics_selected": {
-  "game_trivia": 85,
+  "game_trivia": 84,
   "riddles": 52,
-  "mobile_other": 52,
+  "mobile_other": 51,
   "meme_guess": 47,
-  "brawlstars": 46,
+  "brawlstars": 44,
   "movie_quotes": 42,
   "anime_character": 41,
   "dorama_plot": 39,
@@ -143,14 +143,14 @@
   "anime_op": 4,
   "pubgmobile": 4,
   "anime_abilities": 4,
-  "game_items": 3,
+  "game_items": 2,
   "kz_culture": 2,
   "kpop_mv": 1,
   "game_frame": 1,
   "hits": 1,
   "phonk_rap": 1
  },
- "vote_unclassified_selected": 715,
+ "vote_unclassified_selected": 714,
  "prod_free_mib": 240.0,
  "remaining_after_import_mib": 90.0,
  "per_bundle_playable": {
@@ -259,8 +259,8 @@
   {
    "bundle": "fp_13322",
    "playable": 48,
-   "selected": 28,
-   "est_bytes": 52118,
+   "selected": 26,
+   "est_bytes": 32089,
    "cats": [
     "mobile"
    ]
@@ -369,8 +369,8 @@
   {
    "bundle": "sib-246",
    "playable": 78,
-   "selected": 7,
-   "est_bytes": 233432,
+   "selected": 6,
+   "est_bytes": 227258,
    "cats": [
     "anime",
     "music"
@@ -573,8 +573,8 @@
   {
    "bundle": "sib19726",
    "playable": 193,
-   "selected": 11,
-   "est_bytes": 234157,
+   "selected": 12,
+   "est_bytes": 507747,
    "cats": [
     "anime",
     "general",
@@ -698,8 +698,8 @@
   {
    "bundle": "sib24709",
    "playable": 240,
-   "selected": 3,
-   "est_bytes": 1466961,
+   "selected": 2,
+   "est_bytes": 1122098,
    "cats": [
     "anime"
    ]
@@ -807,11 +807,10 @@
   {
    "bundle": "sib25549",
    "playable": 161,
-   "selected": 6,
-   "est_bytes": 273769,
+   "selected": 5,
+   "est_bytes": 273374,
    "cats": [
     "anime",
-    "games",
     "movies",
     "unclassified"
    ]
@@ -991,8 +990,8 @@
   {
    "bundle": "sib_20892",
    "playable": 150,
-   "selected": 25,
-   "est_bytes": 244011,
+   "selected": 24,
+   "est_bytes": 197686,
    "cats": [
     "anime",
     "movies",
@@ -1031,7 +1030,7 @@
    "bundle": "sib_23019",
    "playable": 159,
    "selected": 30,
-   "est_bytes": 260950,
+   "est_bytes": 405447,
    "cats": [
     "games",
     "mobile",

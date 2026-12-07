@@ -54,8 +54,12 @@ CAT_PRIORITY = {
     "kpop": 4, "doramas": 4,
     "kz": 3, "anime": 3, "memes": 3, "mobile": 3,
     "games": 2, "music": 2, "movies": 2,
-    "general": 1, "unclassified": 1,
+    "general": 1, "unclassified": 0,
 }
+# Expensive unclassified questions never displace verified
+# thematic content — they only fill leftover budget, and only
+# when lightweight (text/simple-media). 512 KiB marginal cap.
+UNCLASSIFIED_MAX_COST = 512 * 1024
 ALL_SLUGS = tuple(c for c in CAT_PRIORITY if c != "unclassified")
 
 
@@ -273,6 +277,10 @@ def main() -> int:
                 hit = {"unclassified"}
             if not hit:
                 continue
+            cost = b.question_cost(qk)
+            if hit == {"unclassified"} \
+                    and cost > UNCLASSIFIED_MAX_COST:
+                continue
             for slug in hit:
                 if slug in cat_pool:
                     cat_pool[slug] += 1
@@ -280,7 +288,7 @@ def main() -> int:
             candidates.append({
                 "bundle": b, "fp": fp, "qk": qk, "cats": cats,
                 "hit": hit, "pri": pri, "q": q,
-                "cost": b.question_cost(qk),
+                "cost": cost,
                 "preview": str(q.get("text")
                                or q.get("text_preview") or "")[:120]})
         bundle_playable[b.name] = n_play
