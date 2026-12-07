@@ -50,3 +50,33 @@
 - Если панель нужно снять без отката кода: деактивировать привязку
   `ui_bindings_store.deactivate(guild, slot, expected_generation=…)`
   и удалить сообщение — кнопки fail-closed через guard.
+
+## I8.5 — постоянные D8-панели (9 слотов)
+
+Общий протокол как у `social`: одна каноническая карточка на
+guild+slot в `ui_panel_bindings`, CAS-bind, persistent views,
+публикация только явной командой. Каналы — только настройки
+`discord.*_panel_channel_id` (0 → fail-closed).
+
+| slot | содержимое |
+|---|---|
+| `info` | описание/VAC без лестницы/FAQ(ephemeral)/ссылки на правила и роли |
+| `roles` | color+notif+booster selects — все disabled; booster role 1207709399016013887 только если есть на guild |
+| `profile_hub` | «Мой профиль»/«Статистика» → ephemeral |
+| `shop_hub` | «Магазин»/«Кошелёк» → ephemeral (SHOP 2.0 + реальные балансы) |
+| `ticket_hub` | «Создать тикет» → ephemeral, fail-closed без `discord.ticket_channel_id` |
+| `ratings_{rep,voice,msgs}` | недельные топ-10: REP из reputation_transactions, войс из banner_voice_daily, сообщения из panel_message_daily; пагинация `rz3:rt:{kind}:{page}` (DynamicItem, binding guard) |
+| `org` | согласованная OrgPanelView поверх канонической привязки; ACCESS_ROLE_ID=1566949895078940672, проверки при каждом взаимодействии — без переработки механики |
+
+Публикация: `/d8panel <slot>` (admin). Эфемерные входы — через
+`services/panel_factories.py` + `social_private_hub` (defer до PG,
+authorize на каждом клике). Счётчик сообщений: `on_message` →
+батч в памяти → flush в `panel_message_daily` раз в минуту
+(только текстовые сообщения участников, без ботов/вебхуков/команд).
+
+Предпросмотр: `tools/d8_panel_preview.py` → `docs/d8_panels_preview.html`
+(реальные to_components → HTML mock; PG-карточки — честный fallback).
+
+Тесты: `tests/test_d8_panels.py` (15, real-PG pgserver) +
+`tests/test_social_panels.py` (11). Прогон на SHA bb6cf5b8:
+61 passed (d8+social+shop2+profile_view).

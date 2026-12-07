@@ -104,9 +104,11 @@ async def build_info_view(guild: discord.Guild, channel_id: int):
     description = (custom or "").strip() or (guild.description or "").strip()
     if not description:
         return None, "no_description"
-    # VAC упоминается без лестницы наказаний — только факт системы.
-    description += ("\n\n⋅ Нарушения правил наказываются "
-                    "через систему VAC.")
+    # VAC — только факт системы бана, без лестницы наказаний.
+    description += (
+        "\n\n⋅ За нарушения правил применяется VAC — "
+        "временный запрет на участие в турнирах."
+    )
 
     faq_btn = social_private_hub.private_button(
         "FAQ", "faq",
