@@ -42,3 +42,16 @@ def test_organizer_audit_reports_missing_binding_without_mutation(monkeypatch):
     result = __import__("asyncio").run(organizer_status(Bot(), Guild()))
     assert result["status"] == "missing_binding"
     assert state.message_id == 0
+
+
+
+def test_rating_audit_requires_two_persistent_page_controls():
+    from services.owner_ui_audit import rating_control_pages
+
+    assert rating_control_pages(
+        {"rz3:rt:rep:-1", "rz3:rt:rep:1", "rz3:rt:voice:0"}, "rep"
+    ) == {-1, 1}
+    assert rating_control_pages(
+        {"rz3:rt:msgs:0", "rz3:rt:msgs:1", "rz3:rt:msgs:bad"}, "msgs"
+    ) == {0, 1}
+    assert rating_control_pages({"rz3:rt:rep:0"}, "rep") == {0}
