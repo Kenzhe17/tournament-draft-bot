@@ -33,6 +33,7 @@ async def test_presence_view_replace_defers_before_editing_component(monkeypatch
             assert self.response.done
             events.append(("edit", kwargs["view"]))
 
+    replace_view = presence.StatusView._replace
     monkeypatch.setattr(presence, "StatusView", ReplacementView)
     view = SimpleNamespace(
         guild_id=123,
@@ -45,7 +46,7 @@ async def test_presence_view_replace_defers_before_editing_component(monkeypatch
     )
     interaction = Interaction()
 
-    await presence.StatusView._replace(view, interaction)
+    await replace_view(view, interaction)
 
     assert [event[0] for event in events] == ["build", "defer", "edit", "stop"]
 
@@ -84,6 +85,6 @@ async def test_presence_view_replace_does_not_double_defer(monkeypatch):
         stop=lambda: events.append("stop"),
     )
 
-    await presence.StatusView._replace(view, Interaction())
+    await replace_view(view, Interaction())
 
     assert events == ["edit", "stop"]
