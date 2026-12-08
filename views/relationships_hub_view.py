@@ -33,6 +33,7 @@ class RelationshipsHubView(discord.ui.LayoutView):
         row = discord.ui.ActionRow()
         propose = discord.ui.UserSelect(
             placeholder="Выбрать участника", min_values=1, max_values=1)
+        self.propose_select = propose
         propose.callback = self._on_propose
         row.add_item(propose)
         container.add_item(row)
@@ -57,15 +58,9 @@ class RelationshipsHubView(discord.ui.LayoutView):
     async def _on_propose(self, interaction: discord.Interaction) -> None:
         if not await self._check_owner(interaction):
             return
-        values = list(getattr(self, "propose_select", ()).values) if hasattr(self, "propose_select") else []
-        # discord.py resolves UserSelect values on the interaction data.
-        resolved = (getattr(interaction, "data", {}) or {}).get("resolved", {})
-        users = resolved.get("members", {}) or resolved.get("users", {})
-        target_id = None
-        if users:
-            target_id = int(next(iter(users.keys())))
-        if target_id is None and values:
-            target_id = int(values[0].id)
+        # UserSelect resolves the selected Discord member objects.
+        selected = list(self.propose_select.values)
+        target_id = int(selected[0].id) if selected else None
         if target_id is None:
             await interaction.response.send_message(
                 "Не удалось определить выбранного участника.",
