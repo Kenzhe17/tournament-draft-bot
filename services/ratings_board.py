@@ -96,9 +96,11 @@ def _fmt_hours(seconds: int) -> str:
 
 
 def _fmt_preview_voice(seconds: int) -> str:
-    """Компактный формат времени из утверждённой карточки рейтинга."""
-    minutes = max(0, int(seconds)) // 60
-    return f"{minutes // 60}ч {minutes % 60:02d}м"
+    """Компактный формат времени; source banner_voice_daily stores seconds."""
+    value = max(0, int(seconds))
+    hours = value // 3600
+    minutes = (value % 3600) // 60
+    return f"{hours}ч {minutes:02d}м"
 
 async def _rows(kind: str, guild_id: int, start: date,
                 limit: int, offset: int) -> tuple[list[tuple[int, int]], int]:

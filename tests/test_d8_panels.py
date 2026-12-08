@@ -811,3 +811,9 @@ async def test_bots_shop_hub_matches_preview_button_count():
     assert "Магазин" in payload
     assert "Кошелёк" in payload
     assert "Инвентарь" not in payload
+
+
+def test_ratings_voice_format_converts_database_seconds_to_hours():
+    assert ratings_board._fmt_preview_voice(3128) == "0ч 52м"
+    assert ratings_board._fmt_preview_voice(5400) == "1ч 30м"
+    assert ratings_board._fmt_preview_voice(0) == "0ч 00м"
