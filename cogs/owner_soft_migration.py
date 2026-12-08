@@ -47,6 +47,7 @@ class OwnerSoftMigration(commands.Cog):
         app_commands.Choice(name="Новые каналы и настройки", value="channels"),
         app_commands.Choice(name="Публикация карточек", value="cards"),
         app_commands.Choice(name="Финальное оформление", value="polish"),
+        app_commands.Choice(name="Приветствие", value="welcome"),
     ])
     @app_commands.describe(social_channel="Готовый канал социальное (только этап каналов)",
                            bot_channel="Готовый канал боты (только этап каналов)",
@@ -156,6 +157,9 @@ class OwnerSoftMigration(commands.Cog):
                             social_channel_id=social_channel.id if social_channel else None,
                             bot_channel_id=bot_channel.id if bot_channel else None)
                         summary = "\n".join(f"{k}: <#{v}>" for k, v in ids.items())
+                    elif phase == "welcome":
+                        summary = str(await install.configure_soft_welcome(
+                            interaction.guild, interaction.user.id))
                     elif phase == "polish":
                         summary = str(await install.final_polish(
                             self.bot, interaction.guild, journal, interaction.user.id))

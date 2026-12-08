@@ -1340,12 +1340,40 @@ def extra_role_invariants(role):
             "hoist": role.hoist, "mentionable": role.mentionable}
 
 
+async def configure_soft_welcome(guild, actor_id):
+    """Independent guild-scoped welcome settings; no message send."""
+    require_guild(guild)
+    from services.welcome_card import SOFT_WELCOME_SETTING, soft_welcome_config
+    welcome_id, commands_id = 1569098034325889144, 1551167853741219880
+    welcome_config = {"guild_id": guild.id, "welcome_id": welcome_id,
+                      "info_id": channel_routing.configured_id(guild.id, "info"),
+                      "roles_id": channel_routing.configured_id(guild.id, "roles"),
+                      "commands_id": commands_id}
+    for field in ("welcome_id", "info_id", "roles_id", "commands_id"):
+        channel = await channel_routing.resolve_explicit(
+            guild, welcome_config[field], send=field == "welcome_id")
+        if channel is None or (field == "welcome_id" and not channel.permissions_for(guild.me).attach_files):
+            raise InstallBlocked("Канал приветствия недоступен: " + field)
+    service = settings_service.settings_service
+    if await service.get(guild.id, SOFT_WELCOME_SETTING) != welcome_config:
+        await service.set(guild.id, SOFT_WELCOME_SETTING, welcome_config,
+                          actor_id=actor_id, correlation_id=VERSION)
+    if soft_welcome_config(guild.id) != welcome_config:
+        raise InstallBlocked("Маршрут приветствия не подтверждён.")
+
+    enabled = bool(await service.get(guild.id, "feature.welcome_enabled"))
+    result = {"welcome": welcome_id, "enabled": enabled, "links": 3}
+    log.info("Soft install welcome configured guild=%s result=%s", guild.id, result)
+    return result
+
+
 async def final_polish(bot, guild, journal, actor_id):
     """Only explicitly approved, nonprotected names and welcome route.
     No role permissions, member assignments, channel ACL, or deletions.
     """
     require_guild(guild)
     verified = await verify_all_cards(bot, guild, journal)
+    welcome = await configure_soft_welcome(guild, actor_id)
     spec = manifest()
     protected_roles = set(map(int, spec["protected_role_ids"]))
     protected_channels = set(map(int, spec["protected_channel_ids"]))
@@ -1417,29 +1445,13 @@ async def final_polish(bot, guild, journal, actor_id):
             verify_layout_name(await read_channel(), name, r, parent=parent)
         await journal.once("layout:polish:" + str(cid), rename, confirm, recover=rename)
         changed.append("channel:" + str(cid))
-    from services.welcome_card import SOFT_WELCOME_SETTING, soft_welcome_config
-    welcome_id, commands_id = 1569098034325889144, 1551167853741219880
-    welcome_config = {"guild_id": guild.id, "welcome_id": welcome_id,
-                      "info_id": channel_routing.configured_id(guild.id, "info"),
-                      "roles_id": channel_routing.configured_id(guild.id, "roles"),
-                      "commands_id": commands_id}
-    for field in ("welcome_id", "info_id", "roles_id", "commands_id"):
-        if await channel_routing.resolve_explicit(
-                guild, welcome_config[field], send=field == "welcome_id") is None:
-            raise InstallBlocked("Канал приветствия недоступен: " + field)
-    service = settings_service.settings_service
-    if await service.get(guild.id, SOFT_WELCOME_SETTING) != welcome_config:
-        await service.set(guild.id, SOFT_WELCOME_SETTING, welcome_config,
-                          actor_id=actor_id, correlation_id=VERSION)
-    if soft_welcome_config(guild.id) != welcome_config:
-        raise InstallBlocked("Маршрут приветствия не подтверждён.")
     audit = {}
     for slot, route in (("org", "org"), ("ratings_rep", "ratings")):
         cid = channel_routing.configured_id(guild.id, route)
         binding = await ui_bindings_store.get(guild.id, slot)
         audit[slot] = {"route": cid, "active": bool(binding and binding.active and binding.channel_id == cid)}
     result = {"verified_cards": len(verified), "cosmetic_confirmed": changed,
-              "skipped_protected_or_changed": skipped, "welcome": welcome_id,
+              "skipped_protected_or_changed": skipped, "welcome": welcome,
               "optional_panels": audit, "retirement_pending": len(spec["retire_channels"]) + len(spec["retire_roles"])}
     log.info("Soft install final polish: %s", result)
     return result
