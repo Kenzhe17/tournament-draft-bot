@@ -151,8 +151,7 @@ def _personal_lines(data: dict) -> list[str]:
     description = (data.get("description") or "").strip()
     if description:
         lines.append(_esc(description))
-    from services.social_member_style import public_birthday
-    birthday = public_birthday(data.get("birthday"))
+    birthday = (data.get("birthday") or "").strip()
     if birthday:
         lines.append(f"🎂 {_esc(birthday)}")
     partner = (data.get("partner") or "").strip()
