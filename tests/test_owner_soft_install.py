@@ -440,3 +440,23 @@ def test_ticket_identity_uses_button_not_visible_debug_text():
     from services.owner_soft_install import ticket_panel_identity
     assert ticket_panel_identity(NS(components=[NS(children=[NS(custom_id="rz3:ticket:v1:create")])]))
     assert not ticket_panel_identity(NS(components=[NS(children=[NS(custom_id="rz3:ticket:v1:close")])]))
+
+
+def test_component_art_verifies_uploaded_media_without_top_level_attachments():
+    from types import SimpleNamespace as NS
+    from services.owner_soft_install import component_art_names
+    media = NS(attachment_id=22, url="https://cdn.discordapp.com/attachments/11/22/profile.jpg?ex=abc")
+    thumb = NS(type=discord.ComponentType.thumbnail, media=media)
+    gallery = NS(type=discord.ComponentType.media_gallery, items=[
+        NS(media=NS(attachment_id=23, url="https://media.discordapp.net/attachments/11/23/roles_top.webp"))])
+    assert component_art_names([thumb, gallery], 11) == {"profile.jpg", "roles_top.webp"}
+    assert component_art_names([thumb, gallery], 11, thumbnail_only=True) == {"profile.jpg"}
+    assert component_art_names([thumb, gallery], 99) == set()
+    for url in ("https://example.com/attachments/11/22/profile.jpg",
+                "https://cdn.discordapp.com/attachments/11/99/profile.jpg",
+                "attachment://profile.jpg"):
+        media.url = url
+        assert component_art_names([thumb], 11) == set()
+    media.url = "https://cdn.discordapp.com/attachments/11/22/profile.jpg"
+    media.attachment_id = None
+    assert component_art_names([thumb], 11) == set()
