@@ -52,6 +52,9 @@ PANEL_ART: dict[str, tuple[str, ...]] = {
     "roles": ("roles_top.webp", "roles_bottom.webp"),
     "profile_hub": ("profile.jpg",),
     "shop_hub": ("shop.png",),
+    "ratings_rep": (ratings_board.ART_FILE_BY_KIND["rep"],),
+    "ratings_voice": (ratings_board.ART_FILE_BY_KIND["voice"],),
+    "ratings_msgs": (ratings_board.ART_FILE_BY_KIND["msgs"],),
 }
 
 

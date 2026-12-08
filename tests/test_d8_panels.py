@@ -302,6 +302,9 @@ async def test_publish_ratings_binds_and_paginates(pg, monkeypatch):
     assert b.active and b.channel_id == CID
     comps = str(sent["view"].to_components())
     assert "rz3:rt:rep:" in comps
+    assert "attachment://rank_rep.webp" in comps
+    files = sent.get("files") or ([sent["file"]] if "file" in sent else [])
+    assert [getattr(f, "filename", "") for f in files] == ["rank_rep.webp"]
 
 
 async def test_publish_unknown_slot(pg, monkeypatch):
@@ -343,7 +346,8 @@ async def test_ratings_rep_weekly_real_source(pg):
         )
     view = await ratings_board.render_card("rep", _rating_guild(), 0)
     text = str(view.to_components())
-    assert "80 REP" in text          # только положительные за неделю
+    assert "+80 REP" in text         # только положительные за неделю
+    assert "attachment://rank_rep.webp" in text
     assert "999" not in text         # старые начисления не входят
     assert "-10" not in text
 
@@ -365,11 +369,15 @@ async def test_ratings_voice_and_msgs(pg):
         GID, start - timedelta(days=14), [(UID + 2, 100)])
 
     voice = await ratings_board.render_card("voice", _rating_guild(), 0)
-    assert "1 ч 30 мин" in str(voice.to_components())
+    assert "1ч 30м" in str(voice.to_components())
+    assert "attachment://rank_voice.webp" in str(voice.to_components())
+    assert "ⓘ" in str(voice.to_components())
     msgs = await ratings_board.render_card("msgs", _rating_guild(), 0)
     mtext = str(msgs.to_components())
     assert "7 сообщ." in mtext
     assert "100 сообщ." not in mtext  # прошлая неделя не считается
+    assert "attachment://rank_msg.webp" in mtext
+    assert "ⓘ" in mtext
 
 
 async def test_ratings_pagination_bounds(pg):
@@ -377,6 +385,11 @@ async def test_ratings_pagination_bounds(pg):
     text = str(view.to_components())
     # страниц нет → clamp к 0, «следующая» disabled
     assert "страница 1/1" in text
+    info = await ratings_board.render_card(
+        "rep", _rating_guild(), 0, show_info=True)
+    info_text = str(info.to_components())
+    assert "Сумма начисленной за неделю REP" in info_text
+    assert "rz3:rt:info:rep:0:1" in info_text
 
 
 # ---------------------------------------------------------------- misc
