@@ -1,7 +1,8 @@
 """Welcome-карточка Components V2 для новых участников.
 
-Soft: утверждённый баннер, английский заголовок, участник и три ссылки.
-Другие guild сохраняют legacy-шаблон.
+Soft: компактная утверждённая карточка — member count, thumbnail,
+короткие ссылки и две навигационные кнопки. Другие guild сохраняют
+legacy-шаблон.
 
 send_welcome_message() — полная логика отправки: проверка настройки,
 поиск канала WELCOME_CHANNEL_ID (env). Используется и on_member_join,
@@ -118,28 +119,49 @@ async def send_welcome_message(
         return False
     soft = soft_welcome_config(member.guild.id)
     if soft:
-        from services.social.common import BANNER_WELCOME, banner_file
         gid = member.guild.id
-        if not channel.permissions_for(member.guild.me).attach_files:
-            logger.warning("Soft welcome skipped: missing attach_files guild=%s", gid)
-            return False
         if channel.id != soft["welcome_id"]:
             logger.warning("Soft welcome skipped: route changed guild=%s", gid)
             return False
-        info_id, roles_id, commands_id = (soft[k] for k in ("info_id", "roles_id", "commands_id"))
-        for cid in (info_id, roles_id, commands_id):
-            if await channel_routing.resolve_explicit(member.guild, cid) is None:
-                logger.warning("Soft welcome skipped: invalid link guild=%s channel=%s", gid, cid)
-                return False
+
+        # The approved compact card is a classic Discord embed:
+        # welcome mention + real member count + small member thumbnail,
+        # short rules/roles/invite lines, and same-guild Social/Chat links.
+        # It deliberately has no oversized welcome banner.
+        async def verified_link(route: str, fallback: int | None = None):
+            candidate = channel_routing.configured_id(
+                gid, route, default=fallback or 0)
+            if not channel_routing.valid_id(candidate):
+                return None
+            if await channel_routing.resolve_explicit(
+                    member.guild, candidate) is None:
+                logger.warning(
+                    "Welcome link skipped: route=%s guild=%s channel=%s",
+                    route, gid, candidate)
+                return None
+            return candidate
+
+        rules_id = await verified_link("rules", soft["info_id"])
+        roles_id = await verified_link("roles", soft["roles_id"])
+        social_id = await verified_link("social")
+        chat_id = await verified_link("chat")
         try:
-            view = build_soft_welcome_view(number, member, info_id, roles_id, commands_id)
-            await channel.send(view=view, file=banner_file(BANNER_WELCOME),
-                               allowed_mentions=discord.AllowedMentions(
-                                   users=[member], roles=False, everyone=False, replied_user=False))
-            logger.info("Soft welcome sent guild=%s channel=%s member=%s", gid, channel.id, member.id)
+            from services.social_panel_style import build_welcome
+            payload = build_welcome(
+                member,
+                count=number,
+                rules_id=rules_id,
+                roles_id=roles_id,
+                social_id=social_id,
+                chat_id=chat_id,
+            )
+            await channel.send(**payload)
+            logger.info(
+                "Approved welcome sent guild=%s channel=%s member=%s",
+                gid, channel.id, member.id)
             return True
         except Exception:
-            logger.exception("Soft welcome send failed guild=%s", gid)
+            logger.exception("Approved welcome send failed guild=%s", gid)
             return False
 
     info_channel_id = INFO_CHANNEL_ID or None
