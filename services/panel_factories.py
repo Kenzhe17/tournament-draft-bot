@@ -133,12 +133,12 @@ def _profile_num(value) -> str:
 
 def _profile_nav_select(user, tab: str):
     select = discord.ui.Select(
-        placeholder=": : : : : ",
+        placeholder="Текущее состояние",
         min_values=1,
         max_values=1,
         options=[
             discord.SelectOption(
-                label=": : : : :", value="main",
+                label="Текущее состояние", value="main",
                 default=tab == "profile"),
             discord.SelectOption(
                 label="Настройки", value="settings",
