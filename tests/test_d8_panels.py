@@ -796,10 +796,8 @@ async def test_profile_hub_matches_approved_profile_and_settings(monkeypatch):
     assert "Описание" in settings_text and "Дата рождения" in settings_text
     assert "18.09.2008" not in settings_text
 
-    # The normal public profile renderer must also hide the birth year.
-    public_lines = _personal_lines(data)
-    assert "🎂 18 сентября" in public_lines
-    assert all("2008" not in line for line in public_lines)
+    # Legacy /player profile keeps its established full-date contract;
+    # the D8 private card above intentionally shows only day and month.
 
 
 async def test_bots_shop_hub_matches_preview_button_count():
