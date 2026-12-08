@@ -173,7 +173,11 @@ async def build_report(bot, guild):
     except Exception as exc:
         panels["voice_control"] = {"status": "unverified", "error": type(exc).__name__}
     report["panels"] = panels
-    try:\n        panels["organizer"] = await organizer_status(bot, guild)\n    except Exception as exc:\n        panels["organizer"] = {"status": "unverified", "error": type(exc).__name__}\n    report["active_paid_game_rules"] = {
+    try:
+        panels["organizer"] = await organizer_status(bot, guild)
+    except Exception as exc:
+        panels["organizer"] = {"status": "unverified", "error": type(exc).__name__}
+    report["active_paid_game_rules"] = {
         "games": list(game_rules.ACTIVE_GAMES), "min_bet": game_rules.MIN_BET,
         "max_net_profit": game_rules.MAX_NET_PROFIT, "rules_version": game_rules.RULES_VERSION}
     report["roles_source_counts"] = dict(Counter(a.group for a in role_catalog.load_catalog()))
