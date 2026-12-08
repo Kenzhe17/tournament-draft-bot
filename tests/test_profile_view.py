@@ -58,7 +58,7 @@ def _user(user_id=42, name="Player", avatar_url="https://cdn.discordapp.com/avat
     )
 
 
-def _stub_stores(monkeypatch, stats, *, balance=0, items=()):
+def _stub_stores(monkeypatch, stats, *, balance=0, items=(), history=()):
     monkeypatch.setattr(
         player_stats_store, "get", AsyncMock(return_value=stats)
     )
@@ -68,7 +68,7 @@ def _stub_stores(monkeypatch, stats, *, balance=0, items=()):
     monkeypatch.setattr(
         match_history_store,
         "get_user_history",
-        AsyncMock(return_value=[]),
+        AsyncMock(return_value=list(history)),
     )
     monkeypatch.setattr(
         user_balance_store, "get_balance", AsyncMock(return_value=balance)
@@ -544,3 +544,24 @@ def test_collect_profile_data_keys(monkeypatch):
         "best_loss_streak", "balance", "items",
     ):
         assert key in data, key
+
+
+@pytest.mark.asyncio
+async def test_profile_uses_latest_match_elo_delta_and_date(monkeypatch):
+    from datetime import datetime
+
+    stats = PlayerStats(guild_id=1, user_id=42, name="Player",
+                        elo=1260, last_elo_change=999)
+    # Store returns newest first; collect_profile_data reverses to chronology.
+    history = [
+        types.SimpleNamespace(elo_change=30, result="win",
+                              date=datetime(2026, 12, 8)),
+        types.SimpleNamespace(elo_change=-10, result="loss",
+                              date=datetime(2026, 12, 7)),
+    ]
+    _stub_stores(monkeypatch, stats, history=history)
+
+    view = await build_profile_layout(_guild(), _user())
+    joined = _joined(view)
+    assert "**1 260 ELO** `+30`" in joined
+    assert "Последний матч : 08.12.2026" in joined
