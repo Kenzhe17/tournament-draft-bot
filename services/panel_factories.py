@@ -138,6 +138,9 @@ def _profile_nav_select(user, tab: str):
         max_values=1,
         options=[
             discord.SelectOption(
+                label=": : : : :", value="main",
+                default=tab == "profile"),
+            discord.SelectOption(
                 label="Настройки", value="settings",
                 default=tab == "settings"),
         ],
@@ -151,8 +154,10 @@ def _profile_nav_select(user, tab: str):
                 allowed_mentions=discord.AllowedMentions.none(),
             )
             return
+        selected_tab = (
+            "settings" if select.values[0] == "settings" else "profile")
         payload = await _build_profile_hub(
-            interaction.guild, user, tab=select.values[0])
+            interaction.guild, user, tab=selected_tab)
         await interaction.response.edit_message(**payload)
 
     select.callback = _on_select
