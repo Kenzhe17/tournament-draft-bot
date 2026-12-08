@@ -201,7 +201,7 @@ def build_hub(kind, buttons, *,thumb=None,nonce=None,status_button=None):
     if kind=='social':
         return build_social_guide(buttons,art=thumb,nonce=nonce,status_button=status_button)
     data={'profile':('◜ профиль\n-# твоя карточка и статистика',['Мой профиль','Статистика']),
-          'shop':('◜ магазин\n-# маленькие вещи для твоего профиля ・ предметы, коллекция и четыре кейса',['Магазин','Кошелёк','Инвентарь']),
+          'shop':('◜ магазин\n-# маленькие вещи для твоего профиля ・ предметы, коллекция и четыре кейса',['Магазин','Кошелёк']),
           'tickets':('◜ нужна помощь?\nСоздай тикет, если хочешь обратиться к администрации.',['Создать тикет'])}
     text,labels=data[kind]
     return _panel(text,thumb=thumb,rows=[_button_row(buttons,labels)],nonce=nonce)

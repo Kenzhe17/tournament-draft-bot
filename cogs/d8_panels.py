@@ -46,10 +46,7 @@ class D8PanelsCog(commands.Cog):
         # Persistent пагинация рейтингов — один глобальный
         # DynamicItem-шаблон на все guild/сообщения.
         try:
-            self.bot.add_dynamic_items(
-                ratings_board.RatingPageButton,
-                ratings_board.RatingInfoButton,
-            )
+            self.bot.add_dynamic_items(ratings_board.RatingPageButton)
         except Exception:  # noqa: BLE001
             logger.warning("rating dynamic items registration failed",
                            exc_info=True)

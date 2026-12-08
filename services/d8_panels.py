@@ -387,8 +387,7 @@ def _register():
             "build": lambda g, c: _hub_view(
                 "shop_hub", "bots",
                 "shop",
-                (("shop", "Магазин"), ("wallet", "Кошелёк"),
-                 ("inventory", "Инвентарь")),
+                (("shop", "Магазин"), ("wallet", "Кошелёк")),
                 g.id, c),
         },
         "ticket_hub": {

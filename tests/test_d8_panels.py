@@ -794,3 +794,13 @@ async def test_profile_hub_matches_approved_profile_and_settings(monkeypatch):
     public_lines = _personal_lines(data)
     assert "🎂 18 сентября" in public_lines
     assert all("2008" not in line for line in public_lines)
+
+
+async def test_bots_shop_hub_matches_preview_button_count():
+    view, reason = await d8_panels.build_slot_view(
+        "shop_hub", _guild(), CID)
+    assert reason is None
+    payload = str(view.to_components())
+    assert "Магазин" in payload
+    assert "Кошелёк" in payload
+    assert "Инвентарь" not in payload
