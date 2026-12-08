@@ -525,6 +525,7 @@ async def test_info_ticket_link_targets_ticket_card_in_bots(monkeypatch):
 
 async def test_ticket_private_reply_uses_ticket_panel_binding(monkeypatch):
     from services import channel_routing, panel_factories
+    from storage import ui_bindings_store
 
     ticket_channel_id = CID + 70
     channel_calls = []
@@ -544,7 +545,7 @@ async def test_ticket_private_reply_uses_ticket_panel_binding(monkeypatch):
 
     monkeypatch.setattr(channel_routing, "configured_id", routes)
     monkeypatch.setattr(channel_routing, "resolve_explicit", resolve)
-    monkeypatch.setattr(panel_factories.ui_bindings_store, "get", binding)
+    monkeypatch.setattr(ui_bindings_store, "get", binding)
 
     interaction = SimpleNamespace(guild_id=GID, guild=_guild())
     result = await panel_factories.factory_ticket_open(interaction)
@@ -556,6 +557,7 @@ async def test_ticket_private_reply_uses_ticket_panel_binding(monkeypatch):
 
 async def test_ticket_private_reply_fails_closed_without_panel_binding(monkeypatch):
     from services import channel_routing, panel_factories
+    from storage import ui_bindings_store
 
     ticket_channel_id = CID + 70
 
@@ -570,7 +572,7 @@ async def test_ticket_private_reply_fails_closed_without_panel_binding(monkeypat
 
     monkeypatch.setattr(channel_routing, "configured_id", routes)
     monkeypatch.setattr(channel_routing, "resolve_explicit", resolve)
-    monkeypatch.setattr(panel_factories.ui_bindings_store, "get", no_binding)
+    monkeypatch.setattr(ui_bindings_store, "get", no_binding)
 
     interaction = SimpleNamespace(guild_id=GID, guild=_guild())
     result = await panel_factories.factory_ticket_open(interaction)
