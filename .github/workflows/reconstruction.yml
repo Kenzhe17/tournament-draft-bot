@@ -10,6 +10,7 @@ on:
       - integration/soft-owner-production-sync
   push:
     branches:
+      - feat/riz3-approved-design-integration
       - integration/quiz-time-v2
       - integration/presence-social-i8
       - integration/soft-owner-production-sync
