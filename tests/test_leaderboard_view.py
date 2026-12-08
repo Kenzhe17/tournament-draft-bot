@@ -190,3 +190,73 @@ async def test_rank_tie_break_by_user_id(monkeypatch):
     rank5 = await store.get_player_rank(1, 5)
     assert rank5 == 1
     assert rank9 == 2
+
+
+
+@pytest.mark.asyncio
+async def test_elo_leaderboard_rows_include_skill_rating(monkeypatch):
+    players = [
+        PlayerStats(
+            guild_id=1, user_id=1, name="a", elo=1500, games=5,
+            total_kills=30, total_deaths=10,
+        ),
+        PlayerStats(
+            guild_id=1, user_id=2, name="b", elo=1400, games=5,
+            total_kills=20, total_deaths=12,
+        ),
+    ]
+    store = _store_with(players)
+    import storage.player_stats_store as pss
+    monkeypatch.setattr(pss, "player_stats_store", store)
+    import utils.embeds as embeds
+
+    board = await embeds.build_leaderboard_embed(
+        1, page=1, leaderboard_type="elo")
+    assert "1500 ELO" in board.description
+    assert f"SR {players[0].skill_rating:.1f}" in board.description
+
+
+@pytest.mark.asyncio
+async def test_rating_history_reconstructs_elo_and_sr(monkeypatch):
+    from datetime import datetime, timezone
+    from models.player_stats import PlayerStats, calculate_sr
+    from storage import match_history_store as mhs
+    from storage import player_stats_store as pss
+    from views.rating_history_view import build_rating_history_view
+
+    guild = SimpleNamespace(id=1)
+    user = SimpleNamespace(
+        id=42,
+        display_name="lumi",
+        display_avatar=SimpleNamespace(
+            url="https://cdn.discordapp.com/avatars/42/avatar.png"),
+    )
+    stats = PlayerStats(
+        guild_id=1, user_id=42, name="lumi",
+        elo=1505, games=6, total_kills=30, total_deaths=12,
+    )
+    newest = SimpleNamespace(
+        date=datetime(2026, 12, 8, tzinfo=timezone.utc),
+        elo_change=-5, kills=4, deaths=2)
+    oldest = SimpleNamespace(
+        date=datetime(2026, 12, 7, tzinfo=timezone.utc),
+        elo_change=10, kills=6, deaths=3)
+
+    async def fake_stats(gid, uid):
+        return stats
+
+    async def fake_history(gid, uid, limit=10):
+        return [newest, oldest][:limit]
+
+    monkeypatch.setattr(pss.player_stats_store, "get", fake_stats)
+    monkeypatch.setattr(
+        mhs.match_history_store, "get_user_history", fake_history)
+
+    view = await build_rating_history_view(guild, user)
+    payload = str(view.to_components())
+    sr_after_oldest = calculate_sr(26, 10, 5)
+    sr_after_newest = calculate_sr(30, 12, 6)
+    assert "1505 ELO" in payload
+    assert f"+10 ELO · SR {sr_after_oldest:.1f}" in payload
+    assert f"−5 ELO · SR {sr_after_newest:.1f}" in payload
+    assert "показано матчей : 2" in payload

@@ -1411,7 +1411,11 @@ async def build_leaderboard_embed(guild_id: int, page: int = 1, leaderboard_type
             if leaderboard_type == "level":
                 line = f"{rank_emoji} {formatted_name} | {player_rank} — lvl {player.level}"
             else:  # elo
-                line = f"{rank_emoji} {formatted_name} — {int(player.elo)} ELO"
+                skill_rating = float(getattr(player, "skill_rating", 0) or 0)
+                line = (
+                    f"{rank_emoji} {formatted_name} — "
+                    f"{int(player.elo)} ELO · SR {skill_rating:.1f}"
+                )
 
             lines.append(line)
 

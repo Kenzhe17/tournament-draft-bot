@@ -87,6 +87,96 @@ class TopCategorySelect(discord.ui.Select):
         await interaction.edit_original_response( view=compose(embed, view))
 
 
+class LeaderboardHomeButton(discord.ui.Button):
+    def __init__(self, guild_id: int, user_id: int):
+        super().__init__(
+            label="Общий рейтинг",
+            style=discord.ButtonStyle.secondary,
+        )
+        self.guild_id = guild_id
+        self.user_id = user_id
+
+    async def callback(self, interaction: discord.Interaction) -> None:
+        if interaction.user.id != self.user_id:
+            await interaction.response.send_message(
+                "Эта таблица открыта другим участником.",
+                ephemeral=True,
+                allowed_mentions=discord.AllowedMentions.none(),
+            )
+            return
+        source = getattr(self.view, "source_view", None) or self.view
+        source.leaderboard_type = "elo"
+        source.page = 1
+        source._total_pages = await _total_pages_for(
+            source.guild_id, "elo", source.per_page)
+        embed = await build_leaderboard_embed(
+            source.guild_id, 1, "elo", source.user_id)
+        source.refresh_buttons()
+        await interaction.response.edit_message(
+            view=compose(embed, source),
+            allowed_mentions=discord.AllowedMentions.none(),
+        )
+
+
+class LeaderboardHistoryButton(discord.ui.Button):
+    def __init__(self, guild_id: int, user_id: int):
+        super().__init__(
+            label="История ELO / SR",
+            style=discord.ButtonStyle.secondary,
+        )
+        self.guild_id = guild_id
+        self.user_id = user_id
+
+    async def callback(self, interaction: discord.Interaction) -> None:
+        if interaction.user.id != self.user_id:
+            await interaction.response.send_message(
+                "История доступна только участнику, который открыл таблицу.",
+                ephemeral=True,
+                allowed_mentions=discord.AllowedMentions.none(),
+            )
+            return
+        guild = interaction.guild or interaction.client.get_guild(self.guild_id)
+        if guild is None or guild.id != self.guild_id:
+            await interaction.response.send_message(
+                "Сервер рейтинга недоступен.",
+                ephemeral=True,
+                allowed_mentions=discord.AllowedMentions.none(),
+            )
+            return
+        await interaction.response.defer(ephemeral=True, thinking=True)
+        member = guild.get_member(self.user_id)
+        if member is None:
+            try:
+                member = await guild.fetch_member(self.user_id)
+            except Exception:
+                member = None
+        if member is None:
+            await interaction.followup.send(
+                "Участник больше не состоит на сервере.",
+                ephemeral=True,
+                allowed_mentions=discord.AllowedMentions.none(),
+            )
+            return
+        try:
+            from views.rating_history_view import build_rating_history_view
+            history_view = await build_rating_history_view(guild, member)
+            await interaction.followup.send(
+                view=history_view,
+                ephemeral=True,
+                allowed_mentions=discord.AllowedMentions.none(),
+            )
+        except Exception:
+            import logging
+            logging.getLogger(__name__).exception(
+                "leaderboard history failed guild=%s user=%s",
+                self.guild_id, self.user_id)
+            await interaction.followup.send(
+                "Не удалось загрузить историю рейтинга.",
+                ephemeral=True,
+                allowed_mentions=discord.AllowedMentions.none(),
+            )
+
+
 class UniversalLeaderboardView(discord.ui.View):
     """View с пагинацией и выпадающим меню для лидерборда."""
 
@@ -146,6 +236,9 @@ class UniversalLeaderboardView(discord.ui.View):
                 disabled=True
             )
             self.add_item(disabled_button)
+
+        self.add_item(LeaderboardHomeButton(self.guild_id, self.user_id))
+        self.add_item(LeaderboardHistoryButton(self.guild_id, self.user_id))
 
 
 class LeaderboardPageButton(discord.ui.Button):
