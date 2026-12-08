@@ -532,13 +532,12 @@ class VoiceControlCog(commands.Cog):
         guild = self.bot.get_guild(guild_id)
         if guild is None:
             return
-        stored = await vc.db.panel(guild_id)
-        if not stored:
-            return
-        # Общая per-guild блокировка с публикацией и ручным
-        # обновлением: параллельные edit не гонятся между собой.
+        # Read the binding inside the shared lock: a migration may move it.
         lock = self._publish_locks.setdefault(guild_id, asyncio.Lock())
         async with lock:
+            stored = await vc.db.panel(guild_id)
+            if not stored:
+                return
             card, sig = await self._public_dashboard(guild)
             if sig == self._public_sigs.get(guild_id):
                 return
