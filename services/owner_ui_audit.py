@@ -124,7 +124,7 @@ async def ratings_status(bot, guild, kind):
     ids = {getattr(c, "custom_id", None)
            for c in core.panel_component_walk(msg)}
     pages = {int(m.group(1)) for value in ids if isinstance(value, str)
-             for m in [re.fullmatch(rf"rz3:rt:{kind}:(-?\\d+)", value)] if m}
+             for m in [re.fullmatch(rf"rz3:rt:{kind}:(-?\d+)", value)] if m}
     texts = [getattr(c, "content", "") or ""
              for c in core.panel_component_walk(msg)]
     joined = " ".join(texts).casefold()
