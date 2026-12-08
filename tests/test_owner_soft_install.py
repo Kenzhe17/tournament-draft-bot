@@ -424,3 +424,19 @@ def test_welcome_phase_is_separate_from_cosmetic_edits(monkeypatch):
         await install.configure_soft_welcome(guild, 1)
         assert calls == [welcome_card.SOFT_WELCOME_SETTING]
     asyncio.run(run())
+
+
+def test_ticket_order_is_same_channel_and_after_both_cards():
+    from types import SimpleNamespace as NS
+    from services.owner_soft_install import ticket_is_last
+    p, s = NS(channel_id=1, message_id=3), NS(channel_id=1, message_id=4)
+    assert ticket_is_last(NS(channel_id=1, message_id=5), p, s)
+    assert not ticket_is_last(NS(channel_id=1, message_id=2), p, s)
+    assert not ticket_is_last(NS(channel_id=2, message_id=5), p, s)
+
+
+def test_ticket_identity_uses_button_not_visible_debug_text():
+    from types import SimpleNamespace as NS
+    from services.owner_soft_install import ticket_panel_identity
+    assert ticket_panel_identity(NS(components=[NS(children=[NS(custom_id="rz3:ticket:v1:create")])]))
+    assert not ticket_panel_identity(NS(components=[NS(children=[NS(custom_id="rz3:ticket:v1:close")])]))
