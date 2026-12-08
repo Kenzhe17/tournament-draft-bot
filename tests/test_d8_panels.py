@@ -779,9 +779,9 @@ async def test_profile_hub_matches_approved_profile_and_settings(monkeypatch):
     assert "уровень ・ 54" in main_text
     assert "репутация ・ 128 REP" in main_text
     assert "Настройки" in main_text
-    assert '"value": "main"' in main_text
-    assert '"value": "settings"' in main_text
-    assert '"default": True' in main_text
+    assert "'value': 'main'" in main_text
+    assert "'value': 'settings'" in main_text
+    assert "'default': True" in main_text
     assert "◜ настройки" not in main_text
     assert "18.09.2008" not in main_text
 

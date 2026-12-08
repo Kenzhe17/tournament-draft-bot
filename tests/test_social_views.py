@@ -86,7 +86,18 @@ def test_congrats_view():
         url="https://cdn.discordapp.com/avatars/7/avatar.png")
     view = build_congrats_view(member)
     comps = _components(view)
-    texts = "\\n".join(c.get("content", "") for c in comps if c["type"] == 10)
+
+    def walk(items):
+        for item in items:
+            yield item
+            yield from walk(item.get("components", []))
+
+    all_components = list(walk(comps))
+    texts = "\\n".join(
+        c.get("content", "")
+        for c in all_components
+        if c.get("type") == 10
+    )
     payload = str(comps)
     assert "С днём рождения, <@7>!" in texts
     assert "https://cdn.discordapp.com/avatars/7/avatar.png" in payload
