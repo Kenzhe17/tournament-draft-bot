@@ -355,10 +355,25 @@ class TournamentCog(commands.Cog):
 
     tournament_group = app_commands.Group(name="tournament", description="Управление турнирами")
 
-    @tournament_group.command(name="hub", description="Навигация по турнирам")
+    @tournament_group.command(name="hub", description="Открыть карточку турниров")
     async def hub(self, interaction: discord.Interaction) -> None:
-        from views.tournament_navigation import refresh
-        await refresh(interaction)
+        """Компактная карточка-точка входа; навигация открывается приватно."""
+        if interaction.guild is None:
+            await interaction.response.send_message(
+                "Карточка турниров доступна только на сервере.",
+                ephemeral=True,
+                allowed_mentions=discord.AllowedMentions.none(),
+            )
+            return
+        from views.tournament_entry_view import TournamentEntryView
+        await interaction.response.send_message(
+            view=TournamentEntryView(
+                guild_id=interaction.guild.id,
+                owner_id=interaction.user.id,
+            ),
+            ephemeral=True,
+            allowed_mentions=discord.AllowedMentions.none(),
+        )
 
     @tournament_group.command(name="create", description="Создать новый турнир")
     @app_commands.describe(size="Размер турнира: 8, 16 или 32 игрока", formation="Режим: draft (драфт капитанами), balanced-sr (балансировка по SR) или random (случайно)")
