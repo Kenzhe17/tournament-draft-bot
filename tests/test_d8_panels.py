@@ -523,6 +523,63 @@ async def test_info_ticket_link_targets_ticket_card_in_bots(monkeypatch):
     assert "ticket_panel" not in payload
 
 
+async def test_ticket_private_reply_uses_ticket_panel_binding(monkeypatch):
+    from services import channel_routing, panel_factories
+
+    ticket_channel_id = CID + 70
+    channel_calls = []
+
+    def routes(gid, route, **kw):
+        assert route != "ticket"  # no legacy channel-only shortcut
+        return ticket_channel_id if route == "tickets" else 0
+
+    async def resolve(guild, cid, *, send=False):
+        channel_calls.append((guild.id, cid, send))
+        return SimpleNamespace(id=cid)
+
+    async def binding(gid, slot):
+        assert slot == "ticket_panel"
+        return SimpleNamespace(
+            active=True, channel_id=ticket_channel_id, message_id=MID)
+
+    monkeypatch.setattr(channel_routing, "configured_id", routes)
+    monkeypatch.setattr(channel_routing, "resolve_explicit", resolve)
+    monkeypatch.setattr(panel_factories.ui_bindings_store, "get", binding)
+
+    interaction = SimpleNamespace(guild_id=GID, guild=_guild())
+    result = await panel_factories.factory_ticket_open(interaction)
+
+    payload = str(result["view"].to_components())
+    assert f"https://discord.com/channels/{GID}/{ticket_channel_id}/{MID}" in payload
+    assert channel_calls == [(_guild().id, ticket_channel_id, False)]
+
+
+async def test_ticket_private_reply_fails_closed_without_panel_binding(monkeypatch):
+    from services import channel_routing, panel_factories
+
+    ticket_channel_id = CID + 70
+
+    def routes(gid, route, **kw):
+        return ticket_channel_id if route == "tickets" else 0
+
+    async def resolve(guild, cid, *, send=False):
+        return SimpleNamespace(id=cid)
+
+    async def no_binding(gid, slot):
+        return None
+
+    monkeypatch.setattr(channel_routing, "configured_id", routes)
+    monkeypatch.setattr(channel_routing, "resolve_explicit", resolve)
+    monkeypatch.setattr(panel_factories.ui_bindings_store, "get", no_binding)
+
+    interaction = SimpleNamespace(guild_id=GID, guild=_guild())
+    result = await panel_factories.factory_ticket_open(interaction)
+
+    payload = str(result["view"].to_components())
+    assert "тикеты пока не настроены" in payload
+    assert "https://discord.com/channels/" not in payload
+
+
 async def test_existing_only_never_sends(monkeypatch):
     sent = {}
     _patch_channel(monkeypatch, sent)
