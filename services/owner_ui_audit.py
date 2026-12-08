@@ -96,9 +96,17 @@ async def panel_status(bot, guild, slot):
     return result
 
 
+def rating_control_pages(ids, kind):
+    import re
+    if kind not in ("rep", "voice", "msgs"):
+        return set()
+    pattern = re.compile(rf"rz3:rt:{kind}:(-?\\d+)")
+    return {int(match.group(1)) for value in ids if isinstance(value, str)
+            for match in [pattern.fullmatch(value)] if match}
+
+
 async def ratings_status(bot, guild, kind):
     """Read-only audit of the persistent weekly rating cards."""
-    import re
     from services.ratings_board import SLOT_BY_KIND, TITLE_BY_KIND
     slot = SLOT_BY_KIND[kind]
     route = channel_routing.configured_id(guild.id, "ratings")
@@ -123,8 +131,7 @@ async def ratings_status(bot, guild, kind):
         return result
     ids = {getattr(c, "custom_id", None)
            for c in core.panel_component_walk(msg)}
-    pages = {int(m.group(1)) for value in ids if isinstance(value, str)
-             for m in [re.fullmatch(rf"rz3:rt:{kind}:(-?\d+)", value)] if m}
+    pages = rating_control_pages(ids, kind)
     texts = [getattr(c, "content", "") or ""
              for c in core.panel_component_walk(msg)]
     joined = " ".join(texts).casefold()
