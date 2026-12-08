@@ -6,7 +6,21 @@ import discord
 import pytest
 
 from services import owner_ui_recreate as ui, owner_soft_install as core
-from tests.test_owner_soft_install import FakeConnection
+import json
+
+
+class FakeConnection:
+    def __init__(self):
+        self.rows = {}
+    async def fetchrow(self, sql, *args):
+        return self.rows.get(args[:3])
+    async def execute(self, sql, *args):
+        if sql.startswith("INSERT"):
+            assert args[:3] not in self.rows
+            self.rows[args[:3]] = {"state": "intent", "result": None}
+        elif sql.startswith("UPDATE"):
+            self.rows[args[:3]] = {"state": "done" if "SET state='done'" in sql else "intent",
+                                  "result": None if "SET result=NULL" in sql else json.loads(args[3])}
 
 
 def test_replacement_identity_rejects_foreign_bot_or_wrong_slot():

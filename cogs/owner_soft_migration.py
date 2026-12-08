@@ -30,6 +30,10 @@ class OwnerSoftMigration(commands.Cog):
         try:
             mapping = await settings_service.get(install.GUILD_ID, "discord.asset_emoji_map")
             install.apply_emoji_map(mapping)
+            from services.owner_ui_audit import compare_paths, process_paths
+            audit = compare_paths(process_paths(self.bot, self.bot.get_guild(install.GUILD_ID)))
+            log.info("Soft command audit missing_required=%s additional_paths=%s",
+                     audit["missing_required"], audit["additional_paths"])
         except Exception:
             log.exception("Soft emoji binding restore failed")
 
@@ -38,6 +42,7 @@ class OwnerSoftMigration(commands.Cog):
     @app_commands.default_permissions(administrator=True)
     @app_commands.choices(phase=[
         app_commands.Choice(name="Статус", value="status"),
+        app_commands.Choice(name="Аудит всех функций", value="audit"),
         app_commands.Choice(name="Резервная копия", value="backup"),
         app_commands.Choice(name="Категории и каналы", value="layout"),
         app_commands.Choice(name="Проверка карточек", value="verify"),
@@ -68,10 +73,10 @@ class OwnerSoftMigration(commands.Cog):
                 or interaction.guild_id != install.GUILD_ID):
             await interaction.response.send_message("Недоступно.", ephemeral=True)
             return
-        if phase not in ("status", "verify") and os.getenv("SOFT_INSTALL_ENABLED", "") != "1":
+        if phase not in ("status", "verify", "audit") and os.getenv("SOFT_INSTALL_ENABLED", "") != "1":
             await interaction.response.send_message("Миграция закрыта релизным гейтом.", ephemeral=True)
             return
-        if phase not in ("status", "verify") and confirmation != "SOFT-20261207":
+        if phase not in ("status", "verify", "audit") and confirmation != "SOFT-20261207":
             await interaction.response.send_message(
                 "Для явного запуска укажи SOFT-20261207. Удаление не выполняется.",
                 ephemeral=True)
@@ -87,7 +92,22 @@ class OwnerSoftMigration(commands.Cog):
                     bot_channel.id if bot_channel else None)
             if any(x is not None for x in (rules_channel, ticket_category, ticket_log, ticket_staff)) and phase != "cards":
                 raise install.InstallBlocked("Настройки правил и тикетов указываются только на этапе карточек.")
-            if phase not in ("status", "verify") and {g.id for g in self.bot.guilds} != {install.GUILD_ID}:
+            if phase == "audit":
+                import io
+                from services.owner_ui_audit import build_report
+                report = await build_report(self.bot, interaction.guild)
+                data = json.dumps(report, ensure_ascii=False, indent=2).encode("utf-8")
+                missing = report["process"]["missing_required"]
+                log.info("Soft function audit required_missing=%s panels=%s",
+                         missing, {k: v["status"] for k, v in report["panels"].items()})
+                await interaction.followup.send(
+                    f"Проверено путей исходного реестра : {report['reference_paths']}. "
+                    f"Не найдено обязательных путей в процессе : {len(missing)}. "
+                    "Подробный отчёт — во вложении. Проверка не изменяет данные.",
+                    file=discord.File(io.BytesIO(data), filename="riz3-function-audit.json"),
+                    ephemeral=True, allowed_mentions=discord.AllowedMentions.none())
+                return
+            if phase not in ("status", "verify", "audit") and {g.id for g in self.bot.guilds} != {install.GUILD_ID}:
                 if os.getenv("SOFT_INSTALL_ALLOW_SHARED_SETTINGS", "") != "1":
                     raise install.InstallBlocked("Общие настройки бота: требуется явное разрешение владельца.")
                 log.warning("Soft install owner opted into shared settings; Discord writes restricted to guild=%s", install.GUILD_ID)

@@ -482,6 +482,8 @@ async def publish_panel(
             msg = await channel.fetch_message(existing.message_id)
             if msg.author.id == bot.user.id:
                 edit_kwargs: dict[str, Any] = {}
+                if slot == "ticket_panel" and not msg.flags.is_components_v2():
+                    edit_kwargs.update(content=None, embeds=[])
                 missing = [
                     p for p in art_paths if not _has_art(msg, p.name)]
                 if missing:
