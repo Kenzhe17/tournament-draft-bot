@@ -779,12 +779,18 @@ async def test_profile_hub_matches_approved_profile_and_settings(monkeypatch):
     assert "уровень ・ 54" in main_text
     assert "репутация ・ 128 REP" in main_text
     assert "Настройки" in main_text
+    assert "◜ настройки" not in main_text
     assert "18.09.2008" not in main_text
 
     settings = await panel_factories._build_profile_hub(
         guild, user, tab="settings")
     settings_text = str(settings["view"].to_components())
+    # Settings append below the still-visible public profile.
+    assert "1 842 ELO" in settings_text
+    assert "на нашем сервере с 14 августа 2025" in settings_text
+    assert "люблю ночные разговоры" in settings_text
     assert "◜ настройки" in settings_text
+    assert "◉ видно только тебе" in settings_text
     assert "публично видны только день и месяц" in settings_text
     assert "каждое поле можно менять раз в 7 дней" in settings_text
     assert "Описание" in settings_text and "Дата рождения" in settings_text

@@ -131,16 +131,12 @@ def _profile_num(value) -> str:
         return "—"
 
 
-def _profile_nav_row(guild, user, tab: str):
-    row = discord.ui.ActionRow()
+def _profile_nav_select(user, tab: str):
     select = discord.ui.Select(
-        placeholder="Настройки" if tab == "settings" else "Профиль",
+        placeholder=": : : : : ",
         min_values=1,
         max_values=1,
         options=[
-            discord.SelectOption(
-                label="Профиль", value="profile",
-                default=tab == "profile"),
             discord.SelectOption(
                 label="Настройки", value="settings",
                 default=tab == "settings"),
@@ -155,12 +151,12 @@ def _profile_nav_row(guild, user, tab: str):
                 allowed_mentions=discord.AllowedMentions.none(),
             )
             return
-        payload = await _build_profile_hub(guild, user, tab=select.values[0])
+        payload = await _build_profile_hub(
+            interaction.guild, user, tab=select.values[0])
         await interaction.response.edit_message(**payload)
 
     select.callback = _on_select
-    row.add_item(select)
-    return row
+    return select
 
 
 def _profile_settings_row(guild_id: int, user_id: int, name: str):
@@ -202,7 +198,11 @@ def _profile_settings_row(guild_id: int, user_id: int, name: str):
 
 
 async def _build_profile_hub(guild, user, *, tab: str = "profile"):
-    """Native Discord rendering for the approved profile screen."""
+    """Native Discord rendering for the approved profile screen.
+
+    Настройки открываются вторым приватным блоком под основным профилем,
+    как в HTML preview; публичная карточка и её данные не исчезают.
+    """
     from services.profile_card import collect_profile_data
 
     data = await collect_profile_data(guild, user)
@@ -212,58 +212,79 @@ async def _build_profile_hub(guild, user, *, tab: str = "profile"):
     birthday = _profile_date_label(data.get("birthday"))
     bio = (data.get("description") or "").strip()
 
-    rows = [_profile_nav_row(guild, user, tab)]
+    elo = _profile_num(data.get("elo", 0))
+    delta = _fmt_delta(data.get("last_elo_change") or 0)
+    skill = data.get("skill_rating")
+    try:
+        skill_text = f"{float(skill):.1f}".rstrip("0").rstrip(".")
+    except (TypeError, ValueError):
+        skill_text = "—"
+
+    profile_lines = [
+        f"**{elo} ELO** ({delta}) ・ **SR {skill_text}**",
+    ]
+    joined = _profile_joined_label(user)
+    if joined:
+        profile_lines.append(joined)
+    if bio:
+        profile_lines.append(_esc(bio))
+
+    partner = (data.get("partner") or "").strip()
+    personal_lines = ["◜ личное"]
+    if partner:
+        personal_lines.append(f"отношения ・ {_esc(partner)}")
+    if birthday:
+        personal_lines.append(f"день рождения ・ {birthday}")
+
+    profile_lines.extend(["", *personal_lines, "", "◜ активность"])
+    profile_lines.extend([
+        f"уровень ・ {_profile_num(data.get('level', 1))}",
+        f"репутация ・ {_profile_num(data.get('reputation', 0))} REP",
+    ])
+
+    view = discord.ui.LayoutView(timeout=180.0)
+    profile_card = discord.ui.Container()
+    profile_heading = discord.ui.TextDisplay(content=name)
+    if thumb:
+        profile_card.add_item(discord.ui.Section(
+            profile_heading,
+            accessory=discord.ui.Thumbnail(media=thumb),
+        ))
+    else:
+        profile_card.add_item(profile_heading)
+    profile_card.add_item(discord.ui.TextDisplay(
+        content="\n".join(profile_lines)))
+    profile_card.add_item(discord.ui.Separator())
+    nav_row = discord.ui.ActionRow()
+    nav_row.add_item(_profile_nav_select(user, tab))
+    profile_card.add_item(nav_row)
+    view.add_item(profile_card)
+
     if tab == "settings":
-        body = "\n".join([
-            "◜ настройки",
+        settings_card = discord.ui.Container()
+        settings_card.add_item(discord.ui.TextDisplay(
+            content="◉ видно только тебе"))
+        settings_card.add_item(discord.ui.Separator())
+        settings_heading = discord.ui.TextDisplay(
+            content="◜ настройки")
+        if thumb:
+            settings_card.add_item(discord.ui.Section(
+                settings_heading,
+                accessory=discord.ui.Thumbnail(media=thumb),
+            ))
+        else:
+            settings_card.add_item(settings_heading)
+        settings_card.add_item(discord.ui.TextDisplay(content="\n".join([
             f"описание ・ {_esc(bio) if bio else 'не указано'}",
             f"день рождения ・ {birthday or 'не указана'}",
-            "",
             "публично видны только день и месяц",
             "каждое поле можно менять раз в 7 дней",
-        ])
-        rows.append(_profile_settings_row(guild.id, user.id, data.get("name") or name))
-    else:
-        elo = _profile_num(data.get("elo", 0))
-        delta = _fmt_delta(data.get("last_elo_change") or 0)
-        skill = data.get("skill_rating")
-        try:
-            skill_text = f"{float(skill):.1f}".rstrip("0").rstrip(".")
-        except (TypeError, ValueError):
-            skill_text = "—"
-        lines = [
-            f"**{elo} ELO** ({delta}) ・ SR {skill_text}",
-        ]
-        joined = _profile_joined_label(user)
-        if joined:
-            lines.append(joined)
-        if bio:
-            lines.append(_esc(bio))
+        ])))
+        settings_card.add_item(discord.ui.Separator())
+        settings_card.add_item(_profile_settings_row(
+            guild.id, user.id, data.get("name") or name))
+        view.add_item(settings_card)
 
-        personal = ["◜ личное"]
-        partner = (data.get("partner") or "").strip()
-        if partner:
-            personal.append(f"отношения ・ {_esc(partner)}")
-        if birthday:
-            personal.append(f"день рождения ・ {birthday}")
-        if len(personal) > 1:
-            lines.extend(["", *personal])
-
-        lines.extend([
-            "",
-            "◜ активность",
-            f"уровень ・ {_profile_num(data.get('level', 1))}",
-            f"репутация ・ {_profile_num(data.get('reputation', 0))} REP",
-        ])
-        body = "\n".join(lines)
-
-    view = social_style.compact_view(
-        name,
-        body,
-        thumbnail=thumb,
-        rows=rows,
-        timeout=180.0,
-    )
     return {"view": view}
 
 
