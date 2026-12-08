@@ -315,3 +315,30 @@ def test_info_recovery_is_scoped_to_known_no_dispatch_incident():
 def test_ticket_panel_precedes_info():
     from services.owner_soft_install import SLOTS
     assert SLOTS.index("ticket_panel") < SLOTS.index("info")
+
+
+def test_voice_move_component_identity():
+    from types import SimpleNamespace as NS
+    from services.owner_soft_install import voice_panel_components, voice_binding_pair
+    assert voice_panel_components(NS(components=[NS(children=[NS(accessory=NS(custom_id="vc_open_panel"))])]))
+    assert voice_panel_components(NS(components=[NS(children=[NS(custom_id="vc_open_panel")])]))
+    assert not voice_panel_components(NS(components=[NS(children=[NS(custom_id="unrelated")])]))
+    assert voice_binding_pair({"channel_id": 12, "message_id": 34}) == (12, 34)
+    assert voice_binding_pair(None) is None
+
+
+def test_voice_move_send_ambiguity_does_not_repeat():
+    async def run():
+        journal = Journal(FakeConnection(), 1)
+        calls = []
+        async def send():
+            calls.append("send")
+            raise TimeoutError()
+        async def verify(r):
+            raise AssertionError("no receipt")
+        with pytest.raises(TimeoutError):
+            await journal.once("panel:voice_move:send", send, verify, retry_pre_dispatch=True)
+        with pytest.raises(InstallBlocked, match="Неопределённый"):
+            await journal.once("panel:voice_move:send", send, verify, retry_pre_dispatch=True)
+        assert calls == ["send"]
+    asyncio.run(run())

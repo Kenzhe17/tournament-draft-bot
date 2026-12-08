@@ -720,7 +720,10 @@ async def preflight_cards(bot, guild):
     else:
         binding = await vc.db.panel(guild.id)
         if binding and binding["channel_id"] != voice_id:
-            errors.append("voice_control: существующая карточка в другом канале")
+            try:
+                await voice_panel_message(bot, guild, binding["channel_id"], binding["message_id"])
+            except InstallBlocked as exc:
+                errors.append("voice_control: " + str(exc))
     if errors:
         raise InstallBlocked("Проверка до публикации:\n" + "\n".join(errors))
 
@@ -1157,6 +1160,131 @@ async def verify_all_cards(bot, guild, journal):
     return results
 
 
+def voice_panel_components(msg):
+    """Match the public Voice Control button, including Components V2 nesting."""
+    stack = list(msg.components)
+    while stack:
+        item = stack.pop()
+        if getattr(item, "custom_id", None) == "vc_open_panel":
+            return True
+        stack.extend(getattr(item, "children", ()) or ())
+        accessory = getattr(item, "accessory", None)
+        if accessory is not None:
+            stack.append(accessory)
+        stack.extend(getattr(item, "components", ()) or ())
+    return False
+
+
+async def voice_panel_message(bot, guild, cid, mid):
+    """Read exact message only; absence is proven by Discord NotFound."""
+    try:
+        channel = await guild.fetch_channel(cid)
+        if (not isinstance(channel, discord.TextChannel) or channel.id != cid
+                or channel.guild.id != guild.id):
+            raise InstallBlocked("Неверный исходный канал Voice Control.")
+        msg = await channel.fetch_message(mid)
+    except discord.NotFound:
+        return None
+    if msg.id != mid or msg.channel.id != cid or msg.author.id != bot.user.id or not voice_panel_components(msg):
+        raise InstallBlocked("Сообщение не подтверждено как карточка Voice Control.")
+    return msg
+
+
+def voice_binding_pair(binding):
+    return (binding["channel_id"], binding["message_id"]) if binding else None
+
+
+async def move_voice_card(bot, guild, journal, cog, channel):
+    """Separate durable snapshot, send receipt, CAS bind, and exact-ID cleanup.
+
+    No repeat send after ambiguous delivery. The old message remains usable
+    until the new message is verified and the binding is switched.
+    """
+    from services import voice_control as vc
+    from config import VOICE_CONTROL_ENABLED
+    if not VOICE_CONTROL_ENABLED:
+        raise InstallBlocked("Voice Control отключён.")
+    cid = channel.id
+    lock = cog._publish_locks.setdefault(guild.id, asyncio.Lock())
+    async with lock:
+        async def snapshot():
+            binding = await vc.db.panel(guild.id)
+            if not binding or binding["channel_id"] == cid:
+                raise InstallBlocked("Исходная привязка Voice Control изменилась.")
+            await voice_panel_message(bot, guild, binding["channel_id"], binding["message_id"])
+            return {"old_channel_id": binding["channel_id"],
+                    "old_message_id": binding["message_id"], "target_channel_id": cid}
+
+        async def verify_snapshot(r):
+            if (r["target_channel_id"] != cid or r["old_channel_id"] == cid
+                    or not channel_routing.valid_id(r["old_channel_id"])
+                    or not channel_routing.valid_id(r["old_message_id"])):
+                raise InstallBlocked("Некорректный снимок Voice Control.")
+
+        old = await journal.once("panel:voice_move:snapshot", snapshot, verify_snapshot,
+                                 recover=snapshot)
+        old_pair = (old["old_channel_id"], old["old_message_id"])
+
+        async def verify_sent(r):
+            if r["channel_id"] != cid or not channel_routing.valid_id(r["id"]):
+                raise InstallBlocked("Неверный receipt Voice Control.")
+            if await voice_panel_message(bot, guild, cid, r["id"]) is None:
+                raise InstallBlocked("Новая карточка Voice Control отсутствует.")
+
+        async def send():
+            if voice_binding_pair(await vc.db.panel(guild.id)) != old_pair:
+                raise InstallBlocked("Исходная привязка Voice Control изменилась.")
+            await voice_panel_message(bot, guild, *old_pair)
+            card, _ = await cog._public_dashboard(guild)
+            msg = await channel.send(view=card, allowed_mentions=discord.AllowedMentions.none())
+            return {"id": msg.id, "channel_id": cid}
+
+        sent = await journal.once("panel:voice_move:send", send, verify_sent,
+                                  retry_pre_dispatch=True)
+        new_pair = (cid, sent["id"])
+
+        async def verify_bound(r):
+            if r != sent or voice_binding_pair(await vc.db.panel(guild.id)) != new_pair:
+                raise InstallBlocked("Новая привязка Voice Control не подтверждена.")
+            await verify_sent(r)
+
+        async def bind():
+            await verify_sent(sent)
+            current = voice_binding_pair(await vc.db.panel(guild.id))
+            if current != new_pair:
+                if current != old_pair:
+                    raise InstallBlocked("Конфликт привязки Voice Control.")
+                claimed = await journal.conn.fetchval(
+                    """UPDATE voice_control_panels SET channel_id=$4, message_id=$5, updated_at=now()
+                       WHERE guild_id=$1 AND channel_id=$2 AND message_id=$3 RETURNING guild_id""",
+                    guild.id, *old_pair, *new_pair)
+                if claimed != guild.id:
+                    raise InstallBlocked("CAS Voice Control отклонён.")
+            cog._public_sigs.pop(guild.id, None)
+            return sent
+
+        await journal.once("panel:voice_move:bind", bind, verify_bound, recover=bind)
+
+        async def verify_cleanup(r):
+            await verify_bound(r)
+            if await voice_panel_message(bot, guild, *old_pair) is not None:
+                raise InstallBlocked("Старая карточка Voice Control ещё существует.")
+
+        async def cleanup():
+            await verify_bound(sent)
+            msg = await voice_panel_message(bot, guild, *old_pair)
+            if msg is not None:
+                try:
+                    await msg.delete()
+                except discord.NotFound:
+                    pass
+            return sent
+
+        await journal.once("panel:voice_move:cleanup", cleanup, verify_cleanup, recover=cleanup)
+        log.info("Soft install Voice Control moved from %s/%s to %s/%s", *old_pair, *new_pair)
+        return sent
+
+
 async def publish_voice_card(bot, guild, journal):
     from services import voice_control as vc
     cog = bot.get_cog("VoiceControlCog")
@@ -1173,10 +1301,18 @@ async def publish_voice_card(bot, guild, journal):
         if msg.author.id != bot.user.id or not msg.components:
             raise InstallBlocked("Voice Control: карточка не подтверждена.")
 
+    binding = await vc.db.panel(guild.id)
+    moved = None
+    if ((binding and binding["channel_id"] != cid)
+            or await journal.completed("panel:voice_move:snapshot")):
+        moved = await move_voice_card(bot, guild, journal, cog, channel)
+
     async def action():
+        if moved is not None:
+            return moved
         binding = await vc.db.panel(guild.id)
         if binding and binding["channel_id"] != cid:
-            raise InstallBlocked("Voice Control: существующая карточка в другом канале.")
+            raise InstallBlocked("Voice Control: привязка изменилась после проверки.")
         await cog.publish_public_panel_to(guild, channel)
         binding = await vc.db.panel(guild.id)
         if binding is None:
