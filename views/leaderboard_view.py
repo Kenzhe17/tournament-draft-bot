@@ -177,6 +177,66 @@ class LeaderboardHistoryButton(discord.ui.Button):
             )
 
 
+
+class LeaderboardProfileButton(discord.ui.Button):
+    def __init__(self, guild_id: int, user_id: int):
+        super().__init__(
+            label="Профиль игрока",
+            style=discord.ButtonStyle.secondary,
+        )
+        self.guild_id = guild_id
+        self.user_id = user_id
+
+    async def callback(self, interaction: discord.Interaction) -> None:
+        if interaction.user.id != self.user_id:
+            await interaction.response.send_message(
+                "Профиль доступен только участнику, который открыл таблицу.",
+                ephemeral=True,
+                allowed_mentions=discord.AllowedMentions.none(),
+            )
+            return
+        guild = interaction.guild or interaction.client.get_guild(self.guild_id)
+        if guild is None or guild.id != self.guild_id:
+            await interaction.response.send_message(
+                "Сервер профиля недоступен.",
+                ephemeral=True,
+                allowed_mentions=discord.AllowedMentions.none(),
+            )
+            return
+        await interaction.response.defer(ephemeral=True, thinking=True)
+        member = guild.get_member(self.user_id)
+        if member is None:
+            try:
+                member = await guild.fetch_member(self.user_id)
+            except Exception:
+                member = None
+        if member is None:
+            await interaction.followup.send(
+                "Участник больше не состоит на сервере.",
+                ephemeral=True,
+                allowed_mentions=discord.AllowedMentions.none(),
+            )
+            return
+        try:
+            from views.profile_view import build_profile_layout
+            profile = await build_profile_layout(guild, member)
+            await interaction.followup.send(
+                view=profile,
+                ephemeral=True,
+                allowed_mentions=discord.AllowedMentions.none(),
+            )
+        except Exception:
+            import logging
+            logging.getLogger(__name__).exception(
+                "leaderboard profile failed guild=%s user=%s",
+                self.guild_id, self.user_id)
+            await interaction.followup.send(
+                "Не удалось открыть профиль участника.",
+                ephemeral=True,
+                allowed_mentions=discord.AllowedMentions.none(),
+            )
+
+
 class UniversalLeaderboardView(discord.ui.View):
     """View с пагинацией и выпадающим меню для лидерборда."""
 
@@ -194,8 +254,10 @@ class UniversalLeaderboardView(discord.ui.View):
         """Initialize total pages asynchronously."""
         self._total_pages = await _total_pages_for(self.guild_id, self.leaderboard_type, self.per_page)
 
-        # Add category select menu
-        self.add_item(TopCategorySelect(self))
+        # The approved public leaderboard is ELO/SR only.
+        # Legacy category views remain available through their own commands.
+        if self.leaderboard_type != "elo":
+            self.add_item(TopCategorySelect(self))
 
         # Add navigation buttons
         self.refresh_buttons()
@@ -239,6 +301,7 @@ class UniversalLeaderboardView(discord.ui.View):
 
         self.add_item(LeaderboardHomeButton(self.guild_id, self.user_id))
         self.add_item(LeaderboardHistoryButton(self.guild_id, self.user_id))
+        self.add_item(LeaderboardProfileButton(self.guild_id, self.user_id))
 
 
 class LeaderboardPageButton(discord.ui.Button):

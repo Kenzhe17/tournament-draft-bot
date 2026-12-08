@@ -1293,8 +1293,8 @@ async def build_leaderboard_embed(guild_id: int, page: int = 1, leaderboard_type
         title = f"ЛИДЕРЫ СЕРВЕРА | РЕПУТАЦИЯ"
         color = discord.Color.from_rgb(142, 68, 173)  # Пастельно-фиолетовый
     else:  # elo
-        title = f"ЛИДЕРЫ СЕРВЕРА | ELO"
-        color = discord.Color.from_rgb(231, 76, 60)  # Пастельно-красный
+        title = "◜ лидерборд · ELO / SR"
+        color = discord.Color.from_rgb(69, 69, 69)
 
     # Get total pages based on type
     if leaderboard_type == "ulti_elo":
@@ -1392,8 +1392,10 @@ async def build_leaderboard_embed(guild_id: int, page: int = 1, leaderboard_type
         for i, player in enumerate(players):
             rank = global_rank + i + 1
 
-            # Highlight top 3 with custom medals
-            if rank == 1:
+            # Compact monochrome rank marker from the approved ELO/SR card.
+            if leaderboard_type == "elo":
+                rank_emoji = f"{rank:02d}."
+            elif rank == 1:
                 rank_emoji = get_emoji("gold_medal") or "🥇"
             elif rank == 2:
                 rank_emoji = get_emoji("silver_medal") or "🥈"

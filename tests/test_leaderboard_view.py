@@ -260,3 +260,31 @@ async def test_rating_history_reconstructs_elo_and_sr(monkeypatch):
     assert f"+10 ELO · SR {sr_after_oldest:.1f}" in payload
     assert f"−5 ELO · SR {sr_after_newest:.1f}" in payload
     assert "показано матчей : 2" in payload
+
+
+@pytest.mark.asyncio
+async def test_elo_leaderboard_matches_preview_actions_and_hides_legacy_picker():
+    from views.leaderboard_view import (
+        UniversalLeaderboardView,
+        LeaderboardHomeButton,
+        LeaderboardHistoryButton,
+        LeaderboardProfileButton,
+    )
+
+    view = UniversalLeaderboardView(1, 42, "elo")
+    view._total_pages = 2
+    view.refresh_buttons()
+
+    labels = [item.label for item in view.children
+              if isinstance(item, discord.ui.Button)]
+    assert labels == [
+        "Назад", "Вперёд", "Общий рейтинг",
+        "История ELO / SR", "Профиль игрока",
+    ]
+    assert not any(isinstance(item, discord.ui.Select)
+                   for item in view.children)
+    assert isinstance(view.children[-1], LeaderboardProfileButton)
+    assert any(isinstance(item, LeaderboardHomeButton)
+               for item in view.children)
+    assert any(isinstance(item, LeaderboardHistoryButton)
+               for item in view.children)
