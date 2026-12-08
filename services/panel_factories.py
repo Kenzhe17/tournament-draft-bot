@@ -298,9 +298,25 @@ async def factory_ticket_open(interaction: discord.Interaction) -> dict[str, Any
             guild, ticket_channel_id, send=False)
         if ticket_channel_id and guild is not None else None
     )
-    if (not binding or not binding.active
-            or not ticket_channel
-            or binding.channel_id != ticket_channel_id):
+    panel_is_current = False
+    if (binding and binding.active and ticket_channel
+            and binding.channel_id == ticket_channel_id):
+        try:
+            panel_message = await ticket_channel.fetch_message(
+                binding.message_id)
+            bot_user_id = getattr(
+                getattr(getattr(interaction, "client", None), "user", None),
+                "id", None)
+            panel_is_current = (
+                panel_message.id == binding.message_id
+                and bot_user_id is not None
+                and panel_message.author.id == bot_user_id
+            )
+        except Exception:  # noqa: BLE001
+            logger.info("ticket panel binding is not currently reachable",
+                        exc_info=True)
+
+    if not panel_is_current:
         view = social_style.compact_view(
             "тикеты",
             social_style.line("тикеты пока не настроены — "
