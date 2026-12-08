@@ -283,11 +283,24 @@ async def factory_ticket_open(interaction: discord.Interaction) -> dict[str, Any
     никаких угаданных каналов.
     """
     from services import channel_routing
+    from storage import ui_bindings_store
 
     guild_id = interaction.guild_id
-    ticket_id = channel_routing.configured_id(guild_id, "ticket")
     guild = interaction.guild
-    if not ticket_id:
+    ticket_channel_id = channel_routing.configured_id(
+        guild_id, "tickets")
+    try:
+        binding = await ui_bindings_store.get(guild_id, "ticket_panel")
+    except Exception:  # noqa: BLE001
+        binding = None
+    ticket_channel = (
+        await channel_routing.resolve_explicit(
+            guild, ticket_channel_id, send=False)
+        if ticket_channel_id and guild is not None else None
+    )
+    if (not binding or not binding.active
+            or not ticket_channel
+            or binding.channel_id != ticket_channel_id):
         view = social_style.compact_view(
             "тикеты",
             social_style.line("тикеты пока не настроены — "
@@ -296,9 +309,12 @@ async def factory_ticket_open(interaction: discord.Interaction) -> dict[str, Any
         )
         return {"view": view}
 
-    url = f"https://discord.com/channels/{guild_id}/{ticket_id}"
+    url = (
+        f"https://discord.com/channels/{guild_id}/"
+        f"{binding.channel_id}/{binding.message_id}"
+    )
     row = discord.ui.ActionRow()
-    btn = discord.ui.Button(label="Открыть тикеты", url=url)
+    btn = discord.ui.Button(label="Открыть карточку тикетов", url=url)
     row.add_item(btn)
     view = social_style.compact_view(
         "тикеты",
