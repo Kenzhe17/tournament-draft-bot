@@ -750,7 +750,10 @@ async def publish_cards(bot, guild, journal):
             raise InstallBlocked("Канал панели недоступен: " + slot)
 
         async def verify(result):
-            if slot == "ticket_panel" and await journal.completed("panel:ticket_order:cleanup"):
+            replacement = "panel:recreate_v2:" + slot + ":bind"
+            if await journal.completed(replacement):
+                result = await journal.confirmed_result(replacement)
+            elif slot == "ticket_panel" and await journal.completed("panel:ticket_order:cleanup"):
                 result = await journal.confirmed_result("panel:ticket_order:cleanup")
             binding = await ui_bindings_store.get(guild.id, slot)
             if not binding or not binding.active or binding.channel_id != cid or binding.message_id != result["id"]:
@@ -776,7 +779,10 @@ async def publish_cards(bot, guild, journal):
         results[slot] = await journal.once(
             "panel:" + slot, action, verify,
             prepare_recovery=journal.claim_info_preflight_incident if slot == "info" else None)
-        if slot == "ticket_panel" and await journal.completed("panel:ticket_order:cleanup"):
+        replacement = "panel:recreate_v2:" + slot + ":bind"
+        if await journal.completed(replacement):
+            results[slot] = await journal.confirmed_result(replacement)
+        elif slot == "ticket_panel" and await journal.completed("panel:ticket_order:cleanup"):
             results[slot] = await journal.confirmed_result("panel:ticket_order:cleanup")
         log.info("Soft install confirmed panel:%s id=%s", slot, results[slot]["id"])
     results["voice_control"] = await publish_voice_card(bot, guild, journal)
@@ -1206,7 +1212,8 @@ def voice_binding_pair(binding):
     return (binding["channel_id"], binding["message_id"]) if binding else None
 
 
-async def move_voice_card(bot, guild, journal, cog, channel):
+async def move_voice_card(bot, guild, journal, cog, channel, *,
+                          prefix="panel:voice_move", allow_same_channel=False):
     """Separate durable snapshot, send receipt, CAS bind, and exact-ID cleanup.
 
     No repeat send after ambiguous delivery. The old message remains usable
@@ -1221,24 +1228,27 @@ async def move_voice_card(bot, guild, journal, cog, channel):
     async with lock:
         async def snapshot():
             binding = await vc.db.panel(guild.id)
-            if not binding or binding["channel_id"] == cid:
+            if not binding or (not allow_same_channel and binding["channel_id"] == cid):
                 raise InstallBlocked("Исходная привязка Voice Control изменилась.")
-            await voice_panel_message(bot, guild, binding["channel_id"], binding["message_id"])
+            old_msg = await voice_panel_message(bot, guild, binding["channel_id"], binding["message_id"])
+            if allow_same_channel and old_msg is None:
+                raise InstallBlocked("Исходная карточка Voice Control отсутствует.")
             return {"old_channel_id": binding["channel_id"],
                     "old_message_id": binding["message_id"], "target_channel_id": cid}
 
         async def verify_snapshot(r):
-            if (r["target_channel_id"] != cid or r["old_channel_id"] == cid
+            if (r["target_channel_id"] != cid or (not allow_same_channel and r["old_channel_id"] == cid)
                     or not channel_routing.valid_id(r["old_channel_id"])
                     or not channel_routing.valid_id(r["old_message_id"])):
                 raise InstallBlocked("Некорректный снимок Voice Control.")
 
-        old = await journal.once("panel:voice_move:snapshot", snapshot, verify_snapshot,
+        old = await journal.once(prefix + ":snapshot", snapshot, verify_snapshot,
                                  recover=snapshot)
         old_pair = (old["old_channel_id"], old["old_message_id"])
 
         async def verify_sent(r):
-            if r["channel_id"] != cid or not channel_routing.valid_id(r["id"]):
+            if (r["channel_id"] != cid or not channel_routing.valid_id(r["id"])
+                    or r["id"] == old["old_message_id"]):
                 raise InstallBlocked("Неверный receipt Voice Control.")
             if await voice_panel_message(bot, guild, cid, r["id"]) is None:
                 raise InstallBlocked("Новая карточка Voice Control отсутствует.")
@@ -1251,7 +1261,7 @@ async def move_voice_card(bot, guild, journal, cog, channel):
             msg = await channel.send(view=card, allowed_mentions=discord.AllowedMentions.none())
             return {"id": msg.id, "channel_id": cid}
 
-        sent = await journal.once("panel:voice_move:send", send, verify_sent,
+        sent = await journal.once(prefix + ":send", send, verify_sent,
                                   retry_pre_dispatch=True)
         new_pair = (cid, sent["id"])
 
@@ -1275,7 +1285,7 @@ async def move_voice_card(bot, guild, journal, cog, channel):
             cog._public_sigs.pop(guild.id, None)
             return sent
 
-        await journal.once("panel:voice_move:bind", bind, verify_bound, recover=bind)
+        await journal.once(prefix + ":bind", bind, verify_bound, recover=bind)
 
         async def verify_cleanup(r):
             await verify_bound(r)
@@ -1292,7 +1302,7 @@ async def move_voice_card(bot, guild, journal, cog, channel):
                     pass
             return sent
 
-        await journal.once("panel:voice_move:cleanup", cleanup, verify_cleanup, recover=cleanup)
+        await journal.once(prefix + ":cleanup", cleanup, verify_cleanup, recover=cleanup)
         log.info("Soft install Voice Control moved from %s/%s to %s/%s", *old_pair, *new_pair)
         return sent
 
@@ -1312,6 +1322,11 @@ async def publish_voice_card(bot, guild, journal):
         msg = await channel.fetch_message(result["id"])
         if msg.author.id != bot.user.id or not msg.components:
             raise InstallBlocked("Voice Control: карточка не подтверждена.")
+
+    if await journal.completed("panel:recreate_v2:voice_control:bind"):
+        result = await journal.confirmed_result("panel:recreate_v2:voice_control:bind")
+        await verify(result)
+        return result
 
     binding = await vc.db.panel(guild.id)
     moved = None
@@ -1417,33 +1432,39 @@ async def verify_ui_refresh(bot, guild, slot, receipt):
     binding, _, msg = await read_bound_ui(bot, guild, slot)
     if receipt != {"id": binding.message_id, "channel_id": binding.channel_id}:
         raise InstallBlocked("Привязка UI изменилась: " + slot)
+    await verify_ui_message(guild, slot, msg, binding.channel_id)
+
+
+async def verify_ui_message(guild, slot, msg, channel_id):
+    from services import d8_panels
     components = list(panel_component_walk(msg))
     texts = [getattr(c, "content", "") or "" for c in components]
     joined = "\n".join(texts)
+    copy = " ".join(joined.replace("-# ", "").split())
     if any(f"{key}:{guild.id}" in joined for key in
            ("info", "roles", "social", "profile_hub", "shop_hub", "ticket_hub")):
         raise InstallBlocked("Видимая техническая подпись: " + slot)
     required = {"profile_hub": "твоя карточка и статистика",
                 "shop_hub": "маленькие вещи для твоего профиля ・ предметы, коллекция и четыре кейса",
                 "info": d8_panels.SOFT_INFO_COPY,
+                "ticket_panel": "Создай тикет, если хочешь обратиться к администрации.",
                 "social": "Оформления активности в профиле",
                 "roles": "выбери роли, которые тебе подходят."}
-    if slot in required and required[slot] not in joined:
+    if slot in required and " ".join(required[slot].split()) not in copy:
         raise InstallBlocked("Текст UI не подтверждён: " + slot)
     expected_art = {"profile_hub": ("profile.jpg",), "shop_hub": ("shop.png",),
                     "info": ("info.webp",), "roles": ("roles_top.webp", "roles_bottom.webp"),
-                    "social": ("social.jpg",)}
+                    "social": ("social.jpg",), "ticket_panel": ("ticket.webp",)}
     names = {a.filename for a in msg.attachments}
-    names.update(component_art_names(components, binding.channel_id))
+    names.update(component_art_names(components, channel_id))
     expected = set(expected_art.get(slot, ()))
     if not expected <= names:
         raise InstallBlocked("Иллюстрация UI не подтверждена: " + slot)
-    if slot in ("profile_hub", "shop_hub") and not expected <= component_art_names(
-            components, binding.channel_id, thumbnail_only=True):
+    if slot in ("profile_hub", "shop_hub", "ticket_panel") and not expected <= component_art_names(
+            components, channel_id, thumbnail_only=True):
         raise InstallBlocked("Thumbnail UI не подтверждён: " + slot)
-    if slot == "ticket_panel" and not any(
-            e.description == d8_panels.ticket_panel_embed().description for e in msg.embeds):
-        raise InstallBlocked("Оформление тикета не подтверждено.")
+    if slot == "ticket_panel" and not ticket_panel_identity(msg):
+        raise InstallBlocked("Кнопка тикета не подтверждена.")
     if slot == "info":
         ticket = await ui_bindings_store.get(guild.id, "ticket_panel")
         if not ticket or not ticket.active:
@@ -1544,8 +1565,7 @@ async def move_ticket_to_bottom(bot, guild, journal):
                 or r["id"] == old["old_id"]):
             raise InstallBlocked("Неверный порядок нового тикета.")
         msg = await exact(r["id"])
-        if not any(e.description == d8_panels.ticket_panel_embed().description for e in msg.embeds):
-            raise InstallBlocked("Новое оформление тикета не подтверждено.")
+        await verify_ui_message(guild, "ticket_panel", msg, channel.id)
 
     def original(b):
         return bool(b and b.active and b.channel_id == channel.id
@@ -1558,7 +1578,9 @@ async def move_ticket_to_bottom(bot, guild, journal):
         view, reason = await d8_panels.build_slot_view("ticket_panel", guild, channel.id)
         if view is None:
             raise InstallBlocked("Тикет: " + str(reason))
-        msg = await channel.send(embed=d8_panels.ticket_panel_embed(), view=view,
+        files = [discord.File(str(p), filename=p.name)
+                 for p in d8_panels._art_paths("ticket_panel")]
+        msg = await channel.send(view=view, files=files,
                                  allowed_mentions=discord.AllowedMentions.none())
         return {"id": msg.id, "channel_id": channel.id}
 
@@ -1617,7 +1639,7 @@ async def refresh_soft_ui(bot, guild, journal, actor_id):
     from services import d8_panels
     require_guild(guild)
     await verify_all_cards(bot, guild, journal)
-    for slot in ("info", "roles", "profile_hub", "shop_hub"):
+    for slot in ("info", "roles", "profile_hub", "shop_hub", "ticket_panel"):
         if any(not (d8_panels.PANEL_ART_DIR / name).is_file()
                for name in d8_panels.PANEL_ART.get(slot, ())):
             raise InstallBlocked("Отсутствует утверждённая иллюстрация: " + slot)
@@ -1628,14 +1650,8 @@ async def refresh_soft_ui(bot, guild, journal, actor_id):
                           actor_id=actor_id, correlation_id=VERSION)
     if service.peek(guild.id, key) != d8_panels.SOFT_INFO_COPY:
         raise InstallBlocked("Текст Info не подтверждён в настройках.")
-    for slot in ("profile_hub", "shop_hub", "roles", "social"):
-        await refresh_ui_slot(bot, guild, journal, slot)
-    moved = await move_ticket_to_bottom(bot, guild, journal)
-    if moved is None:
-        await refresh_ui_slot(bot, guild, journal, "info")
-    result = await verify_all_cards(bot, guild, journal)
-    log.info("Soft install UI refresh completed: %s", result)
-    return result
+    from services.owner_ui_recreate import recreate_all
+    return await recreate_all(bot, guild, journal)
 
 
 async def configure_soft_welcome(guild, actor_id):

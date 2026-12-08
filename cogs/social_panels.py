@@ -236,6 +236,9 @@ async def publish_panel(bot: commands.Bot, guild: discord.Guild, *, existing_onl
 
     existing = await ui_bindings_store.get(gid, SLOT)
     expected = existing.generation if existing else 0
+    from services.owner_soft_install import GUILD_ID as SOFT_GUILD_ID
+    if gid == SOFT_GUILD_ID and existing and existing.active and not existing_only:
+        return "use_softinstall_ui"
 
     if existing and existing.active and existing.channel_id == channel_id:
         try:
@@ -292,6 +295,7 @@ async def publish_panel(bot: commands.Bot, guild: discord.Guild, *, existing_onl
 class SocialPanelsCog(commands.Cog):
     def __init__(self, bot: commands.Bot) -> None:
         self.bot = bot
+        self._restored = set()
 
     async def cog_load(self) -> None:
         """Explicit schema migration + persistent dispatcher registration.
@@ -302,6 +306,13 @@ class SocialPanelsCog(commands.Cog):
             await ui_bindings_store.install_schema()
         except Exception:  # noqa: BLE001
             logger.warning("ui_panel_bindings schema install failed", exc_info=True)
+        await self.restore_views()
+
+    @commands.Cog.listener()
+    async def on_ready(self) -> None:
+        await self.restore_views()
+
+    async def restore_views(self) -> None:
         for guild in self.bot.guilds:
             try:
                 binding = await ui_bindings_store.get(guild.id, SLOT)
@@ -309,11 +320,15 @@ class SocialPanelsCog(commands.Cog):
                 logger.warning("binding lookup failed guild=%s", guild.id)
                 continue
             if binding and binding.active:
+                key = (guild.id, binding.message_id, binding.generation)
+                if key in self._restored:
+                    continue
                 self.bot.add_view(
                     _panel_view(
                         guild_id=guild.id, channel_id=binding.channel_id
-                    )
+                    ), message_id=binding.message_id
                 )
+                self._restored.add(key)
                 logger.info(
                     "social panel dispatcher registered guild=%s msg=%s gen=%s",
                     guild.id, binding.message_id, binding.generation,

@@ -52,6 +52,7 @@ PANEL_ART: dict[str, tuple[str, ...]] = {
     "roles": ("roles_top.webp", "roles_bottom.webp"),
     "profile_hub": ("profile.jpg",),
     "shop_hub": ("shop.png",),
+    "ticket_panel": ("ticket.webp",),
 }
 
 
@@ -359,7 +360,10 @@ async def _build_ticket_panel(guild: discord.Guild, channel_id: int):
     """
     from cogs.social_tickets import ticket_panel_view
 
-    return ticket_panel_view(guild, channel_id)
+    thumb = _art_ref("ticket.webp")
+    if thumb is None:
+        return None, "ticket_art_missing"
+    return ticket_panel_view(guild, channel_id, thumb=thumb)
 
 
 # slot -> (channel route, builder)
@@ -458,6 +462,10 @@ async def publish_panel(
 
     existing = await ui_bindings_store.get(gid, slot)
     expected = existing.generation if existing else 0
+    from services.owner_soft_install import GUILD_ID as SOFT_GUILD_ID
+    if (gid == SOFT_GUILD_ID and existing and existing.active
+            and not existing_only):
+        return "use_softinstall_ui"
 
     if slot == ORG_SLOT:
         if existing_only:
@@ -478,8 +486,6 @@ async def publish_panel(
             msg = await channel.fetch_message(existing.message_id)
             if msg.author.id == bot.user.id:
                 edit_kwargs: dict[str, Any] = {}
-                if slot == "ticket_panel":
-                    edit_kwargs["embed"] = ticket_panel_embed()
                 missing = [
                     p for p in art_paths if not _has_art(msg, p.name)]
                 if missing:
@@ -501,8 +507,6 @@ async def publish_panel(
     if existing_only:
         return "missing_existing_message"
     send_kwargs: dict[str, Any] = {}
-    if slot == "ticket_panel":
-        send_kwargs["embed"] = ticket_panel_embed()
     if art_paths:
         files = [
             discord.File(str(p), filename=p.name) for p in art_paths]
