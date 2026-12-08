@@ -380,6 +380,29 @@ async def test_ratings_voice_and_msgs(pg):
     assert "ⓘ" in mtext
 
 
+
+
+
+async def test_ratings_stale_page_clamps_and_refetches_last_page(monkeypatch):
+    calls = []
+
+    async def fake_rows(kind, guild_id, start, limit, offset):
+        calls.append(offset)
+        all_rows = [(100 + i, 1000 - i) for i in range(7)]
+        return all_rows[offset:offset + limit], len(all_rows)
+
+    monkeypatch.setattr(ratings_board, "_rows", fake_rows)
+    view = await ratings_board.render_card(
+        "rep", _rating_guild(), page=99)
+    payload = str(view.to_components())
+
+    assert calls == [99 * ratings_board.PAGE_SIZE,
+                     ratings_board.PAGE_SIZE]
+    assert f"страница 2/2" in payload
+    assert "1000" not in payload
+    assert "995" in payload
+
+
 async def test_ratings_pagination_bounds(pg):
     view = await ratings_board.render_card("msgs", _rating_guild(), 5)
     text = str(view.to_components())

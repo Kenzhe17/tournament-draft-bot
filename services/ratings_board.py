@@ -202,10 +202,21 @@ async def render_card(
     if kind not in KINDS:
         raise ValueError(f"unknown rating kind: {kind}")
     start = week_start_almaty()
+    # Resolve the real page count before rendering. If a persistent
+    # button is stale after the leaderboard shrinks, clamp and fetch the
+    # last valid page again instead of showing an empty page with a
+    # misleading "last page" footer.
     rows, total = await _rows(
-        kind, guild.id, start, PAGE_SIZE, page * PAGE_SIZE)
+        kind, guild.id, start, PAGE_SIZE, max(0, page) * PAGE_SIZE)
     pages = max(1, (total + PAGE_SIZE - 1) // PAGE_SIZE)
-    page = max(0, min(page, pages - 1))
+    clamped_page = max(0, min(page, pages - 1))
+    if clamped_page != page:
+        page = clamped_page
+        rows, total = await _rows(
+            kind, guild.id, start, PAGE_SIZE, page * PAGE_SIZE)
+        pages = max(1, (total + PAGE_SIZE - 1) // PAGE_SIZE)
+    else:
+        page = clamped_page
 
     lines = [
         SUBTITLE_BY_KIND[kind],
