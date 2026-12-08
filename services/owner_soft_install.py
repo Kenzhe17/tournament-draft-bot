@@ -1367,6 +1367,14 @@ async def configure_soft_welcome(guild, actor_id):
     return result
 
 
+async def reconcile_cosmetic_name(read, matches, receipt, step):
+    """An unknown previous edit is only confirmed by a read, never resent."""
+    current = await read()
+    if not matches(current):
+        raise InstallBlocked("Неопределённый результат: " + step + ". Нужна сверка.")
+    return receipt
+
+
 async def final_polish(bot, guild, journal, actor_id):
     """Only explicitly approved, nonprotected names and welcome route.
     No role permissions, member assignments, channel ACL, or deletions.
@@ -1408,7 +1416,18 @@ async def final_polish(bot, guild, journal, actor_id):
             fresh = await read()
             if r["id"] != rid or extra_role_invariants(fresh) != r["invariants"] or fresh.name != name:
                 raise InstallBlocked("Не подтверждено имя роли: " + str(rid))
-        await journal.once("role:polish:" + str(rid), action, verify, recover=action)
+        step = "role:polish:" + str(rid)
+        async def recover_role():
+            return await reconcile_cosmetic_name(read, lambda r: r.name == name,
+                                                 {"id": rid, "invariants": signature}, step)
+        try:
+            await journal.once(step, action, verify, recover=recover_role, retry_pre_dispatch=True)
+        except InstallBlocked as exc:
+            if not str(exc).startswith("Неопределённый результат: " + step + "."):
+                raise
+            log.warning("Soft install skipped unresolved %s; no write", step)
+            skipped.append(step)
+            continue
         changed.append("role:" + str(rid))
     for row in spec["historical_hidden_renames"]:
         cid, name = int(row["id"]), row["name"]
@@ -1443,7 +1462,19 @@ async def final_polish(bot, guild, journal, actor_id):
             return {"id": cid, "acl": acl, "parent": parent}
         async def confirm(r):
             verify_layout_name(await read_channel(), name, r, parent=parent)
-        await journal.once("layout:polish:" + str(cid), rename, confirm, recover=rename)
+        step = "layout:polish:" + str(cid)
+        async def recover_channel():
+            return await reconcile_cosmetic_name(
+                read_channel, lambda ch: layout_name_matches(ch.name, name, ch.type),
+                {"id": cid, "acl": acl, "parent": parent}, step)
+        try:
+            await journal.once(step, rename, confirm, recover=recover_channel, retry_pre_dispatch=True)
+        except InstallBlocked as exc:
+            if not str(exc).startswith("Неопределённый результат: " + step + "."):
+                raise
+            log.warning("Soft install skipped unresolved %s; no write", step)
+            skipped.append(step)
+            continue
         changed.append("channel:" + str(cid))
     audit = {}
     for slot, route in (("org", "org"), ("ratings_rep", "ratings")):

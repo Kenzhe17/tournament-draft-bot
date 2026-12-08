@@ -377,3 +377,21 @@ def test_soft_welcome_config_is_guild_scoped(monkeypatch):
     assert settings_registry.get(welcome_card.SOFT_WELCOME_SETTING).scope == "guild"
     assert welcome_card.soft_welcome_config(1) == cfg
     assert welcome_card.soft_welcome_config(99) is None
+
+
+def test_polish_unknown_edit_read_only_reconciliation():
+    from services.owner_soft_install import reconcile_cosmetic_name
+    from types import SimpleNamespace as NS
+    async def run():
+        calls = []
+        async def read():
+            calls.append("read")
+            return NS(name="old")
+        with pytest.raises(InstallBlocked, match="Неопределённый"):
+            await reconcile_cosmetic_name(read, lambda r: r.name == "new", {"id": 2}, "role:polish:2")
+        assert calls == ["read"]
+        async def confirmed():
+            return NS(name="new")
+        assert await reconcile_cosmetic_name(confirmed, lambda r: r.name == "new",
+                                             {"id": 2}, "role:polish:2") == {"id": 2}
+    asyncio.run(run())
