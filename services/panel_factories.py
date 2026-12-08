@@ -232,9 +232,15 @@ async def _build_profile_hub(guild, user, *, tab: str = "profile"):
     partner = (data.get("partner") or "").strip()
     personal_lines = ["◜ личное"]
     if partner:
-        personal_lines.append(f"отношения ・ {_esc(partner)}")
+        personal_lines.append(
+            f"{social_style.icon('relationship', guild=guild)} "
+            f"отношения ・ {_esc(partner)}"
+        )
     if birthday:
-        personal_lines.append(f"день рождения ・ {birthday}")
+        personal_lines.append(
+            f"{social_style.icon('flower', guild=guild)} "
+            f"день рождения ・ {birthday}"
+        )
 
     profile_lines.extend(["", *personal_lines, "", "◜ активность"])
     profile_lines.extend([

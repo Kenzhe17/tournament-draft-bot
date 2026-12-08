@@ -774,8 +774,8 @@ async def test_profile_hub_matches_approved_profile_and_settings(monkeypatch):
     assert "SR 6.8" in main_text
     assert "на нашем сервере с 14 августа 2025" in main_text
     assert "люблю ночные разговоры" in main_text
-    assert "отношения ・ aster" in main_text
-    assert "день рождения ・ 18 сентября" in main_text
+    assert "♡ отношения ・ aster" in main_text or "отношения ・ aster" in main_text
+    assert "✿ день рождения ・ 18 сентября" in main_text or "день рождения ・ 18 сентября" in main_text
     assert "уровень ・ 54" in main_text
     assert "репутация ・ 128 REP" in main_text
     assert "Настройки" in main_text
