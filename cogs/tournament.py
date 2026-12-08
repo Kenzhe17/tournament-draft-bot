@@ -1028,10 +1028,10 @@ class TournamentCog(commands.Cog):
     @app_commands.command(name="help", description="Показать справку по командам")
     async def help_command(self, interaction: discord.Interaction) -> None:
         """Показать интерактивную справку."""
-        from services.native_help import main_embed
-        embed = main_embed()
-        view = HelpGuideView(current=None)
-        await interaction.response.send_message( view=compose(embed, view), ephemeral=False)
+        from services.help_preview import build_help_preview_view
+
+        view = build_help_preview_view(invoker_id=interaction.user.id)
+        await interaction.response.send_message(view=view, ephemeral=True)
 
     @economy_group.command(name="balance", description="Показать ваш баланс")
     async def balance(self, interaction: discord.Interaction) -> None:
