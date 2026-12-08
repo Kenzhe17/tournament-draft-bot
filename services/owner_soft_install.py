@@ -30,7 +30,7 @@ STATIC_ROUTES = {
     "info": 1468250268041871525,
     "roles": 1563621362919276605,
 }
-SLOTS = ("info", "roles", "social", "profile_hub", "shop_hub", "ticket_panel")
+SLOTS = ("ticket_panel", "info", "roles", "social", "profile_hub", "shop_hub")
 
 
 def manifest():
@@ -211,6 +211,20 @@ class Journal:
             datetime(2026, 12, 7, 18, 27, 20, tzinfo=timezone.utc))
         if claimed != "role:dawn":
             raise InstallBlocked("Не подтверждена исходная операция dawn; повтор запрещён.")
+
+    async def claim_info_preflight_incident(self):
+        """Only the logged 2026-12-08 no_rules_channel incident, before send/edit."""
+        claimed = await self.conn.fetchval(
+            """UPDATE owner_soft_install SET updated_at=now()
+               WHERE guild_id=$1 AND version=$2 AND step='panel:info'
+                 AND state='intent' AND result IS NULL
+                 AND updated_at BETWEEN $3 AND $4 RETURNING step""",
+            self.guild_id, VERSION,
+            datetime(2026, 12, 8, 4, 24, 8, tzinfo=timezone.utc),
+            datetime(2026, 12, 8, 4, 24, 11, tzinfo=timezone.utc))
+        if claimed != "panel:info":
+            raise InstallBlocked("Неопределённый результат: panel:info. Нужна сверка.")
+        log.info("Soft install recovering historical no_rules_channel preflight incident")
 
     async def _save_receipt(self, step, result, verify):
         # Save receipt BEFORE any verification request. Do not repeat a
@@ -606,11 +620,117 @@ def apply_emoji_map(mapping):
                 target[name] = value
 
 
+async def configure_card_inputs(bot, guild, actor_id, *, rules_channel=None,
+                                ticket_category=None, ticket_log=None, ticket_staff=None):
+    """Explicit owner selection only; never guess channels or support roles."""
+    from cogs import social_tickets
+    from services.social_ticket_policy import Config
+    require_guild(guild)
+    service = settings_service.settings_service
+    changes = {}
+    if rules_channel is not None:
+        channel = await channel_routing.resolve_explicit(guild, rules_channel.id)
+        if channel is None:
+            raise InstallBlocked("Канал правил недоступен.")
+        changes["discord.rules_channel_id"] = channel.id
+    ticket_args = (ticket_category, ticket_log, ticket_staff)
+    if any(x is not None for x in ticket_args):
+        if not all(x is not None and x.guild.id == guild.id for x in ticket_args):
+            raise InstallBlocked("Укажи категорию, закрытый архив и роль поддержки тикетов вместе.")
+        if ticket_staff.is_default() or ticket_staff.managed:
+            raise InstallBlocked("Недопустимая роль поддержки тикетов.")
+        config = Config(guild.id, ticket_category.id, ticket_log.id, (ticket_staff.id,))
+        active = social_tickets._resolve_config(guild.id)
+        if active is not None and active != config:
+            raise InstallBlocked("Тикеты уже настроены иначе; изменение требует отдельной сверки.")
+        panel_id = channel_routing.configured_id(guild.id, "tickets")
+        if not panel_id or ticket_log.id == panel_id:
+            raise InstallBlocked("Архив тикетов должен быть отдельным закрытым каналом.")
+        probe = social_tickets.TicketService(bot, None, config,
+            panel_channel_id=panel_id, panel_message_id=None)
+        try:
+            await probe.config_objects(guild)
+        except PermissionError as exc:
+            raise InstallBlocked(str(exc)) from exc
+        changes.update({"discord.ticket_category_id": config.category_id,
+                        "discord.ticket_log_channel_id": config.log_channel_id,
+                        "discord.ticket_staff_role_ids": list(config.staff_ids)})
+    for key, value in changes.items():
+        if await service.get(guild.id, key) != value:
+            await service.set(guild.id, key, value, actor_id=actor_id,
+                              correlation_id=VERSION)
+        if await service.get(guild.id, key) != value:
+            raise InstallBlocked("Настройка не подтверждена: " + key)
+
+
+async def preflight_cards(bot, guild):
+    """Read-only check before any panel journal intent or message mutation."""
+    from services import d8_panels
+    from cogs import social_panels, social_tickets
+    from services import voice_control as vc
+    errors = []
+    for slot in SLOTS:
+        route = "social" if slot == "social" else d8_panels.PANEL_BUILDERS[slot]["route"]
+        cid = channel_routing.configured_id(guild.id, route)
+        channel = await channel_routing.resolve_explicit(guild, cid, send=True)
+        if channel is None:
+            errors.append(slot + ": канал недоступен")
+            continue
+        if slot == "ticket_panel":
+            config = social_tickets._resolve_config(guild.id)
+            if config is None:
+                errors.append("ticket_panel: укажи ticket_category, ticket_log, ticket_staff")
+                continue
+            existing = social_tickets._services.get(guild.id)
+            if existing is not None and existing.config != config:
+                errors.append("ticket_panel: конфигурация активного сервиса отличается")
+                continue
+            if config.log_channel_id == cid:
+                errors.append("ticket_panel: архив не может быть публичной панелью")
+                continue
+            probe = social_tickets.TicketService(bot, None, config,
+                panel_channel_id=cid, panel_message_id=None)
+            try:
+                await probe.config_objects(guild)
+            except PermissionError as exc:
+                errors.append("ticket_panel: " + str(exc))
+        elif slot == "social":
+            social_panels._panel_view(guild_id=guild.id, channel_id=cid)
+        else:
+            if slot == "info":
+                rules_id = channel_routing.configured_id(guild.id, "rules")
+                if not rules_id or await channel_routing.resolve_explicit(guild, rules_id) is None:
+                    errors.append("info: укажи rules_channel (существующий канал правил)")
+                    continue
+            view, reason = await d8_panels.build_slot_view(slot, guild, cid)
+            if view is None:
+                errors.append(slot + ": " + (reason or "not_publishable"))
+            if slot == "roles":
+                menu = await d8_panels.role_menu_emojis(guild)
+                expected = {("badge_" if a.group in role_catalog.COLOR_GROUPS else "role_menu_") + a.id
+                            for a in role_catalog.load_catalog() if a.self_assign}
+                if len(expected) != 25 or not expected <= menu.keys():
+                    errors.append("roles: не подтверждены 25 значков меню")
+                keys = {a.id for a in role_catalog.load_catalog() if a.self_assign}
+                if not keys <= role_catalog.configured_keys(guild.id):
+                    errors.append("roles: неполная привязка ролей")
+    voice_id = 1556605952944513075
+    if bot.get_cog("VoiceControlCog") is None or await channel_routing.resolve_explicit(guild, voice_id, send=True) is None:
+        errors.append("voice_control: канал или сервис недоступен")
+    else:
+        binding = await vc.db.panel(guild.id)
+        if binding and binding["channel_id"] != voice_id:
+            errors.append("voice_control: существующая карточка в другом канале")
+    if errors:
+        raise InstallBlocked("Проверка до публикации:\n" + "\n".join(errors))
+
+
 async def publish_cards(bot, guild, journal):
     require_guild(guild)
     from services import d8_panels
     from cogs import social_panels, social_tickets
 
+    await preflight_cards(bot, guild)
     routes = {s: ("social" if s == "social" else d8_panels.PANEL_BUILDERS[s]["route"]) for s in SLOTS}
     results = {}
     for slot in SLOTS:
@@ -648,7 +768,9 @@ async def publish_cards(bot, guild, journal):
                 raise InstallBlocked("Не записан ID: " + slot)
             return {"id": binding.message_id, "channel_id": cid}
 
-        results[slot] = await journal.once("panel:" + slot, action, verify)
+        results[slot] = await journal.once(
+            "panel:" + slot, action, verify,
+            prepare_recovery=journal.claim_info_preflight_incident if slot == "info" else None)
         log.info("Soft install confirmed panel:%s id=%s", slot, results[slot]["id"])
     results["voice_control"] = await publish_voice_card(bot, guild, journal)
     return results
