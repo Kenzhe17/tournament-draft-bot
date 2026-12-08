@@ -371,11 +371,11 @@ async def _build_ticket_panel(guild: discord.Guild, channel_id: int):
 PANEL_BUILDERS: dict[str, dict[str, Any]] = {}
 
 
-def _register():
 async def _build_ratings_hub(guild: discord.Guild, channel_id: int):
     return await ratings_board.render_hub_card(guild)
 
 
+def _register():
     PANEL_BUILDERS.update({
         "info": {"route": "info", "build": build_info_view},
         "roles": {"route": "roles", "build": build_roles_view},
