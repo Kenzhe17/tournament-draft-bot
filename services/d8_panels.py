@@ -506,7 +506,8 @@ async def publish_panel(
     # send; при edit — только отсутствующие вложения.
     art_paths = _art_paths(slot)
 
-    if existing and existing.active and existing.channel_id == channel_id:
+    if (existing and existing.active and existing.channel_id == channel_id
+            and not recreate):
         try:
             msg = await channel.fetch_message(existing.message_id)
             if msg.author.id == bot.user.id:
