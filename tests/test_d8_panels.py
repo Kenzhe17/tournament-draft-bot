@@ -476,3 +476,131 @@ async def test_existing_only_never_sends(monkeypatch):
     _patch_channel(monkeypatch, sent)
     assert await d8_panels.publish_panel(_bot(), _guild(), "profile_hub", existing_only=True) == "missing_existing_message"
     assert not sent
+
+
+async def test_ticket_hub_is_part_of_bots_bundle():
+    assert d8_panels.PANEL_BUILDERS["profile_hub"]["route"] == "bots"
+    assert d8_panels.PANEL_BUILDERS["shop_hub"]["route"] == "bots"
+    assert d8_panels.PANEL_BUILDERS["ticket_hub"]["route"] == "bots"
+
+
+async def test_publish_bots_bundle_uses_approved_order(monkeypatch):
+    calls = []
+
+    async def fake_publish(bot, guild, slot, *, recreate=False,
+                           existing_only=False):
+        calls.append((slot, recreate))
+        return "published"
+
+    monkeypatch.setattr(d8_panels.channel_routing, "configured_id",
+                        _route_map)
+    monkeypatch.setattr(d8_panels, "publish_panel", fake_publish)
+
+    status = await d8_panels.publish_bots_bundle(_bot(), _guild())
+
+    assert status == "recreated: Профиль → Магазин → Тикет"
+    assert calls == [
+        ("profile_hub", True),
+        ("shop_hub", True),
+        ("ticket_hub", True),
+    ]
+
+
+async def test_recreate_deletes_only_verified_bot_message(pg, monkeypatch):
+    await bindings.bind(GID, "profile_hub", CID, MID,
+                        expected_generation=0)
+    deleted = []
+    sent = {}
+    fetch_count = 0
+
+    old_message = SimpleNamespace(
+        id=MID,
+        author=SimpleNamespace(id=42),
+        delete=lambda: _mark_deleted(deleted),
+    )
+
+    async def _mark_deleted(items):
+        items.append(MID)
+
+    async def _fetch_message(message_id):
+        nonlocal fetch_count
+        assert message_id == MID
+        fetch_count += 1
+        if fetch_count == 1:
+            return old_message
+        raise discord.NotFound(
+            SimpleNamespace(status=404, reason="Not Found"),
+            "message deleted by rebuild",
+        )
+
+    async def _send(**kwargs):
+        sent.update(kwargs)
+        return SimpleNamespace(
+            id=MID + 1, author=SimpleNamespace(id=42),
+            delete=_mark_new_deleted,
+        )
+
+    async def _mark_new_deleted():
+        return None
+
+    channel = SimpleNamespace(
+        id=CID, fetch_message=_fetch_message, send=_send,
+    )
+
+    async def _resolve(guild, channel_id, *, send=False):
+        assert channel_id == CID
+        return channel
+
+    monkeypatch.setattr(d8_panels.channel_routing, "configured_id",
+                        _route_map)
+    monkeypatch.setattr(d8_panels.channel_routing, "resolve_explicit",
+                        _resolve)
+
+    status = await d8_panels.publish_panel(
+        _bot(), _guild(), "profile_hub", recreate=True)
+
+    binding = await bindings.get(GID, "profile_hub")
+    assert status == "published"
+    assert deleted == [MID]
+    assert binding.active and binding.message_id == MID + 1
+    assert binding.generation == 2
+    assert "view" in sent
+
+
+async def test_recreate_refuses_foreign_message(pg, monkeypatch):
+    await bindings.bind(GID, "profile_hub", CID, MID,
+                        expected_generation=0)
+    sent = []
+    deleted = []
+    foreign = SimpleNamespace(
+        id=MID, author=SimpleNamespace(id=999),
+        delete=lambda: _mark(deleted),
+    )
+
+    async def _mark(items):
+        items.append(MID)
+
+    async def _fetch(_mid):
+        return foreign
+
+    async def _send(**kwargs):
+        sent.append(kwargs)
+        return SimpleNamespace(id=MID + 1, author=SimpleNamespace(id=42))
+
+    channel = SimpleNamespace(id=CID, fetch_message=_fetch, send=_send)
+
+    async def _resolve(guild, channel_id, *, send=False):
+        return channel
+
+    monkeypatch.setattr(d8_panels.channel_routing, "configured_id",
+                        _route_map)
+    monkeypatch.setattr(d8_panels.channel_routing, "resolve_explicit",
+                        _resolve)
+
+    status = await d8_panels.publish_panel(
+        _bot(), _guild(), "profile_hub", recreate=True)
+
+    binding = await bindings.get(GID, "profile_hub")
+    assert status == "foreign_message"
+    assert not sent and not deleted
+    assert binding.message_id == MID and binding.generation == 1
