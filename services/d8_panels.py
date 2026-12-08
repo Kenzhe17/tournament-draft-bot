@@ -463,6 +463,19 @@ async def publish_panel(
     existing = await ui_bindings_store.get(gid, slot)
     expected = existing.generation if existing else 0
 
+    if slot == ORG_SLOT:
+        if existing_only:
+            return "unsupported_existing_only"
+        return await _publish_org(bot, guild, channel, existing,
+                                  expected)
+
+    # Build and validate the replacement before deleting the currently
+    # published card. A temporary configuration/asset failure must never
+    # erase a working panel.
+    view, reason = await build_slot_view(slot, guild, channel_id)
+    if view is None:
+        return reason or "not_publishable"
+
     # Explicit rebuild mode is used only by /d8panel bots. Delete the
     # verified bot-owned message first, including a previous channel
     # binding after a route migration. Never delete an unverified message.
@@ -491,16 +504,6 @@ async def publish_panel(
                 logger.warning("panel %s old message delete failed", slot,
                                exc_info=True)
                 return "delete_failed"
-
-    if slot == ORG_SLOT:
-        if existing_only:
-            return "unsupported_existing_only"
-        return await _publish_org(bot, guild, channel, existing,
-                                  expected)
-
-    view, reason = await build_slot_view(slot, guild, channel_id)
-    if view is None:
-        return reason or "not_publishable"
 
     # Утверждённые иллюстрации: attachment:// в view + File при
     # send; при edit — только отсутствующие вложения.
