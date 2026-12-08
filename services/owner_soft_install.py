@@ -750,6 +750,8 @@ async def publish_cards(bot, guild, journal):
             raise InstallBlocked("Канал панели недоступен: " + slot)
 
         async def verify(result):
+            if slot == "ticket_panel" and await journal.completed("panel:ticket_order:cleanup"):
+                result = await journal.confirmed_result("panel:ticket_order:cleanup")
             binding = await ui_bindings_store.get(guild.id, slot)
             if not binding or not binding.active or binding.channel_id != cid or binding.message_id != result["id"]:
                 raise InstallBlocked("Не подтверждена привязка: " + slot)
@@ -774,6 +776,8 @@ async def publish_cards(bot, guild, journal):
         results[slot] = await journal.once(
             "panel:" + slot, action, verify,
             prepare_recovery=journal.claim_info_preflight_incident if slot == "info" else None)
+        if slot == "ticket_panel" and await journal.completed("panel:ticket_order:cleanup"):
+            results[slot] = await journal.confirmed_result("panel:ticket_order:cleanup")
         log.info("Soft install confirmed panel:%s id=%s", slot, results[slot]["id"])
     results["voice_control"] = await publish_voice_card(bot, guild, journal)
     return results
