@@ -74,6 +74,7 @@ async def test_presence_view_replace_does_not_double_defer(monkeypatch):
         async def edit_original_response(self, **kwargs):
             events.append("edit")
 
+    replace_view = presence.StatusView._replace
     monkeypatch.setattr(presence, "StatusView", ReplacementView)
     view = SimpleNamespace(
         guild_id=123,
