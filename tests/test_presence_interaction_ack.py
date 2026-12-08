@@ -48,7 +48,7 @@ async def test_presence_view_replace_defers_before_editing_component(monkeypatch
 
     await replace_view(view, interaction)
 
-    assert [event[0] for event in events] == ["build", "defer", "edit", "stop"]
+    assert [event[0] for event in events] == ["defer", "build", "edit", "stop"]
 
 
 @pytest.mark.asyncio
