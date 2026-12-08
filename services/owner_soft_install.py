@@ -221,6 +221,46 @@ class Journal:
             self.guild_id, VERSION, step, json.dumps(result))
         return await self._finish(step, result, verify)
 
+    async def bind_existing_channel(self, step, receipt, verify):
+        """Owner-approved read-only adoption; caller holds the migration lock.
+
+        Never replace an ambiguous delivery or a different Discord receipt.
+        A persisted no-dispatch cooldown may be superseded by an existing ID,
+        because this path does not issue a Discord create request.
+        """
+        await verify(receipt)
+        row = await self.conn.fetchrow(
+            "SELECT state,result FROM owner_soft_install WHERE guild_id=$1 AND version=$2 AND step=$3",
+            self.guild_id, VERSION, step)
+        if row:
+            old = row["result"]
+            if isinstance(old, str):
+                old = json.loads(old)
+            if isinstance(old, dict) and old.get("id") == receipt["id"]:
+                await verify(old)
+                if row["state"] == "done":
+                    return old
+                return await self._finish(step, old, verify)
+            if (row["state"] != "intent" or not isinstance(old, dict)
+                    or set(old) != {"_not_sent_until"}
+                    or not isinstance(old["_not_sent_until"], (float, int))
+                    or not math.isfinite(old["_not_sent_until"])):
+                raise InstallBlocked("Нельзя заменить существующий или неопределённый результат: " + step)
+            claimed = await self.conn.fetchval(
+                """UPDATE owner_soft_install SET state='done', result=$4::jsonb, updated_at=now()
+                   WHERE guild_id=$1 AND version=$2 AND step=$3 AND state='intent'
+                     AND result=$5::jsonb RETURNING step""",
+                self.guild_id, VERSION, step, json.dumps(receipt), json.dumps(old))
+        else:
+            claimed = await self.conn.fetchval(
+                """INSERT INTO owner_soft_install(guild_id,version,step,state,result)
+                   VALUES($1,$2,$3,'done',$4::jsonb)
+                   ON CONFLICT DO NOTHING RETURNING step""",
+                self.guild_id, VERSION, step, json.dumps(receipt))
+        if claimed != step:
+            raise InstallBlocked("Журнал изменился; повтори проверку: " + step)
+        return receipt
+
     async def confirmed_result(self, step):
         row = await self.conn.fetchrow(
             "SELECT state,result FROM owner_soft_install WHERE guild_id=$1 AND version=$2 AND step=$3",
@@ -237,7 +277,7 @@ class Journal:
 
     async def status(self):
         return await self.conn.fetch(
-            "SELECT step,state FROM owner_soft_install WHERE guild_id=$1 AND version=$2 ORDER BY step",
+            "SELECT step,state,result FROM owner_soft_install WHERE guild_id=$1 AND version=$2 ORDER BY step",
             self.guild_id, VERSION)
 
 
@@ -270,11 +310,56 @@ def card_overwrites(category, guild):
     return result
 
 
-async def prepare_channels(guild, journal, actor_id):
+def validate_manual_channel_ids(social_channel_id, bot_channel_id):
+    if social_channel_id is None and bot_channel_id is None:
+        return {}
+    ids = (social_channel_id, bot_channel_id)
+    if any(not isinstance(x, int) or isinstance(x, bool) or not 0 < x < 2**63 for x in ids):
+        raise InstallBlocked("Укажи оба корректных ID каналов.")
+    if ids[0] == ids[1]:
+        raise InstallBlocked("Каналы должны быть разными.")
+    protected = {int(x) for x in manifest().get("protected_channel_ids", [])}
+    protected.update(STATIC_ROUTES.values())
+    protected.update((SOCIAL_CATEGORY, 1200125075156910181))
+    if protected.intersection(ids):
+        raise InstallBlocked("Нельзя использовать защищённый канал.")
+    return dict(zip(("social_panel", "bot_panel"), ids))
+
+
+def verify_manual_channel(ch, guild, category, spec, marker):
+    if (not isinstance(ch, discord.TextChannel) or ch.type != discord.ChannelType.text
+            or ch.guild.id != guild.id or ch.category_id != category.id
+            or ch.topic not in (None, "", marker)
+            or not layout_name_matches(ch.name, spec["name"], ch.type)):
+        raise InstallBlocked("Неверное имя, категория, тип или тема канала: " + spec["key"])
+    expected_acl = sorted((target.id, *[p.value for p in ow.pair()])
+                          for target, ow in card_overwrites(category, guild).items())
+    if channel_acl(ch) != expected_acl:
+        raise InstallBlocked("Права канала не совпадают с безопасным шаблоном: " + spec["key"])
+    perms = ch.permissions_for(guild.me)
+    if not all((perms.view_channel, perms.send_messages, perms.read_message_history,
+                perms.attach_files, perms.embed_links)):
+        raise InstallBlocked("Недостаточно прав бота: " + spec["key"])
+
+
+async def prepare_channels(guild, journal, actor_id, *, social_channel_id=None, bot_channel_id=None):
     require_guild(guild)
     category = await guild.fetch_channel(SOCIAL_CATEGORY)
     if not isinstance(category, discord.CategoryChannel):
         raise InstallBlocked("Категория social не найдена.")
+    manual = validate_manual_channel_ids(social_channel_id, bot_channel_id)
+    # Validate both selected channels before changing any binding.
+    if manual:
+        fresh = await guild.fetch_channels()
+        for key, cid in manual.items():
+            spec = next(c for c in manifest()["create_channels"] if c["key"] == key)
+            marker = f"rz3-owner-soft:{VERSION}:{key}"
+            ch = await guild.fetch_channel(cid)
+            if ch.id != cid:
+                raise InstallBlocked("Неверный ID канала: " + key)
+            verify_manual_channel(ch, guild, category, spec, marker)
+            if any(other.id != cid and getattr(other, "topic", None) == marker for other in fresh):
+                raise InstallBlocked("Другой канал уже имеет маркер: " + key)
     route_ids = dict(STATIC_ROUTES)
     for route, key in (("social", "social_panel"), ("bots", "bot_panel")):
         spec = next(c for c in manifest()["create_channels"] if c["key"] == key)
@@ -282,6 +367,11 @@ async def prepare_channels(guild, journal, actor_id):
 
         async def verify(r):
             ch = await guild.fetch_channel(r["id"])
+            if r.get("adopted") is True:
+                if ch.id != r["id"]:
+                    raise InstallBlocked("Неверный ID канала: " + key)
+                verify_manual_channel(ch, guild, category, spec, marker)
+                return
             if (not isinstance(ch, discord.TextChannel) or ch.guild.id != guild.id
                     or ch.category_id != category.id or ch.topic != marker
                     or not layout_name_matches(ch.name, spec["name"], ch.type)):
@@ -303,7 +393,11 @@ async def prepare_channels(guild, journal, actor_id):
                 overwrites=card_overwrites(category, guild), reason=REASON)
             return {"id": ch.id}
 
-        result = await journal.once("channel:" + key, action, verify, retry_pre_dispatch=True)
+        if manual:
+            result = await journal.bind_existing_channel(
+                "channel:" + key, {"id": manual[key], "adopted": True}, verify)
+        else:
+            result = await journal.once("channel:" + key, action, verify, retry_pre_dispatch=True)
         route_ids[route] = result["id"]
         log.info("Soft install confirmed channel:%s id=%s", key, result["id"])
     route_ids["tickets"] = route_ids["bots"]

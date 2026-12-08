@@ -1,7 +1,9 @@
 """Explicit owner-only migration command. Never apply on bot startup."""
 from __future__ import annotations
 
+import json
 import logging
+import math
 import os
 
 import discord
@@ -45,8 +47,12 @@ class OwnerSoftMigration(commands.Cog):
         app_commands.Choice(name="Новые каналы и настройки", value="channels"),
         app_commands.Choice(name="Публикация карточек", value="cards"),
     ])
+    @app_commands.describe(social_channel="Готовый канал социальное (только этап каналов)",
+                           bot_channel="Готовый канал боты (только этап каналов)")
     async def softinstall(self, interaction: discord.Interaction, phase: str,
-                          confirmation: str = ""):
+                          confirmation: str = "",
+                          social_channel: discord.TextChannel | None = None,
+                          bot_channel: discord.TextChannel | None = None):
         if (not BOT_OWNER_ID or interaction.user.id != BOT_OWNER_ID
                 or interaction.guild_id != install.GUILD_ID):
             await interaction.response.send_message("Недоступно.", ephemeral=True)
@@ -62,6 +68,12 @@ class OwnerSoftMigration(commands.Cog):
         await interaction.response.defer(ephemeral=True, thinking=True)
         try:
             install.require_guild(interaction.guild)
+            if social_channel is not None or bot_channel is not None:
+                if phase != "channels":
+                    raise install.InstallBlocked("Указывай каналы только на этапе Новые каналы и настройки.")
+                install.validate_manual_channel_ids(
+                    social_channel.id if social_channel else None,
+                    bot_channel.id if bot_channel else None)
             if phase not in ("status", "verify") and {g.id for g in self.bot.guilds} != {install.GUILD_ID}:
                 if os.getenv("SOFT_INSTALL_ALLOW_SHARED_SETTINGS", "") != "1":
                     raise install.InstallBlocked("Общие настройки бота: требуется явное разрешение владельца.")
@@ -78,6 +90,14 @@ class OwnerSoftMigration(commands.Cog):
                     pending = [r["step"] for r in rows if r["state"] != "done"]
                     summary = (f"Подтверждено операций: {done}. "
                                f"Не завершены: {', '.join(pending) or 'нет'}.")
+                    for row in rows:
+                        value = row["result"]
+                        if isinstance(value, str):
+                            value = json.loads(value)
+                        if row["state"] == "intent" and isinstance(value, dict):
+                            until = value.get("_not_sent_until")
+                            if isinstance(until, (int, float)) and math.isfinite(until) and 0 < until < 253402300800:
+                                summary += f"\n{row['step']}: <t:{math.ceil(until)}:F> (<t:{math.ceil(until)}:R>)."
                     await interaction.followup.send(summary[:1900], ephemeral=True,
                         allowed_mentions=discord.AllowedMentions.none())
                     return
@@ -121,7 +141,9 @@ class OwnerSoftMigration(commands.Cog):
                         summary = f"Подтверждено ролей: {len(mapping)}. Старые административные роли не изменены."
                     elif phase == "channels":
                         ids = await install.prepare_channels(
-                            interaction.guild, journal, interaction.user.id)
+                            interaction.guild, journal, interaction.user.id,
+                            social_channel_id=social_channel.id if social_channel else None,
+                            bot_channel_id=bot_channel.id if bot_channel else None)
                         summary = "\n".join(f"{k}: <#{v}>" for k, v in ids.items())
                     elif phase == "cards":
                         result = await install.publish_cards(self.bot, interaction.guild, journal)
