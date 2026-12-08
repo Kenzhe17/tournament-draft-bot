@@ -106,9 +106,8 @@ async def send_welcome_message(
     channel, channel_guild = await _find_channel(client, member)
     if channel is None:
         logger.error(
-            f"Welcome channel {WELCOME_CHANNEL_ID} not found "
-            f"(member guild {member.guild.id}, bot guilds: "
-            f"{[g.id for g in client.guilds]})")
+            "Welcome channel unavailable in guild %s (configured route or permissions)",
+            member.guild.id)
         return False
 
     # discord.py increments member_count before dispatching on_member_join.
@@ -121,6 +120,9 @@ async def send_welcome_message(
     if soft:
         from services.social.common import BANNER_WELCOME, banner_file
         gid = member.guild.id
+        if not channel.permissions_for(member.guild.me).attach_files:
+            logger.warning("Soft welcome skipped: missing attach_files guild=%s", gid)
+            return False
         if channel.id != soft["welcome_id"]:
             logger.warning("Soft welcome skipped: route changed guild=%s", gid)
             return False

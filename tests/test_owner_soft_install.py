@@ -395,3 +395,32 @@ def test_polish_unknown_edit_read_only_reconciliation():
         assert await reconcile_cosmetic_name(confirmed, lambda r: r.name == "new",
                                              {"id": 2}, "role:polish:2") == {"id": 2}
     asyncio.run(run())
+
+
+def test_welcome_phase_is_separate_from_cosmetic_edits(monkeypatch):
+    from types import SimpleNamespace as NS
+    from services import owner_soft_install as install, welcome_card
+    async def run():
+        guild = NS(id=install.GUILD_ID, me=object())
+        calls = []
+        monkeypatch.setattr(install, "require_guild", lambda g: None)
+        monkeypatch.setattr(install.channel_routing, "configured_id", lambda gid, route: 2 if route == "info" else 3)
+        async def resolve(g, cid, *, send):
+            assert g is guild
+            return NS(permissions_for=lambda m: NS(attach_files=True))
+        monkeypatch.setattr(install.channel_routing, "resolve_explicit", resolve)
+        state = {}
+        async def get(gid, key):
+            return True if key == "feature.welcome_enabled" else state.get(key)
+        async def set_value(gid, key, value, **kwargs):
+            calls.append(key)
+            state[key] = value
+        monkeypatch.setattr(install.settings_service.settings_service, "get", get)
+        monkeypatch.setattr(install.settings_service.settings_service, "set", set_value)
+        monkeypatch.setattr(welcome_card, "soft_welcome_config", lambda gid: state.get(welcome_card.SOFT_WELCOME_SETTING))
+        result = await install.configure_soft_welcome(guild, 1)
+        assert result["enabled"] and result["links"] == 3
+        assert calls == [welcome_card.SOFT_WELCOME_SETTING]
+        await install.configure_soft_welcome(guild, 1)
+        assert calls == [welcome_card.SOFT_WELCOME_SETTING]
+    asyncio.run(run())
