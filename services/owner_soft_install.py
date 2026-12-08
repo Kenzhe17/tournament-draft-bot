@@ -221,6 +221,25 @@ class Journal:
             self.guild_id, VERSION, step, json.dumps(result))
         return await self._finish(step, result, verify)
 
+    async def check_manual_binding(self, step, cid):
+        """Reject conflicting/ambiguous create receipts before editing ACL."""
+        row = await self.conn.fetchrow(
+            "SELECT state,result FROM owner_soft_install WHERE guild_id=$1 AND version=$2 AND step=$3",
+            self.guild_id, VERSION, step)
+        if row is None:
+            return
+        old = row["result"]
+        if isinstance(old, str):
+            old = json.loads(old)
+        if isinstance(old, dict) and old.get("id") == cid:
+            return
+        if (row["state"] == "intent" and isinstance(old, dict)
+                and set(old) == {"_not_sent_until"}
+                and isinstance(old["_not_sent_until"], (int, float))
+                and math.isfinite(old["_not_sent_until"])):
+            return
+        raise InstallBlocked("Нельзя заменить существующий или неопределённый результат: " + step)
+
     async def bind_existing_channel(self, step, receipt, verify):
         """Owner-approved read-only adoption; caller holds the migration lock.
 
@@ -318,7 +337,10 @@ def validate_manual_channel_ids(social_channel_id, bot_channel_id):
         raise InstallBlocked("Укажи оба корректных ID каналов.")
     if ids[0] == ids[1]:
         raise InstallBlocked("Каналы должны быть разными.")
-    protected = {int(x) for x in manifest().get("protected_channel_ids", [])}
+    spec = manifest()
+    protected = {int(x) for x in spec.get("protected_channel_ids", [])}
+    for group in ("categories", "channels", "retire_channels", "historical_hidden_renames"):
+        protected.update(int(row["id"]) for row in spec.get(group, []))
     protected.update(STATIC_ROUTES.values())
     protected.update((SOCIAL_CATEGORY, 1200125075156910181))
     if protected.intersection(ids):
@@ -326,20 +348,104 @@ def validate_manual_channel_ids(social_channel_id, bot_channel_id):
     return dict(zip(("social_panel", "bot_panel"), ids))
 
 
-def verify_manual_channel(ch, guild, category, spec, marker):
+def verify_manual_identity(ch, guild, category, spec, marker):
     if (not isinstance(ch, discord.TextChannel) or ch.type != discord.ChannelType.text
             or ch.guild.id != guild.id or ch.category_id != category.id
             or ch.topic not in (None, "", marker)
             or not layout_name_matches(ch.name, spec["name"], ch.type)):
         raise InstallBlocked("Неверное имя, категория, тип или тема канала: " + spec["key"])
-    expected_acl = sorted((target.id, *[p.value for p in ow.pair()])
-                          for target, ow in card_overwrites(category, guild).items())
+
+
+def overwrite_acl(overwrites):
+    return sorted((target.id, *[p.value for p in ow.pair()])
+                  for target, ow in overwrites.items())
+
+
+def acl_nonwrite_projection(acl, bot_id):
+    """Do not modify non-bot permissions other than the five write flags."""
+    mask = discord.Permissions(
+        send_messages=True, create_public_threads=True, create_private_threads=True,
+        send_messages_in_threads=True, use_application_commands=True).value
+    return sorted((cid, allow & ~mask, deny & ~mask)
+                  for cid, allow, deny in acl
+                  if cid != bot_id and ((allow | deny) & ~mask))
+
+
+def verify_manual_acl_repair(ch, guild, category, spec, marker):
+    verify_manual_identity(ch, guild, category, spec, marker)
+    expected = overwrite_acl(card_overwrites(category, guild))
+    before = channel_acl(ch)
+    if acl_nonwrite_projection(before, guild.me.id) != acl_nonwrite_projection(expected, guild.me.id):
+        raise InstallBlocked("Отдельные права видимости/чтения или другие нестандартные права; нужна ручная сверка: " + spec["key"])
+    return before, expected
+
+
+def verify_manual_channel(ch, guild, category, spec, marker):
+    verify_manual_identity(ch, guild, category, spec, marker)
+    expected_acl = overwrite_acl(card_overwrites(category, guild))
     if channel_acl(ch) != expected_acl:
         raise InstallBlocked("Права канала не совпадают с безопасным шаблоном: " + spec["key"])
     perms = ch.permissions_for(guild.me)
     if not all((perms.view_channel, perms.send_messages, perms.read_message_history,
                 perms.attach_files, perms.embed_links)):
         raise InstallBlocked("Недостаточно прав бота: " + spec["key"])
+
+
+async def repair_manual_acl(guild, journal, category, spec, marker, cid):
+    """Journal before/after for exactly one owner-selected channel; no create."""
+    key = spec["key"]
+    step = "channel:acl:" + key
+    async def inspect():
+        cat = await guild.fetch_channel(category.id)
+        if (not isinstance(cat, discord.CategoryChannel) or cat.guild.id != guild.id
+                or cat.id != SOCIAL_CATEGORY):
+            raise InstallBlocked("Категория social изменилась.")
+        ch = await guild.fetch_channel(cid)
+        if ch.id != cid:
+            raise InstallBlocked("Неверный ID канала: " + key)
+        before, expected = verify_manual_acl_repair(ch, guild, cat, spec, marker)
+        return ch, cat, before, expected
+
+    ch, cat, before, expected = await inspect()
+    # Already-correct manual channels require no additional write or backup.
+    if before == expected and not await journal.completed(step + ":backup"):
+        verify_manual_channel(ch, guild, cat, spec, marker)
+        return
+
+    async def snapshot():
+        return {"id": cid, "before": before, "expected": expected}
+
+    async def verify_snapshot(r):
+        _, _, live, target = await inspect()
+        if (r["id"] != cid or [tuple(x) for x in r["expected"]] != target
+                or live not in ([tuple(x) for x in r["before"]], target)):
+            raise InstallBlocked("Права или категория изменились после снимка: " + key)
+
+    saved = await journal.once(step + ":backup", snapshot, verify_snapshot)
+
+    async def verify(r):
+        ch, cat, live, target = await inspect()
+        if r["id"] != cid or [tuple(x) for x in saved["expected"]] != target:
+            raise InstallBlocked("Шаблон прав изменился: " + key)
+        verify_manual_channel(ch, guild, cat, spec, marker)
+
+    async def action():
+        ch, cat, live, target = await inspect()
+        if target != [tuple(x) for x in saved["expected"]]:
+            raise InstallBlocked("Шаблон прав изменился: " + key)
+        if live != target:
+            if live != [tuple(x) for x in saved["before"]]:
+                raise InstallBlocked("Исходные права изменились: " + key)
+            await ch.edit(overwrites=card_overwrites(cat, guild), reason=REASON)
+        return {"id": cid}
+
+    async def recover():
+        # Unknown PATCH: accept only if a read proves the complete target ACL.
+        await verify({"id": cid})
+        return {"id": cid}
+
+    await journal.once(step, action, verify, recover=recover, retry_pre_dispatch=True)
+    log.info("Soft install confirmed ACL %s id=%s", key, cid)
 
 
 async def prepare_channels(guild, journal, actor_id, *, social_channel_id=None, bot_channel_id=None):
@@ -357,9 +463,15 @@ async def prepare_channels(guild, journal, actor_id, *, social_channel_id=None, 
             ch = await guild.fetch_channel(cid)
             if ch.id != cid:
                 raise InstallBlocked("Неверный ID канала: " + key)
-            verify_manual_channel(ch, guild, category, spec, marker)
+            verify_manual_acl_repair(ch, guild, category, spec, marker)
+            await journal.check_manual_binding("channel:" + key, cid)
             if any(other.id != cid and getattr(other, "topic", None) == marker for other in fresh):
                 raise InstallBlocked("Другой канал уже имеет маркер: " + key)
+        # Both channels are preflighted before any ACL modification.
+        for key, cid in manual.items():
+            spec = next(c for c in manifest()["create_channels"] if c["key"] == key)
+            marker = f"rz3-owner-soft:{VERSION}:{key}"
+            await repair_manual_acl(guild, journal, category, spec, marker, cid)
     route_ids = dict(STATIC_ROUTES)
     for route, key in (("social", "social_panel"), ("bots", "bot_panel")):
         spec = next(c for c in manifest()["create_channels"] if c["key"] == key)

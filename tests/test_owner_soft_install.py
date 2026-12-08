@@ -247,3 +247,38 @@ def test_manual_adoption_only_supersedes_proven_no_dispatch():
         assert key not in conn.rows
 
     asyncio.run(run())
+
+
+def test_manual_acl_repair_preserves_nonwrite_permissions():
+    from services.owner_soft_install import acl_nonwrite_projection
+    view = discord.Permissions(view_channel=True).value
+    read = discord.Permissions(read_message_history=True).value
+    write = discord.Permissions(send_messages=True, use_application_commands=True,
+                                create_public_threads=True, create_private_threads=True,
+                                send_messages_in_threads=True).value
+    base = [(1, view | read, 0), (2, 0, view)]
+    target = [(1, view | read, write), (2, 0, view | write), (3, view | read | write, 0)]
+    assert acl_nonwrite_projection(base, 3) == acl_nonwrite_projection(target, 3)
+    assert acl_nonwrite_projection([(1, view, 0), (2, 0, view)], 3) != acl_nonwrite_projection(target, 3)
+    assert acl_nonwrite_projection([(1, view | read, 0)], 3) != acl_nonwrite_projection(target, 3)
+
+
+def test_manual_binding_preflight_rejects_ambiguous_or_other_id():
+    from services.owner_soft_install import VERSION
+
+    async def run():
+        conn = FakeConnection()
+        j = Journal(conn, 1)
+        step = "channel:social_panel"
+        key = (1, VERSION, step)
+        await j.check_manual_binding(step, 42)
+        for result in (None, {"id": 99}, {"_not_sent_until": 9999999999, "extra": True}):
+            conn.rows[key] = {"state": "intent", "result": result}
+            with pytest.raises(InstallBlocked):
+                await j.check_manual_binding(step, 42)
+        conn.rows[key] = {"state": "intent", "result": {"_not_sent_until": 9999999999}}
+        await j.check_manual_binding(step, 42)
+        conn.rows[key] = {"state": "done", "result": {"id": 42}}
+        await j.check_manual_binding(step, 42)
+
+    asyncio.run(run())
