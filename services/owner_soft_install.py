@@ -1157,6 +1157,14 @@ async def verify_all_cards(bot, guild, journal):
         if msg.author.id != bot.user.id or not msg.components:
             raise InstallBlocked("Сообщение не подтверждено: " + slot)
         results[slot] = binding.message_id
+    from services import voice_control as vc
+    binding = await vc.db.panel(guild.id)
+    voice_id = 1556605952944513075
+    if not binding or binding["channel_id"] != voice_id:
+        raise InstallBlocked("Voice Control: не подтверждена привязка.")
+    if await voice_panel_message(bot, guild, voice_id, binding["message_id"]) is None:
+        raise InstallBlocked("Voice Control: карточка отсутствует.")
+    results["voice_control"] = binding["message_id"]
     return results
 
 
@@ -1320,6 +1328,121 @@ async def publish_voice_card(bot, guild, journal):
         return {"id": binding["message_id"], "channel_id": cid}
 
     return await journal.once("panel:voice_control", action, verify)
+
+
+def extra_role_invariants(role):
+    return {"permissions": role.permissions.value, "managed": role.managed,
+            "position": role.position, "color": role.color.value,
+            "secondary": getattr(getattr(role, "secondary_color", None), "value", None),
+            "tertiary": getattr(getattr(role, "tertiary_color", None), "value", None),
+            "icon": str(role.icon) if role.icon else None,
+            "emoji": str(role.unicode_emoji) if role.unicode_emoji else None,
+            "hoist": role.hoist, "mentionable": role.mentionable}
+
+
+async def final_polish(bot, guild, journal, actor_id):
+    """Only explicitly approved, nonprotected names and welcome route.
+    No role permissions, member assignments, channel ACL, or deletions.
+    """
+    require_guild(guild)
+    verified = await verify_all_cards(bot, guild, journal)
+    spec = manifest()
+    protected_roles = set(map(int, spec["protected_role_ids"]))
+    protected_channels = set(map(int, spec["protected_channel_ids"]))
+    backup = await journal.confirmed_result("backup:metadata")
+    old_roles = {r["id"]: r for r in backup["roles"]}
+    old_channels = {r["id"]: r for r in backup["channels"]}
+    changed, skipped = [], []
+    for row in spec["extra_role_renames"]:
+        rid, name = int(row["id"]), row["name"]
+        roles = {r.id: r for r in await guild.fetch_roles()}
+        role = roles.get(rid)
+        if (rid in protected_roles or not role or rid not in old_roles
+                or role.managed or role.is_default() or role >= guild.me.top_role
+                or role.permissions.value != old_roles[rid]["permissions"]
+                or role.name not in (old_roles[rid]["name"], name)):
+            skipped.append("role:" + str(rid))
+            continue
+        signature = extra_role_invariants(role)
+        async def read():
+            fresh = {r.id: r for r in await guild.fetch_roles()}.get(rid)
+            if (fresh is None or fresh >= guild.me.top_role
+                    or extra_role_invariants(fresh) != signature
+                    or fresh.name not in (old_roles[rid]["name"], name)):
+                raise InstallBlocked("Роль изменилась: " + str(rid))
+            return fresh
+        async def action():
+            fresh = await read()
+            if fresh.name != name:
+                await fresh.edit(name=name, reason=REASON)
+            return {"id": rid, "invariants": signature}
+        async def verify(r):
+            fresh = await read()
+            if r["id"] != rid or extra_role_invariants(fresh) != r["invariants"] or fresh.name != name:
+                raise InstallBlocked("Не подтверждено имя роли: " + str(rid))
+        await journal.once("role:polish:" + str(rid), action, verify, recover=action)
+        changed.append("role:" + str(rid))
+    for row in spec["historical_hidden_renames"]:
+        cid, name = int(row["id"]), row["name"]
+        if cid in protected_channels or cid not in old_channels:
+            skipped.append("channel:" + str(cid))
+            continue
+        try:
+            ch = await guild.fetch_channel(cid)
+        except discord.NotFound:
+            skipped.append("channel:" + str(cid))
+            continue
+        if (not isinstance(ch, discord.TextChannel) or ch.guild.id != guild.id
+                or ch.overwrites_for(guild.default_role).view_channel is not False
+                or channel_acl(ch) != sorted(tuple(x) for x in old_channels[cid]["overwrites"])
+                or ch.category_id != old_channels[cid]["parent"]
+                or (ch.name != old_channels[cid]["name"] and not layout_name_matches(ch.name, name, ch.type))):
+            skipped.append("channel:" + str(cid))
+            continue
+        acl, parent = channel_acl(ch), ch.category_id
+        async def read_channel():
+            fresh = await guild.fetch_channel(cid)
+            if (not isinstance(fresh, discord.TextChannel) or fresh.guild.id != guild.id
+                    or fresh.category_id != parent or channel_acl(fresh) != acl
+                    or fresh.overwrites_for(guild.default_role).view_channel is not False
+                    or (fresh.name != old_channels[cid]["name"] and not layout_name_matches(fresh.name, name, fresh.type))):
+                raise InstallBlocked("Скрытый канал изменился: " + str(cid))
+            return fresh
+        async def rename():
+            fresh = await read_channel()
+            if not layout_name_matches(fresh.name, name, fresh.type):
+                await fresh.edit(name=name, reason=REASON)
+            return {"id": cid, "acl": acl, "parent": parent}
+        async def confirm(r):
+            verify_layout_name(await read_channel(), name, r, parent=parent)
+        await journal.once("layout:polish:" + str(cid), rename, confirm, recover=rename)
+        changed.append("channel:" + str(cid))
+    from services.welcome_card import SOFT_WELCOME_SETTING, soft_welcome_config
+    welcome_id, commands_id = 1569098034325889144, 1551167853741219880
+    welcome_config = {"guild_id": guild.id, "welcome_id": welcome_id,
+                      "info_id": channel_routing.configured_id(guild.id, "info"),
+                      "roles_id": channel_routing.configured_id(guild.id, "roles"),
+                      "commands_id": commands_id}
+    for field in ("welcome_id", "info_id", "roles_id", "commands_id"):
+        if await channel_routing.resolve_explicit(
+                guild, welcome_config[field], send=field == "welcome_id") is None:
+            raise InstallBlocked("Канал приветствия недоступен: " + field)
+    service = settings_service.settings_service
+    if await service.get(guild.id, SOFT_WELCOME_SETTING) != welcome_config:
+        await service.set(guild.id, SOFT_WELCOME_SETTING, welcome_config,
+                          actor_id=actor_id, correlation_id=VERSION)
+    if soft_welcome_config(guild.id) != welcome_config:
+        raise InstallBlocked("Маршрут приветствия не подтверждён.")
+    audit = {}
+    for slot, route in (("org", "org"), ("ratings_rep", "ratings")):
+        cid = channel_routing.configured_id(guild.id, route)
+        binding = await ui_bindings_store.get(guild.id, slot)
+        audit[slot] = {"route": cid, "active": bool(binding and binding.active and binding.channel_id == cid)}
+    result = {"verified_cards": len(verified), "cosmetic_confirmed": changed,
+              "skipped_protected_or_changed": skipped, "welcome": welcome_id,
+              "optional_panels": audit, "retirement_pending": len(spec["retire_channels"]) + len(spec["retire_roles"])}
+    log.info("Soft install final polish: %s", result)
+    return result
 
 
 async def require_no_active_tournaments(guild):
