@@ -46,6 +46,7 @@ class OwnerSoftMigration(commands.Cog):
         app_commands.Choice(name="Роли", value="roles"),
         app_commands.Choice(name="Новые каналы и настройки", value="channels"),
         app_commands.Choice(name="Публикация карточек", value="cards"),
+        app_commands.Choice(name="Финальное оформление", value="polish"),
     ])
     @app_commands.describe(social_channel="Готовый канал социальное (только этап каналов)",
                            bot_channel="Готовый канал боты (только этап каналов)",
@@ -88,7 +89,7 @@ class OwnerSoftMigration(commands.Cog):
                 if os.getenv("SOFT_INSTALL_ALLOW_SHARED_SETTINGS", "") != "1":
                     raise install.InstallBlocked("Общие настройки бота: требуется явное разрешение владельца.")
                 log.warning("Soft install owner opted into shared settings; Discord writes restricted to guild=%s", install.GUILD_ID)
-            if phase in ("all", "roles", "layout", "channels", "cards"):
+            if phase in ("all", "roles", "layout", "channels", "cards", "polish"):
                 await install.require_no_active_tournaments(interaction.guild)
             pool = await get_pool()
             async with pool.acquire() as conn:
@@ -155,6 +156,9 @@ class OwnerSoftMigration(commands.Cog):
                             social_channel_id=social_channel.id if social_channel else None,
                             bot_channel_id=bot_channel.id if bot_channel else None)
                         summary = "\n".join(f"{k}: <#{v}>" for k, v in ids.items())
+                    elif phase == "polish":
+                        summary = str(await install.final_polish(
+                            self.bot, interaction.guild, journal, interaction.user.id))
                     elif phase == "cards":
                         await install.configure_card_inputs(
                             self.bot, interaction.guild, interaction.user.id,

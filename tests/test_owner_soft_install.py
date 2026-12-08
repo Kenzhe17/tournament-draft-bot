@@ -342,3 +342,29 @@ def test_voice_move_send_ambiguity_does_not_repeat():
             await journal.once("panel:voice_move:send", send, verify, retry_pre_dispatch=True)
         assert calls == ["send"]
     asyncio.run(run())
+
+
+def test_soft_welcome_text_links_and_count():
+    from types import SimpleNamespace as NS
+    from services.welcome_card import (soft_welcome_text, SOFT_GUILD_ID, SOFT_INFO_ID,
+                                       SOFT_ROLES_ID, SOFT_COMMANDS_ID)
+    member = NS(mention="<@42>", guild=NS(id=SOFT_GUILD_ID))
+    heading, greeting, links = soft_welcome_text(1250, member, SOFT_INFO_ID, SOFT_ROLES_ID)
+    assert "welcome to r!z3, enjoy your stay!" in heading
+    assert "<@42>" in greeting and "**1250**" in greeting
+    for cid in (SOFT_INFO_ID, SOFT_ROLES_ID, SOFT_COMMANDS_ID):
+        assert f"https://discord.com/channels/{SOFT_GUILD_ID}/{cid}" in links
+
+
+def test_soft_welcome_no_cross_guild_resolution(monkeypatch):
+    from types import SimpleNamespace as NS
+    from services import welcome_card
+    guild = NS(id=welcome_card.SOFT_GUILD_ID)
+    member = NS(guild=guild)
+    monkeypatch.setattr(welcome_card.channel_routing, "configured_id",
+                        lambda gid, route, default: default)
+    async def resolve(g, cid, *, send):
+        assert g is guild and cid == welcome_card.SOFT_WELCOME_ID and send
+        return None
+    monkeypatch.setattr(welcome_card.channel_routing, "resolve_explicit", resolve)
+    assert asyncio.run(welcome_card._find_channel(NS(guilds=[NS(id=99)]), member)) == (None, None)

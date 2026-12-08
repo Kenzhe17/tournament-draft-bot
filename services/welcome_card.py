@@ -1,7 +1,7 @@
 """Welcome-карточка Components V2 для новых участников.
 
-Структура: приветствие → Separator → информация → Separator →
-финальная строка. Без картинок, кнопок и эмодзи-UI.
+Soft: утверждённый баннер, английский заголовок, участник и три ссылки.
+Другие guild сохраняют legacy-шаблон.
 
 send_welcome_message() — полная логика отправки: проверка настройки,
 поиск канала WELCOME_CHANNEL_ID (env). Используется и on_member_join,
@@ -17,6 +17,35 @@ import discord
 logger = logging.getLogger(__name__)
 
 from config import INFO_CHANNEL_ID, WELCOME_CHANNEL_ID
+from services import channel_routing
+
+SOFT_GUILD_ID = 1196165488565289012
+SOFT_WELCOME_ID = 1569098034325889144
+SOFT_INFO_ID = 1468250268041871525
+SOFT_ROLES_ID = 1563621362919276605
+SOFT_COMMANDS_ID = 1551167853741219880
+
+
+def soft_welcome_text(member_number, member, info_id, roles_id):
+    gid = member.guild.id
+    return (
+        "**welcome to r!z3, enjoy your stay!**",
+        f"{member.mention} ♡\nТы наш **{member_number}**-й участник.",
+        f"[#начало](https://discord.com/channels/{gid}/{info_id}) ・ "
+        f"[#роли](https://discord.com/channels/{gid}/{roles_id}) ・ "
+        f"[#команды-бота](https://discord.com/channels/{gid}/{SOFT_COMMANDS_ID})",
+    )
+
+
+def build_soft_welcome_view(member_number, member, info_id, roles_id):
+    from services.social.common import BANNER_WELCOME, social_view
+    view = social_view(BANNER_WELCOME, timeout=None)
+    heading, greeting, links = soft_welcome_text(member_number, member, info_id, roles_id)
+    view.text(heading)
+    view.text(greeting)
+    view.sep()
+    view.text(links)
+    return view
 
 
 def build_welcome_view(
@@ -47,39 +76,19 @@ def build_welcome_view(
 async def _find_channel(
     client: discord.Client, member: discord.Member
 ) -> tuple[discord.abc.Messageable | None, discord.Guild | None]:
-    """Канал приветствий: сначала гильдия участника, затем все гильдии бота."""
-    channel = member.guild.get_channel(WELCOME_CHANNEL_ID)
-    if channel is not None:
-        return channel, member.guild
-    try:
-        channel = await member.guild.fetch_channel(WELCOME_CHANNEL_ID)
-        return channel, member.guild
-    except discord.HTTPException as e:
-        logger.warning(
-            f"Welcome channel fetch failed in member guild "
-            f"{member.guild.id}: {e}")
-
-    for g in client.guilds:
-        if g.id == member.guild.id:
-            continue
-        ch = g.get_channel(WELCOME_CHANNEL_ID)
-        if ch is None:
-            try:
-                ch = await g.fetch_channel(WELCOME_CHANNEL_ID)
-            except discord.HTTPException as e:
-                logger.warning(
-                    f"Welcome channel fetch failed in guild {g.id}: {e}")
-                ch = None
-        if ch is not None:
-            return ch, g
-    return None, None
+    """Resolve only in the joining guild; never relay welcomes across servers."""
+    guild = member.guild
+    fallback = SOFT_WELCOME_ID if guild.id == SOFT_GUILD_ID else WELCOME_CHANNEL_ID
+    cid = channel_routing.configured_id(guild.id, "welcome", default=fallback)
+    channel = await channel_routing.resolve_explicit(guild, cid, send=True)
+    return (channel, guild) if channel is not None else (None, None)
 
 
 async def send_welcome_message(
     client: discord.Client, member: discord.Member
 ) -> bool:
     """Отправить welcome-карточку. True — сообщение отправлено."""
-    if member.bot or not WELCOME_CHANNEL_ID:
+    if member.bot:
         return False
 
     # Control Center (PG) → legacy settings.json fallback в peek.
@@ -95,8 +104,31 @@ async def send_welcome_message(
             f"{[g.id for g in client.guilds]})")
         return False
 
-    # N = текущее количество участников + 1
-    number = max(1, (member.guild.member_count or 0) + 1)
+    # discord.py increments member_count before dispatching on_member_join.
+    # Do not add one again, including for /welcometest.
+    number = member.guild.member_count
+    if number is None or number < 1:
+        logger.warning("Welcome skipped: member_count unavailable guild=%s", member.guild.id)
+        return False
+    if member.guild.id == SOFT_GUILD_ID:
+        from services.social.common import BANNER_WELCOME, banner_file
+        gid = member.guild.id
+        info_id = channel_routing.configured_id(gid, "info", default=SOFT_INFO_ID)
+        roles_id = channel_routing.configured_id(gid, "roles", default=SOFT_ROLES_ID)
+        for cid in (info_id, roles_id, SOFT_COMMANDS_ID):
+            if await channel_routing.resolve_explicit(member.guild, cid) is None:
+                logger.warning("Soft welcome skipped: invalid link guild=%s channel=%s", gid, cid)
+                return False
+        try:
+            view = build_soft_welcome_view(number, member, info_id, roles_id)
+            await channel.send(view=view, file=banner_file(BANNER_WELCOME),
+                               allowed_mentions=discord.AllowedMentions(
+                                   users=[member], roles=False, everyone=False, replied_user=False))
+            logger.info("Soft welcome sent guild=%s channel=%s member=%s", gid, channel.id, member.id)
+            return True
+        except Exception:
+            logger.exception("Soft welcome send failed guild=%s", gid)
+            return False
 
     info_channel_id = INFO_CHANNEL_ID or None
 
