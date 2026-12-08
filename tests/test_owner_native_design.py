@@ -86,3 +86,23 @@ def test_help_filters_unregistered_commands(monkeypatch):
     assert '/games blackjack' in rendered.description
     assert '/games coin_flip' not in rendered.description
     assert native_help.category_embed('pets') is None
+
+
+@pytest.mark.asyncio
+async def test_wallet_matches_approved_gift_label_and_keeps_history_last(monkeypatch):
+    from views import bank_wallet_view
+    from services import item_gifts
+    from services.bank_card import Balances
+    monkeypatch.setattr(bank_wallet_view, "read_balances", AsyncMock(return_value=Balances(100, 200, None)))
+    monkeypatch.setattr(item_gifts, "enabled", lambda: False)
+    user = SimpleNamespace(display_name="Test")
+    view = await bank_wallet_view.build_wallet_view(1, 100, user)
+    def buttons(items):
+        for item in items:
+            if item.get("type") == 2:
+                yield item
+            yield from buttons(item.get("components", []))
+    found = list(buttons(view.to_components()))
+    assert [b["label"] for b in found] == ["Банк", "Перевод", "Подарить", "Обновить", "История"]
+    assert found[2]["disabled"] is True
+    assert "Передача предметов временно отключена" in str(view.to_components())

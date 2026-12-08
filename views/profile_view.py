@@ -168,6 +168,9 @@ def _profile_blocks(data: dict) -> list[str]:
 
     elo = data.get("elo", 0)
     elo_delta = data.get("last_elo_change") or 0
+    last_match = data.get("last_match_date")
+    last_match_text = (last_match.strftime("%d.%m.%Y")
+                       if hasattr(last_match, "strftime") else "")
     xp = data.get("xp", 0)
     xp_next = data.get("xp_to_next_level", 0)
     xp_text = (f"{_fmt_num(xp)} / {_fmt_num(xp_next)} XP"
@@ -176,6 +179,7 @@ def _profile_blocks(data: dict) -> list[str]:
     top = [
         f"{_esc(data.get('rank_name', '—'))} · Уровень {data.get('level', 1)}",
         f"**{_fmt_num(elo)} ELO** `{_fmt_delta(elo_delta)}`",
+        *( [f"Последний матч : {last_match_text}"] if last_match_text else [] ),
         _xp_bar(xp, xp_next),
         xp_text,
     ]

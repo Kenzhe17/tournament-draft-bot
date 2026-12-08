@@ -449,7 +449,7 @@ async def test_hub_copy_original_art_and_no_visible_ids():
         view, reason = await d8_panels.build_slot_view(slot, _guild(), CID)
         assert reason is None
         payload = str(view.to_components())
-        assert copy in payload
+        assert copy in payload.replace("\\n-# ", " ")
         assert f"attachment://{filename}" in payload
         assert f"{slot}:{GID}" not in payload
         assert d8_panels._art_paths(slot)[0].name == filename

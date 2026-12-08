@@ -31,6 +31,7 @@ _FLUSH_SECONDS = 60
 class D8PanelsCog(commands.Cog):
     def __init__(self, bot: commands.Bot) -> None:
         self.bot = bot
+        self._restored = set()
         # (guild_id, day) -> {user_id: count} — накопитель до flush
         self._pending: dict[tuple[int, object], dict[int, int]] = defaultdict(
             lambda: defaultdict(int))
@@ -63,6 +64,11 @@ class D8PanelsCog(commands.Cog):
         if DB_ENABLED:
             self._msg_flush_loop.start()
 
+    @commands.Cog.listener()
+    async def on_ready(self) -> None:
+        for guild in self.bot.guilds:
+            await self._register_guild_views(guild)
+
     async def cog_unload(self) -> None:
         self._msg_flush_loop.cancel()
         # Не терять накопленное за последнюю минуту при остановке.
@@ -88,11 +94,15 @@ class D8PanelsCog(commands.Cog):
                 continue
             if not (binding and binding.active):
                 continue
+            key = (guild.id, slot, binding.message_id, binding.generation)
+            if key in self._restored:
+                continue
             try:
                 if slot == d8_panels.ORG_SLOT:
                     view = await d8_panels.org_panel_view_for_binding(
                         guild, binding.channel_id)
-                    self.bot.add_view(view)
+                    self.bot.add_view(view, message_id=binding.message_id)
+                    self._restored.add(key)
                 elif slot in (
                     "info", "roles", "profile_hub", "shop_hub",
                     "ticket_hub",
@@ -100,7 +110,8 @@ class D8PanelsCog(commands.Cog):
                     view, _reason = await d8_panels.build_slot_view(
                         slot, guild, binding.channel_id)
                     if view is not None:
-                        self.bot.add_view(view)
+                        self.bot.add_view(view, message_id=binding.message_id)
+                        self._restored.add(key)
                 # ticket_panel — dispatcher регистрирует
                 # cogs.social_tickets.ensure_service (service.register()),
                 # отдельный add_view не нужен.
@@ -131,8 +142,16 @@ class D8PanelsCog(commands.Cog):
             return
         await interaction.response.defer(ephemeral=True, thinking=True)
         try:
-            status = await d8_panels.publish_panel(
-                self.bot, interaction.guild, panel)
+            from services.owner_soft_install import GUILD_ID
+            binding = await ui_bindings_store.get(interaction.guild.id, panel)
+            if interaction.guild.id == GUILD_ID and panel in ("ratings_voice", "ratings_msgs"):
+                status = "В утверждённом дизайне оставлен только рейтинг репутации."
+            elif (interaction.guild.id == GUILD_ID and binding and binding.active
+                    and panel in ("info", "roles", "profile_hub", "shop_hub", "ticket_panel", "ratings_rep")):
+                status = "Используй /softinstall — Обновление дизайна карточек."
+            else:
+                status = await d8_panels.publish_panel(
+                    self.bot, interaction.guild, panel)
         except Exception:  # noqa: BLE001
             logger.exception("d8 panel publish failed slot=%s", panel)
             status = "error"

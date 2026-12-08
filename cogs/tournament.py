@@ -1031,7 +1031,7 @@ class TournamentCog(commands.Cog):
         from services.native_help import main_embed
         embed = main_embed()
         view = HelpGuideView(current=None)
-        await interaction.response.send_message( view=compose(embed, view), ephemeral=False)
+        await interaction.response.send_message(view=compose(embed, view), ephemeral=True)
 
     @economy_group.command(name="balance", description="Показать ваш баланс")
     async def balance(self, interaction: discord.Interaction) -> None:

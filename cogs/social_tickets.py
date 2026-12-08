@@ -80,6 +80,11 @@ async def ensure_service(bot, guild) -> str:
         panel_channel_id=binding.channel_id,
         panel_message_id=binding.message_id,
     )
+    await service.config_objects(guild)
+    # Another ready/owner task may have restored the same service while
+    # awaiting configuration validation. Register only once.
+    if gid in _services:
+        return "exists"
     service.register()
     _services[gid] = service
     log.info(
@@ -129,7 +134,7 @@ async def publish_for_migration(bot, guild):
             _services.pop(guild.id, None)
         raise
 
-def ticket_panel_view(guild, channel_id: int):
+def ticket_panel_view(guild, channel_id: int, *, thumb=None):
     """Persistent panel view для slot ticket_panel (d8_panels builder).
 
     (view, reason|None) — контракт build_slot_view.
@@ -137,7 +142,16 @@ def ticket_panel_view(guild, channel_id: int):
     service = _services.get(guild.id)
     if service is None:
         return None, "tickets_not_configured"
-    return TicketView(service, panel=True), None
+    if thumb is None:
+        return TicketView(service, panel=True), None
+    from services.social_panel_style import build_hub
+    button = discord.ui.Button(
+        label="Создать тикет", custom_id="rz3:ticket:v1:create",
+        style=discord.ButtonStyle.secondary)
+    async def callback(interaction):
+        await service.click(interaction, "create")
+    button.callback = callback
+    return build_hub("tickets", [button], thumb=thumb), None
 
 def mentions_none(): return discord.AllowedMentions.none()
 
@@ -163,7 +177,12 @@ class TicketView(discord.ui.View):
             if row is not None:
                 closed=row['state']=='closed'
                 button.disabled=(action=='reopen' and not closed) or (action!='reopen' and closed) or (action=='claim' and row['claimed_by'] is not None) or (action=='unclaim' and row['claimed_by'] is None)
-            async def cb(i,a=action): await service.click(i,a)
+            async def cb(i,a=action):
+                target = _services.get(i.guild_id)
+                if target is None:
+                    await i.response.send_message("Тикеты недоступны.", ephemeral=True)
+                    return
+                await target.click(i,a)
             button.callback=cb
             self.add_item(button)
 
@@ -324,6 +343,14 @@ class SocialTicketsCog(commands.Cog):
         self.bot = bot
 
     async def cog_load(self) -> None:
+        await self.restore_services()
+
+    @commands.Cog.listener()
+    async def on_ready(self) -> None:
+        # Guild cache can be empty during extension loading.
+        await self.restore_services()
+
+    async def restore_services(self) -> None:
         for guild in self.bot.guilds:
             try:
                 status = await ensure_service(self.bot, guild)
