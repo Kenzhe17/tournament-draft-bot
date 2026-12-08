@@ -180,15 +180,14 @@ class StatusView(discord.ui.LayoutView):
         self.add_item(c)
 
     async def _replace(self,i,**kw):
+        # ACK before even rebuilding the LayoutView. Direct
+        # response.edit_message() can miss Discord's 3s deadline when the
+        # gateway/REST request is slow, including on repeated selections.
+        if not i.response.is_done():
+            await i.response.defer()
         args=dict(guild_id=self.guild_id,selected=self.selected,rep_balance=self.rep_balance)
         args.update(kw)
         view=StatusView(self.discord_id,self.catalog,self.user,**args)
-        # ACK the component interaction before any message edit. A direct
-        # response.edit_message() can miss Discord's 3s deadline when the
-        # gateway/REST request is slow; this is especially visible on a
-        # second template selection from the freshly replaced LayoutView.
-        if not i.response.is_done():
-            await i.response.defer()
         await i.edit_original_response(
             view=view,
             allowed_mentions=discord.AllowedMentions.none(),
