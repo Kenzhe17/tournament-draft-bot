@@ -48,11 +48,19 @@ class OwnerSoftMigration(commands.Cog):
         app_commands.Choice(name="Публикация карточек", value="cards"),
     ])
     @app_commands.describe(social_channel="Готовый канал социальное (только этап каналов)",
-                           bot_channel="Готовый канал боты (только этап каналов)")
+                           bot_channel="Готовый канал боты (только этап каналов)",
+                           rules_channel="Существующий канал правил (этап карточек)",
+                           ticket_category="Категория тикетов",
+                           ticket_log="Закрытый архив тикетов",
+                           ticket_staff="Роль поддержки тикетов")
     async def softinstall(self, interaction: discord.Interaction, phase: str,
                           confirmation: str = "",
                           social_channel: discord.TextChannel | None = None,
-                          bot_channel: discord.TextChannel | None = None):
+                          bot_channel: discord.TextChannel | None = None,
+                          rules_channel: discord.TextChannel | None = None,
+                          ticket_category: discord.CategoryChannel | None = None,
+                          ticket_log: discord.TextChannel | None = None,
+                          ticket_staff: discord.Role | None = None):
         if (not BOT_OWNER_ID or interaction.user.id != BOT_OWNER_ID
                 or interaction.guild_id != install.GUILD_ID):
             await interaction.response.send_message("Недоступно.", ephemeral=True)
@@ -74,6 +82,8 @@ class OwnerSoftMigration(commands.Cog):
                 install.validate_manual_channel_ids(
                     social_channel.id if social_channel else None,
                     bot_channel.id if bot_channel else None)
+            if any(x is not None for x in (rules_channel, ticket_category, ticket_log, ticket_staff)) and phase != "cards":
+                raise install.InstallBlocked("Настройки правил и тикетов указываются только на этапе карточек.")
             if phase not in ("status", "verify") and {g.id for g in self.bot.guilds} != {install.GUILD_ID}:
                 if os.getenv("SOFT_INSTALL_ALLOW_SHARED_SETTINGS", "") != "1":
                     raise install.InstallBlocked("Общие настройки бота: требуется явное разрешение владельца.")
@@ -146,6 +156,10 @@ class OwnerSoftMigration(commands.Cog):
                             bot_channel_id=bot_channel.id if bot_channel else None)
                         summary = "\n".join(f"{k}: <#{v}>" for k, v in ids.items())
                     elif phase == "cards":
+                        await install.configure_card_inputs(
+                            self.bot, interaction.guild, interaction.user.id,
+                            rules_channel=rules_channel, ticket_category=ticket_category,
+                            ticket_log=ticket_log, ticket_staff=ticket_staff)
                         result = await install.publish_cards(self.bot, interaction.guild, journal)
                         summary = "\n".join(f"{k}: {v['id']}" for k, v in result.items())
                     else:

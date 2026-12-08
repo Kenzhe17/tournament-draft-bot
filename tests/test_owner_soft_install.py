@@ -282,3 +282,36 @@ def test_manual_binding_preflight_rejects_ambiguous_or_other_id():
         await j.check_manual_binding(step, 42)
 
     asyncio.run(run())
+
+
+def test_info_recovery_is_scoped_to_known_no_dispatch_incident():
+    from services.owner_soft_install import VERSION
+    from datetime import datetime, timezone
+
+    class IncidentConnection:
+        def __init__(self):
+            self.calls = []
+            self.allow = False
+
+        async def fetchval(self, sql, *args):
+            self.calls.append((sql, args))
+            return "panel:info" if self.allow else None
+
+    async def run():
+        conn = IncidentConnection()
+        journal = Journal(conn, 1)
+        with pytest.raises(InstallBlocked):
+            await journal.claim_info_preflight_incident()
+        sql, args = conn.calls[0]
+        assert "step='panel:info'" in sql and "result IS NULL" in sql
+        assert args == (1, VERSION, datetime(2026, 12, 8, 4, 24, 8, tzinfo=timezone.utc),
+                        datetime(2026, 12, 8, 4, 24, 11, tzinfo=timezone.utc))
+        conn.allow = True
+        await journal.claim_info_preflight_incident()
+
+    asyncio.run(run())
+
+
+def test_ticket_panel_precedes_info():
+    from services.owner_soft_install import SLOTS
+    assert SLOTS.index("ticket_panel") < SLOTS.index("info")

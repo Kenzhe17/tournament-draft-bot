@@ -160,8 +160,8 @@ async def build_info_view(guild: discord.Guild, channel_id: int):
     # тикетов (ui_panel_bindings), без выдуманных message id.
     ticket_ids = None
     try:
-        tb = await ui_bindings_store.get(gid, "ticket_hub")
-        if tb and tb.active:
+        tb = await ui_bindings_store.get(gid, "ticket_panel")
+        if tb and tb.active and tb.channel_id == channel_routing.configured_id(gid, "tickets"):
             ticket_ids = (tb.channel_id, tb.message_id)
     except Exception:  # noqa: BLE001
         ticket_ids = None
