@@ -559,6 +559,8 @@ async def test_publish_bots_bundle_uses_approved_order(monkeypatch):
 
 
 async def test_recreate_deletes_only_verified_bot_message(pg, monkeypatch):
+    import discord
+
     await bindings.bind(GID, "profile_hub", CID, MID,
                         expected_generation=0)
     deleted = []
