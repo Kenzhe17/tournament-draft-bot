@@ -584,6 +584,22 @@ async def publish_bots_bundle(bot, guild: discord.Guild) -> str:
         if status != "published":
             return "partial: " + " | ".join(results)
 
+    # If Info is already published, refresh its real Ticket deep link now
+    # that ticket_hub has been rebound in #боты. Never create a missing Info
+    # message as a side effect of rebuilding the bots bundle.
+    try:
+        info_binding = await ui_bindings_store.get(guild.id, "info")
+        if info_binding and info_binding.active:
+            info_status = await publish_panel(
+                bot, guild, "info", existing_only=True)
+            if info_status != "updated":
+                logger.warning(
+                    "bots bundle completed but Info ticket link refresh=%s",
+                    info_status)
+    except Exception:  # noqa: BLE001
+        logger.warning("bots bundle completed; Info refresh unavailable",
+                       exc_info=True)
+
     return "recreated: " + " → ".join(
         ("Профиль", "Магазин", "Тикет"))
 
