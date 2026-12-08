@@ -96,6 +96,46 @@ async def panel_status(bot, guild, slot):
     return result
 
 
+async def ratings_status(bot, guild, kind):
+    """Read-only audit of the persistent weekly rating cards."""
+    import re
+    from services.ratings_board import SLOT_BY_KIND, TITLE_BY_KIND
+    slot = SLOT_BY_KIND[kind]
+    route = channel_routing.configured_id(guild.id, "ratings")
+    binding = await ui_bindings_store.get(guild.id, slot)
+    result = {"slot": slot, "configured_channel": route or None,
+              "binding_active": bool(binding and binding.active),
+              "message_id": binding.message_id if binding and binding.active else None}
+    if not route or not binding or not binding.active or binding.channel_id != route:
+        result["status"] = "missing_route_or_binding"
+        return result
+    channel = await channel_routing.resolve_explicit(guild, route)
+    if channel is None:
+        result["status"] = "channel_unavailable"
+        return result
+    try:
+        msg = await channel.fetch_message(binding.message_id)
+    except discord.NotFound:
+        result["status"] = "message_missing"
+        return result
+    if msg.author.id != bot.user.id:
+        result["status"] = "identity_unverified"
+        return result
+    ids = {getattr(c, "custom_id", None)
+           for c in core.panel_component_walk(msg)}
+    pages = {int(m.group(1)) for value in ids if isinstance(value, str)
+             for m in [re.fullmatch(rf"rz3:rt:{kind}:(-?\\d+)", value)] if m}
+    texts = [getattr(c, "content", "") or ""
+             for c in core.panel_component_walk(msg)]
+    joined = " ".join(texts).casefold()
+    result["page_controls"] = sorted(pages)
+    result["title_present"] = TITLE_BY_KIND[kind].casefold() in joined
+    result["status"] = ("controls_and_title_verified"
+                        if len(pages) >= 2 and result["title_present"]
+                        else "controls_or_title_mismatch")
+    return result
+
+
 async def organizer_status(bot, guild):
     """Read-only verification of the legacy organizer panel and its artwork."""
     from views import org_role_view
@@ -166,6 +206,11 @@ async def build_report(bot, guild):
             panels[slot] = await panel_status(bot, guild, slot)
         except Exception as exc:
             panels[slot] = {"status": "unverified", "error": type(exc).__name__}
+    for kind in ("rep", "voice", "msgs"):
+        try:
+            panels["ratings_" + kind] = await ratings_status(bot, guild, kind)
+        except Exception as exc:
+            panels["ratings_" + kind] = {"status": "unverified", "error": type(exc).__name__}
     try:
         b = await voice_control.db.panel(guild.id)
         msg = await core.voice_panel_message(bot, guild, b["channel_id"], b["message_id"]) if b else None
