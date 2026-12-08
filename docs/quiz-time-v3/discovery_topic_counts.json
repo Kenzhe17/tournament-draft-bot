@@ -1,0 +1,473 @@
+{
+ "totals": {
+  "questions": 4941,
+  "playable": 3587,
+  "unique_playable_new": 2944
+ },
+ "topics": {
+  "game_trivia": {
+   "raw": 420,
+   "playable": 347,
+   "unique_playable": 328,
+   "new_unique_playable": 275
+  },
+  "movie_character": {
+   "raw": 188,
+   "playable": 141,
+   "unique_playable": 134,
+   "new_unique_playable": 125
+  },
+  "riddles": {
+   "raw": 215,
+   "playable": 166,
+   "unique_playable": 128,
+   "new_unique_playable": 103
+  },
+  "game_sounds": {
+   "raw": 211,
+   "playable": 106,
+   "unique_playable": 106,
+   "new_unique_playable": 97
+  },
+  "game_characters": {
+   "raw": 134,
+   "playable": 105,
+   "unique_playable": 98,
+   "new_unique_playable": 96
+  },
+  "anime_character": {
+   "raw": 134,
+   "playable": 105,
+   "unique_playable": 98,
+   "new_unique_playable": 96
+  },
+  "meme_guess": {
+   "raw": 152,
+   "playable": 108,
+   "unique_playable": 99,
+   "new_unique_playable": 91
+  },
+  "movie_guess": {
+   "raw": 150,
+   "playable": 103,
+   "unique_playable": 100,
+   "new_unique_playable": 79
+  },
+  "artist_guess": {
+   "raw": 93,
+   "playable": 68,
+   "unique_playable": 68,
+   "new_unique_playable": 58
+  },
+  "pubgmobile": {
+   "raw": 77,
+   "playable": 63,
+   "unique_playable": 58,
+   "new_unique_playable": 57
+  },
+  "meme_sound": {
+   "raw": 97,
+   "playable": 62,
+   "unique_playable": 62,
+   "new_unique_playable": 55
+  },
+  "song_guess": {
+   "raw": 214,
+   "playable": 105,
+   "unique_playable": 83,
+   "new_unique_playable": 54
+  },
+  "brands": {
+   "raw": 84,
+   "playable": 74,
+   "unique_playable": 66,
+   "new_unique_playable": 54
+  },
+  "logic": {
+   "raw": 70,
+   "playable": 61,
+   "unique_playable": 54,
+   "new_unique_playable": 52
+  },
+  "brawlstars": {
+   "raw": 122,
+   "playable": 75,
+   "unique_playable": 49,
+   "new_unique_playable": 49
+  },
+  "dorama_soundtrack": {
+   "raw": 93,
+   "playable": 59,
+   "unique_playable": 59,
+   "new_unique_playable": 46
+  },
+  "kpop_song": {
+   "raw": 194,
+   "playable": 96,
+   "unique_playable": 74,
+   "new_unique_playable": 45
+  },
+  "flags": {
+   "raw": 54,
+   "playable": 45,
+   "unique_playable": 45,
+   "new_unique_playable": 40
+  },
+  "bloggers": {
+   "raw": 54,
+   "playable": 46,
+   "unique_playable": 41,
+   "new_unique_playable": 39
+  },
+  "dorama_frame": {
+   "raw": 116,
+   "playable": 87,
+   "unique_playable": 65,
+   "new_unique_playable": 37
+  },
+  "dorama_plot": {
+   "raw": 125,
+   "playable": 96,
+   "unique_playable": 72,
+   "new_unique_playable": 36
+  },
+  "game_items": {
+   "raw": 53,
+   "playable": 38,
+   "unique_playable": 34,
+   "new_unique_playable": 33
+  },
+  "anime_frame": {
+   "raw": 49,
+   "playable": 37,
+   "unique_playable": 37,
+   "new_unique_playable": 31
+  },
+  "movie_soundtrack": {
+   "raw": 56,
+   "playable": 37,
+   "unique_playable": 37,
+   "new_unique_playable": 31
+  },
+  "kpop_mv": {
+   "raw": 58,
+   "playable": 42,
+   "unique_playable": 42,
+   "new_unique_playable": 30
+  },
+  "game_frame": {
+   "raw": 48,
+   "playable": 36,
+   "unique_playable": 36,
+   "new_unique_playable": 30
+  },
+  "cartoon_guess": {
+   "raw": 64,
+   "playable": 42,
+   "unique_playable": 42,
+   "new_unique_playable": 30
+  },
+  "dorama_actor": {
+   "raw": 54,
+   "playable": 36,
+   "unique_playable": 36,
+   "new_unique_playable": 29
+  },
+  "kz_celebrities": {
+   "raw": 54,
+   "playable": 36,
+   "unique_playable": 36,
+   "new_unique_playable": 29
+  },
+  "hits": {
+   "raw": 46,
+   "playable": 28,
+   "unique_playable": 28,
+   "new_unique_playable": 28
+  },
+  "movie_quotes": {
+   "raw": 43,
+   "playable": 29,
+   "unique_playable": 29,
+   "new_unique_playable": 28
+  },
+  "kpop_idol": {
+   "raw": 106,
+   "playable": 95,
+   "unique_playable": 59,
+   "new_unique_playable": 23
+  },
+  "kpop_fandom": {
+   "raw": 93,
+   "playable": 81,
+   "unique_playable": 52,
+   "new_unique_playable": 23
+  },
+  "kz_memes": {
+   "raw": 35,
+   "playable": 21,
+   "unique_playable": 21,
+   "new_unique_playable": 21
+  },
+  "mobile_other": {
+   "raw": 32,
+   "playable": 30,
+   "unique_playable": 27,
+   "new_unique_playable": 20
+  },
+  "dorama_characters": {
+   "raw": 38,
+   "playable": 23,
+   "unique_playable": 21,
+   "new_unique_playable": 19
+  },
+  "mobile_icon": {
+   "raw": 20,
+   "playable": 20,
+   "unique_playable": 20,
+   "new_unique_playable": 18
+  },
+  "facts": {
+   "raw": 23,
+   "playable": 17,
+   "unique_playable": 17,
+   "new_unique_playable": 17
+  },
+  "phonk_rap": {
+   "raw": 28,
+   "playable": 15,
+   "unique_playable": 15,
+   "new_unique_playable": 14
+  },
+  "kz_cities": {
+   "raw": 5,
+   "playable": 5,
+   "unique_playable": 5,
+   "new_unique_playable": 5
+  },
+  "anime_abilities": {
+   "raw": 16,
+   "playable": 5,
+   "unique_playable": 3,
+   "new_unique_playable": 3
+  },
+  "anime_op": {
+   "raw": 8,
+   "playable": 7,
+   "unique_playable": 7,
+   "new_unique_playable": 2
+  },
+  "kpop_group": {
+   "raw": 50,
+   "playable": 44,
+   "unique_playable": 22,
+   "new_unique_playable": 0
+  },
+  "lyrics_continue": {
+   "raw": 20,
+   "playable": 0,
+   "unique_playable": 0,
+   "new_unique_playable": 0
+  },
+  "meme_continue": {
+   "raw": 20,
+   "playable": 0,
+   "unique_playable": 0,
+   "new_unique_playable": 0
+  }
+ },
+ "bundles": [
+  {
+   "bundle": "fp_13322",
+   "questions": 100,
+   "playable": 48,
+   "new_unique": 48
+  },
+  {
+   "bundle": "fp_13691",
+   "questions": 83,
+   "playable": 75,
+   "new_unique": 0
+  },
+  {
+   "bundle": "fp_15733",
+   "questions": 159,
+   "playable": 144,
+   "new_unique": 141
+  },
+  {
+   "bundle": "sib_11272",
+   "questions": 146,
+   "playable": 104,
+   "new_unique": 104
+  },
+  {
+   "bundle": "sib_15164",
+   "questions": 97,
+   "playable": 90,
+   "new_unique": 81
+  },
+  {
+   "bundle": "sib_15165",
+   "questions": 113,
+   "playable": 85,
+   "new_unique": 77
+  },
+  {
+   "bundle": "sib_15166",
+   "questions": 159,
+   "playable": 135,
+   "new_unique": 115
+  },
+  {
+   "bundle": "sib_18126",
+   "questions": 190,
+   "playable": 160,
+   "new_unique": 154
+  },
+  {
+   "bundle": "sib_19313",
+   "questions": 154,
+   "playable": 102,
+   "new_unique": 101
+  },
+  {
+   "bundle": "sib_19865",
+   "questions": 150,
+   "playable": 123,
+   "new_unique": 123
+  },
+  {
+   "bundle": "sib_19897",
+   "questions": 287,
+   "playable": 198,
+   "new_unique": 159
+  },
+  {
+   "bundle": "sib_20278",
+   "questions": 100,
+   "playable": 48,
+   "new_unique": 0
+  },
+  {
+   "bundle": "sib_20723",
+   "questions": 83,
+   "playable": 75,
+   "new_unique": 0
+  },
+  {
+   "bundle": "sib_20743",
+   "questions": 200,
+   "playable": 144,
+   "new_unique": 144
+  },
+  {
+   "bundle": "sib_20756",
+   "questions": 50,
+   "playable": 35,
+   "new_unique": 33
+  },
+  {
+   "bundle": "sib_20851",
+   "questions": 90,
+   "playable": 66,
+   "new_unique": 65
+  },
+  {
+   "bundle": "sib_20892",
+   "questions": 175,
+   "playable": 150,
+   "new_unique": 149
+  },
+  {
+   "bundle": "sib_20926",
+   "questions": 159,
+   "playable": 119,
+   "new_unique": 115
+  },
+  {
+   "bundle": "sib_21277",
+   "questions": 96,
+   "playable": 92,
+   "new_unique": 90
+  },
+  {
+   "bundle": "sib_21368",
+   "questions": 116,
+   "playable": 77,
+   "new_unique": 69
+  },
+  {
+   "bundle": "sib_21433",
+   "questions": 80,
+   "playable": 58,
+   "new_unique": 57
+  },
+  {
+   "bundle": "sib_23019",
+   "questions": 250,
+   "playable": 159,
+   "new_unique": 127
+  },
+  {
+   "bundle": "sib_23034",
+   "questions": 107,
+   "playable": 71,
+   "new_unique": 70
+  },
+  {
+   "bundle": "sib_23273",
+   "questions": 159,
+   "playable": 143,
+   "new_unique": 0
+  },
+  {
+   "bundle": "sib_23628",
+   "questions": 127,
+   "playable": 98,
+   "new_unique": 75
+  },
+  {
+   "bundle": "sib_23944",
+   "questions": 234,
+   "playable": 166,
+   "new_unique": 124
+  },
+  {
+   "bundle": "sib_24056",
+   "questions": 50,
+   "playable": 35,
+   "new_unique": 35
+  },
+  {
+   "bundle": "sib_24064",
+   "questions": 156,
+   "playable": 91,
+   "new_unique": 86
+  },
+  {
+   "bundle": "sib_24327",
+   "questions": 222,
+   "playable": 170,
+   "new_unique": 129
+  },
+  {
+   "bundle": "sib_24867",
+   "questions": 294,
+   "playable": 157,
+   "new_unique": 152
+  },
+  {
+   "bundle": "sib_25086",
+   "questions": 360,
+   "playable": 227,
+   "new_unique": 200
+  },
+  {
+   "bundle": "sib_25536",
+   "questions": 195,
+   "playable": 142,
+   "new_unique": 121
+  }
+ ]
+}

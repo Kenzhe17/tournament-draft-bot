@@ -1,0 +1,568 @@
+{
+  "mode": "dry_run",
+  "guild_id": 0,
+  "premium_tier": 3,
+  "bot_can_manage_roles": true,
+  "bot_top_position": 5,
+  "roles_total": 0,
+  "roles_desired": 29,
+  "roles_create": 29,
+  "roles_use_existing": 0,
+  "roles_conflict": 0,
+  "emoji_total": 0,
+  "emoji_slots": 200,
+  "emoji_create": 35,
+  "emoji_use_existing": 0,
+  "role_entries": [
+    {
+      "key": "iskra",
+      "name": "Разбитое сердце",
+      "group": "regular",
+      "action": "create",
+      "reason": "not_found",
+      "role_id": null,
+      "checks": []
+    },
+    {
+      "key": "yantar",
+      "name": "Тигр",
+      "group": "regular",
+      "action": "create",
+      "reason": "not_found",
+      "role_id": null,
+      "checks": []
+    },
+    {
+      "key": "sun",
+      "name": "Молния",
+      "group": "regular",
+      "action": "create",
+      "reason": "not_found",
+      "role_id": null,
+      "checks": []
+    },
+    {
+      "key": "lime",
+      "name": "Кленовый лист",
+      "group": "regular",
+      "action": "create",
+      "reason": "not_found",
+      "role_id": null,
+      "checks": []
+    },
+    {
+      "key": "jade",
+      "name": "Клевер",
+      "group": "regular",
+      "action": "create",
+      "reason": "not_found",
+      "role_id": null,
+      "checks": []
+    },
+    {
+      "key": "mint",
+      "name": "Астрал",
+      "group": "regular",
+      "action": "create",
+      "reason": "not_found",
+      "role_id": null,
+      "checks": []
+    },
+    {
+      "key": "sky",
+      "name": "Оригами",
+      "group": "regular",
+      "action": "create",
+      "reason": "not_found",
+      "role_id": null,
+      "checks": []
+    },
+    {
+      "key": "sapphire",
+      "name": "Сюрикен",
+      "group": "regular",
+      "action": "create",
+      "reason": "not_found",
+      "role_id": null,
+      "checks": []
+    },
+    {
+      "key": "iris",
+      "name": "Лотос",
+      "group": "regular",
+      "action": "create",
+      "reason": "not_found",
+      "role_id": null,
+      "checks": []
+    },
+    {
+      "key": "wisteria",
+      "name": "Медуза",
+      "group": "regular",
+      "action": "create",
+      "reason": "not_found",
+      "role_id": null,
+      "checks": []
+    },
+    {
+      "key": "sakura",
+      "name": "Поцелуй",
+      "group": "regular",
+      "action": "create",
+      "reason": "not_found",
+      "role_id": null,
+      "checks": []
+    },
+    {
+      "key": "ruby",
+      "name": "Комета",
+      "group": "regular",
+      "action": "create",
+      "reason": "not_found",
+      "role_id": null,
+      "checks": []
+    },
+    {
+      "key": "maple",
+      "name": "Лапа",
+      "group": "regular",
+      "action": "create",
+      "reason": "not_found",
+      "role_id": null,
+      "checks": []
+    },
+    {
+      "key": "pearl",
+      "name": "Череп",
+      "group": "regular",
+      "action": "create",
+      "reason": "not_found",
+      "role_id": null,
+      "checks": []
+    },
+    {
+      "key": "shadow",
+      "name": "Фантом",
+      "group": "regular",
+      "action": "create",
+      "reason": "not_found",
+      "role_id": null,
+      "checks": []
+    },
+    {
+      "key": "moonlight",
+      "name": "Лунный свет",
+      "group": "booster",
+      "action": "create",
+      "reason": "not_found",
+      "role_id": null,
+      "checks": []
+    },
+    {
+      "key": "dawn",
+      "name": "Рассвет",
+      "group": "booster",
+      "action": "create",
+      "reason": "not_found",
+      "role_id": null,
+      "checks": []
+    },
+    {
+      "key": "cosmos",
+      "name": "Ворон",
+      "group": "booster",
+      "action": "create",
+      "reason": "not_found",
+      "role_id": null,
+      "checks": []
+    },
+    {
+      "key": "kitsune",
+      "name": "Кицунэ",
+      "group": "booster",
+      "action": "create",
+      "reason": "not_found",
+      "role_id": null,
+      "checks": []
+    },
+    {
+      "key": "ether",
+      "name": "Эфир",
+      "group": "booster",
+      "action": "create",
+      "reason": "not_found",
+      "role_id": null,
+      "checks": []
+    },
+    {
+      "key": "boy",
+      "name": "boy",
+      "group": "functional",
+      "action": "create",
+      "reason": "not_found",
+      "role_id": null,
+      "checks": []
+    },
+    {
+      "key": "girl",
+      "name": "girl",
+      "group": "functional",
+      "action": "create",
+      "reason": "not_found",
+      "role_id": null,
+      "checks": []
+    },
+    {
+      "key": "events",
+      "name": "Ивенты",
+      "group": "notification",
+      "action": "create",
+      "reason": "not_found",
+      "role_id": null,
+      "checks": []
+    },
+    {
+      "key": "news",
+      "name": "Новости",
+      "group": "notification",
+      "action": "create",
+      "reason": "not_found",
+      "role_id": null,
+      "checks": []
+    },
+    {
+      "key": "free_fire",
+      "name": "Free Fire",
+      "group": "notification",
+      "action": "create",
+      "reason": "not_found",
+      "role_id": null,
+      "checks": []
+    },
+    {
+      "key": "organizer",
+      "name": "Организатор",
+      "group": "functional",
+      "action": "create",
+      "reason": "not_found",
+      "role_id": null,
+      "checks": []
+    },
+    {
+      "key": "bot",
+      "name": "r!z3 bot",
+      "group": "functional",
+      "action": "create",
+      "reason": "not_found",
+      "role_id": null,
+      "checks": []
+    },
+    {
+      "key": "admin",
+      "name": "Админ",
+      "group": "functional",
+      "action": "create",
+      "reason": "not_found",
+      "role_id": null,
+      "checks": []
+    },
+    {
+      "key": "member",
+      "name": "Участник",
+      "group": "functional",
+      "action": "create",
+      "reason": "not_found",
+      "role_id": null,
+      "checks": []
+    }
+  ],
+  "emoji_entries": [
+    {
+      "key": "birthday",
+      "name": "birthday",
+      "action": "create",
+      "reason": "not_found",
+      "emoji_id": null
+    },
+    {
+      "key": "boost",
+      "name": "boost",
+      "action": "create",
+      "reason": "not_found",
+      "emoji_id": null
+    },
+    {
+      "key": "cancel",
+      "name": "cancel",
+      "action": "create",
+      "reason": "not_found",
+      "emoji_id": null
+    },
+    {
+      "key": "chat",
+      "name": "chat",
+      "action": "create",
+      "reason": "not_found",
+      "emoji_id": null
+    },
+    {
+      "key": "coin",
+      "name": "coin",
+      "action": "create",
+      "reason": "not_found",
+      "emoji_id": null
+    },
+    {
+      "key": "confirm",
+      "name": "confirm",
+      "action": "create",
+      "reason": "not_found",
+      "emoji_id": null
+    },
+    {
+      "key": "flower",
+      "name": "flower",
+      "action": "create",
+      "reason": "not_found",
+      "emoji_id": null
+    },
+    {
+      "key": "guild_tag",
+      "name": "guild_tag",
+      "action": "create",
+      "reason": "not_found",
+      "emoji_id": null
+    },
+    {
+      "key": "heart",
+      "name": "heart",
+      "action": "create",
+      "reason": "not_found",
+      "emoji_id": null
+    },
+    {
+      "key": "invite",
+      "name": "invite",
+      "action": "create",
+      "reason": "not_found",
+      "emoji_id": null
+    },
+    {
+      "key": "moon",
+      "name": "moon",
+      "action": "create",
+      "reason": "not_found",
+      "emoji_id": null
+    },
+    {
+      "key": "rep",
+      "name": "rep",
+      "action": "create",
+      "reason": "not_found",
+      "emoji_id": null
+    },
+    {
+      "key": "ring",
+      "name": "ring",
+      "action": "create",
+      "reason": "not_found",
+      "emoji_id": null
+    },
+    {
+      "key": "sparkle",
+      "name": "sparkle",
+      "action": "create",
+      "reason": "not_found",
+      "emoji_id": null
+    },
+    {
+      "key": "voice",
+      "name": "voice",
+      "action": "create",
+      "reason": "not_found",
+      "emoji_id": null
+    },
+    {
+      "key": "badge_iskra",
+      "name": "badge_iskra",
+      "action": "create",
+      "reason": "not_found",
+      "emoji_id": null
+    },
+    {
+      "key": "badge_yantar",
+      "name": "badge_yantar",
+      "action": "create",
+      "reason": "not_found",
+      "emoji_id": null
+    },
+    {
+      "key": "badge_sun",
+      "name": "badge_sun",
+      "action": "create",
+      "reason": "not_found",
+      "emoji_id": null
+    },
+    {
+      "key": "badge_lime",
+      "name": "badge_lime",
+      "action": "create",
+      "reason": "not_found",
+      "emoji_id": null
+    },
+    {
+      "key": "badge_jade",
+      "name": "badge_jade",
+      "action": "create",
+      "reason": "not_found",
+      "emoji_id": null
+    },
+    {
+      "key": "badge_mint",
+      "name": "badge_mint",
+      "action": "create",
+      "reason": "not_found",
+      "emoji_id": null
+    },
+    {
+      "key": "badge_sky",
+      "name": "badge_sky",
+      "action": "create",
+      "reason": "not_found",
+      "emoji_id": null
+    },
+    {
+      "key": "badge_sapphire",
+      "name": "badge_sapphire",
+      "action": "create",
+      "reason": "not_found",
+      "emoji_id": null
+    },
+    {
+      "key": "badge_iris",
+      "name": "badge_iris",
+      "action": "create",
+      "reason": "not_found",
+      "emoji_id": null
+    },
+    {
+      "key": "badge_wisteria",
+      "name": "badge_wisteria",
+      "action": "create",
+      "reason": "not_found",
+      "emoji_id": null
+    },
+    {
+      "key": "badge_sakura",
+      "name": "badge_sakura",
+      "action": "create",
+      "reason": "not_found",
+      "emoji_id": null
+    },
+    {
+      "key": "badge_ruby",
+      "name": "badge_ruby",
+      "action": "create",
+      "reason": "not_found",
+      "emoji_id": null
+    },
+    {
+      "key": "badge_maple",
+      "name": "badge_maple",
+      "action": "create",
+      "reason": "not_found",
+      "emoji_id": null
+    },
+    {
+      "key": "badge_pearl",
+      "name": "badge_pearl",
+      "action": "create",
+      "reason": "not_found",
+      "emoji_id": null
+    },
+    {
+      "key": "badge_shadow",
+      "name": "badge_shadow",
+      "action": "create",
+      "reason": "not_found",
+      "emoji_id": null
+    },
+    {
+      "key": "badge_moonlight",
+      "name": "badge_moonlight",
+      "action": "create",
+      "reason": "not_found",
+      "emoji_id": null
+    },
+    {
+      "key": "badge_dawn",
+      "name": "badge_dawn",
+      "action": "create",
+      "reason": "not_found",
+      "emoji_id": null
+    },
+    {
+      "key": "badge_cosmos",
+      "name": "badge_cosmos",
+      "action": "create",
+      "reason": "not_found",
+      "emoji_id": null
+    },
+    {
+      "key": "badge_kitsune",
+      "name": "badge_kitsune",
+      "action": "create",
+      "reason": "not_found",
+      "emoji_id": null
+    },
+    {
+      "key": "badge_ether",
+      "name": "badge_ether",
+      "action": "create",
+      "reason": "not_found",
+      "emoji_id": null
+    }
+  ],
+  "role_map_suggestion": {},
+  "rollback_plan": {
+    "note": "apply не выполнялся; при реальном apply удалить созданные роли/эмодзи и исключить ключи из discord.role_map",
+    "emoji_names_to_delete": [
+      "birthday",
+      "boost",
+      "cancel",
+      "chat",
+      "coin",
+      "confirm",
+      "flower",
+      "guild_tag",
+      "heart",
+      "invite",
+      "moon",
+      "rep",
+      "ring",
+      "sparkle",
+      "voice",
+      "badge_iskra",
+      "badge_yantar",
+      "badge_sun",
+      "badge_lime",
+      "badge_jade",
+      "badge_mint",
+      "badge_sky",
+      "badge_sapphire",
+      "badge_iris",
+      "badge_wisteria",
+      "badge_sakura",
+      "badge_ruby",
+      "badge_maple",
+      "badge_pearl",
+      "badge_shadow",
+      "badge_moonlight",
+      "badge_dawn",
+      "badge_cosmos",
+      "badge_kitsune",
+      "badge_ether"
+    ]
+  },
+  "warnings": []
+}

@@ -203,10 +203,32 @@ def em(name: str) -> str:
             return f"<:{emoji_name}:{emoji_id}>"
     # Мост к config.py: там ID берутся из EMOJI_* env-переменных
     try:
-        from config import get_emoji
+        from config import DECORATIVE_EMOJI_KEYS, get_emoji
+        if name in DECORATIVE_EMOJI_KEYS:
+            return ""
         result = get_emoji(name)
         if result and result != name:
             return result
     except Exception:
         pass
     return FALLBACKS.get(name, name)
+
+
+def resolve_rz_emoji(name: str, *, guild=None):
+    """Адаптер для D8 social_style.icon(): объект с .text/.custom.
+
+    Использует существующий EMOJI_IDS; пока ID не настроены —
+    возвращает unicode-fallback с custom=False (без выдуманных ID).
+    """
+    from types import SimpleNamespace
+
+    raw = EMOJI_IDS.get(name, "")
+    if raw:
+        emoji_name, sep, emoji_id = raw.partition(":")
+        if not sep:
+            emoji_name, emoji_id = name, raw
+        if emoji_id:
+            return SimpleNamespace(
+                text=f"<:{emoji_name}:{emoji_id}>", custom=True
+            )
+    return SimpleNamespace(text=em(name), custom=False)

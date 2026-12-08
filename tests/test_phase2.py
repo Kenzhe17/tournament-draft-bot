@@ -60,16 +60,19 @@ def _make_bot(monkeypatch, counter):
     bot = object.__new__(bot_module.TournamentBot)
     bot._registered_view_keys = set()
     bot._register_view = lambda view: None
-    bot.build_view_for_tournament = lambda t: SimpleNamespace(children=[])
+    bot.build_view_for_tournament = lambda t, **kw: SimpleNamespace(children=[])
 
     async def _embed(t, guild):
         counter["builds"] += 1
         return SimpleNamespace(to_dict=lambda: {"description": "v"})
 
+    def _compose(e, v):
+        # R5.1: message_signature требует native to_components().
+        payload = SimpleNamespace(children=[])
+        payload.to_components = lambda: []
+        return payload
     monkeypatch.setattr(bot_module, "build_embed_for_phase", _embed)
-    monkeypatch.setattr(
-        bot_module, "compose", lambda e, v: SimpleNamespace(children=[])
-    )
+    monkeypatch.setattr(bot_module, "compose", _compose)
     return bot
 
 

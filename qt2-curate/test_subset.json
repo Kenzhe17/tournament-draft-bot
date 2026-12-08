@@ -1,0 +1,2625 @@
+{
+ "generated_by": "qt2_test_subset.py",
+ "note": "Только план. Импорт не выполнялся. Originals bytes; prepared A/V derivatives +10-30%. Production volume ~66MB free — НЕ загружать без расширения volume.",
+ "targets": {
+  "anime": 30,
+  "memes": 20,
+  "games": 20,
+  "mobile": 15,
+  "music": 15,
+  "kz": 12,
+  "movies": 15
+ },
+ "picked": {
+  "anime": 30,
+  "memes": 20,
+  "games": 20,
+  "mobile": 15,
+  "music": 15,
+  "kz": 8,
+  "movies": 15
+ },
+ "unique_media_files": 162,
+ "originals_bytes": 36695789,
+ "originals_mb": 36.7,
+ "prepared_estimate_mb": 44.0,
+ "per_category_bytes_mb": {
+  "anime": 14.0,
+  "memes": 8.9,
+  "games": 3.0,
+  "mobile": 0.9,
+  "music": 3.8,
+  "kz": 1.1,
+  "movies": 5.0
+ },
+ "questions": [
+  {
+   "bundle": "sib-103",
+   "question_key": "561bea33-6a4c-4e46-9d2f-88ba22080d71#8",
+   "fingerprint": "e95738e642f75a757d74d0b7678b9dc6e4de7c70532ae366b5f872c3f0c49c62",
+   "text": "Назовите сериал",
+   "answer": "Солдаты",
+   "aliases": [
+    "Солдаты"
+   ],
+   "media_paths": [
+    "218cbe816df3c70c/Images/2020-02-23_102818.jpg"
+   ],
+   "media_kinds": [
+    "image"
+   ],
+   "category": "anime",
+   "primary": "movies"
+  },
+  {
+   "bundle": "sib-103",
+   "question_key": "561bea33-6a4c-4e46-9d2f-88ba22080d71#13",
+   "fingerprint": "fc186c496989f6a6e7159002046c7db5fef0570d438a24cfb0a2cfd68cb6c129",
+   "text": "Назовите игровую франшизу",
+   "answer": "Street Fighter",
+   "aliases": [
+    "Street Fighter"
+   ],
+   "media_paths": [
+    "218cbe816df3c70c/Images/zp2muint8ss41.jpg"
+   ],
+   "media_kinds": [
+    "image"
+   ],
+   "category": "anime",
+   "primary": "movies"
+  },
+  {
+   "bundle": "sib-103",
+   "question_key": "561bea33-6a4c-4e46-9d2f-88ba22080d71#2",
+   "fingerprint": "bd03f0baa69e8b23a916b12bf6554e9e6d57fc30689479444cf637b3da6d0c52",
+   "text": "Назовите франшизу",
+   "answer": "Mortal Kombat",
+   "aliases": [
+    "Mortal Kombat"
+   ],
+   "media_paths": [
+    "218cbe816df3c70c/Images/9fb298dd0de0ad5f14cfa243e18ef564.webp"
+   ],
+   "media_kinds": [
+    "image"
+   ],
+   "category": "anime",
+   "primary": "movies"
+  },
+  {
+   "bundle": "sib-103",
+   "question_key": "561bea33-6a4c-4e46-9d2f-88ba22080d71#5",
+   "fingerprint": "327d2f750f3a123ba6607920d3f8c55073bb3e1241b4d707e833bef042ad8f3e",
+   "text": "Назовите игровую франшизу",
+   "answer": "Nier: Automata",
+   "aliases": [
+    "Nier: Automata"
+   ],
+   "media_paths": [
+    "218cbe816df3c70c/Images/2b-NieR-Automata-Nier-(series)-Игры-9078925.png"
+   ],
+   "media_kinds": [
+    "image"
+   ],
+   "category": "anime",
+   "primary": "movies"
+  },
+  {
+   "bundle": "sib-103",
+   "question_key": "561bea33-6a4c-4e46-9d2f-88ba22080d71#6",
+   "fingerprint": "61e0c88bb4e403f47410001a382367f015ddcee9e542ce713d7b9a81ffbab1ce",
+   "text": "Назовите группу",
+   "answer": "Kiss",
+   "aliases": [
+    "Kiss"
+   ],
+   "media_paths": [
+    "218cbe816df3c70c/Images/kiss_44.jpg"
+   ],
+   "media_kinds": [
+    "image"
+   ],
+   "category": "anime",
+   "primary": "movies"
+  },
+  {
+   "bundle": "sib-103",
+   "question_key": "561bea33-6a4c-4e46-9d2f-88ba22080d71#28",
+   "fingerprint": "826b208d7ddca47123081d349908c2fb4c83a40bc8a79e0d643b603e88aafe9f",
+   "text": "Назовите фильм\nНазовите фильм",
+   "answer": "Побег из Шоушенка",
+   "aliases": [
+    "Побег из Шоушенка"
+   ],
+   "media_paths": [
+    "218cbe816df3c70c/Video/red-finds-message-and-envelope-money-in-box-under-the-tree-in-buxton-the-shawsha_elgchzlH.mp4"
+   ],
+   "media_kinds": [
+    "video"
+   ],
+   "category": "anime",
+   "primary": "movies"
+  },
+  {
+   "bundle": "sib-103",
+   "question_key": "561bea33-6a4c-4e46-9d2f-88ba22080d71#15",
+   "fingerprint": "b536507eee44066983b49f13a535f77ee58d90a2fe23bea678eb68202134fe1f",
+   "text": "Назовите мультсериал",
+   "answer": "Scooby-Doo",
+   "aliases": [
+    "Scooby-Doo"
+   ],
+   "media_paths": [
+    "218cbe816df3c70c/Images/Giphy.webp"
+   ],
+   "media_kinds": [
+    "image"
+   ],
+   "category": "anime",
+   "primary": "movies"
+  },
+  {
+   "bundle": "sib-103",
+   "question_key": "561bea33-6a4c-4e46-9d2f-88ba22080d71#19",
+   "fingerprint": "0ca2b3d383420405e8ed95215524929e69536eee13f75443071ae41c50054722",
+   "text": "Назовите марку и модель автомобиля",
+   "answer": "Chevrolet Impala",
+   "aliases": [
+    "Chevrolet Impala"
+   ],
+   "media_paths": [
+    "218cbe816df3c70c/Images/1200x900.webp"
+   ],
+   "media_kinds": [
+    "image"
+   ],
+   "category": "anime",
+   "primary": "movies"
+  },
+  {
+   "bundle": "sib-103",
+   "question_key": "561bea33-6a4c-4e46-9d2f-88ba22080d71#33",
+   "fingerprint": "4baa67e137d7febf82d2a368d85a85ee8a0d4b03344871c90cfd077062913c2a",
+   "text": "Назовите телешоу",
+   "answer": "Журнал Каламбур",
+   "aliases": [
+    "Журнал Каламбур"
+   ],
+   "media_paths": [
+    "218cbe816df3c70c/Images/1602061077180769076.jpg"
+   ],
+   "media_kinds": [
+    "image"
+   ],
+   "category": "anime",
+   "primary": "movies"
+  },
+  {
+   "bundle": "sib-103",
+   "question_key": "561bea33-6a4c-4e46-9d2f-88ba22080d71#45",
+   "fingerprint": "275dfca77c3ca2fd0f28a90416bdd5567863c862f707511987f86468285bce59",
+   "text": "Назовите фильм\nНазовите фильм",
+   "answer": "Семь / Se7en",
+   "aliases": [
+    "Семь / Se7en"
+   ],
+   "media_paths": [
+    "218cbe816df3c70c/Video/sem-1995-cto-v-korobke-cix07whq_RoRW8dOy.mp4"
+   ],
+   "media_kinds": [
+    "video"
+   ],
+   "category": "anime",
+   "primary": "movies"
+  },
+  {
+   "bundle": "sib-103",
+   "question_key": "561bea33-6a4c-4e46-9d2f-88ba22080d71#47",
+   "fingerprint": "58bb4cf211617c413f5bf2a949f374297928f7793613ab83cee84bf96fb8f66b",
+   "text": "Что в коробке?",
+   "answer": "Фоторужьё",
+   "aliases": [
+    "Фоторужьё"
+   ],
+   "media_paths": [
+    "218cbe816df3c70c/Images/maxresdefault.jpg"
+   ],
+   "media_kinds": [
+    "image"
+   ],
+   "category": "anime",
+   "primary": "movies"
+  },
+  {
+   "bundle": "sib-103",
+   "question_key": "561bea33-6a4c-4e46-9d2f-88ba22080d71#37",
+   "fingerprint": "9f3b605d209c6c114293fdc885dd68b8cdc216eb41f94998ca28b0ebf3d95574",
+   "text": "Назовите фильм\nНазовите фильм",
+   "answer": "Ярость / Fury",
+   "aliases": [
+    "Ярость / Fury"
+   ],
+   "media_paths": [
+    "218cbe816df3c70c/Video/lucsaia-rabota-v-mire_9wjg5E5e.mp4"
+   ],
+   "media_kinds": [
+    "video"
+   ],
+   "category": "anime",
+   "primary": "movies"
+  },
+  {
+   "bundle": "sib-103",
+   "question_key": "561bea33-6a4c-4e46-9d2f-88ba22080d71#39",
+   "fingerprint": "c20766d5b019e173b57f9917220d9232cef3b91605b7c6ce2ff93bf9354a1faf",
+   "text": "Назовите персонажа",
+   "answer": "Skarner (Battlecast alpha)",
+   "aliases": [
+    "Skarner (Battlecast alpha)"
+   ],
+   "media_paths": [
+    "218cbe816df3c70c/Images/e35a7df048ee0c272769c75b3e453035.jpg"
+   ],
+   "media_kinds": [
+    "image"
+   ],
+   "category": "anime",
+   "primary": "movies"
+  },
+  {
+   "bundle": "sib-103",
+   "question_key": "561bea33-6a4c-4e46-9d2f-88ba22080d71#60",
+   "fingerprint": "23330270d40515a58f0129e807e02416556cf01ad8df2f334d14ee9246190093",
+   "text": "Откуда мост?",
+   "answer": "Аркейн",
+   "aliases": [
+    "Аркейн"
+   ],
+   "media_paths": [
+    "218cbe816df3c70c/Images/League-of-Legends-Everything-new-on-Bridge-of-Progress-ARAM.jpg"
+   ],
+   "media_kinds": [
+    "image"
+   ],
+   "category": "anime",
+   "primary": "movies"
+  },
+  {
+   "bundle": "sib-103",
+   "question_key": "561bea33-6a4c-4e46-9d2f-88ba22080d71#61",
+   "fingerprint": "ff4e6ba091f593a10c7b08c3858e322be4f80118a593d6f583ae98d90328ed93",
+   "text": "Назовите фильм",
+   "answer": "Мост в Терабитию",
+   "aliases": [
+    "Мост в Терабитию"
+   ],
+   "media_paths": [
+    "218cbe816df3c70c/Images/unnamed (1).jpg"
+   ],
+   "media_kinds": [
+    "image"
+   ],
+   "category": "anime",
+   "primary": "movies"
+  },
+  {
+   "bundle": "sib-103",
+   "question_key": "561bea33-6a4c-4e46-9d2f-88ba22080d71#64",
+   "fingerprint": "6dd19bb5be945042ed688a8cd446e067f07919f185649527314b6a6897348da6",
+   "text": "Назовите сериал",
+   "answer": "Сверхъестественное",
+   "aliases": [
+    "Сверхъестественное"
+   ],
+   "media_paths": [
+    "218cbe816df3c70c/Images/a9209aa6b9f41752c1819cdc4dc1717b.jpg",
+    "218cbe816df3c70c/Images/sem-din-sverhestestvennoe.jpg",
+    "218cbe816df3c70c/Images/sem-din-sverhestestvennoe1.jpg"
+   ],
+   "media_kinds": [
+    "image"
+   ],
+   "category": "anime",
+   "primary": "movies"
+  },
+  {
+   "bundle": "sib-103",
+   "question_key": "561bea33-6a4c-4e46-9d2f-88ba22080d71#65",
+   "fingerprint": "2800a4ad80ac38f9ce169f87f8e6dfc76afeb5c7bd0067796ad8cc6b6a9ab3ba",
+   "text": "Назовите аниме",
+   "answer": "Naruto",
+   "aliases": [
+    "Naruto"
+   ],
+   "media_paths": [
+    "218cbe816df3c70c/Images/1649616612_8-kartinkof-club-p-ugarnie-kartinki-s-naruto-8.jpg",
+    "218cbe816df3c70c/Images/1649832007_4-kartinkof-club-p-rzhachnie-kartinki-saske-4.jpg",
+    "218cbe816df3c70c/Images/images (3).jpg"
+   ],
+   "media_kinds": [
+    "image"
+   ],
+   "category": "anime",
+   "primary": "movies"
+  },
+  {
+   "bundle": "sib-103",
+   "question_key": "561bea33-6a4c-4e46-9d2f-88ba22080d71#70",
+   "fingerprint": "2b2a40aeff353331423cf2b112d50c2f792ab91942f07093388a28f633c9f521",
+   "text": "Назовите сериал",
+   "answer": "Зачарованные / Charmed",
+   "aliases": [
+    "Зачарованные / Charmed"
+   ],
+   "media_paths": [
+    "218cbe816df3c70c/Images/original.png",
+    "218cbe816df3c70c/Images/original1.png",
+    "218cbe816df3c70c/Images/original2.png",
+    "218cbe816df3c70c/Images/original3.png"
+   ],
+   "media_kinds": [
+    "image"
+   ],
+   "category": "anime",
+   "primary": "movies"
+  },
+  {
+   "bundle": "sib-103",
+   "question_key": "561bea33-6a4c-4e46-9d2f-88ba22080d71#85",
+   "fingerprint": "f1105a5c63660015d0a19fc4739505b0493827883f4634f5441328e50bb4f472",
+   "text": "Назовите аниме",
+   "answer": "Sailor Moon",
+   "aliases": [
+    "Sailor Moon"
+   ],
+   "media_paths": [
+    "218cbe816df3c70c/Images/Tuxedo_Mask.jpg"
+   ],
+   "media_kinds": [
+    "image"
+   ],
+   "category": "anime",
+   "primary": "movies"
+  },
+  {
+   "bundle": "sib-103",
+   "question_key": "561bea33-6a4c-4e46-9d2f-88ba22080d71#88",
+   "fingerprint": "9ceea0cb5118f3f7e58b51d001e2a1fd18931dd3e1a03de628f88a807f73795a",
+   "text": "Назовите персонажа",
+   "answer": "Kakashi Hatake",
+   "aliases": [
+    "Kakashi Hatake"
+   ],
+   "media_paths": [
+    "218cbe816df3c70c/Images/1647044337_1-abrakadabra-fun-p-kakasi-bez-maski-v-anime-4.jpg"
+   ],
+   "media_kinds": [
+    "image"
+   ],
+   "category": "anime",
+   "primary": "movies"
+  },
+  {
+   "bundle": "sib-103",
+   "question_key": "561bea33-6a4c-4e46-9d2f-88ba22080d71#89",
+   "fingerprint": "9bad083e0608d4202d6d098debf3c20241dc7843fea97bc9916a1dfdaee814d9",
+   "text": "Назовите игровую франшизу",
+   "answer": "Dead Space",
+   "aliases": [
+    "Dead Space"
+   ],
+   "media_paths": [
+    "218cbe816df3c70c/Images/03ac5e1e8d214d228b277d10a5c7adde.jpg"
+   ],
+   "media_kinds": [
+    "image"
+   ],
+   "category": "anime",
+   "primary": "movies"
+  },
+  {
+   "bundle": "sib-103",
+   "question_key": "561bea33-6a4c-4e46-9d2f-88ba22080d71#92",
+   "fingerprint": "619ac453efcd890a7d4a852ce68ccc18cc2990c620c29312d8043c7b1a4da4a7",
+   "text": "Назовите фильм",
+   "answer": "The Matrix",
+   "aliases": [
+    "The Matrix"
+   ],
+   "media_paths": [
+    "218cbe816df3c70c/Images/MP6uvVjJ7pfdl9DBYdbKhGNOA5AtWvqm.jpeg.jpg"
+   ],
+   "media_kinds": [
+    "image"
+   ],
+   "category": "anime",
+   "primary": "movies"
+  },
+  {
+   "bundle": "sib-103",
+   "question_key": "561bea33-6a4c-4e46-9d2f-88ba22080d71#94",
+   "fingerprint": "d892b0e65d93eb8b3678b1a33c01d7239cbb52bb77d77c0cbfb219286640a7b3",
+   "text": "В школьной физике этот предмет традиционно изображается наполовину красным, наполовину синим. Назовите его.",
+   "answer": "Магнит",
+   "aliases": [
+    "Магнит"
+   ],
+   "media_paths": [
+    "218cbe816df3c70c/Images/article_horseshoe-magnet_www.kepfeltoltes.hu_.jpg"
+   ],
+   "media_kinds": [
+    "image"
+   ],
+   "category": "anime",
+   "primary": "movies"
+  },
+  {
+   "bundle": "sib-103",
+   "question_key": "561bea33-6a4c-4e46-9d2f-88ba22080d71#97",
+   "fingerprint": "227fc7ad430c9f4aed8240fec00dba9616231f47f8ad3df04f9fb04c87668d13",
+   "text": "Назовите персонажа",
+   "answer": "Оптимус Прайм",
+   "aliases": [
+    "Оптимус Прайм"
+   ],
+   "media_paths": [
+    "218cbe816df3c70c/Images/V8ThBUSAmSPuNbJbIwqgKA-article.jpg"
+   ],
+   "media_kinds": [
+    "image"
+   ],
+   "category": "anime",
+   "primary": "movies"
+  },
+  {
+   "bundle": "sib-103",
+   "question_key": "561bea33-6a4c-4e46-9d2f-88ba22080d71#98",
+   "fingerprint": "31998deacc1af40f76b69ce223edc9901c48bf17fdf576b4271cd3e30fa9bc86",
+   "text": "Назовите игру",
+   "answer": "Diablo 2",
+   "aliases": [
+    "Diablo 2"
+   ],
+   "media_paths": [
+    "218cbe816df3c70c/Images/Diablo-Ii-Resurrected-Screenshot-2021.09.29-15.19.49.78.png"
+   ],
+   "media_kinds": [
+    "image"
+   ],
+   "category": "anime",
+   "primary": "movies"
+  },
+  {
+   "bundle": "sib-103",
+   "question_key": "561bea33-6a4c-4e46-9d2f-88ba22080d71#101",
+   "fingerprint": "291c2cac798535aaff198b00e0fc59b9bba033828a5d1f79afde14526423715b",
+   "text": "Назовите игру\nНазовите игру",
+   "answer": "Clash of Clans",
+   "aliases": [
+    "Clash of Clans"
+   ],
+   "media_paths": [
+    "218cbe816df3c70c/Video/1175089580718-hjyc34xs_Ik9IUVBP.mp4"
+   ],
+   "media_kinds": [
+    "video"
+   ],
+   "category": "anime",
+   "primary": "movies"
+  },
+  {
+   "bundle": "sib-103",
+   "question_key": "561bea33-6a4c-4e46-9d2f-88ba22080d71#102",
+   "fingerprint": "3094b3f4d085791844ae8bc485afcb364e894897c32a7a1dd4aebe8a6466a001",
+   "text": "Назовите аниме",
+   "answer": "Порко Россо",
+   "aliases": [
+    "Порко Россо"
+   ],
+   "media_paths": [
+    "218cbe816df3c70c/Images/Porco_Rosso_963064296_large_1744270010-e1744270045322.jpg"
+   ],
+   "media_kinds": [
+    "image"
+   ],
+   "category": "anime",
+   "primary": "movies"
+  },
+  {
+   "bundle": "sib-103",
+   "question_key": "561bea33-6a4c-4e46-9d2f-88ba22080d71#105",
+   "fingerprint": "446d311a6d600df2605814ffb38174b73ed3582b28648e2c4ff6ea32d123b318",
+   "text": "Назовите фильм\nНазовите фильм",
+   "answer": "ДМБ",
+   "aliases": [
+    "ДМБ"
+   ],
+   "media_paths": [
+    "218cbe816df3c70c/Video/dmb-kabancik-tr1vwfnz_mNYJCuSj.mp4"
+   ],
+   "media_kinds": [
+    "video"
+   ],
+   "category": "anime",
+   "primary": "movies"
+  },
+  {
+   "bundle": "sib-103",
+   "question_key": "561bea33-6a4c-4e46-9d2f-88ba22080d71#78",
+   "fingerprint": "c9685e20992ea378519fa7c06d99e8b61d42ebcd3dd63ccc0554f9890ca83e5c",
+   "text": "Назовите сериал",
+   "answer": "Game of Thrones",
+   "aliases": [
+    "Game of Thrones"
+   ],
+   "media_paths": [
+    "218cbe816df3c70c/Images/uploadiblock319319df4ca0fa0038a4a0e1779a1faf961.jpg"
+   ],
+   "media_kinds": [
+    "image"
+   ],
+   "category": "anime",
+   "primary": "movies"
+  },
+  {
+   "bundle": "sib-103",
+   "question_key": "561bea33-6a4c-4e46-9d2f-88ba22080d71#81",
+   "fingerprint": "b9415656611898a33782db4076d57ecde578289392c73b24d5e5fff42a39022e",
+   "text": "Назовите персонажа",
+   "answer": "Горец",
+   "aliases": [
+    "Горец"
+   ],
+   "media_paths": [
+    "218cbe816df3c70c/Images/b2a45e8c5e1ee06a3de018e1305cdf827b724507 (1).jpg"
+   ],
+   "media_kinds": [
+    "image"
+   ],
+   "category": "anime",
+   "primary": "movies"
+  },
+  {
+   "bundle": "sib-15560",
+   "question_key": "6a2e0624-b832-49a1-b8bd-ec3b868e1181#43",
+   "fingerprint": "0c98d4b5c54cc2bb1444086f5f92071b5859bcfa695a60f5af1f5c35db3d8f15",
+   "text": "Кто выиграл в битве с бидонами?",
+   "answer": "типа нарыч",
+   "aliases": [
+    "типа нарыч"
+   ],
+   "media_paths": [
+    "5c824fe08fa4629f/Images/ахуй.JPG",
+    "5c824fe08fa4629f/Images/бидоны.JPG"
+   ],
+   "media_kinds": [
+    "image"
+   ],
+   "category": "memes",
+   "primary": "anime"
+  },
+  {
+   "bundle": "sib-15560",
+   "question_key": "6a2e0624-b832-49a1-b8bd-ec3b868e1181#44",
+   "fingerprint": "2914412c97b98821d51cb08f4a1ca743e1fecf67c644969f847940b802b1b1d3",
+   "text": "Кто сражался против него? (Детали боя Х2)",
+   "answer": "трусонюх чоджи",
+   "aliases": [
+    "трусонюх чоджи"
+   ],
+   "media_paths": [
+    "5c824fe08fa4629f/Images/пикана.JPG"
+   ],
+   "media_kinds": [
+    "image"
+   ],
+   "category": "memes",
+   "primary": "anime"
+  },
+  {
+   "bundle": "sib-15560",
+   "question_key": "6a2e0624-b832-49a1-b8bd-ec3b868e1181#46",
+   "fingerprint": "4080e0a116ea9d301a8d5c571be9b287dd22b333836ad83c53391c19234fbf7e",
+   "text": "Кто сражался против него? (Детали боя Х2)",
+   "answer": "неджи",
+   "aliases": [
+    "неджи"
+   ],
+   "media_paths": [
+    "5c824fe08fa4629f/Images/плкв.JPG"
+   ],
+   "media_kinds": [
+    "image"
+   ],
+   "category": "memes",
+   "primary": "anime"
+  },
+  {
+   "bundle": "sib-15560",
+   "question_key": "6a2e0624-b832-49a1-b8bd-ec3b868e1181#48",
+   "fingerprint": "4be30abfc2934ae0f1e88daff374792469cd9559e6e5d624e4f0b3002a35dfa2",
+   "text": "Кто сражался против него? (Детали боя Х2)",
+   "answer": "собачник Киба (кукловод)",
+   "aliases": [
+    "собачник Киба (кукловод)"
+   ],
+   "media_paths": [
+    "5c824fe08fa4629f/Images/урод.JPG"
+   ],
+   "media_kinds": [
+    "image"
+   ],
+   "category": "memes",
+   "primary": "anime"
+  },
+  {
+   "bundle": "sib-15560",
+   "question_key": "6a2e0624-b832-49a1-b8bd-ec3b868e1181#1",
+   "fingerprint": "501e2e509fb72e7aea17e51df8265cfb12c7aff4ef6ba7b68052a4880a90a043",
+   "text": "",
+   "answer": "Печать змеи",
+   "aliases": [
+    "Печать змеи"
+   ],
+   "media_paths": [
+    "5c824fe08fa4629f/Images/змея.JPG"
+   ],
+   "media_kinds": [
+    "image"
+   ],
+   "category": "memes",
+   "primary": "anime"
+  },
+  {
+   "bundle": "sib-15560",
+   "question_key": "6a2e0624-b832-49a1-b8bd-ec3b868e1181#2",
+   "fingerprint": "e8f84b6261f13a2ee260676f86e1895f039bd66bffae5b61e8155d8d9a94540b",
+   "text": "",
+   "answer": "Печать крысы",
+   "aliases": [
+    "Печать крысы"
+   ],
+   "media_paths": [
+    "5c824fe08fa4629f/Images/крыса.JPG"
+   ],
+   "media_kinds": [
+    "image"
+   ],
+   "category": "memes",
+   "primary": "anime"
+  },
+  {
+   "bundle": "sib-15560",
+   "question_key": "6a2e0624-b832-49a1-b8bd-ec3b868e1181#3",
+   "fingerprint": "814dba8f4e97828499ec676502709b2bf2e1845d1ae04596720303adfe1a447e",
+   "text": "",
+   "answer": "Печать лошади",
+   "aliases": [
+    "Печать лошади"
+   ],
+   "media_paths": [
+    "5c824fe08fa4629f/Images/лашдь.JPG"
+   ],
+   "media_kinds": [
+    "image"
+   ],
+   "category": "memes",
+   "primary": "anime"
+  },
+  {
+   "bundle": "sib-15560",
+   "question_key": "6a2e0624-b832-49a1-b8bd-ec3b868e1181#4",
+   "fingerprint": "fc6a7a2e3a8525f8ee285826d76f74e73134115f1bab9dbc2532e0b3a800e1f6",
+   "text": "",
+   "answer": "Печать свиньи",
+   "aliases": [
+    "Печать свиньи"
+   ],
+   "media_paths": [
+    "5c824fe08fa4629f/Images/свинья.JPG"
+   ],
+   "media_kinds": [
+    "image"
+   ],
+   "category": "memes",
+   "primary": "anime"
+  },
+  {
+   "bundle": "sib-15560",
+   "question_key": "6a2e0624-b832-49a1-b8bd-ec3b868e1181#5",
+   "fingerprint": "a3c30e3048cf23b4d425fbdc56a63585f614b4dea27fd0cec3f380208a430f6c",
+   "text": "",
+   "answer": "Печать тигра",
+   "aliases": [
+    "Печать тигра"
+   ],
+   "media_paths": [
+    "5c824fe08fa4629f/Images/тигр.JPG"
+   ],
+   "media_kinds": [
+    "image"
+   ],
+   "category": "memes",
+   "primary": "anime"
+  },
+  {
+   "bundle": "sib-15560",
+   "question_key": "6a2e0624-b832-49a1-b8bd-ec3b868e1181#6",
+   "fingerprint": "49cd11c60014c7f7b30da2c950f6c3dde6bfb5c5f9f252f3268b7da9bd5746be",
+   "text": "",
+   "answer": "Саске, Наруто, Сакура",
+   "aliases": [
+    "Саске, Наруто, Сакура"
+   ],
+   "media_paths": [
+    "5c824fe08fa4629f/Images/NarutoTeam7.jpg",
+    "5c824fe08fa4629f/Images/какаши.JPG"
+   ],
+   "media_kinds": [
+    "image"
+   ],
+   "category": "memes",
+   "primary": "anime"
+  },
+  {
+   "bundle": "sib-15560",
+   "question_key": "6a2e0624-b832-49a1-b8bd-ec3b868e1181#7",
+   "fingerprint": "91a759083fe7f6dc4b514040e2122efdb921be7f540f4c3b0b65c92703fe498a",
+   "text": "Назови тройку легендарных саннинов",
+   "answer": "Тсунаде, орачимару, джирайа",
+   "aliases": [
+    "Тсунаде, орачимару, джирайа"
+   ],
+   "media_paths": [
+    "5c824fe08fa4629f/Images/276c7e12d0a0dea947b90e034cb5069a91449b83r1-480-360v2_00.jpg"
+   ],
+   "media_kinds": [
+    "image"
+   ],
+   "category": "memes",
+   "primary": "anime"
+  },
+  {
+   "bundle": "sib-15560",
+   "question_key": "6a2e0624-b832-49a1-b8bd-ec3b868e1181#9",
+   "fingerprint": "a2e186b6aee9b6332936d0ca850713c66c12b181f2ef57f12442afe0c6bd90b7",
+   "text": "",
+   "answer": "Шикамару, Чоджи, Ино",
+   "aliases": [
+    "Шикамару, Чоджи, Ино"
+   ],
+   "media_paths": [
+    "5c824fe08fa4629f/Images/Team10.jpg",
+    "5c824fe08fa4629f/Images/асума.JPG"
+   ],
+   "media_kinds": [
+    "image"
+   ],
+   "category": "memes",
+   "primary": "anime"
+  },
+  {
+   "bundle": "sib-15560",
+   "question_key": "6a2e0624-b832-49a1-b8bd-ec3b868e1181#10",
+   "fingerprint": "12a3ca1a175e5e6e210bcd95c2836ce35c30b4f3353c9004610690097fd4d487",
+   "text": "",
+   "answer": "Киба, (Акамару), Хината, Шино",
+   "aliases": [
+    "Киба, (Акамару), Хината, Шино"
+   ],
+   "media_paths": [
+    "5c824fe08fa4629f/Images/Team_8.jpg",
+    "5c824fe08fa4629f/Images/куренай.JPG"
+   ],
+   "media_kinds": [
+    "image"
+   ],
+   "category": "memes",
+   "primary": "anime"
+  },
+  {
+   "bundle": "sib-15560",
+   "question_key": "6a2e0624-b832-49a1-b8bd-ec3b868e1181#24",
+   "fingerprint": "a653edb0ba394943f5ff010169272fc0f57708408d441085af64e5f660a9d1bb",
+   "text": "В честь кого назван этот мост?",
+   "answer": "В честь Наруто",
+   "aliases": [
+    "В честь Наруто"
+   ],
+   "media_paths": [
+    "5c824fe08fa4629f/Images/мост.JPG"
+   ],
+   "media_kinds": [
+    "image"
+   ],
+   "category": "memes",
+   "primary": "anime"
+  },
+  {
+   "bundle": "sib-15560",
+   "question_key": "6a2e0624-b832-49a1-b8bd-ec3b868e1181#29",
+   "fingerprint": "8c361af8c70da4405296a68a8a245050418a0daef3652ff0e5c70e9216e81e32",
+   "text": "В какой серии была первая встреча Наруто с Джирайей? +7(952)812",
+   "answer": "52",
+   "aliases": [
+    "52"
+   ],
+   "media_paths": [
+    "5c824fe08fa4629f/Video/52.mp4"
+   ],
+   "media_kinds": [
+    "video"
+   ],
+   "category": "memes",
+   "primary": "anime"
+  },
+  {
+   "bundle": "sib-15560",
+   "question_key": "6a2e0624-b832-49a1-b8bd-ec3b868e1181#30",
+   "fingerprint": "988f13315be61e9d95b01a1b6b04045df28c66d7601dbe7f8349a5e7a01398d0",
+   "text": "В какой серии первый раз показывают Итачи (не флешбек) +/- 5 серий",
+   "answer": "80 серия",
+   "aliases": [
+    "80 серия"
+   ],
+   "media_paths": [
+    "5c824fe08fa4629f/Images/чмврь.JPG"
+   ],
+   "media_kinds": [
+    "image"
+   ],
+   "category": "memes",
+   "primary": "anime"
+  },
+  {
+   "bundle": "sib-15560",
+   "question_key": "6a2e0624-b832-49a1-b8bd-ec3b868e1181#32",
+   "fingerprint": "d9a84e899b59ce18a26588f441296cbedc564c67ec338d636c3367f980580170",
+   "text": "Во сколько этапов Наруто выучил разенган?",
+   "answer": "3",
+   "aliases": [
+    "3"
+   ],
+   "media_paths": [
+    "5c824fe08fa4629f/Video/нарыч.mp4"
+   ],
+   "media_kinds": [
+    "video"
+   ],
+   "category": "memes",
+   "primary": "anime"
+  },
+  {
+   "bundle": "sib-15560",
+   "question_key": "6a2e0624-b832-49a1-b8bd-ec3b868e1181#33",
+   "fingerprint": "cdd636ec7ab1c560205b4a8fc129ccced0da1b6636becf70c0cc392292899c71",
+   "text": "Что находится под маской Какаши?",
+   "answer": "вторая маска",
+   "aliases": [
+    "вторая маска"
+   ],
+   "media_paths": [
+    "5c824fe08fa4629f/Images/какасаи.JPG"
+   ],
+   "media_kinds": [
+    "image"
+   ],
+   "category": "memes",
+   "primary": "anime"
+  },
+  {
+   "bundle": "sib-15560",
+   "question_key": "6a2e0624-b832-49a1-b8bd-ec3b868e1181#34",
+   "fingerprint": "c594cb8a94968b70dca9a8efa168a4e63713626cef9138e52f21d6a3b1ef2b42",
+   "text": "Кто получил звание чунина после экзамена?",
+   "answer": "шикомарик",
+   "aliases": [
+    "шикомарик"
+   ],
+   "media_paths": [
+    "5c824fe08fa4629f/Images/патлы.JPG"
+   ],
+   "media_kinds": [
+    "image"
+   ],
+   "category": "memes",
+   "primary": "anime"
+  },
+  {
+   "bundle": "sib-15560",
+   "question_key": "6a2e0624-b832-49a1-b8bd-ec3b868e1181#35",
+   "fingerprint": "839c316c9ca02c92002f8d15672802e00e496ac5dd8db472fdffc5fbda1e4592",
+   "text": "Как называется техника?",
+   "answer": "Техника тысячелетия боли",
+   "aliases": [
+    "Техника тысячелетия боли"
+   ],
+   "media_paths": [
+    "5c824fe08fa4629f/Images/тысяч.JPG"
+   ],
+   "media_kinds": [
+    "image"
+   ],
+   "category": "memes",
+   "primary": "anime"
+  },
+  {
+   "bundle": "sib-103",
+   "question_key": "561bea33-6a4c-4e46-9d2f-88ba22080d71#75",
+   "fingerprint": "0a4a843e26c25930193be1f0b24ef4fe7930ba5f46992d9aea668f01ec255c52",
+   "text": "При переходе из Dota в Dota 2 этот персонаж превратился из усатого всадника в привлекательную женщину. Дота меняет людей. Назовите персонажа.",
+   "answer": "Legion Commander",
+   "aliases": [
+    "Legion Commander"
+   ],
+   "media_paths": [
+    "218cbe816df3c70c/Images/E5Iu9BUNjDM.jpg",
+    "218cbe816df3c70c/Images/SJFy1KzxhPo.jpg"
+   ],
+   "media_kinds": [
+    "image"
+   ],
+   "category": "games",
+   "primary": "movies"
+  },
+  {
+   "bundle": "sib-15560",
+   "question_key": "6a2e0624-b832-49a1-b8bd-ec3b868e1181#80",
+   "fingerprint": "88ba5a5ec52d293215ce42e70e0f48027216e8a10e147fc017c86061533f64d6",
+   "text": "",
+   "answer": "сарутоби",
+   "aliases": [
+    "сарутоби"
+   ],
+   "media_paths": [
+    "5c824fe08fa4629f/Images/сарутоби.JPG",
+    "5c824fe08fa4629f/Images/сарутоби2.jpg"
+   ],
+   "media_kinds": [
+    "image"
+   ],
+   "category": "games",
+   "primary": "anime"
+  },
+  {
+   "bundle": "sib-15560",
+   "question_key": "6a2e0624-b832-49a1-b8bd-ec3b868e1181#81",
+   "fingerprint": "46fcba9b27a84a1eee77bd7df76e8633a8be463a3ecd4cd0072e077930e1cf80",
+   "text": "",
+   "answer": "акимичи",
+   "aliases": [
+    "акимичи"
+   ],
+   "media_paths": [
+    "5c824fe08fa4629f/Images/акимичи.JPG",
+    "5c824fe08fa4629f/Images/акимичи2.jpg"
+   ],
+   "media_kinds": [
+    "image"
+   ],
+   "category": "games",
+   "primary": "anime"
+  },
+  {
+   "bundle": "sib-15560",
+   "question_key": "6a2e0624-b832-49a1-b8bd-ec3b868e1181#82",
+   "fingerprint": "8d0b6820f8467afa809ffb41c018f2750a72f7e953531608b25fd1348ba63fcb",
+   "text": "",
+   "answer": "хатаке",
+   "aliases": [
+    "хатаке"
+   ],
+   "media_paths": [
+    "5c824fe08fa4629f/Images/хатаке.JPG",
+    "5c824fe08fa4629f/Images/хатаке2.jpg"
+   ],
+   "media_kinds": [
+    "image"
+   ],
+   "category": "games",
+   "primary": "anime"
+  },
+  {
+   "bundle": "sib-21786",
+   "question_key": "ke231jljv#57",
+   "fingerprint": "1c55400587d923c6cc027a82e3ebd969113f5f21fdae379acae4e169cce7085a",
+   "text": "Назвать игру по описанию от нейронки",
+   "answer": "Dota 2",
+   "aliases": [
+    "Dota 2"
+   ],
+   "media_paths": [
+    "40109477b038a8f7/Audio/дота_trimmed.mp3",
+    "40109477b038a8f7/Images/Скриншот-20260613-203517.jpg"
+   ],
+   "media_kinds": [
+    "audio",
+    "image"
+   ],
+   "category": "games",
+   "primary": "games"
+  },
+  {
+   "bundle": "sib-21786",
+   "question_key": "ke231jljv#58",
+   "fingerprint": "621aa6cd3e7636b3fc84c29956c6d58ceb2ba6b34b9f6720215b7754100174a0",
+   "text": "Назвать игру по описанию названия от нейронки",
+   "answer": "Battlefield 4",
+   "aliases": [
+    "Battlefield 4"
+   ],
+   "media_paths": [
+    "40109477b038a8f7/Audio/батла_trimmed.mp3",
+    "40109477b038a8f7/Images/211212121212123123.jpg"
+   ],
+   "media_kinds": [
+    "audio",
+    "image"
+   ],
+   "category": "games",
+   "primary": "games"
+  },
+  {
+   "bundle": "sib-21786",
+   "question_key": "ke231jljv#61",
+   "fingerprint": "6f24e6d5c6286a35054c706f26c1a7c3b92ed9c574f54838965e3afe3be42f52",
+   "text": "Назвать игру по описанию названия от нейронки",
+   "answer": "Metal Gear",
+   "aliases": [
+    "Metal Gear"
+   ],
+   "media_paths": [
+    "40109477b038a8f7/Audio/метал гир_trimmed.mp3",
+    "40109477b038a8f7/Images/Скриншот-20260613-203353.jpg"
+   ],
+   "media_kinds": [
+    "audio",
+    "image"
+   ],
+   "category": "games",
+   "primary": "games"
+  },
+  {
+   "bundle": "sib-2592",
+   "question_key": "45d68d9c-59ed-4d93-8a6c-dca1b4335726#13",
+   "fingerprint": "80610620c214c2912c79d60409b1e38536bfb14c523984d2ad6ce305ed896115",
+   "text": "Назовите героя:",
+   "answer": "Кентавр",
+   "aliases": [
+    "Кентавр"
+   ],
+   "media_paths": [
+    "bc76716e07ac14cf/Audio/Cent_inthebag_02_ru.mp3.mp3"
+   ],
+   "media_kinds": [
+    "audio"
+   ],
+   "category": "games",
+   "primary": "games"
+  },
+  {
+   "bundle": "sib-2592",
+   "question_key": "45d68d9c-59ed-4d93-8a6c-dca1b4335726#15",
+   "fingerprint": "c71c7d616a850a32420a81552da4655fb75e131c4b48fa6e9b4bdfaac90016f4",
+   "text": "Назовите героя:",
+   "answer": "Клокверк",
+   "aliases": [
+    "Клокверк"
+   ],
+   "media_paths": [
+    "bc76716e07ac14cf/Audio/Ratt_move_25_ru.mp3.mp3"
+   ],
+   "media_kinds": [
+    "audio"
+   ],
+   "category": "games",
+   "primary": "games"
+  },
+  {
+   "bundle": "sib-2592",
+   "question_key": "45d68d9c-59ed-4d93-8a6c-dca1b4335726#16",
+   "fingerprint": "3022d614cf7408c4e8f51ab2a68bdd7b045c0319faaa89f84ff3271cbe645fa1",
+   "text": "Назовите героя:",
+   "answer": "Инвокер",
+   "aliases": [
+    "Инвокер"
+   ],
+   "media_paths": [
+    "bc76716e07ac14cf/Audio/Invo_death_06_ru.mp3.mp3"
+   ],
+   "media_kinds": [
+    "audio"
+   ],
+   "category": "games",
+   "primary": "games"
+  },
+  {
+   "bundle": "sib-2592",
+   "question_key": "45d68d9c-59ed-4d93-8a6c-dca1b4335726#17",
+   "fingerprint": "50ffd8015c9acab6d1b0d17b4fc20a8141f0e83d1bc5a9c9ce2a32026d98f453",
+   "text": "Назовите героя:",
+   "answer": "Тимбер",
+   "aliases": [
+    "Тимбер"
+   ],
+   "media_paths": [
+    "bc76716e07ac14cf/Audio/Vo_shredder_timb_rare_01.mp3.mp3"
+   ],
+   "media_kinds": [
+    "audio"
+   ],
+   "category": "games",
+   "primary": "games"
+  },
+  {
+   "bundle": "sib-2592",
+   "question_key": "45d68d9c-59ed-4d93-8a6c-dca1b4335726#18",
+   "fingerprint": "64281bbd7d89bcc1191a14d5451609faefa99953c23cc8a86363b72393c1bd34",
+   "text": "Назовите героя:",
+   "answer": "Чен",
+   "aliases": [
+    "Чен"
+   ],
+   "media_paths": [
+    "bc76716e07ac14cf/Audio/Vo_chen_chen_move_07.mp3.mp3"
+   ],
+   "media_kinds": [
+    "audio"
+   ],
+   "category": "games",
+   "primary": "games"
+  },
+  {
+   "bundle": "sib-2592",
+   "question_key": "45d68d9c-59ed-4d93-8a6c-dca1b4335726#31",
+   "fingerprint": "8ca9cd6618e1f1b007c931458e73131eb613d15976e9e3fe9dfa03c3afbf3502",
+   "text": "Назовите игрока -",
+   "answer": "Нун",
+   "aliases": [
+    "Нун"
+   ],
+   "media_paths": [
+    "bc76716e07ac14cf/Images/Screenshot_55.jpg",
+    "bc76716e07ac14cf/Images/Screenshot_56.jpg"
+   ],
+   "media_kinds": [
+    "image"
+   ],
+   "category": "games",
+   "primary": "games"
+  },
+  {
+   "bundle": "sib-2592",
+   "question_key": "45d68d9c-59ed-4d93-8a6c-dca1b4335726#32",
+   "fingerprint": "0f64ea705670178a22e83f8f97eb62e3bcfb5cbebd6556902128967fa3f2fb97",
+   "text": "Назовите игрока -",
+   "answer": "BZM",
+   "aliases": [
+    "BZM"
+   ],
+   "media_paths": [
+    "bc76716e07ac14cf/Images/Screenshot_50.jpg",
+    "bc76716e07ac14cf/Images/Screenshot_яя39.jpg"
+   ],
+   "media_kinds": [
+    "image"
+   ],
+   "category": "games",
+   "primary": "games"
+  },
+  {
+   "bundle": "sib-2592",
+   "question_key": "45d68d9c-59ed-4d93-8a6c-dca1b4335726#33",
+   "fingerprint": "b7f1cdc9fbc10259d7d3fdd0bac224d6946ed8aa233e94d51791b23892ab5a2f",
+   "text": "Назовите игрока -",
+   "answer": "Solo",
+   "aliases": [
+    "Solo"
+   ],
+   "media_paths": [
+    "bc76716e07ac14cf/Images/Screenshot_47.jpg",
+    "bc76716e07ac14cf/Images/Screenshot_48.jpg"
+   ],
+   "media_kinds": [
+    "image"
+   ],
+   "category": "games",
+   "primary": "games"
+  },
+  {
+   "bundle": "sib-2592",
+   "question_key": "45d68d9c-59ed-4d93-8a6c-dca1b4335726#34",
+   "fingerprint": "8eb64ea133f09ae7df4c3c1cdf6f7ef030666be6d385c0f6a842fe0337c8ce19",
+   "text": "Назовите игрока -",
+   "answer": "Ns",
+   "aliases": [
+    "Ns"
+   ],
+   "media_paths": [
+    "bc76716e07ac14cf/Images/Screenshot_46.jpg",
+    "bc76716e07ac14cf/Images/Screenshot_49.jpg"
+   ],
+   "media_kinds": [
+    "image"
+   ],
+   "category": "games",
+   "primary": "games"
+  },
+  {
+   "bundle": "sib-2592",
+   "question_key": "45d68d9c-59ed-4d93-8a6c-dca1b4335726#36",
+   "fingerprint": "4761e63aff1a524bf012f36c23b03442e60cc8d7fefb34a08041ea753deab9bb",
+   "text": "Назовите игрока -",
+   "answer": "JerAxZ",
+   "aliases": [
+    "JerAxZ"
+   ],
+   "media_paths": [
+    "bc76716e07ac14cf/Images/Screenshot_51.jpg",
+    "bc76716e07ac14cf/Images/Screenshot_52.jpg"
+   ],
+   "media_kinds": [
+    "image"
+   ],
+   "category": "games",
+   "primary": "games"
+  },
+  {
+   "bundle": "sib-2592",
+   "question_key": "45d68d9c-59ed-4d93-8a6c-dca1b4335726#7",
+   "fingerprint": "142e4dd406ed189967fa6d2f84ea78f727256f9a5107b676305c9a876d4557eb",
+   "text": "Назовите героя:",
+   "answer": "Акс",
+   "aliases": [
+    "Акс"
+   ],
+   "media_paths": [
+    "bc76716e07ac14cf/Images/акс.jpg"
+   ],
+   "media_kinds": [
+    "image"
+   ],
+   "category": "games",
+   "primary": "games"
+  },
+  {
+   "bundle": "sib-2592",
+   "question_key": "45d68d9c-59ed-4d93-8a6c-dca1b4335726#8",
+   "fingerprint": "992c61e9bc4b3306822e12c9b24ae99326ac96084a3cc5140cbcaf9703dc498d",
+   "text": "Назовите героя:",
+   "answer": "Кез",
+   "aliases": [
+    "Кез"
+   ],
+   "media_paths": [
+    "bc76716e07ac14cf/Images/кез.jpg"
+   ],
+   "media_kinds": [
+    "image"
+   ],
+   "category": "games",
+   "primary": "games"
+  },
+  {
+   "bundle": "sib-2592",
+   "question_key": "45d68d9c-59ed-4d93-8a6c-dca1b4335726#9",
+   "fingerprint": "05de462b310a55f7518e784dc2a1dc308b1158d7906ff27e6024a5fdcb890230",
+   "text": "Назовите героя:",
+   "answer": "Тайд",
+   "aliases": [
+    "Тайд"
+   ],
+   "media_paths": [
+    "bc76716e07ac14cf/Images/ec3d7d58-b941-45c3-8de6-577b6d379622.jpg"
+   ],
+   "media_kinds": [
+    "image"
+   ],
+   "category": "games",
+   "primary": "games"
+  },
+  {
+   "bundle": "sib20431",
+   "question_key": "f2894509-24df-4920-ba8b-590cfe829051#50",
+   "fingerprint": "78ef63c818ea01a127a3998d2442ae4862298952fca7c1a7be3bec85fdfc6c96",
+   "text": "",
+   "answer": "Instagram",
+   "aliases": [
+    "Instagram"
+   ],
+   "media_paths": [
+    "08fa913bc2e906cf/Images/Screenshot_120.png",
+    "08fa913bc2e906cf/Images/Screenshot_121.png"
+   ],
+   "media_kinds": [
+    "image"
+   ],
+   "category": "mobile",
+   "primary": "mobile"
+  },
+  {
+   "bundle": "sib20431",
+   "question_key": "f2894509-24df-4920-ba8b-590cfe829051#51",
+   "fingerprint": "eaf75180c5cb3135c1447e208287cb3ddd0203d073f4a483ed9c0604b6876d57",
+   "text": "",
+   "answer": "Telegram",
+   "aliases": [
+    "Telegram"
+   ],
+   "media_paths": [
+    "08fa913bc2e906cf/Images/Screenshot_122.png",
+    "08fa913bc2e906cf/Images/Screenshot_123.png"
+   ],
+   "media_kinds": [
+    "image"
+   ],
+   "category": "mobile",
+   "primary": "mobile"
+  },
+  {
+   "bundle": "sib20431",
+   "question_key": "f2894509-24df-4920-ba8b-590cfe829051#52",
+   "fingerprint": "08e3a976f0ec330ce2a8a178ad14e4608db7c970d3664ea9dba6675a2662390c",
+   "text": "",
+   "answer": "Кинопоиск",
+   "aliases": [
+    "Кинопоиск"
+   ],
+   "media_paths": [
+    "08fa913bc2e906cf/Images/Screenshot_124.png",
+    "08fa913bc2e906cf/Images/Screenshot_125.png"
+   ],
+   "media_kinds": [
+    "image"
+   ],
+   "category": "mobile",
+   "primary": "mobile"
+  },
+  {
+   "bundle": "sib20431",
+   "question_key": "f2894509-24df-4920-ba8b-590cfe829051#54",
+   "fingerprint": "fdc513dde29aefe2311da38ddea3b1b9d573077158855c92bac945ddfd464256",
+   "text": "",
+   "answer": "Shazam",
+   "aliases": [
+    "Shazam"
+   ],
+   "media_paths": [
+    "08fa913bc2e906cf/Images/Screenshot_130.png",
+    "08fa913bc2e906cf/Images/Screenshot_131.png"
+   ],
+   "media_kinds": [
+    "image"
+   ],
+   "category": "mobile",
+   "primary": "mobile"
+  },
+  {
+   "bundle": "sib20431",
+   "question_key": "f2894509-24df-4920-ba8b-590cfe829051#55",
+   "fingerprint": "27433ef23bb0f3bd5344bc9ded7ac76037d3c43ea70fbc6aeef8a4898eb823e4",
+   "text": "",
+   "answer": "WebMoney",
+   "aliases": [
+    "WebMoney"
+   ],
+   "media_paths": [
+    "08fa913bc2e906cf/Images/Screenshot_135.png",
+    "08fa913bc2e906cf/Images/Screenshot_136.png"
+   ],
+   "media_kinds": [
+    "image"
+   ],
+   "category": "mobile",
+   "primary": "mobile"
+  },
+  {
+   "bundle": "sib21862",
+   "question_key": "8681c7e4-7a4e-47bf-a14f-38398638dfa1#263",
+   "fingerprint": "18c3503d8f6d50a833b11135f56290175acd4bb9fb47911cab3623a97b5d798a",
+   "text": "",
+   "answer": "Clash Royale",
+   "aliases": [
+    "Clash Royale"
+   ],
+   "media_paths": [
+    "342e222c420d851a/Images/IMG_2948.png"
+   ],
+   "media_kinds": [
+    "image"
+   ],
+   "category": "mobile",
+   "primary": "mobile"
+  },
+  {
+   "bundle": "sib21862",
+   "question_key": "8681c7e4-7a4e-47bf-a14f-38398638dfa1#265",
+   "fingerprint": "6a1aac15c767e896d9f580af9d375ac1bc32245bb6bac97de7998bbdcbc057ba",
+   "text": "",
+   "answer": "Chat GPT",
+   "aliases": [
+    "Chat GPT"
+   ],
+   "media_paths": [
+    "342e222c420d851a/Images/IMG_2951.png"
+   ],
+   "media_kinds": [
+    "image"
+   ],
+   "category": "mobile",
+   "primary": "mobile"
+  },
+  {
+   "bundle": "sib21862",
+   "question_key": "8681c7e4-7a4e-47bf-a14f-38398638dfa1#266",
+   "fingerprint": "0962485301304da0e74f82cc136432477753ab501ec85a731e21ba28f30012e7",
+   "text": "",
+   "answer": "Safari",
+   "aliases": [
+    "Safari"
+   ],
+   "media_paths": [
+    "342e222c420d851a/Images/IMG_2952.png"
+   ],
+   "media_kinds": [
+    "image"
+   ],
+   "category": "mobile",
+   "primary": "mobile"
+  },
+  {
+   "bundle": "sib21862",
+   "question_key": "8681c7e4-7a4e-47bf-a14f-38398638dfa1#267",
+   "fingerprint": "24c656b2f7b9cda14b73881572af69f8e26519994fd161e8043647cf1929cd61",
+   "text": "",
+   "answer": "Shein",
+   "aliases": [
+    "Shein"
+   ],
+   "media_paths": [
+    "342e222c420d851a/Images/IMG_2953.png"
+   ],
+   "media_kinds": [
+    "image"
+   ],
+   "category": "mobile",
+   "primary": "mobile"
+  },
+  {
+   "bundle": "sib21862",
+   "question_key": "8681c7e4-7a4e-47bf-a14f-38398638dfa1#268",
+   "fingerprint": "fdfa5f33a852846035441519572af419eed4ce089a397b4f70fde67cbde551bc",
+   "text": "",
+   "answer": "Reddit",
+   "aliases": [
+    "Reddit"
+   ],
+   "media_paths": [
+    "342e222c420d851a/Images/IMG_2954.png"
+   ],
+   "media_kinds": [
+    "image"
+   ],
+   "category": "mobile",
+   "primary": "mobile"
+  },
+  {
+   "bundle": "sib21862",
+   "question_key": "8681c7e4-7a4e-47bf-a14f-38398638dfa1#269",
+   "fingerprint": "8f9a661b2a9e0d066b481ed09a542d805ece2dbf22868a7c899ab80d1f10a560",
+   "text": "",
+   "answer": "Vk",
+   "aliases": [
+    "Vk"
+   ],
+   "media_paths": [
+    "342e222c420d851a/Images/IMG_2947.png"
+   ],
+   "media_kinds": [
+    "image"
+   ],
+   "category": "mobile",
+   "primary": "mobile"
+  },
+  {
+   "bundle": "sib25549",
+   "question_key": "a5355734-ffa8-49ce-91fa-fb28f0529e8f#97",
+   "fingerprint": "2b587757b8d45d7740381fd97d620e7e24ad3c958fec52b7335570ab5b53fc9e",
+   "text": "",
+   "answer": "Mario Kart",
+   "aliases": [
+    "Mario Kart"
+   ],
+   "media_paths": [
+    "9525936cf94b1e59/Images/photo_2026-06-10_18-00-29.jpg"
+   ],
+   "media_kinds": [
+    "image"
+   ],
+   "category": "mobile",
+   "primary": "mobile"
+  },
+  {
+   "bundle": "sib25549",
+   "question_key": "a5355734-ffa8-49ce-91fa-fb28f0529e8f#98",
+   "fingerprint": "b89d08e9691cee5792baaa3e44fbc1cce9de08d07e14bbae6c4b2cc8001d06a2",
+   "text": "",
+   "answer": "Homescape",
+   "aliases": [
+    "Homescape"
+   ],
+   "media_paths": [
+    "9525936cf94b1e59/Images/photo_2026-06-10_18-00-36.jpg"
+   ],
+   "media_kinds": [
+    "image"
+   ],
+   "category": "mobile",
+   "primary": "mobile"
+  },
+  {
+   "bundle": "sib25549",
+   "question_key": "a5355734-ffa8-49ce-91fa-fb28f0529e8f#99",
+   "fingerprint": "d82eaeb401804ab98e1d4c8259256a572e4345d9e4e9a32f2ead2c129a502c06",
+   "text": "",
+   "answer": "Soul Knight",
+   "aliases": [
+    "Soul Knight"
+   ],
+   "media_paths": [
+    "9525936cf94b1e59/Images/photo_2026-06-10_18-00-40.jpg"
+   ],
+   "media_kinds": [
+    "image"
+   ],
+   "category": "mobile",
+   "primary": "mobile"
+  },
+  {
+   "bundle": "sib25549",
+   "question_key": "a5355734-ffa8-49ce-91fa-fb28f0529e8f#100",
+   "fingerprint": "cc622237e30a431f8f10441c4ba38dd32cabc36e535e9434fd9c8d5c4a7afe50",
+   "text": "",
+   "answer": "Last Day On Earth",
+   "aliases": [
+    "Last Day On Earth"
+   ],
+   "media_paths": [
+    "9525936cf94b1e59/Images/photo_2026-06-10_18-00-34.jpg"
+   ],
+   "media_kinds": [
+    "image"
+   ],
+   "category": "mobile",
+   "primary": "mobile"
+  },
+  {
+   "bundle": "sib-103",
+   "question_key": "561bea33-6a4c-4e46-9d2f-88ba22080d71#11",
+   "fingerprint": "5c618e0af8fe0cf8d7ca3e43afda967126cea79a1f896be63856418fe80651a0",
+   "text": "Назовите фильм",
+   "answer": "Полицейская академия",
+   "aliases": [
+    "Полицейская академия"
+   ],
+   "media_paths": [
+    "218cbe816df3c70c/Images/L_height.webp"
+   ],
+   "media_kinds": [
+    "image"
+   ],
+   "category": "music",
+   "primary": "movies"
+  },
+  {
+   "bundle": "sib-103",
+   "question_key": "561bea33-6a4c-4e46-9d2f-88ba22080d71#4",
+   "fingerprint": "99539c858b6be483d545787d78667c39f08b1e27779d0fdeb93eb7b013e4b0c3",
+   "text": "Назовите видеоблогера",
+   "answer": "Евгений \"BadComedian\" Баженов",
+   "aliases": [
+    "Евгений \"BadComedian\" Баженов"
+   ],
+   "media_paths": [
+    "218cbe816df3c70c/Images/1597897660_image.jpg"
+   ],
+   "media_kinds": [
+    "image"
+   ],
+   "category": "music",
+   "primary": "movies"
+  },
+  {
+   "bundle": "sib-103",
+   "question_key": "561bea33-6a4c-4e46-9d2f-88ba22080d71#25",
+   "fingerprint": "d3a18d9ec3e15e0f534d1d02761e9e8822b9dd7a9809b9d8fc688bc63ce3fba1",
+   "text": "Назовите песню и исполнителя",
+   "answer": "Корни - Плакала берёза",
+   "aliases": [
+    "Корни - Плакала берёза"
+   ],
+   "media_paths": [
+    "218cbe816df3c70c/Audio/korni-plakala-bereza_ChvWUSqC.mp3"
+   ],
+   "media_kinds": [
+    "audio"
+   ],
+   "category": "music",
+   "primary": "movies"
+  },
+  {
+   "bundle": "sib-103",
+   "question_key": "561bea33-6a4c-4e46-9d2f-88ba22080d71#17",
+   "fingerprint": "8cda15047ce1c2b634f1f489d52d650be86d9b772d2e398d664ee1877116a673",
+   "text": "Как зовут персонажа?",
+   "answer": "Мэтр (Sir Tow Mater)",
+   "aliases": [
+    "Мэтр (Sir Tow Mater)"
+   ],
+   "media_paths": [
+    "218cbe816df3c70c/Images/Profile-_Mater.webp"
+   ],
+   "media_kinds": [
+    "image"
+   ],
+   "category": "music",
+   "primary": "movies"
+  },
+  {
+   "bundle": "sib-103",
+   "question_key": "561bea33-6a4c-4e46-9d2f-88ba22080d71#35",
+   "fingerprint": "dd61c1b5233507d1cbbbd15ca1abab60d520ba8c2d436a5c19a420ae9b8b222a",
+   "text": "Назовите аниме\nНазовите аниме",
+   "answer": "Baki",
+   "aliases": [
+    "Baki"
+   ],
+   "media_paths": [
+    "218cbe816df3c70c/Video/yujiro-hanma-does-everything-differently-wlejon2p_9hkESgxx.mp4"
+   ],
+   "media_kinds": [
+    "video"
+   ],
+   "category": "music",
+   "primary": "movies"
+  },
+  {
+   "bundle": "sib-103",
+   "question_key": "561bea33-6a4c-4e46-9d2f-88ba22080d71#49",
+   "fingerprint": "e7f7720c91fb63052ca7220664870c0f218c83e54a0ecc4e5c112f89cdbfc442",
+   "text": "Назовите игру\nНазовите игру",
+   "answer": "Mafia II",
+   "aliases": [
+    "Mafia II"
+   ],
+   "media_paths": [
+    "218cbe816df3c70c/Video/vidis-iashhiki_frRaODj2.mp4"
+   ],
+   "media_kinds": [
+    "video"
+   ],
+   "category": "music",
+   "primary": "movies"
+  },
+  {
+   "bundle": "sib-103",
+   "question_key": "561bea33-6a4c-4e46-9d2f-88ba22080d71#57",
+   "fingerprint": "e9578f470b40b95b823821b142f84891bb72ae65fbf6a690190663f00e66428a",
+   "text": "Назовите город",
+   "answer": "Санкт-Петербург",
+   "aliases": [
+    "Санкт-Петербург"
+   ],
+   "media_paths": [
+    "218cbe816df3c70c/Images/Без названия.jpg"
+   ],
+   "media_kinds": [
+    "image"
+   ],
+   "category": "music",
+   "primary": "movies"
+  },
+  {
+   "bundle": "sib-103",
+   "question_key": "561bea33-6a4c-4e46-9d2f-88ba22080d71#63",
+   "fingerprint": "354a6dc3448ffa4ea00f48e1f79e89ab3a754f5a9dc5bc40dff22ce23cb3b8aa",
+   "text": "Назовите фильм",
+   "answer": "Я, робот",
+   "aliases": [
+    "Я, робот"
+   ],
+   "media_paths": [
+    "218cbe816df3c70c/Images/208655180_8f3b4013fa31594553743a487100aec8.jpg"
+   ],
+   "media_kinds": [
+    "image"
+   ],
+   "category": "music",
+   "primary": "movies"
+  },
+  {
+   "bundle": "sib-103",
+   "question_key": "561bea33-6a4c-4e46-9d2f-88ba22080d71#68",
+   "fingerprint": "0601f0d5b9b2801c4c54e2e991df59faecb7a99d1f807531bffeefeb2ffc7ad5",
+   "text": "Назовите аниме",
+   "answer": "Gintama",
+   "aliases": [
+    "Gintama"
+   ],
+   "media_paths": [
+    "218cbe816df3c70c/Images/0WWx2t20aVoPcr0g2sRQ.jpg",
+    "218cbe816df3c70c/Images/Tumblr_m8dqxkOARr1qm3upho6_1280.webp",
+    "218cbe816df3c70c/Images/af79f352c02e955ff45e4b90700fb205.jpg"
+   ],
+   "media_kinds": [
+    "image"
+   ],
+   "category": "music",
+   "primary": "movies"
+  },
+  {
+   "bundle": "sib-103",
+   "question_key": "561bea33-6a4c-4e46-9d2f-88ba22080d71#87",
+   "fingerprint": "43a9f130377f9e9d10ecc395eee9887ed29e20ae21106461deaef7cba7bfce92",
+   "text": "Назовите персонажа",
+   "answer": "Tали'Зора",
+   "aliases": [
+    "Tали'Зора"
+   ],
+   "media_paths": [
+    "218cbe816df3c70c/Images/41027347.jpg"
+   ],
+   "media_kinds": [
+    "image"
+   ],
+   "category": "music",
+   "primary": "movies"
+  },
+  {
+   "bundle": "sib-103",
+   "question_key": "561bea33-6a4c-4e46-9d2f-88ba22080d71#91",
+   "fingerprint": "9e0d3ddd6895cdd2405dd8b010cac932fb7167c94410fafb17db3aef17ed0d8f",
+   "text": "Назовите музыкальную группу",
+   "answer": "Slipknot",
+   "aliases": [
+    "Slipknot"
+   ],
+   "media_paths": [
+    "218cbe816df3c70c/Images/a97e1558e9cbd1fe400897ac54e9df57.jpg"
+   ],
+   "media_kinds": [
+    "image"
+   ],
+   "category": "music",
+   "primary": "movies"
+  },
+  {
+   "bundle": "sib-103",
+   "question_key": "561bea33-6a4c-4e46-9d2f-88ba22080d71#96",
+   "fingerprint": "4f53b25f023daa92fb0871991cb7814a6840e9e8ce139631d0b3531f2640509b",
+   "text": "Помимо красного и синего, именно этот цвет входит в три основные (первичные) цвета живописи. Назовите цвет.",
+   "answer": "Жёлтый",
+   "aliases": [
+    "Жёлтый"
+   ],
+   "media_paths": [
+    "218cbe816df3c70c/Images/chto_hudozhnik_dolzhen_znat_o_teorii_cveta_chast_1_.jpg"
+   ],
+   "media_kinds": [
+    "image"
+   ],
+   "category": "music",
+   "primary": "movies"
+  },
+  {
+   "bundle": "sib-103",
+   "question_key": "561bea33-6a4c-4e46-9d2f-88ba22080d71#100",
+   "fingerprint": "6b2faf0cfd855bd879e4dc78ac3b26b73ac16f034ca9e427afc88ea9c2b471bf",
+   "text": "Назовите персонажа",
+   "answer": "Фунтик",
+   "aliases": [
+    "Фунтик"
+   ],
+   "media_paths": [
+    "218cbe816df3c70c/Images/1584026543549464_Novyjj_risunok_2.jpg"
+   ],
+   "media_kinds": [
+    "image"
+   ],
+   "category": "music",
+   "primary": "movies"
+  },
+  {
+   "bundle": "sib-103",
+   "question_key": "561bea33-6a4c-4e46-9d2f-88ba22080d71#104",
+   "fingerprint": "2184b4bc8ae3b62c674f0e5d9fb1659f87a6492794f95eb8ce6a0dbd62cb9c4f",
+   "text": "Назовите аниме",
+   "answer": "Принцесса Мононоке",
+   "aliases": [
+    "Принцесса Мононоке"
+   ],
+   "media_paths": [
+    "218cbe816df3c70c/Images/-1001266925789-4545.jpg"
+   ],
+   "media_kinds": [
+    "image"
+   ],
+   "category": "music",
+   "primary": "movies"
+  },
+  {
+   "bundle": "sib-103",
+   "question_key": "561bea33-6a4c-4e46-9d2f-88ba22080d71#80",
+   "fingerprint": "2ea3638e5d3b6ee998410112bcefa40ad8af7bae66d3db03c94d6ab83642fa0d",
+   "text": "Назовите аниме",
+   "answer": "Bleach",
+   "aliases": [
+    "Bleach"
+   ],
+   "media_paths": [
+    "218cbe816df3c70c/Images/d487146747ea5b1f39fdd70d3f3be4a63c04b1c2_hq.jpg"
+   ],
+   "media_kinds": [
+    "image"
+   ],
+   "category": "music",
+   "primary": "movies"
+  },
+  {
+   "bundle": "sib20431",
+   "question_key": "f2894509-24df-4920-ba8b-590cfe829051#159",
+   "fingerprint": "2fdcdcaa36f5c2d466085860db7d85a6de9387e789f0409a2d467f2826552b2b",
+   "text": "- Таджикистан;\n- Узбекистан;\n- Азербайджан;\n- Казахстан.",
+   "answer": "Таджикистан",
+   "aliases": [
+    "Таджикистан"
+   ],
+   "media_paths": [
+    "08fa913bc2e906cf/Images/sunmag_1_14.jpg"
+   ],
+   "media_kinds": [
+    "image"
+   ],
+   "category": "kz",
+   "primary": "kz"
+  },
+  {
+   "bundle": "sib24989",
+   "question_key": "45d18924-06c8-4f07-9ba6-d1303d95eca1#137",
+   "fingerprint": "14fed2d40600d9b7f3fce46e35c7d6a4ae9b466942477f17effc61f951816e5e",
+   "text": "Назовите валюту и страну:",
+   "answer": "Россия (Рубль)",
+   "aliases": [
+    "Россия (Рубль)"
+   ],
+   "media_paths": [
+    "99b8c172234e3e90/Images/Россия (Рубль).jpg",
+    "99b8c172234e3e90/Images/Россия.jpg"
+   ],
+   "media_kinds": [
+    "image"
+   ],
+   "category": "kz",
+   "primary": "kz"
+  },
+  {
+   "bundle": "sib24989",
+   "question_key": "45d18924-06c8-4f07-9ba6-d1303d95eca1#139",
+   "fingerprint": "b911c925b62a5be988779ffe6a4502b19438276f715a15cb2e9677c00213e953",
+   "text": "Назовите валюту и страну:",
+   "answer": "Казахстан (Тенге)",
+   "aliases": [
+    "Казахстан (Тенге)"
+   ],
+   "media_paths": [
+    "99b8c172234e3e90/Images/Казахстан (Тенге).jpg",
+    "99b8c172234e3e90/Images/Казахстан (Тенге)_0.jpg"
+   ],
+   "media_kinds": [
+    "image"
+   ],
+   "category": "kz",
+   "primary": "kz"
+  },
+  {
+   "bundle": "sib24989",
+   "question_key": "45d18924-06c8-4f07-9ba6-d1303d95eca1#140",
+   "fingerprint": "1c3da2512387a4b98f9a7641b8fe739ae183100acbf3d49fdd1829dd7454ca41",
+   "text": "Назовите валюту и страну:",
+   "answer": "Республика Таджикистан (Сомони)",
+   "aliases": [
+    "Республика Таджикистан (Сомони)"
+   ],
+   "media_paths": [
+    "99b8c172234e3e90/Images/Республика Таджикистан (Сомони).jpg",
+    "99b8c172234e3e90/Images/Таджикистан.jpg"
+   ],
+   "media_kinds": [
+    "image"
+   ],
+   "category": "kz",
+   "primary": "kz"
+  },
+  {
+   "bundle": "sib24989",
+   "question_key": "45d18924-06c8-4f07-9ba6-d1303d95eca1#141",
+   "fingerprint": "628745d2e5b7c8463c1f1279243e9eb54e25ba93a8140716f6aeb70c20585553",
+   "text": "Назовите валюту и страну:",
+   "answer": "Молдова (Лей)",
+   "aliases": [
+    "Молдова (Лей)"
+   ],
+   "media_paths": [
+    "99b8c172234e3e90/Images/Молдова (Лей).jpg",
+    "99b8c172234e3e90/Images/Молдова (Лей)_0.jpg"
+   ],
+   "media_kinds": [
+    "image"
+   ],
+   "category": "kz",
+   "primary": "kz"
+  },
+  {
+   "bundle": "sib24989",
+   "question_key": "45d18924-06c8-4f07-9ba6-d1303d95eca1#142",
+   "fingerprint": "63cca04114848c2e5f41da3c516e64ae2264dbbc04d5eb9139b4abb3359f78c7",
+   "text": "Назовите валюту и страну:",
+   "answer": "Республика Кыргызстан(Сом)",
+   "aliases": [
+    "Республика Кыргызстан(Сом)"
+   ],
+   "media_paths": [
+    "99b8c172234e3e90/Images/Киргизия (Сом).jpg",
+    "99b8c172234e3e90/Images/Киргизия (Сом)_0.jpg"
+   ],
+   "media_kinds": [
+    "image"
+   ],
+   "category": "kz",
+   "primary": "kz"
+  },
+  {
+   "bundle": "sib24989",
+   "question_key": "45d18924-06c8-4f07-9ba6-d1303d95eca1#143",
+   "fingerprint": "3950e9ab4c335336fd4d2435d5bfb1107d97b9701402b40cd2ab80586d6f1a83",
+   "text": "Назовите валюту и страну:",
+   "answer": "Республика Узбекистан (Сум)",
+   "aliases": [
+    "Республика Узбекистан (Сум)"
+   ],
+   "media_paths": [
+    "99b8c172234e3e90/Images/Республика Узбекистан (Сум).jpg",
+    "99b8c172234e3e90/Images/Узбекистан.jpg"
+   ],
+   "media_kinds": [
+    "image"
+   ],
+   "category": "kz",
+   "primary": "kz"
+  },
+  {
+   "bundle": "sib24989",
+   "question_key": "45d18924-06c8-4f07-9ba6-d1303d95eca1#144",
+   "fingerprint": "b432a838c05caaff5369194890f3bb902203653e881a566f45fe6fe0e02e621a",
+   "text": "Назовите валюту и страну:",
+   "answer": "Латвия (Лат)",
+   "aliases": [
+    "Латвия (Лат)"
+   ],
+   "media_paths": [
+    "99b8c172234e3e90/Images/Латвия (Лат).jpg",
+    "99b8c172234e3e90/Images/Латвия (Лат)_0.jpg"
+   ],
+   "media_kinds": [
+    "image"
+   ],
+   "category": "kz",
+   "primary": "kz"
+  },
+  {
+   "bundle": "sib-103",
+   "question_key": "561bea33-6a4c-4e46-9d2f-88ba22080d71#9",
+   "fingerprint": "6f16ce9be18630064cccdaea8282e0ee068132b54cb0b6af15148dc9e3c4a723",
+   "text": "Назовите рок-музыканта",
+   "answer": "Marilyn Manson",
+   "aliases": [
+    "Marilyn Manson"
+   ],
+   "media_paths": [
+    "218cbe816df3c70c/Images/8b5d6bfac56ea04159600ea43a79bac2.jpg"
+   ],
+   "media_kinds": [
+    "image"
+   ],
+   "category": "movies",
+   "primary": "movies"
+  },
+  {
+   "bundle": "sib-103",
+   "question_key": "561bea33-6a4c-4e46-9d2f-88ba22080d71#3",
+   "fingerprint": "9cac3c36897417223ab51a077399a5f0e106e137ff140bb49cbd06293f34a509",
+   "text": "Назовите персонажа",
+   "answer": "Черная вдова",
+   "aliases": [
+    "Черная вдова"
+   ],
+   "media_paths": [
+    "218cbe816df3c70c/Images/unnamed.jpg"
+   ],
+   "media_kinds": [
+    "image"
+   ],
+   "category": "movies",
+   "primary": "movies"
+  },
+  {
+   "bundle": "sib-103",
+   "question_key": "561bea33-6a4c-4e46-9d2f-88ba22080d71#23",
+   "fingerprint": "e2f41cb187f40ec538a691e1aacb542eaf488c737721ded300edaf45042173e6",
+   "text": "Назовите мультфильм",
+   "answer": "Покахонтас",
+   "aliases": [
+    "Покахонтас"
+   ],
+   "media_paths": [
+    "218cbe816df3c70c/Images/334565-pokahontas-pocahontas_0.jpg"
+   ],
+   "media_kinds": [
+    "image"
+   ],
+   "category": "movies",
+   "primary": "movies"
+  },
+  {
+   "bundle": "sib-103",
+   "question_key": "561bea33-6a4c-4e46-9d2f-88ba22080d71#16",
+   "fingerprint": "bd1147dbae329e3567df317048928c2fe1ae5dafe32b926c5ade8a7c86c2f2ed",
+   "text": "Назовите марку и модель автомобиля",
+   "answer": "Chevrolet Camaro",
+   "aliases": [
+    "Chevrolet Camaro"
+   ],
+   "media_paths": [
+    "218cbe816df3c70c/Images/c4834838ea88ac882bbf67e4d8c88b8e.jpg"
+   ],
+   "media_kinds": [
+    "image"
+   ],
+   "category": "movies",
+   "primary": "movies"
+  },
+  {
+   "bundle": "sib-103",
+   "question_key": "561bea33-6a4c-4e46-9d2f-88ba22080d71#34",
+   "fingerprint": "397de04e9e134b2b4e05dcc2d958f42d6b093cb54a597fef4ec8b0c00aa54b55",
+   "text": "Назовите исполнителя и песню",
+   "answer": "Korpiklaani - Vodka",
+   "aliases": [
+    "Korpiklaani - Vodka"
+   ],
+   "media_paths": [
+    "218cbe816df3c70c/Audio/korpiklaani-vodka_WtAY47Ag.mp3"
+   ],
+   "media_kinds": [
+    "audio"
+   ],
+   "category": "movies",
+   "primary": "movies"
+  },
+  {
+   "bundle": "sib-103",
+   "question_key": "561bea33-6a4c-4e46-9d2f-88ba22080d71#48",
+   "fingerprint": "85bab2d27f5a20bd69c46e10f24195d55928a51aa1e24859c21b00be0789b5eb",
+   "text": "Что героиня нашла в последней коробке?\nЧто героиня нашла в последней коробке?",
+   "answer": "Огнемёт",
+   "aliases": [
+    "Огнемёт"
+   ],
+   "media_paths": [
+    "218cbe816df3c70c/Video/balerina-2025-640-0fsulrjc_z5Kzf37p.mp4"
+   ],
+   "media_kinds": [
+    "video"
+   ],
+   "category": "movies",
+   "primary": "movies"
+  },
+  {
+   "bundle": "sib-103",
+   "question_key": "561bea33-6a4c-4e46-9d2f-88ba22080d71#40",
+   "fingerprint": "5dc6837a1d36f122f8c97acbceeb04dbaa15d5ad09afde9589a10196269f98f3",
+   "text": "Назовите песню и исполнителя",
+   "answer": "Sabaton - Ghost Division",
+   "aliases": [
+    "Sabaton - Ghost Division"
+   ],
+   "media_paths": [
+    "218cbe816df3c70c/Audio/sabaton-ghost-division_SpClvhHK.mp3"
+   ],
+   "media_kinds": [
+    "audio"
+   ],
+   "category": "movies",
+   "primary": "movies"
+  },
+  {
+   "bundle": "sib-103",
+   "question_key": "561bea33-6a4c-4e46-9d2f-88ba22080d71#62",
+   "fingerprint": "32cbc5af32c51e6f4399eaaf36740734553972817d452ac5fdff6beac6e9d82b",
+   "text": "Назовите мультфильм\nНазовите мультфильм",
+   "answer": "Аисты / Storks",
+   "aliases": [
+    "Аисты / Storks"
+   ],
+   "media_paths": [
+    "218cbe816df3c70c/Video/aisty-volki-goniatsia-za-malysom-storks-2016-multti-xbasnzln_oAkpPxgI.mp4"
+   ],
+   "media_kinds": [
+    "video"
+   ],
+   "category": "movies",
+   "primary": "movies"
+  },
+  {
+   "bundle": "sib-103",
+   "question_key": "561bea33-6a4c-4e46-9d2f-88ba22080d71#66",
+   "fingerprint": "674e3a5c2d69368cbfa12fb698188e721fd4eabe4ae4bc53902f8fb6b2871b1a",
+   "text": "Назовите группу",
+   "answer": "K/DA",
+   "aliases": [
+    "K/DA"
+   ],
+   "media_paths": [
+    "218cbe816df3c70c/Images/KDA_Kai27Sa_pfp.webp",
+    "218cbe816df3c70c/Images/akali_splash_tile_9.jpg",
+    "218cbe816df3c70c/Images/steamuserimages-a.akamaihd.jpg"
+   ],
+   "media_kinds": [
+    "image"
+   ],
+   "category": "movies",
+   "primary": "movies"
+  },
+  {
+   "bundle": "sib-103",
+   "question_key": "561bea33-6a4c-4e46-9d2f-88ba22080d71#86",
+   "fingerprint": "8d4bfc4bb68d19ebb3417ae21dfd5a083e392eb40b0da7fb6fc6c5e32af03240",
+   "text": "Назовите фильм",
+   "answer": "Saw / Пила",
+   "aliases": [
+    "Saw / Пила"
+   ],
+   "media_paths": [
+    "218cbe816df3c70c/Images/505e7b66ac4989e1dd95ce241c7fc870.webp"
+   ],
+   "media_kinds": [
+    "image"
+   ],
+   "category": "movies",
+   "primary": "movies"
+  },
+  {
+   "bundle": "sib-103",
+   "question_key": "561bea33-6a4c-4e46-9d2f-88ba22080d71#90",
+   "fingerprint": "a9357c3168be6bb338e4a4c2953e1bc0fed2df0ab5e4ac8bfefa66758588a3e7",
+   "text": "Кому адресована реплика?\nКому адресована реплика?",
+   "answer": "Хищник",
+   "aliases": [
+    "Хищник"
+   ],
+   "media_paths": [
+    "218cbe816df3c70c/Video/Да ты урод, настоящий ублюдок (Арнольд Шварценеггер - Хищник).mp4"
+   ],
+   "media_kinds": [
+    "video"
+   ],
+   "category": "movies",
+   "primary": "movies"
+  },
+  {
+   "bundle": "sib-103",
+   "question_key": "561bea33-6a4c-4e46-9d2f-88ba22080d71#95",
+   "fingerprint": "fa6b316314605604471cae2e600890550f9205f17eeac1c987d02d9542f4d914",
+   "text": "Назовите персонажа",
+   "answer": "Каин (League of Legends)",
+   "aliases": [
+    "Каин (League of Legends)"
+   ],
+   "media_paths": [
+    "218cbe816df3c70c/Images/Kayn_15.jpg"
+   ],
+   "media_kinds": [
+    "image"
+   ],
+   "category": "movies",
+   "primary": "movies"
+  },
+  {
+   "bundle": "sib-103",
+   "question_key": "561bea33-6a4c-4e46-9d2f-88ba22080d71#99",
+   "fingerprint": "4ec53196a6a0368925ffa4805deabb000c569794b13c6448efbe99646a0d9ce0",
+   "text": "Назовите персонажа",
+   "answer": "Пумба",
+   "aliases": [
+    "Пумба"
+   ],
+   "media_paths": [
+    "218cbe816df3c70c/Images/It_means_no_worries.webp"
+   ],
+   "media_kinds": [
+    "image"
+   ],
+   "category": "movies",
+   "primary": "movies"
+  },
+  {
+   "bundle": "sib-103",
+   "question_key": "561bea33-6a4c-4e46-9d2f-88ba22080d71#103",
+   "fingerprint": "4a40c2a6eb5e7827f6a6b8798bef81cbca28d17a0f45bd52d3be03dd9665399f",
+   "text": "Назовите фильм",
+   "answer": "Пятачок. Кровь и жёлуди",
+   "aliases": [
+    "Пятачок. Кровь и жёлуди"
+   ],
+   "media_paths": [
+    "218cbe816df3c70c/Images/Без названия.webp"
+   ],
+   "media_kinds": [
+    "image"
+   ],
+   "category": "movies",
+   "primary": "movies"
+  },
+  {
+   "bundle": "sib-103",
+   "question_key": "561bea33-6a4c-4e46-9d2f-88ba22080d71#79",
+   "fingerprint": "288c9679599c12c6efc413a40620539185f665173fbc543acb1951588e0c1fcb",
+   "text": "Назовите аниме",
+   "answer": "Tengen Toppa Gurren Lagann",
+   "aliases": [
+    "Tengen Toppa Gurren Lagann"
+   ],
+   "media_paths": [
+    "218cbe816df3c70c/Images/3F3F3F3F3F.webp"
+   ],
+   "media_kinds": [
+    "image"
+   ],
+   "category": "movies",
+   "primary": "movies"
+  }
+ ],
+ "bundles": {
+  "sib-103": {
+   "name": "Хрюканинка",
+   "source_url": "https://firepacks.net/pack/103-hryukaninka",
+   "author": "Ильюнити"
+  },
+  "sib-122": {
+   "name": "Аниме от Дебика для самых маленьких #2",
+   "source_url": "https://firepacks.net/pack/122-anime-ot-debika-dlya-samyh-malenkih-2",
+   "author": "Дебик (RytmLower)"
+  },
+  "sib-15560": {
+   "name": "ПАК ПО НАРУТО",
+   "source_url": "https://firepacks.net/pack/15560-pak-po-naruto",
+   "author": "charlie"
+  },
+  "sib-21576": {
+   "name": "Фильмы-игры+немного разного",
+   "source_url": "https://firepacks.net/pack/21576-filmy-igry-nemnogo-raznogo",
+   "author": "Доминик"
+  },
+  "sib-21590": {
+   "name": "Солянка от Fetsi #1",
+   "source_url": "https://firepacks.net/pack/21590-solyanka-ot-fetsi-1",
+   "author": "Fetsi"
+  },
+  "sib-21786": {
+   "name": "Солянка #6 Celestial SiGame",
+   "source_url": "https://firepacks.net/pack/21786-solyanka-6-celestial-sigame",
+   "author": "Зубик"
+  },
+  "sib-21821": {
+   "name": "Аниме пак № 8 от GoldensFire",
+   "source_url": "https://firepacks.net/pack/21821-anime-pak-8-ot-goldensfire",
+   "author": "GoldensFire"
+  },
+  "sib-222": {
+   "name": "Аниме пак № 5 от GoldensFire",
+   "source_url": "https://firepacks.net/pack/222-anime-pak-5-ot-goldensfire",
+   "author": "GoldensFire"
+  },
+  "sib-236": {
+   "name": "Аниме-сокровищница // старгейзи пай",
+   "source_url": "https://firepacks.net/pack/236-anime-sokrovischnica-stargeyzi-pay",
+   "author": "старгейзи пай"
+  },
+  "sib-246": {
+   "name": "Аниме на аве...",
+   "source_url": "https://firepacks.net/pack/246-anime-na-ave",
+   "author": "Arthos"
+  },
+  "sib-248": {
+   "name": "Логово анимешника №1",
+   "source_url": "https://firepacks.net/pack/248-logovo-animeshnika-1",
+   "author": "Arthos"
+  },
+  "sib-2581": {
+   "name": "Аниме пак № 1 от GoldensFire",
+   "source_url": "https://firepacks.net/pack/2581-anime-pak-1-ot-goldensfire",
+   "author": "GoldensFire"
+  },
+  "sib-2592": {
+   "name": "Dota 2 7.39",
+   "source_url": "https://firepacks.net/pack/2592-dota-2-7-39",
+   "author": "Покус"
+  },
+  "sib-2644": {
+   "name": "Аниме пак № 2 от GoldensFire",
+   "source_url": "https://firepacks.net/pack/2644-anime-pak-2-ot-goldensfire",
+   "author": "GoldensFire"
+  },
+  "sib-281": {
+   "name": "В стране невыученных аниме",
+   "source_url": "https://firepacks.net/pack/281-v-strane-nevyuchennyh-anime",
+   "author": "старгейзи пай"
+  },
+  "sib-2862": {
+   "name": "Аниме пак № 3 от GoldensFire",
+   "source_url": "https://firepacks.net/pack/2862-anime-pak-3-ot-goldensfire",
+   "author": "GoldensFire"
+  },
+  "sib-304": {
+   "name": "Аниме пак № 6 от GoldensFire",
+   "source_url": "https://firepacks.net/pack/304-anime-pak-6-ot-goldensfire",
+   "author": "GoldensFire"
+  },
+  "sib-3069": {
+   "name": "Киберспортивный Counter-Strike от GoldensFire",
+   "source_url": "https://firepacks.net/pack/3069-kibersportivnyy-counter-strike-ot-goldensfire",
+   "author": "GoldensFire"
+  },
+  "sib-3176": {
+   "name": "Project moon by faer",
+   "source_url": "https://firepacks.net/pack/3176-project-moon-by-faer",
+   "author": "faer"
+  },
+  "sib-3259": {
+   "name": "Аниме пак by Свингер club №2",
+   "source_url": "https://firepacks.net/pack/3259-anime-pak-by-svinger-club-2",
+   "author": "Иван"
+  },
+  "sib-332": {
+   "name": "Игровой пак",
+   "source_url": "https://firepacks.net/pack/332-igrovoy-pak",
+   "author": "F1RRSS"
+  },
+  "sib-35": {
+   "name": "Что-то около того сего,анимешное в 2026",
+   "source_url": "https://firepacks.net/pack/35-chto-to-okolo-togo-sego-animeshnoe-v-2026",
+   "author": "Vieldy, impa, KnightSyndrome, Flammenungeheuer, DarkMiku, Niknova112"
+  },
+  "sib-405": {
+   "name": "Фандомный разврат #1",
+   "source_url": "https://firepacks.net/pack/405-fandomnyy-razvrat-1",
+   "author": "Zid"
+  },
+  "sib-433": {
+   "name": "Аниме пак № 7 от GoldensFire",
+   "source_url": "https://firepacks.net/pack/433-anime-pak-7-ot-goldensfire",
+   "author": "GoldensFire"
+  },
+  "sib-6955": {
+   "name": "Minecraft Пак v1.2.2",
+   "source_url": "https://firepacks.net/pack/6955-minecraft-pak-v1-2-2",
+   "author": "Miksoed"
+  },
+  "sib15161": {
+   "name": "паки для дэбилов №15",
+   "source_url": "https://www.sibrowser.ru/packages/15161",
+   "author": "fcl"
+  },
+  "sib16312": {
+   "name": "CS:GO Pack by Roger",
+   "source_url": "https://www.sibrowser.ru/packages/16312",
+   "author": "Roger Marti"
+  },
+  "sib17254": {
+   "name": "Вопросы по аниме 2",
+   "source_url": "https://www.sibrowser.ru/packages/17254",
+   "author": "Stix#1111"
+  },
+  "sib18521": {
+   "name": "Долгий пак от Толяна",
+   "source_url": "https://www.sibrowser.ru/packages/18521",
+   "author": "Anatoly"
+  },
+  "sib18538": {
+   "name": "РАЗРЫВНАЯ ХУЙНЯ",
+   "source_url": "https://www.sibrowser.ru/packages/18538",
+   "author": "FL1MP3R"
+  },
+  "sib19726": {
+   "name": "Хороший пак, не пизди",
+   "source_url": "https://www.sibrowser.ru/packages/19726",
+   "author": "дурилка"
+  },
+  "sib19759": {
+   "name": "Мемы",
+   "source_url": "https://www.sibrowser.ru/packages/19759",
+   "author": "VeeDom"
+  },
+  "sib20431": {
+   "name": "Лучший #3",
+   "source_url": "https://www.sibrowser.ru/packages/20431",
+   "author": "Caramel"
+  },
+  "sib20446": {
+   "name": "Ночные посиделки №25 (thanks for the help, Kitsune☣)",
+   "source_url": "https://www.sibrowser.ru/packages/20446",
+   "author": "Abr1koZ"
+  },
+  "sib20850": {
+   "name": "Большая Шмелиная Солянка #2",
+   "source_url": "https://www.sibrowser.ru/packages/20850",
+   "author": "Shmelzilla"
+  },
+  "sib21337": {
+   "name": "https://openquiz.ru/workshop/e9347c38-0810-47c5-af43-5c57a9baac90",
+   "source_url": "https://www.sibrowser.ru/packages/21337",
+   "author": "reboot"
+  },
+  "sib21862": {
+   "name": "Лучший #11",
+   "source_url": "https://www.sibrowser.ru/packages/21862",
+   "author": "Caramel"
+  },
+  "sib22235": {
+   "name": "Ночные посиделки №56",
+   "source_url": "https://www.sibrowser.ru/packages/22235",
+   "author": "Abr1koZ"
+  },
+  "sib22258": {
+   "name": "Олдскулы свело №2",
+   "source_url": "https://www.sibrowser.ru/packages/22258",
+   "author": "TheWorst"
+  },
+  "sib23316": {
+   "name": "Лучший #14",
+   "source_url": "https://www.sibrowser.ru/packages/23316",
+   "author": "Caramel"
+  },
+  "sib23579": {
+   "name": "Прикольный Мешок Сюрпризов",
+   "source_url": "https://www.sibrowser.ru/packages/23579",
+   "author": "I_Vikto_a_vi_kto"
+  },
+  "sib23721": {
+   "name": "Ностальгический (2001-2020)",
+   "source_url": "https://www.sibrowser.ru/packages/23721",
+   "author": "Booboff"
+  },
+  "sib24561": {
+   "name": "Ночные посиделки №77",
+   "source_url": "https://www.sibrowser.ru/packages/24561",
+   "author": "Abr1koZ"
+  },
+  "sib24665": {
+   "name": "гайд по самоотсосу",
+   "source_url": "https://www.sibrowser.ru/packages/24665",
+   "author": "BabulyaXXX"
+  },
+  "sib24668": {
+   "name": "Ночные посиделки №78 (Remaster pack №3)",
+   "source_url": "https://www.sibrowser.ru/packages/24668",
+   "author": "Abr1koZ"
+  },
+  "sib24709": {
+   "name": "Лучший #17",
+   "source_url": "https://www.sibrowser.ru/packages/24709",
+   "author": "Caramel"
+  },
+  "sib24716": {
+   "name": "клуб девственников и девственниц",
+   "source_url": "https://www.sibrowser.ru/packages/24716",
+   "author": "BabulyaXXX"
+  },
+  "sib24731": {
+   "name": "альтушки с третьим размером уже ждут тебя в этом паке БЕСПЛАТНО",
+   "source_url": "https://www.sibrowser.ru/packages/24731",
+   "author": "BabulyaXXX"
+  },
+  "sib24734": {
+   "name": "Ночные посиделки №79",
+   "source_url": "https://www.sibrowser.ru/packages/24734",
+   "author": "Abr1koZ"
+  },
+  "sib24856": {
+   "name": "Ночные посиделки: Новогодний пак  2026",
+   "source_url": "https://www.sibrowser.ru/packages/24856",
+   "author": "Abr1koZ"
+  },
+  "sib24989": {
+   "name": "Ночные посиделки №80",
+   "source_url": "https://www.sibrowser.ru/packages/24989",
+   "author": "Abr1koZ"
+  },
+  "sib25008": {
+   "name": "Жёсткая соляночка",
+   "source_url": "https://www.sibrowser.ru/packages/25008",
+   "author": "Chelick"
+  },
+  "sib25079": {
+   "name": "пак для лиц не обремененных интелектом",
+   "source_url": "https://www.sibrowser.ru/packages/25079",
+   "author": "BabulyaXXX"
+  },
+  "sib25206": {
+   "name": "Ночные посиделки №81 (Remaster pack №23)",
+   "source_url": "https://www.sibrowser.ru/packages/25206",
+   "author": "Abr1koZ"
+  },
+  "sib25213": {
+   "name": "Лучший #18",
+   "source_url": "https://www.sibrowser.ru/packages/25213",
+   "author": "Caramel"
+  },
+  "sib25347": {
+   "name": "Ночные посиделки: Лайтовая солянка №2",
+   "source_url": "https://www.sibrowser.ru/packages/25347",
+   "author": "Abr1koZ"
+  },
+  "sib25518": {
+   "name": "Ночные посиделки №83",
+   "source_url": "https://www.sibrowser.ru/packages/25518",
+   "author": "Abr1koZ"
+  },
+  "sib25549": {
+   "name": "Жёсткая соляночка №2",
+   "source_url": "https://www.sibrowser.ru/packages/25549",
+   "author": "Chelick"
+  },
+  "sib25595": {
+   "name": "черный чупачупс",
+   "source_url": "https://www.sibrowser.ru/packages/25595",
+   "author": "Стая пидоров(FlayZz"
+  },
+  "sib25614": {
+   "name": "Ночные посиделки №84",
+   "source_url": "https://www.sibrowser.ru/packages/25614",
+   "author": "Abr1koZ"
+  },
+  "sib25681": {
+   "name": "ХАЙП СОЛЯНКА by === ДОБРЯЧОК === | ЧАСТЬ 2",
+   "source_url": "https://www.sibrowser.ru/packages/25681",
+   "author": "=== ДОБРЯЧОК ==="
+  },
+  "sib25689": {
+   "name": "Ночные посиделки №85",
+   "source_url": "https://www.sibrowser.ru/packages/25689",
+   "author": "Abr1koZ"
+  },
+  "sib25703": {
+   "name": "ПРАЙМ ПАК",
+   "source_url": "https://www.sibrowser.ru/packages/25703",
+   "author": "StakeRebuy"
+  },
+  "sib25854": {
+   "name": "Пивная Солянка от Думчико #2",
+   "source_url": "https://www.sibrowser.ru/packages/25854",
+   "author": "Dum4ik"
+  },
+  "sib25940": {
+   "name": "Ночные посиделки №87 (Remaster pack №62)",
+   "source_url": "https://www.sibrowser.ru/packages/25940",
+   "author": "Abr1koZ"
+  },
+  "sib26099": {
+   "name": "Банановая солянка №43",
+   "source_url": "https://www.sibrowser.ru/packages/26099",
+   "author": "ban4n"
+  }
+ }
+}

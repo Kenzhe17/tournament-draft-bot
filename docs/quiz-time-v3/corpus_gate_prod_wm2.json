@@ -1,0 +1,273 @@
+{
+ "revisions": 2,
+ "by_compat_status": {
+  "supported": 1,
+  "CompatStatus.PARTIAL": 1
+ },
+ "legacy": {
+  "questions": 400,
+  "admitted": 353,
+  "engine_accept": 2124,
+  "automod_hide": 2124,
+  "coverage_miss": 0,
+  "over_coverage": 0,
+  "misses_admitted": 0,
+  "excluded": {
+   "native_uncoverable": 47,
+   "source_alias_uncovered": 46,
+   "no_patterns": 46
+  }
+ },
+ "smart": {
+  "questions": 400,
+  "compiled": 400,
+  "accepted_total": 766,
+  "rejected_total": 22,
+  "coverage_full": 387,
+  "coverage_budget_overflow": 8,
+  "coverage_uncoverable": 5,
+  "issues": 0,
+  "alias_miss": 50,
+  "alias_over": 0,
+  "alias_checked": 5796,
+  "uncovered_aliases": 10
+ },
+ "alias_preservation": {
+  "source_aliases": 400,
+  "accepted_keys": 400
+ },
+ "smart_misses_sample": [
+  {
+   "rev": 1,
+   "q": "9334bce3-a0c2-477d-a24f-61fef62c944d#33",
+   "msg": "dota-2"
+  },
+  {
+   "rev": 1,
+   "q": "9334bce3-a0c2-477d-a24f-61fef62c944d#34",
+   "msg": "ведьмак-3:-дикая-охота"
+  },
+  {
+   "rev": 1,
+   "q": "9334bce3-a0c2-477d-a24f-61fef62c944d#37",
+   "msg": "60-seconds!-reatomized"
+  },
+  {
+   "rev": 1,
+   "q": "9334bce3-a0c2-477d-a24f-61fef62c944d#38",
+   "msg": "team-fortress-2"
+  },
+  {
+   "rev": 1,
+   "q": "9334bce3-a0c2-477d-a24f-61fef62c944d#38",
+   "msg": "teamfortress-2"
+  },
+  {
+   "rev": 1,
+   "q": "9334bce3-a0c2-477d-a24f-61fef62c944d#50",
+   "msg": "один-раз,-так-как-после-первого-вычитания-число-«25»-изменит"
+  },
+  {
+   "rev": 1,
+   "q": "9334bce3-a0c2-477d-a24f-61fef62c944d#51",
+   "msg": "зрачок.-при-переходе-от-яркого-света-к-темноте-диаметр-может"
+  },
+  {
+   "rev": 1,
+   "q": "9334bce3-a0c2-477d-a24f-61fef62c944d#68",
+   "msg": "бэтмен,-маяк,-сумерки,-гарри-поттер-и-кубок-огня,-воды-слона"
+  },
+  {
+   "rev": 1,
+   "q": "9334bce3-a0c2-477d-a24f-61fef62c944d#70",
+   "msg": "иллюзия-обмана,-веном-2,-добро-пожаловать-в-zомбилэнд,-голод"
+  },
+  {
+   "rev": 1,
+   "q": "9334bce3-a0c2-477d-a24f-61fef62c944d#71",
+   "msg": "джон-уик,-матрица,-день,-когда-земля-остановилась,-короли-ул"
+  },
+  {
+   "rev": 1,
+   "q": "9334bce3-a0c2-477d-a24f-61fef62c944d#79",
+   "msg": "mnogoznaal---минус-40"
+  },
+  {
+   "rev": 1,
+   "q": "9334bce3-a0c2-477d-a24f-61fef62c944d#92",
+   "msg": "как-приручить-дракона-2"
+  },
+  {
+   "rev": 1,
+   "q": "9334bce3-a0c2-477d-a24f-61fef62c944d#100",
+   "msg": "в-2007-году"
+  },
+  {
+   "rev": 1,
+   "q": "9334bce3-a0c2-477d-a24f-61fef62c944d#101",
+   "msg": "postal-2"
+  },
+  {
+   "rev": 1,
+   "q": "9334bce3-a0c2-477d-a24f-61fef62c944d#102",
+   "msg": "half-life-2"
+  },
+  {
+   "rev": 1,
+   "q": "9334bce3-a0c2-477d-a24f-61fef62c944d#102",
+   "msg": "halflife-2"
+  },
+  {
+   "rev": 1,
+   "q": "9334bce3-a0c2-477d-a24f-61fef62c944d#103",
+   "msg": "resident-evil-7:-biohazard"
+  },
+  {
+   "rev": 1,
+   "q": "9334bce3-a0c2-477d-a24f-61fef62c944d#125",
+   "msg": "пошлая-молли---любимая-песня-твоей-сестры"
+  },
+  {
+   "rev": 1,
+   "q": "9334bce3-a0c2-477d-a24f-61fef62c944d#127",
+   "msg": "ic3peak---смерти-больше-нет"
+  },
+  {
+   "rev": 1,
+   "q": "9334bce3-a0c2-477d-a24f-61fef62c944d#141",
+   "msg": "пиздеж.-реальный-рекорд---3,333,360-очков"
+  },
+  {
+   "rev": 1,
+   "q": "9334bce3-a0c2-477d-a24f-61fef62c944d#165",
+   "msg": "кунг-фу-панда-2-(лорд-шень"
+  },
+  {
+   "rev": 1,
+   "q": "9334bce3-a0c2-477d-a24f-61fef62c944d#166",
+   "msg": "ледниковый-период-3:-эра-динозавров-(бак-и-руди"
+  },
+  {
+   "rev": 1,
+   "q": "9334bce3-a0c2-477d-a24f-61fef62c944d#168",
+   "msg": "рио-2"
+  },
+  {
+   "rev": 1,
+   "q": "9334bce3-a0c2-477d-a24f-61fef62c944d#195",
+   "msg": "cyberpunk-2077"
+  },
+  {
+   "rev": 1,
+   "q": "9334bce3-a0c2-477d-a24f-61fef62c944d#196",
+   "msg": "half-life-2"
+  },
+  {
+   "rev": 1,
+   "q": "9334bce3-a0c2-477d-a24f-61fef62c944d#196",
+   "msg": "halflife-2"
+  },
+  {
+   "rev": 1,
+   "q": "9334bce3-a0c2-477d-a24f-61fef62c944d#197",
+   "msg": "grand-theft-auto-4"
+  },
+  {
+   "rev": 1,
+   "q": "9334bce3-a0c2-477d-a24f-61fef62c944d#197",
+   "msg": "grandtheftauto-4"
+  },
+  {
+   "rev": 1,
+   "q": "9334bce3-a0c2-477d-a24f-61fef62c944d#198",
+   "msg": "far-cry-3"
+  },
+  {
+   "rev": 1,
+   "q": "9334bce3-a0c2-477d-a24f-61fef62c944d#198",
+   "msg": "farcry-3"
+  },
+  {
+   "rev": 1,
+   "q": "9334bce3-a0c2-477d-a24f-61fef62c944d#199",
+   "msg": "borderlands-2"
+  },
+  {
+   "rev": 1,
+   "q": "9334bce3-a0c2-477d-a24f-61fef62c944d#226",
+   "msg": "50-cent"
+  },
+  {
+   "rev": 1,
+   "q": "9334bce3-a0c2-477d-a24f-61fef62c944d#229",
+   "msg": "21-savage"
+  },
+  {
+   "rev": 1,
+   "q": "9334bce3-a0c2-477d-a24f-61fef62c944d#236",
+   "msg": "dota-2"
+  },
+  {
+   "rev": 1,
+   "q": "9334bce3-a0c2-477d-a24f-61fef62c944d#239",
+   "msg": "devil-may-cry"
+  },
+  {
+   "rev": 2,
+   "q": "7a1578d7-593e-4fa6-b515-f96330647b72#2",
+   "msg": "мумия-2"
+  },
+  {
+   "rev": 2,
+   "q": "7a1578d7-593e-4fa6-b515-f96330647b72#6",
+   "msg": "самая-высокая-в-мире-башня-из-конструктора-lego"
+  },
+  {
+   "rev": 2,
+   "q": "7a1578d7-593e-4fa6-b515-f96330647b72#7",
+   "msg": "самая-крупная-коллекция-часов-(джек-шофф---1094-часов"
+  },
+  {
+   "rev": 2,
+   "q": "7a1578d7-593e-4fa6-b515-f96330647b72#10",
+   "msg": "самая-маленькая-лошадь-в-мире-(да---это-лошадь"
+  },
+  {
+   "rev": 2,
+   "q": "7a1578d7-593e-4fa6-b515-f96330647b72#25",
+   "msg": "stirlitz-2:-umput-forever"
+  }
+ ],
+ "per_revision": [
+  {
+   "rev": 1,
+   "pack": 1,
+   "compat": "supported",
+   "questions": 256,
+   "admitted": 223,
+   "misses": 0,
+   "overs": 0,
+   "excluded": {
+    "native_uncoverable": 33,
+    "source_alias_uncovered": 33,
+    "no_patterns": 33
+   }
+  },
+  {
+   "rev": 2,
+   "pack": 2,
+   "compat": "CompatStatus.PARTIAL",
+   "questions": 144,
+   "admitted": 130,
+   "misses": 0,
+   "overs": 0,
+   "excluded": {
+    "native_uncoverable": 14,
+    "source_alias_uncovered": 13,
+    "no_patterns": 13
+   }
+  }
+ ],
+ "admission_rate": 0.8825
+}
+EXCLUDED (first 40): [{"rev": 1, "q": 30, "reason": "native_uncoverable"}, {"rev": 1, "q": 30, "reason": "source_alias_uncovered"}, {"rev": 1, "q": 30, "reason": "no_patterns"}, {"rev": 1, "q": 44, "reason": "native_uncoverable"}, {"rev": 1, "q": 44, "reason": "source_alias_uncovered"}, {"rev": 1, "q": 44, "reason": "no_patterns"}, {"rev": 1, "q": 45, "reason": "native_uncoverable"}, {"rev": 1, "q": 45, "reason": "source_alias_uncovered"}, {"rev": 1, "q": 45, "reason": "no_patterns"}, {"rev": 1, "q": 48, "reason": "native_uncoverable"}, {"rev": 1, "q": 48, "reason": "source_alias_uncovered"}, {"rev": 1, "q": 48, "reason": "no_patterns"}, {"rev": 1, "q": 49, "reason": "native_uncoverable"}, {"rev": 1, "q": 49, "reason": "source_alias_uncovered"}, {"rev": 1, "q": 49, "reason": "no_patterns"}, {"rev": 1, "q": 50, "reason": "native_uncoverable"}, {"rev": 1, "q": 50, "reason": "source_alias_uncovered"}, {"rev": 1, "q": 50, "reason": "no_patterns"}, {"rev": 1, "q": 51, "reason": "native_uncoverable"}, {"rev": 1, "q": 51, "reason": "source_alias_uncovered"}, {"rev": 1, "q": 51, "reason": "no_patterns"}, {"rev": 1, "q": 64, "reason": "native_uncoverable"}, {"rev": 1, "q": 64, "reason": "source_alias_uncovered"}, {"rev": 1, "q": 64, "reason": "no_patterns"}, {"rev": 1, "q": 65, "reason": "native_uncoverable"}, {"rev": 1, "q": 65, "reason": "source_alias_uncovered"}, {"rev": 1, "q": 65, "reason": "no_patterns"}, {"rev": 1, "q": 66, "reason": "native_uncoverable"}, {"rev": 1, "q": 66, "reason": "source_alias_uncovered"}, {"rev": 1, "q": 66, "reason": "no_patterns"}, {"rev": 1, "q": 67, "reason": "native_uncoverable"}, {"rev": 1, "q": 67, "reason": "source_alias_uncovered"}, {"rev": 1, "q": 67, "reason": "no_patterns"}, {"rev": 1, "q": 68, "reason": "native_uncoverable"}, {"rev": 1, "q": 68, "reason": "source_alias_uncovered"}, {"rev": 1, "q": 68, "reason": "no_patterns"}, {"rev": 1, "q": 69, "reason": "native_uncoverable"}, {"rev": 1, "q": 69, "reason": "source_alias_uncovered"}, {"rev": 1, "q": 69, "reason": "no_patterns"}, {"rev": 1, "q": 70, "reason": "native_uncoverable"}]

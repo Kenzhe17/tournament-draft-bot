@@ -1,0 +1,786 @@
+[
+  {
+    "file": "roles/iskra.png",
+    "name": "Разбитое сердце",
+    "dimensions": [
+      128,
+      128
+    ],
+    "removed_faint_pixels": 413,
+    "opaque_bbox": [
+      4,
+      13,
+      124,
+      113
+    ],
+    "bytes": 14709,
+    "sha256": "74ae42ae2506a0a3578193df12260ad9eb82c109395bcd0879fff03fd51a1431"
+  },
+  {
+    "file": "roles/yantar.png",
+    "name": "Тигр",
+    "dimensions": [
+      128,
+      128
+    ],
+    "removed_faint_pixels": 436,
+    "opaque_bbox": [
+      4,
+      11,
+      124,
+      117
+    ],
+    "bytes": 14424,
+    "sha256": "5e3069ea7297b3fb0ba54ac8ecab010d25292f3abf213a1507c19e2a43ff7480"
+  },
+  {
+    "file": "roles/sun.png",
+    "name": "Молния",
+    "dimensions": [
+      128,
+      128
+    ],
+    "removed_faint_pixels": 365,
+    "opaque_bbox": [
+      10,
+      6,
+      115,
+      122
+    ],
+    "bytes": 8705,
+    "sha256": "a5c16abfa9fa88098c79c8a42bba0574dc15b95f04112381ac2d1f29fef95f70"
+  },
+  {
+    "file": "roles/lime.png",
+    "name": "Кленовый лист",
+    "dimensions": [
+      128,
+      128
+    ],
+    "removed_faint_pixels": 451,
+    "opaque_bbox": [
+      6,
+      12,
+      124,
+      115
+    ],
+    "bytes": 10755,
+    "sha256": "6005fe188d2e9cd853fd4beecedccc68d9567a650349e1682ae45e6289d2e9ff"
+  },
+  {
+    "file": "roles/jade.png",
+    "name": "Клевер",
+    "dimensions": [
+      128,
+      128
+    ],
+    "removed_faint_pixels": 335,
+    "opaque_bbox": [
+      4,
+      4,
+      123,
+      124
+    ],
+    "bytes": 15318,
+    "sha256": "551ca7f8e99c09c19f614122d0fc2c68d3a408046b4588baa376593dce9ed071"
+  },
+  {
+    "file": "roles/mint.png",
+    "name": "Астрал",
+    "dimensions": [
+      128,
+      128
+    ],
+    "removed_faint_pixels": 451,
+    "opaque_bbox": [
+      5,
+      8,
+      124,
+      118
+    ],
+    "bytes": 8892,
+    "sha256": "6a48b7f9d6abc1fe6c49cfc774dd9d66f072c20307eb5db617dbb166083f2771"
+  },
+  {
+    "file": "roles/sky.png",
+    "name": "Оригами",
+    "dimensions": [
+      128,
+      128
+    ],
+    "removed_faint_pixels": 320,
+    "opaque_bbox": [
+      5,
+      18,
+      122,
+      110
+    ],
+    "bytes": 10706,
+    "sha256": "8370c48af135521f972f36376b60fc4011812f55e48224e81017437aa44a5316"
+  },
+  {
+    "file": "roles/sapphire.png",
+    "name": "Сюрикен",
+    "dimensions": [
+      128,
+      128
+    ],
+    "removed_faint_pixels": 363,
+    "opaque_bbox": [
+      5,
+      6,
+      123,
+      122
+    ],
+    "bytes": 12952,
+    "sha256": "a57e73857b7ae453b34b5e24d890b9b6a680fcdfd7ca507581ce63a911d2034e"
+  },
+  {
+    "file": "roles/iris.png",
+    "name": "Лотос",
+    "dimensions": [
+      128,
+      128
+    ],
+    "removed_faint_pixels": 321,
+    "opaque_bbox": [
+      5,
+      15,
+      123,
+      110
+    ],
+    "bytes": 11821,
+    "sha256": "372a815f987afdefe96c0a58d422017e14deb4bdde68f268c0013aea4ea8c477"
+  },
+  {
+    "file": "roles/wisteria.png",
+    "name": "Медуза",
+    "dimensions": [
+      128,
+      128
+    ],
+    "removed_faint_pixels": 498,
+    "opaque_bbox": [
+      11,
+      4,
+      117,
+      123
+    ],
+    "bytes": 13325,
+    "sha256": "267d9bc3a7b94ab10d5ca878c363cfc86097658f6e5594dd85d9092419296972"
+  },
+  {
+    "file": "roles/sakura.png",
+    "name": "Поцелуй",
+    "dimensions": [
+      128,
+      128
+    ],
+    "removed_faint_pixels": 284,
+    "opaque_bbox": [
+      5,
+      20,
+      123,
+      107
+    ],
+    "bytes": 9614,
+    "sha256": "2fda40e896625ab0c9175a27cd86d08f4e689a4fa55d7d4c65f93e5b0859961d"
+  },
+  {
+    "file": "roles/ruby.png",
+    "name": "Комета",
+    "dimensions": [
+      128,
+      128
+    ],
+    "removed_faint_pixels": 400,
+    "opaque_bbox": [
+      6,
+      11,
+      120,
+      116
+    ],
+    "bytes": 8806,
+    "sha256": "3628c102c060d41265f50d8fafdaeaff57f64645f38cdf92957b6ce8efef20ea"
+  },
+  {
+    "file": "roles/maple.png",
+    "name": "Лапа",
+    "dimensions": [
+      128,
+      128
+    ],
+    "removed_faint_pixels": 439,
+    "opaque_bbox": [
+      4,
+      10,
+      124,
+      118
+    ],
+    "bytes": 16065,
+    "sha256": "2775a26d4764ee9ead4ba8229b0be871326a7194b1ac693264d3307dc293d224"
+  },
+  {
+    "file": "roles/pearl.png",
+    "name": "Череп",
+    "dimensions": [
+      128,
+      128
+    ],
+    "removed_faint_pixels": 381,
+    "opaque_bbox": [
+      9,
+      5,
+      118,
+      123
+    ],
+    "bytes": 12986,
+    "sha256": "ebaa129c3fa133ca31d214904a93057251cc34560098e99376c0a93b177b93e7"
+  },
+  {
+    "file": "roles/shadow.png",
+    "name": "Фантом",
+    "dimensions": [
+      128,
+      128
+    ],
+    "removed_faint_pixels": 256,
+    "opaque_bbox": [
+      13,
+      5,
+      115,
+      123
+    ],
+    "bytes": 11591,
+    "sha256": "d7da20e4a75f14479a19958d8dc5fff2e507d8975e0e39db71678802df8b11ba"
+  },
+  {
+    "file": "roles/moonlight.png",
+    "name": "Лунный свет",
+    "dimensions": [
+      128,
+      128
+    ],
+    "removed_faint_pixels": 453,
+    "opaque_bbox": [
+      5,
+      8,
+      124,
+      118
+    ],
+    "bytes": 11819,
+    "sha256": "b114c86f322683fbe914274771358d69043577012a7be7e2a97409473a41ab2e"
+  },
+  {
+    "file": "roles/dawn.png",
+    "name": "Рассвет",
+    "dimensions": [
+      128,
+      128
+    ],
+    "removed_faint_pixels": 527,
+    "opaque_bbox": [
+      5,
+      4,
+      122,
+      124
+    ],
+    "bytes": 13242,
+    "sha256": "2901b5bb94c5942bce274cc38b84dbd0e0f216d2f5df0da44261dbf1eba9344c"
+  },
+  {
+    "file": "roles/cosmos.png",
+    "name": "Ворон",
+    "dimensions": [
+      128,
+      128
+    ],
+    "removed_faint_pixels": 311,
+    "opaque_bbox": [
+      4,
+      9,
+      124,
+      118
+    ],
+    "bytes": 12752,
+    "sha256": "38bdbdf5710c3a36fec633fb17970d37297cedceff43dc30c6cb631102999ced"
+  },
+  {
+    "file": "roles/kitsune.png",
+    "name": "Кицунэ",
+    "dimensions": [
+      128,
+      128
+    ],
+    "removed_faint_pixels": 222,
+    "opaque_bbox": [
+      14,
+      5,
+      113,
+      123
+    ],
+    "bytes": 15405,
+    "sha256": "95d04d8f96baef4d44f067ad5ec39450cc056a9f7a7db0c59c6f0435f2471f6d"
+  },
+  {
+    "file": "roles/ether.png",
+    "name": "Эфир",
+    "dimensions": [
+      128,
+      128
+    ],
+    "removed_faint_pixels": 386,
+    "opaque_bbox": [
+      4,
+      15,
+      124,
+      113
+    ],
+    "bytes": 12380,
+    "sha256": "2338f01fd99d096a32fc8c39715d94991063060ef122ade4a0ab56b58c678769"
+  },
+  {
+    "file": "roles/boy.png",
+    "name": "boy",
+    "dimensions": [
+      128,
+      128
+    ],
+    "removed_faint_pixels": 372,
+    "opaque_bbox": [
+      4,
+      12,
+      124,
+      115
+    ],
+    "bytes": 13926,
+    "sha256": "c8a3b229cd8b60e35f008d0978a46f5b089fc430ce15829ac840aab15397db4c"
+  },
+  {
+    "file": "roles/girl.png",
+    "name": "girl",
+    "dimensions": [
+      128,
+      128
+    ],
+    "removed_faint_pixels": 356,
+    "opaque_bbox": [
+      4,
+      11,
+      124,
+      116
+    ],
+    "bytes": 12505,
+    "sha256": "34a8d3fe67f43186367d828f675b6d94154b5e4348be6a4cb72ff3a6bf6c031a"
+  },
+  {
+    "file": "roles/events.png",
+    "name": "Ивенты",
+    "dimensions": [
+      128,
+      128
+    ],
+    "removed_faint_pixels": 298,
+    "opaque_bbox": [
+      6,
+      5,
+      121,
+      124
+    ],
+    "bytes": 16379,
+    "sha256": "d670177d56c353937d13604a9fa561db0071c77e3ed5d6030fd87ff3b26d7cb4"
+  },
+  {
+    "file": "roles/news.png",
+    "name": "Новости",
+    "dimensions": [
+      128,
+      128
+    ],
+    "removed_faint_pixels": 255,
+    "opaque_bbox": [
+      5,
+      12,
+      124,
+      116
+    ],
+    "bytes": 16541,
+    "sha256": "3792eb790992168c7a364eaa2870ee0b6a5eae3baaf795ee4cd9ca91a567cf3f"
+  },
+  {
+    "file": "roles/free_fire.png",
+    "name": "Free Fire",
+    "dimensions": [
+      128,
+      128
+    ],
+    "removed_faint_pixels": 368,
+    "opaque_bbox": [
+      8,
+      5,
+      120,
+      123
+    ],
+    "bytes": 15703,
+    "sha256": "2cebb598bd3469aacc5170218da830bc95bd32fdc785d4e9720ddf1cbda32133"
+  },
+  {
+    "file": "roles/organizer.png",
+    "name": "Организатор",
+    "dimensions": [
+      128,
+      128
+    ],
+    "removed_faint_pixels": 255,
+    "opaque_bbox": [
+      5,
+      17,
+      124,
+      110
+    ],
+    "bytes": 11926,
+    "sha256": "f16bda3fa65f6b983419d618802d0e4a79d6910c9aaa23224065dda9e7a88577"
+  },
+  {
+    "file": "roles/bot.png",
+    "name": "r!z3 bot",
+    "dimensions": [
+      128,
+      128
+    ],
+    "removed_faint_pixels": 1852,
+    "opaque_bbox": [
+      4,
+      11,
+      124,
+      117
+    ],
+    "bytes": 16446,
+    "sha256": "b4bfd5c55c13defad017a6a10cd12d836628251d53fb55e0444c572f5ec2bf1f"
+  },
+  {
+    "file": "roles/admin.png",
+    "name": "Админ",
+    "dimensions": [
+      128,
+      128
+    ],
+    "removed_faint_pixels": 303,
+    "opaque_bbox": [
+      4,
+      8,
+      124,
+      118
+    ],
+    "bytes": 16098,
+    "sha256": "fcb8356795f530f10553cfecf63ad506dc346d963f4574383ea683c19f9d0edc"
+  },
+  {
+    "file": "roles/member.png",
+    "name": "Участник",
+    "dimensions": [
+      128,
+      128
+    ],
+    "removed_faint_pixels": 327,
+    "opaque_bbox": [
+      5,
+      12,
+      121,
+      115
+    ],
+    "bytes": 12372,
+    "sha256": "3407a3b7e75915c4eb2db4a815f4b9ddc334da77166d7fde8e28c1f96c8692eb"
+  },
+  {
+    "file": "core/birthday.png",
+    "name": "birthday",
+    "dimensions": [
+      128,
+      128
+    ],
+    "removed_faint_pixels": 0,
+    "opaque_bbox": [
+      13,
+      8,
+      115,
+      112
+    ],
+    "bytes": 2799,
+    "sha256": "4ce6632f448838956361d0749c5a12c2e4b5c7bb4a7d4507b24bca9e41bba8e3"
+  },
+  {
+    "file": "core/boost.png",
+    "name": "boost",
+    "dimensions": [
+      128,
+      128
+    ],
+    "removed_faint_pixels": 0,
+    "opaque_bbox": [
+      13,
+      7,
+      115,
+      103
+    ],
+    "bytes": 4780,
+    "sha256": "9548169d210db4208cc7ab4a3a11578ecb44ca664e0267d5d6cc72dcb4ccd017"
+  },
+  {
+    "file": "core/cancel.png",
+    "name": "cancel",
+    "dimensions": [
+      128,
+      128
+    ],
+    "removed_faint_pixels": 0,
+    "opaque_bbox": [
+      12,
+      12,
+      116,
+      116
+    ],
+    "bytes": 4829,
+    "sha256": "cc7ff6c5398b24808b10a877b52c2b445b57872d940976167f8f1e5edd452f60"
+  },
+  {
+    "file": "core/chat.png",
+    "name": "chat",
+    "dimensions": [
+      128,
+      128
+    ],
+    "removed_faint_pixels": 0,
+    "opaque_bbox": [
+      7,
+      13,
+      118,
+      116
+    ],
+    "bytes": 2956,
+    "sha256": "14e0f2f0b389e37ad119c191de768054e151b545208b7d1a8ed1e08f76971c9b"
+  },
+  {
+    "file": "core/coin.png",
+    "name": "coin",
+    "dimensions": [
+      128,
+      128
+    ],
+    "removed_faint_pixels": 0,
+    "opaque_bbox": [
+      11,
+      11,
+      117,
+      117
+    ],
+    "bytes": 7724,
+    "sha256": "163a654e7974b93e864e07218991f3f5d0d7d99ef998b4b464db7fc025b3e093"
+  },
+  {
+    "file": "core/confirm.png",
+    "name": "confirm",
+    "dimensions": [
+      128,
+      128
+    ],
+    "removed_faint_pixels": 0,
+    "opaque_bbox": [
+      12,
+      12,
+      116,
+      116
+    ],
+    "bytes": 5163,
+    "sha256": "ac3739f197d40e396b5a10fe9ff2905a07fe9aa8a0b0d7ea466ad3f3df4e7f04"
+  },
+  {
+    "file": "core/flower.png",
+    "name": "flower",
+    "dimensions": [
+      128,
+      128
+    ],
+    "removed_faint_pixels": 0,
+    "opaque_bbox": [
+      7,
+      4,
+      121,
+      115
+    ],
+    "bytes": 6515,
+    "sha256": "e44a829b3a037b113db381c47233b7e89795951a2b51a957b8b8134851ca0fbe"
+  },
+  {
+    "file": "core/guild_tag.png",
+    "name": "guild_tag",
+    "dimensions": [
+      128,
+      128
+    ],
+    "removed_faint_pixels": 0,
+    "opaque_bbox": [
+      10,
+      11,
+      118,
+      117
+    ],
+    "bytes": 2499,
+    "sha256": "8e8ce12d993ef5fbce3dee4c2074b50180092eca00fd1f366e7af1f84c76c0ec"
+  },
+  {
+    "file": "core/heart.png",
+    "name": "heart",
+    "dimensions": [
+      128,
+      128
+    ],
+    "removed_faint_pixels": 0,
+    "opaque_bbox": [
+      7,
+      21,
+      121,
+      110
+    ],
+    "bytes": 4865,
+    "sha256": "95e1507b5707d1d3f852d82f6afb90d0e73d3414f563ec2bb00df3ef066223a1"
+  },
+  {
+    "file": "core/invite.png",
+    "name": "invite",
+    "dimensions": [
+      128,
+      128
+    ],
+    "removed_faint_pixels": 0,
+    "opaque_bbox": [
+      8,
+      27,
+      120,
+      106
+    ],
+    "bytes": 3905,
+    "sha256": "9ab9148f4f5d4a0001784f997306d342fc1c2b887e5833232db1c6dc60838c0e"
+  },
+  {
+    "file": "core/moon.png",
+    "name": "moon",
+    "dimensions": [
+      128,
+      128
+    ],
+    "removed_faint_pixels": 0,
+    "opaque_bbox": [
+      13,
+      9,
+      113,
+      119
+    ],
+    "bytes": 4518,
+    "sha256": "f837713bcd0cffb90cd205d3e02b95731395c5fc8094bb95571dfd59cb5d2202"
+  },
+  {
+    "file": "core/rep.png",
+    "name": "rep",
+    "dimensions": [
+      128,
+      128
+    ],
+    "removed_faint_pixels": 0,
+    "opaque_bbox": [
+      10,
+      23,
+      118,
+      107
+    ],
+    "bytes": 5256,
+    "sha256": "c626009d1a0fe701a7a3f49f85133e4f400f7e4c9ab1da8c3488a8a615e150b0"
+  },
+  {
+    "file": "core/ring.png",
+    "name": "ring",
+    "dimensions": [
+      128,
+      128
+    ],
+    "removed_faint_pixels": 0,
+    "opaque_bbox": [
+      11,
+      20,
+      117,
+      102
+    ],
+    "bytes": 3266,
+    "sha256": "995e398b4390407d387d7fe0c662355a206318c053e2049647cbc3a7e81892de"
+  },
+  {
+    "file": "core/sparkle.png",
+    "name": "sparkle",
+    "dimensions": [
+      128,
+      128
+    ],
+    "removed_faint_pixels": 0,
+    "opaque_bbox": [
+      5,
+      5,
+      123,
+      123
+    ],
+    "bytes": 4328,
+    "sha256": "8a3ceb462137589efae31d3a709ac91b2bcbdcec2e50f3119fb8892b93b1aef0"
+  },
+  {
+    "file": "core/voice.png",
+    "name": "voice",
+    "dimensions": [
+      128,
+      128
+    ],
+    "removed_faint_pixels": 0,
+    "opaque_bbox": [
+      24,
+      8,
+      104,
+      119
+    ],
+    "bytes": 3330,
+    "sha256": "32dd949471c042f190fd17a51ef3c972d0d977bd3217dd593c3c03010777a39c"
+  },
+  {
+    "file": "panels/info.webp",
+    "name": "info.webp",
+    "group": "panel_illustration",
+    "dimensions": [
+      736,
+      414
+    ],
+    "bytes": 36438,
+    "sha256": "3c2d7ee59e1e322bf877075ae79e7758a415fc8af28decb2f69f86def8310f7d",
+    "source": "owner handoff riz3_I9_6_approved_visual_handoff"
+  },
+  {
+    "file": "panels/roles_top.webp",
+    "name": "roles_top.webp",
+    "group": "panel_illustration",
+    "dimensions": [
+      716,
+      256
+    ],
+    "bytes": 38244,
+    "sha256": "9493ae65680fab771edda789045eecaab4be7605d5305d61aaf03fc64e913711",
+    "source": "owner handoff riz3_I9_6_approved_visual_handoff"
+  },
+  {
+    "file": "panels/roles_bottom.webp",
+    "name": "roles_bottom.webp",
+    "group": "panel_illustration",
+    "dimensions": [
+      716,
+      256
+    ],
+    "bytes": 21860,
+    "sha256": "ff14101a524f811092aa16ca5c7f0dab85845cd11e5097fc60012065be910812",
+    "source": "owner handoff riz3_I9_6_approved_visual_handoff"
+  }
+]

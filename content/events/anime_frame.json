@@ -1,0 +1,4364 @@
+{
+  "schema_version": 1,
+  "content_version": "anime_frame-2026-11-30.1",
+  "locale": "ru",
+  "game": "anime_frame",
+  "media_policy": "fail_closed_pending",
+  "entries": [
+    {
+      "id": "af_d8f0d65579f58c32",
+      "work_id": "spirited-away",
+      "answer": "Унесённые призраками",
+      "accepted": [
+        "Унесённые призраками",
+        "千と千尋の神隠し",
+        "Spirited Away",
+        "Sen to Chihiro no Kamikakushi",
+        "Сен то Тихиро но камикакуси"
+      ],
+      "scene": "Кадр из аниме · фильм · 2001",
+      "shot": "Девочка с тёмными волосами в красном платье идёт по длинному коридору, за ней — светящийся дух",
+      "year": 2001,
+      "format": "movie",
+      "difficulty": "easy",
+      "category": "Аниме-фильмы",
+      "source_refs": [
+        "wikipedia:en:Spirited_Away",
+        "wikipedia:ja:千と千尋の神隠し"
+      ],
+      "explanation": "Классика Studio Ghibli 2001 года.",
+      "enabled": true,
+      "media_status": "fixture_ready",
+      "asset": {
+        "asset_id": "af_art_spirited-away_0",
+        "kind": "fixture_svg"
+      },
+      "media": {
+        "frame": "af_art_spirited-away_0"
+      }
+    },
+    {
+      "id": "af_18a0c2aaca0d2402",
+      "work_id": "spirited-away",
+      "answer": "Унесённые призраками",
+      "accepted": [
+        "Унесённые призраками",
+        "千と千尋の神隠し",
+        "Spirited Away",
+        "Sen to Chihiro no Kamikakushi",
+        "Сен то Тихиро но камикакуси"
+      ],
+      "scene": "Кадр из аниме · фильм · 2001",
+      "shot": "Огромная баня духов: пары, маски, сотни маленьких духов",
+      "year": 2001,
+      "format": "movie",
+      "difficulty": "easy",
+      "category": "Аниме-фильмы",
+      "source_refs": [
+        "wikipedia:en:Spirited_Away",
+        "wikipedia:ja:千と千尋の神隠し"
+      ],
+      "explanation": "Классика Studio Ghibli 2001 года.",
+      "enabled": true,
+      "media_status": "fixture_ready",
+      "asset": {
+        "asset_id": "af_art_spirited-away_1",
+        "kind": "fixture_svg"
+      },
+      "media": {
+        "frame": "af_art_spirited-away_1"
+      }
+    },
+    {
+      "id": "af_b6eb41bb97c18d6c",
+      "work_id": "spirited-away",
+      "answer": "Унесённые призраками",
+      "accepted": [
+        "Унесённые призраками",
+        "千と千尋の神隠し",
+        "Spirited Away",
+        "Sen to Chihiro no Kamikakushi",
+        "Сен то Тихиро но камикакуси"
+      ],
+      "scene": "Кадр из аниме · фильм · 2001",
+      "shot": "Змей-дракон Хаку парит над ночным морем у лесной опушки",
+      "year": 2001,
+      "format": "movie",
+      "difficulty": "easy",
+      "category": "Аниме-фильмы",
+      "source_refs": [
+        "wikipedia:en:Spirited_Away",
+        "wikipedia:ja:千と千尋の神隠し"
+      ],
+      "explanation": "Классика Studio Ghibli 2001 года.",
+      "enabled": true,
+      "media_status": "fixture_ready",
+      "asset": {
+        "asset_id": "af_art_spirited-away_2",
+        "kind": "fixture_svg"
+      },
+      "media": {
+        "frame": "af_art_spirited-away_2"
+      }
+    },
+    {
+      "id": "af_b634830dfaa592d0",
+      "work_id": "my-neighbor-totoro",
+      "answer": "Мой сосед Тоторо",
+      "accepted": [
+        "Мой сосед Тоторо",
+        "となりのトトロ",
+        "My Neighbor Totoro",
+        "Tonari no Totoro",
+        "Тоторо"
+      ],
+      "scene": "Кадр из аниме · фильм · 1988",
+      "shot": "Огромный серый пушистый зверь с острыми ушами спит на толстой ветке",
+      "year": 1988,
+      "format": "movie",
+      "difficulty": "easy",
+      "category": "Аниме-фильмы",
+      "source_refs": [
+        "wikipedia:en:My_Neighbor_Totoro",
+        "wikipedia:ja:となりのトトロ"
+      ],
+      "explanation": "Фильм Ghibli 1988 года.",
+      "enabled": false,
+      "media_status": "pending_license",
+      "asset": null,
+      "media": {
+        "frame": "af_pending_my-neighbor-totoro_0"
+      }
+    },
+    {
+      "id": "af_4185beda1bf4120c",
+      "work_id": "my-neighbor-totoro",
+      "answer": "Мой сосед Тоторо",
+      "accepted": [
+        "Мой сосед Тоторо",
+        "となりのトトロ",
+        "My Neighbor Totoro",
+        "Tonari no Totoro",
+        "Тоторо"
+      ],
+      "scene": "Кадр из аниме · фильм · 1988",
+      "shot": "Кот-автобус с круглыми глазами везёт двух девочек по лесу",
+      "year": 1988,
+      "format": "movie",
+      "difficulty": "easy",
+      "category": "Аниме-фильмы",
+      "source_refs": [
+        "wikipedia:en:My_Neighbor_Totoro",
+        "wikipedia:ja:となりのトトロ"
+      ],
+      "explanation": "Фильм Ghibli 1988 года.",
+      "enabled": false,
+      "media_status": "pending_license",
+      "asset": null,
+      "media": {
+        "frame": "af_pending_my-neighbor-totoro_1"
+      }
+    },
+    {
+      "id": "af_1dcb52f3b0acb7f2",
+      "work_id": "princess-mononoke",
+      "answer": "Принцесса Мононоке",
+      "accepted": [
+        "Принцесса Мононоке",
+        "もののけ姫",
+        "Princess Mononoke",
+        "Mononoke-hime",
+        "Мононоке"
+      ],
+      "scene": "Кадр из аниме · фильм · 1997",
+      "shot": "Девушка-воин идёт по осеннему лесу, вокруг парят светящиеся крошечные духи",
+      "year": 1997,
+      "format": "movie",
+      "difficulty": "easy",
+      "category": "Аниме-фильмы",
+      "source_refs": [
+        "wikipedia:en:Princess_Mononoke",
+        "wikipedia:ja:もののけ姫"
+      ],
+      "explanation": "Фильм Ghibli 1997 года.",
+      "enabled": false,
+      "media_status": "pending_license",
+      "asset": null,
+      "media": {
+        "frame": "af_pending_princess-mononoke_0"
+      }
+    },
+    {
+      "id": "af_4aa7d0e037eb142b",
+      "work_id": "princess-mononoke",
+      "answer": "Принцесса Мононоке",
+      "accepted": [
+        "Принцесса Мононоке",
+        "もののけ姫",
+        "Princess Mononoke",
+        "Mononoke-hime",
+        "Мононоке"
+      ],
+      "scene": "Кадр из аниме · фильм · 1997",
+      "shot": "Десятки каменных голов-духов кодама кричат в красно-золотом лесу",
+      "year": 1997,
+      "format": "movie",
+      "difficulty": "easy",
+      "category": "Аниме-фильмы",
+      "source_refs": [
+        "wikipedia:en:Princess_Mononoke",
+        "wikipedia:ja:もののけ姫"
+      ],
+      "explanation": "Фильм Ghibli 1997 года.",
+      "enabled": false,
+      "media_status": "pending_license",
+      "asset": null,
+      "media": {
+        "frame": "af_pending_princess-mononoke_1"
+      }
+    },
+    {
+      "id": "af_275ffee9d45bda2e",
+      "work_id": "howls-moving-castle",
+      "answer": "Ходячий замок Хаула",
+      "accepted": [
+        "Ходячий замок Хаула",
+        "ハウルの動く城",
+        "Howl's Moving Castle",
+        "Hauru no Ugoku Shiro",
+        "Ходячий замок Какла",
+        "Ходячий замок"
+      ],
+      "scene": "Кадр из аниме · фильм · 2004",
+      "shot": "Гигантский замок на четырёх изогнутых курьих ножках шагает по холмам",
+      "year": 2004,
+      "format": "movie",
+      "difficulty": "easy",
+      "category": "Аниме-фильмы",
+      "source_refs": [
+        "wikipedia:en:Howl%27s_Moving_Castle",
+        "wikipedia:ja:ハウルの動く城"
+      ],
+      "explanation": "Фильм Ghibli 2004 года; варианты «Какла»/«Хаул».",
+      "enabled": false,
+      "media_status": "pending_license",
+      "asset": null,
+      "media": {
+        "frame": "af_pending_howls-moving-castle_0"
+      }
+    },
+    {
+      "id": "af_719425cac8b9e1b1",
+      "work_id": "howls-moving-castle",
+      "answer": "Ходячий замок Хаула",
+      "accepted": [
+        "Ходячий замок Хаула",
+        "ハウルの動く城",
+        "Howl's Moving Castle",
+        "Hauru no Ugoku Shiro",
+        "Ходячий замок Какла",
+        "Ходячий замок"
+      ],
+      "scene": "Кадр из аниме · фильм · 2004",
+      "shot": "Девушка с седыми волосами бежит по полю цветов под звёздным небом",
+      "year": 2004,
+      "format": "movie",
+      "difficulty": "easy",
+      "category": "Аниме-фильмы",
+      "source_refs": [
+        "wikipedia:en:Howl%27s_Moving_Castle",
+        "wikipedia:ja:ハウルの動く城"
+      ],
+      "explanation": "Фильм Ghibli 2004 года; варианты «Какла»/«Хаул».",
+      "enabled": false,
+      "media_status": "pending_license",
+      "asset": null,
+      "media": {
+        "frame": "af_pending_howls-moving-castle_1"
+      }
+    },
+    {
+      "id": "af_303821fb8bc92ae3",
+      "work_id": "kiki-delivery",
+      "answer": "Кики — маленькая ведьма",
+      "accepted": [
+        "Кики — маленькая ведьма",
+        "魔女の宅急便",
+        "Kiki's Delivery Service",
+        "Majo no Takkyubin",
+        "Кики",
+        "Ведьмочка Кики",
+        "Услуги по доставке ведьмочки"
+      ],
+      "scene": "Кадр из аниме · фильм · 1989",
+      "shot": "Девочка-ведьма в чёрном платье с метлой летит над крышами прибрежного города",
+      "year": 1989,
+      "format": "movie",
+      "difficulty": "easy",
+      "category": "Аниме-фильмы",
+      "source_refs": [
+        "wikipedia:en:Kiki%27s_Delivery_Service",
+        "wikipedia:ja:魔女の宅急便"
+      ],
+      "explanation": "Фильм Ghibli 1989 года.",
+      "enabled": false,
+      "media_status": "pending_license",
+      "asset": null,
+      "media": {
+        "frame": "af_pending_kiki-delivery_0"
+      }
+    },
+    {
+      "id": "af_68d060ecce5eacd6",
+      "work_id": "kiki-delivery",
+      "answer": "Кики — маленькая ведьма",
+      "accepted": [
+        "Кики — маленькая ведьма",
+        "魔女の宅急便",
+        "Kiki's Delivery Service",
+        "Majo no Takkyubin",
+        "Кики",
+        "Ведьмочка Кики",
+        "Услуги по доставке ведьмочки"
+      ],
+      "scene": "Кадр из аниме · фильм · 1989",
+      "shot": "Девочка-ведьма с чёрным котом сидит у старого деревянного радио",
+      "year": 1989,
+      "format": "movie",
+      "difficulty": "easy",
+      "category": "Аниме-фильмы",
+      "source_refs": [
+        "wikipedia:en:Kiki%27s_Delivery_Service",
+        "wikipedia:ja:魔女の宅急便"
+      ],
+      "explanation": "Фильм Ghibli 1989 года.",
+      "enabled": false,
+      "media_status": "pending_license",
+      "asset": null,
+      "media": {
+        "frame": "af_pending_kiki-delivery_1"
+      }
+    },
+    {
+      "id": "af_19b19bbeff0ed137",
+      "work_id": "ponyo",
+      "answer": "Ponyo",
+      "accepted": [
+        "Ponyo",
+        "崖の上のポニョ",
+        "Gake no Ue no Ponyo",
+        "Поньо",
+        "Поньо на утёсе"
+      ],
+      "scene": "Кадр из аниме · фильм · 2008",
+      "shot": "Рыжеволосая девочка с белым ведёрком на голове у круглого окна",
+      "year": 2008,
+      "format": "movie",
+      "difficulty": "easy",
+      "category": "Аниме-фильмы",
+      "source_refs": [
+        "wikipedia:en:Ponyo",
+        "wikipedia:ja:崖の上のポニョ"
+      ],
+      "explanation": "Фильм Ghibli 2008 года.",
+      "enabled": false,
+      "media_status": "pending_license",
+      "asset": null,
+      "media": {
+        "frame": "af_pending_ponyo_0"
+      }
+    },
+    {
+      "id": "af_551f7a46bebee38b",
+      "work_id": "ponyo",
+      "answer": "Ponyo",
+      "accepted": [
+        "Ponyo",
+        "崖の上のポニョ",
+        "Gake no Ue no Ponyo",
+        "Поньо",
+        "Поньо на утёсе"
+      ],
+      "scene": "Кадр из аниме · фильм · 2008",
+      "shot": "Девочка и мальчик бегут по воде навстречу волнам под ливнем",
+      "year": 2008,
+      "format": "movie",
+      "difficulty": "easy",
+      "category": "Аниме-фильмы",
+      "source_refs": [
+        "wikipedia:en:Ponyo",
+        "wikipedia:ja:崖の上のポニョ"
+      ],
+      "explanation": "Фильм Ghibli 2008 года.",
+      "enabled": false,
+      "media_status": "pending_license",
+      "asset": null,
+      "media": {
+        "frame": "af_pending_ponyo_1"
+      }
+    },
+    {
+      "id": "af_831cff1a26bef9f4",
+      "work_id": "arietty",
+      "answer": "Ариетти",
+      "accepted": [
+        "Ариетти",
+        "借りぐらしのアリエッティ",
+        "Arrietty",
+        "Ариетти из страны крошечных",
+        "Kari-gurashi no Arrietty"
+      ],
+      "scene": "Кадр из аниме · фильм · 2010",
+      "shot": "Крошечная девочка в зелёном платье с колпаком у миниатюрного домика в стене",
+      "year": 2010,
+      "format": "movie",
+      "difficulty": "medium",
+      "category": "Аниме-фильмы",
+      "source_refs": [
+        "wikipedia:en:Arrietty",
+        "wikipedia:ja:借りぐらしのアリエッティ"
+      ],
+      "explanation": "Фильм Ghibli 2010 года.",
+      "enabled": false,
+      "media_status": "pending_license",
+      "asset": null,
+      "media": {
+        "frame": "af_pending_arietty_0"
+      }
+    },
+    {
+      "id": "af_fb19fbabf94d81da",
+      "work_id": "arietty",
+      "answer": "Ариетти",
+      "accepted": [
+        "Ариетти",
+        "借りぐらしのアリエッティ",
+        "Arrietty",
+        "Ариетти из страны крошечных",
+        "Kari-gurashi no Arrietty"
+      ],
+      "scene": "Кадр из аниме · фильм · 2010",
+      "shot": "Крошечная девочка протягивает цветок через щель большого сада",
+      "year": 2010,
+      "format": "movie",
+      "difficulty": "medium",
+      "category": "Аниме-фильмы",
+      "source_refs": [
+        "wikipedia:en:Arrietty",
+        "wikipedia:ja:借りぐらしのアリエッティ"
+      ],
+      "explanation": "Фильм Ghibli 2010 года.",
+      "enabled": false,
+      "media_status": "pending_license",
+      "asset": null,
+      "media": {
+        "frame": "af_pending_arietty_1"
+      }
+    },
+    {
+      "id": "af_f932a5d8e39265aa",
+      "work_id": "princess-kaguya",
+      "answer": "Сказание о принцессе Кагуе",
+      "accepted": [
+        "Сказание о принцессе Кагуе",
+        "かぐや姫の物語",
+        "The Tale of Princess Kaguya",
+        "Kaguya-hime no Monogatari",
+        "Принцесса Кагуя"
+      ],
+      "scene": "Кадр из аниме · фильм · 2013",
+      "shot": "Девушка в красном кимоно среди гигантских цветов сакуры",
+      "year": 2013,
+      "format": "movie",
+      "difficulty": "medium",
+      "category": "Аниме-фильмы",
+      "source_refs": [
+        "wikipedia:en:The_Tale_of_the_Princess_Kaguya",
+        "wikipedia:ja:かぐや姫の物語"
+      ],
+      "explanation": "Фильм Ghibli 2013 года.",
+      "enabled": false,
+      "media_status": "pending_license",
+      "asset": null,
+      "media": {
+        "frame": "af_pending_princess-kaguya_0"
+      }
+    },
+    {
+      "id": "af_e86300d27b09d16a",
+      "work_id": "wind-rises",
+      "answer": "Ветер крепчает",
+      "accepted": [
+        "Ветер крепчает",
+        "風立ちぬ",
+        "The Wind Rises",
+        "Kaze Tachinu"
+      ],
+      "scene": "Кадр из аниме · фильм · 2013",
+      "shot": "Белый лайнер в небе над холмами на закате",
+      "year": 2013,
+      "format": "movie",
+      "difficulty": "easy",
+      "category": "Аниме-фильмы",
+      "source_refs": [
+        "wikipedia:en:The_Wind_Rises_(2013_film)",
+        "wikipedia:ja:風立ちぬ"
+      ],
+      "explanation": "Фильм Миядзаки 2013 года.",
+      "enabled": false,
+      "media_status": "pending_license",
+      "asset": null,
+      "media": {
+        "frame": "af_pending_wind-rises_0"
+      }
+    },
+    {
+      "id": "af_38c67f606c63484e",
+      "work_id": "grave-of-fireflies",
+      "answer": "Могила светлячков",
+      "accepted": [
+        "Могила светлячков",
+        "火垂るの墓",
+        "Grave of the Fireflies",
+        "Hotaru no Haka"
+      ],
+      "scene": "Кадр из аниме · фильм · 1988",
+      "shot": "Двое детей на берегу реки ловят светлячков в стеклянную банку",
+      "year": 1988,
+      "format": "movie",
+      "difficulty": "medium",
+      "category": "Аниме-фильмы",
+      "source_refs": [
+        "wikipedia:en:Grave_of_the_Fireflies",
+        "wikipedia:ja:火垂るの墓"
+      ],
+      "explanation": "Фильм Такахаты 1988 года.",
+      "enabled": false,
+      "media_status": "pending_license",
+      "asset": null,
+      "media": {
+        "frame": "af_pending_grave-of-fireflies_0"
+      }
+    },
+    {
+      "id": "af_33951d1ed985401b",
+      "work_id": "boy-and-beast",
+      "answer": "Мальчик и чудовище",
+      "accepted": [
+        "Мальчик и чудовище",
+        "バケモノの子",
+        "The Boy and the Beast",
+        "Bakemono no Ko"
+      ],
+      "scene": "Кадр из аниме · фильм · 2015",
+      "shot": "Мальчик в красной куртке стоит перед огромным рогатым зверем-воином",
+      "year": 2015,
+      "format": "movie",
+      "difficulty": "medium",
+      "category": "Аниме-фильмы",
+      "source_refs": [
+        "wikipedia:en:The_Boy_and_the_Beast",
+        "wikipedia:ja:バケモノの子"
+      ],
+      "explanation": "Фильм Мамору Хосоды 2015 года.",
+      "enabled": false,
+      "media_status": "pending_license",
+      "asset": null,
+      "media": {
+        "frame": "af_pending_boy-and-beast_0"
+      }
+    },
+    {
+      "id": "af_4ef993868e101251",
+      "work_id": "summer-wars",
+      "answer": "Летние войны",
+      "accepted": [
+        "Летние войны",
+        "サマーウォーズ",
+        "Summer Wars"
+      ],
+      "scene": "Кадр из аниме · фильм · 2009",
+      "shot": "Виртуальный город-квест с миллионом аватаров и светящимся деревом",
+      "year": 2009,
+      "format": "movie",
+      "difficulty": "medium",
+      "category": "Аниме-фильмы",
+      "source_refs": [
+        "wikipedia:en:Summer_Wars",
+        "wikipedia:ja:サマーウォーズ"
+      ],
+      "explanation": "Фильм Кон 2009 года.",
+      "enabled": false,
+      "media_status": "pending_license",
+      "asset": null,
+      "media": {
+        "frame": "af_pending_summer-wars_0"
+      }
+    },
+    {
+      "id": "af_c06a30144693fb2a",
+      "work_id": "tokyo-godfathers",
+      "answer": "Tokyo Godfathers",
+      "accepted": [
+        "Tokyo Godfathers",
+        "東京ゴッドファーザーズ",
+        "Токийские богители",
+        "Богители из Токио"
+      ],
+      "scene": "Кадр из аниме · фильм · 2003",
+      "shot": "Трое бездомных с сумками идут по неоновому ночному Токио",
+      "year": 2003,
+      "format": "movie",
+      "difficulty": "hard",
+      "category": "Аниме-фильмы",
+      "source_refs": [
+        "wikipedia:en:Tokyo_Godfathers_(film)",
+        "wikipedia:ja:東京ゴッドファーザーズ"
+      ],
+      "explanation": "Фильм Сатоси Кон 2003 года.",
+      "enabled": false,
+      "media_status": "pending_license",
+      "asset": null,
+      "media": {
+        "frame": "af_pending_tokyo-godfathers_0"
+      }
+    },
+    {
+      "id": "af_9136b64167292d88",
+      "work_id": "paprika",
+      "answer": "Паприка",
+      "accepted": [
+        "Паприка",
+        "パプリカ",
+        "Paprika",
+        "Пап"
+      ],
+      "scene": "Кадр из аниме · фильм · 2006",
+      "shot": "Парад красных существ с длинными шеями в виртуальном городе",
+      "year": 2006,
+      "format": "movie",
+      "difficulty": "medium",
+      "category": "Аниме-фильмы",
+      "source_refs": [
+        "wikipedia:en:Paprika_(2006_film)",
+        "wikipedia:ja:パプリカ"
+      ],
+      "explanation": "Фильм Сатоси Кон 2006 года.",
+      "enabled": false,
+      "media_status": "pending_license",
+      "asset": null,
+      "media": {
+        "frame": "af_pending_paprika_0"
+      }
+    },
+    {
+      "id": "af_86b3bc679e2652d2",
+      "work_id": "perfect-blue",
+      "answer": "Perfect Blue",
+      "accepted": [
+        "Perfect Blue",
+        "パーフェクトブルー"
+      ],
+      "scene": "Кадр из аниме · фильм · 1997",
+      "shot": "Девушка-айдол смотрит на своё отражение в зеркале гримёрки",
+      "year": 1997,
+      "format": "movie",
+      "difficulty": "hard",
+      "category": "Аниме-фильмы",
+      "source_refs": [
+        "wikipedia:en:Perfect_Blue",
+        "wikipedia:ja:パーフェクトブルー"
+      ],
+      "explanation": "Фильм Кон 1997 года.",
+      "enabled": false,
+      "media_status": "pending_license",
+      "asset": null,
+      "media": {
+        "frame": "af_pending_perfect-blue_0"
+      }
+    },
+    {
+      "id": "af_f6f4e12ffe2424bc",
+      "work_id": "millennium-actress",
+      "answer": "Millennium Actress",
+      "accepted": [
+        "Millennium Actress",
+        "千年女優",
+        "Chiyo-chan"
+      ],
+      "scene": "Кадр из аниме · фильм · 2001",
+      "shot": "Старик-кинорежиссёр показывает молодому оператору старую плёнку",
+      "year": 2001,
+      "format": "movie",
+      "difficulty": "hard",
+      "category": "Аниме-фильмы",
+      "source_refs": [
+        "wikipedia:en:Millennium_Actress",
+        "wikipedia:ja:千年女優"
+      ],
+      "explanation": "Фильм Сатоси Кон 2001 года.",
+      "enabled": false,
+      "media_status": "pending_license",
+      "asset": null,
+      "media": {
+        "frame": "af_pending_millennium-actress_0"
+      }
+    },
+    {
+      "id": "af_d3be81149c08125c",
+      "work_id": "5-centimeters",
+      "answer": "5 сантиметров",
+      "accepted": [
+        "5 сантиметров",
+        "秒速5センチメートル",
+        "5 Centimeters per Second",
+        "5 см",
+        "Пять сантиметров"
+      ],
+      "scene": "Кадр из аниме · фильм · 2007",
+      "shot": "Девушка идёт по снегу с конвертом в руке",
+      "year": 2007,
+      "format": "movie",
+      "difficulty": "medium",
+      "category": "Аниме-фильмы",
+      "source_refs": [
+        "wikipedia:en:5_Centimeters_per_Second",
+        "wikipedia:ja:秒速5センチメートル"
+      ],
+      "explanation": "Фильм Синъяра Кондо 2007 года.",
+      "enabled": false,
+      "media_status": "pending_license",
+      "asset": null,
+      "media": {
+        "frame": "af_pending_5-centimeters_0"
+      }
+    },
+    {
+      "id": "af_5bb96f8e4e42135c",
+      "work_id": "garden-of-words",
+      "answer": "Сад слов",
+      "accepted": [
+        "Сад слов",
+        "言の葉の庭",
+        "The Garden of Words"
+      ],
+      "scene": "Кадр из аниме · фильм · 2013",
+      "shot": "Девушка в жёлтом плаще читает книгу под беседкой в саду",
+      "year": 2013,
+      "format": "movie",
+      "difficulty": "medium",
+      "category": "Аниме-фильмы",
+      "source_refs": [
+        "wikipedia:en:The_Garden_of_Words",
+        "wikipedia:ja:言の葉の庭"
+      ],
+      "explanation": "Фильм Макото Синкая 2013 года.",
+      "enabled": false,
+      "media_status": "pending_license",
+      "asset": null,
+      "media": {
+        "frame": "af_pending_garden-of-words_0"
+      }
+    },
+    {
+      "id": "af_3a362955470f6172",
+      "work_id": "wolf-children",
+      "answer": "Дети волков",
+      "accepted": [
+        "Дети волков",
+        "おおかみこども",
+        "Wolf Children",
+        "Волчьи дети"
+      ],
+      "scene": "Кадр из аниме · фильм · 2012",
+      "shot": "Два ребёнка с волчьими ушами и хвостами играют на поляне",
+      "year": 2012,
+      "format": "movie",
+      "difficulty": "medium",
+      "category": "Аниме-фильмы",
+      "source_refs": [
+        "wikipedia:en:Wolf_Children",
+        "wikipedia:ja:おおかみこども"
+      ],
+      "explanation": "Фильм Мамору Хосоды 2012 года.",
+      "enabled": false,
+      "media_status": "pending_license",
+      "asset": null,
+      "media": {
+        "frame": "af_pending_wolf-children_0"
+      }
+    },
+    {
+      "id": "af_34e59fcdd252df5a",
+      "work_id": "mirai",
+      "answer": "Мирай",
+      "accepted": [
+        "Мирай",
+        "未来のミライ",
+        "Mirai"
+      ],
+      "scene": "Кадр из аниме · фильм · 2018",
+      "shot": "Маленькая девочка смотрит в зеркало, в отражении — взрослый мужчина",
+      "year": 2018,
+      "format": "movie",
+      "difficulty": "medium",
+      "category": "Аниме-фильмы",
+      "source_refs": [
+        "wikipedia:en:Mirai_(2018_film)",
+        "wikipedia:ja:未来のミライ"
+      ],
+      "explanation": "Фильм Мамору Хосоды 2018 года.",
+      "enabled": false,
+      "media_status": "pending_license",
+      "asset": null,
+      "media": {
+        "frame": "af_pending_mirai_0"
+      }
+    },
+    {
+      "id": "af_2945463f9b50b6b3",
+      "work_id": "weathering-with-you",
+      "answer": "Weathering with You",
+      "accepted": [
+        "Weathering with You",
+        "天気の子",
+        "Tenki no Ko",
+        "Тэнки но ко"
+      ],
+      "scene": "Кадр из аниме · фильм · 2019",
+      "shot": "Парень и девушка под одним зонтом под ливнем в большом городе",
+      "year": 2019,
+      "format": "movie",
+      "difficulty": "medium",
+      "category": "Аниме-фильмы",
+      "source_refs": [
+        "wikipedia:en:Weathering_with_You",
+        "wikipedia:ja:天気の子"
+      ],
+      "explanation": "Фильм Макото Синкая 2019 года.",
+      "enabled": false,
+      "media_status": "pending_license",
+      "asset": null,
+      "media": {
+        "frame": "af_pending_weathering-with-you_0"
+      }
+    },
+    {
+      "id": "af_5262d173b788ae16",
+      "work_id": "weathering-with-you",
+      "answer": "Weathering with You",
+      "accepted": [
+        "Weathering with You",
+        "天気の子",
+        "Tenki no Ko",
+        "Тэнки но ко"
+      ],
+      "scene": "Кадр из аниме · фильм · 2019",
+      "shot": "Девушка в красном пальто с пистолетом целится в небо",
+      "year": 2019,
+      "format": "movie",
+      "difficulty": "medium",
+      "category": "Аниме-фильмы",
+      "source_refs": [
+        "wikipedia:en:Weathering_with_You",
+        "wikipedia:ja:天気の子"
+      ],
+      "explanation": "Фильм Макото Синкая 2019 года.",
+      "enabled": false,
+      "media_status": "pending_license",
+      "asset": null,
+      "media": {
+        "frame": "af_pending_weathering-with-you_1"
+      }
+    },
+    {
+      "id": "af_a4b82cacc0fa0f7c",
+      "work_id": "suzume",
+      "answer": "Судзумэ",
+      "accepted": [
+        "Судзумэ",
+        "すずめの戸締まり",
+        "Suzume",
+        "Suzume no Tojimari",
+        "Сузумэ"
+      ],
+      "scene": "Кадр из аниме · фильм · 2022",
+      "shot": "Девушка с камнем в руке бежит по руинам после землетрясения",
+      "year": 2022,
+      "format": "movie",
+      "difficulty": "medium",
+      "category": "Аниме-фильмы",
+      "source_refs": [
+        "wikipedia:en:Suzume_(film)",
+        "wikipedia:ja:すずめの戸締まり"
+      ],
+      "explanation": "Фильм Макото Синкая 2022 года.",
+      "enabled": false,
+      "media_status": "pending_license",
+      "asset": null,
+      "media": {
+        "frame": "af_pending_suzume_0"
+      }
+    },
+    {
+      "id": "af_00806eb066efa032",
+      "work_id": "suzume",
+      "answer": "Судзумэ",
+      "accepted": [
+        "Судзумэ",
+        "すずめの戸締まり",
+        "Suzume",
+        "Suzume no Tojimari",
+        "Сузумэ"
+      ],
+      "scene": "Кадр из аниме · фильм · 2022",
+      "shot": "Девушка закрывает светящиеся двери по всей стране",
+      "year": 2022,
+      "format": "movie",
+      "difficulty": "medium",
+      "category": "Аниме-фильмы",
+      "source_refs": [
+        "wikipedia:en:Suzume_(film)",
+        "wikipedia:ja:すずめの戸締まり"
+      ],
+      "explanation": "Фильм Макото Синкая 2022 года.",
+      "enabled": false,
+      "media_status": "pending_license",
+      "asset": null,
+      "media": {
+        "frame": "af_pending_suzume_1"
+      }
+    },
+    {
+      "id": "af_219b54f812f7df44",
+      "work_id": "belle",
+      "answer": "Belle",
+      "accepted": [
+        "Belle",
+        "竜とそばかすの姫",
+        "Ryū to Sobakasu no Hime",
+        "Белль"
+      ],
+      "scene": "Кадр из аниме · фильм · 2021",
+      "shot": "Девушка в синем платье поёт на сцене в виртуальном мире",
+      "year": 2021,
+      "format": "movie",
+      "difficulty": "medium",
+      "category": "Аниме-фильмы",
+      "source_refs": [
+        "wikipedia:en:Belle_(2021_film)",
+        "wikipedia:ja:竜とそばかすの姫"
+      ],
+      "explanation": "Фильм Хосоды 2021 года.",
+      "enabled": false,
+      "media_status": "pending_license",
+      "asset": null,
+      "media": {
+        "frame": "af_pending_belle_0"
+      }
+    },
+    {
+      "id": "af_97ef1913b4737fb1",
+      "work_id": "belle",
+      "answer": "Belle",
+      "accepted": [
+        "Belle",
+        "竜とそばかすの姫",
+        "Ryū to Sobakasu no Hime",
+        "Белль"
+      ],
+      "scene": "Кадр из аниме · фильм · 2021",
+      "shot": "Зверь с рогами и светящимися глазами за кулисами игры",
+      "year": 2021,
+      "format": "movie",
+      "difficulty": "medium",
+      "category": "Аниме-фильмы",
+      "source_refs": [
+        "wikipedia:en:Belle_(2021_film)",
+        "wikipedia:ja:竜とそばかすの姫"
+      ],
+      "explanation": "Фильм Хосоды 2021 года.",
+      "enabled": false,
+      "media_status": "pending_license",
+      "asset": null,
+      "media": {
+        "frame": "af_pending_belle_1"
+      }
+    },
+    {
+      "id": "af_eb97aefd52ae793c",
+      "work_id": "your-name",
+      "answer": "Твоё имя",
+      "accepted": [
+        "Твоё имя",
+        "君の名は。",
+        "Your Name",
+        "Kimi no Na wa"
+      ],
+      "scene": "Кадр из аниме · фильм · 2016",
+      "shot": "Девушка в храме, над городом огромная комета в форме сердца",
+      "year": 2016,
+      "format": "movie",
+      "difficulty": "easy",
+      "category": "Аниме-фильмы",
+      "source_refs": [
+        "wikipedia:en:Your_Name",
+        "wikipedia:ja:君の名は。"
+      ],
+      "explanation": "Фильм Макото Синкая 2016 года.",
+      "enabled": true,
+      "media_status": "fixture_ready",
+      "asset": {
+        "asset_id": "af_art_your-name_0",
+        "kind": "fixture_svg"
+      },
+      "media": {
+        "frame": "af_art_your-name_0"
+      }
+    },
+    {
+      "id": "af_7591e4c78a1d68c6",
+      "work_id": "your-name",
+      "answer": "Твоё имя",
+      "accepted": [
+        "Твоё имя",
+        "君の名は。",
+        "Your Name",
+        "Kimi no Na wa"
+      ],
+      "scene": "Кадр из аниме · фильм · 2016",
+      "shot": "Парень и девушка в разных городах смотрят на одно и то же небо",
+      "year": 2016,
+      "format": "movie",
+      "difficulty": "easy",
+      "category": "Аниме-фильмы",
+      "source_refs": [
+        "wikipedia:en:Your_Name",
+        "wikipedia:ja:君の名は。"
+      ],
+      "explanation": "Фильм Макото Синкая 2016 года.",
+      "enabled": true,
+      "media_status": "fixture_ready",
+      "asset": {
+        "asset_id": "af_art_your-name_1",
+        "kind": "fixture_svg"
+      },
+      "media": {
+        "frame": "af_art_your-name_1"
+      }
+    },
+    {
+      "id": "af_a60d10fcb3df08fb",
+      "work_id": "your-name",
+      "answer": "Твоё имя",
+      "accepted": [
+        "Твоё имя",
+        "君の名は。",
+        "Your Name",
+        "Kimi no Na wa"
+      ],
+      "scene": "Кадр из аниме · фильм · 2016",
+      "shot": "Комета делит небо над деревней и городом",
+      "year": 2016,
+      "format": "movie",
+      "difficulty": "easy",
+      "category": "Аниме-фильмы",
+      "source_refs": [
+        "wikipedia:en:Your_Name",
+        "wikipedia:ja:君の名は。"
+      ],
+      "explanation": "Фильм Макото Синкая 2016 года.",
+      "enabled": true,
+      "media_status": "fixture_ready",
+      "asset": {
+        "asset_id": "af_art_your-name_2",
+        "kind": "fixture_svg"
+      },
+      "media": {
+        "frame": "af_art_your-name_2"
+      }
+    },
+    {
+      "id": "af_7305262606038d4a",
+      "work_id": "silent-voice",
+      "answer": "Тихий голос",
+      "accepted": [
+        "Тихий голос",
+        "聲の形",
+        "A Silent Voice",
+        "Koe no Katachi",
+        "Звук твоего голоса",
+        "Коэнога катачи"
+      ],
+      "scene": "Кадр из аниме · фильм · 2016",
+      "shot": "Мальчик в повязке на глазу смотрит на девочку с длинными тёмными волосами",
+      "year": 2016,
+      "format": "movie",
+      "difficulty": "medium",
+      "category": "Аниме-фильмы",
+      "source_refs": [
+        "wikipedia:en:A_Silent_Voice",
+        "wikipedia:ja:聲の形"
+      ],
+      "explanation": "Фильм Кётаро Кисигахары 2016 года.",
+      "enabled": false,
+      "media_status": "pending_license",
+      "asset": null,
+      "media": {
+        "frame": "af_pending_silent-voice_0"
+      }
+    },
+    {
+      "id": "af_2a4314cfc0859484",
+      "work_id": "silent-voice",
+      "answer": "Тихий голос",
+      "accepted": [
+        "Тихий голос",
+        "聲の形",
+        "A Silent Voice",
+        "Koe no Katachi",
+        "Звук твоего голоса",
+        "Коэнога катачи"
+      ],
+      "scene": "Кадр из аниме · фильм · 2016",
+      "shot": "Девушка у воды с плоскими камнями «звонящими» под ногами",
+      "year": 2016,
+      "format": "movie",
+      "difficulty": "medium",
+      "category": "Аниме-фильмы",
+      "source_refs": [
+        "wikipedia:en:A_Silent_Voice",
+        "wikipedia:ja:聲の形"
+      ],
+      "explanation": "Фильм Кётаро Кисигахары 2016 года.",
+      "enabled": false,
+      "media_status": "pending_license",
+      "asset": null,
+      "media": {
+        "frame": "af_pending_silent-voice_1"
+      }
+    },
+    {
+      "id": "af_d3051ffe0805ab79",
+      "work_id": "want-to-eat-pancreas",
+      "answer": "Я хочу съесть твою поджелудочную железу",
+      "accepted": [
+        "Я хочу съесть твою поджелудочную железу",
+        "思い、憶えてろ",
+        "I Want to Eat Your Pancreas",
+        "Omoi, Omoideiro",
+        "Kimi no Suizō o Tabitai",
+        "君の膵臓をたべたい"
+      ],
+      "scene": "Кадр из аниме · фильм · 2018",
+      "shot": "Девушка в больничной палате, парень у окна с книгой",
+      "year": 2018,
+      "format": "movie",
+      "difficulty": "hard",
+      "category": "Аниме-фильмы",
+      "source_refs": [
+        "wikipedia:en:I_Want_to_Eat_Your_Pancreas",
+        "wikipedia:ja:思い、憶えてろ"
+      ],
+      "explanation": "Фильм Синъити Noshiro 2018 года.",
+      "enabled": false,
+      "media_status": "pending_license",
+      "asset": null,
+      "media": {
+        "frame": "af_pending_want-to-eat-pancreas_0"
+      }
+    },
+    {
+      "id": "af_f5f79ab077ed4b89",
+      "work_id": "want-to-eat-pancreas",
+      "answer": "Я хочу съесть твою поджелудочную железу",
+      "accepted": [
+        "Я хочу съесть твою поджелудочную железу",
+        "思い、憶えてろ",
+        "I Want to Eat Your Pancreas",
+        "Omoi, Omoideiro",
+        "Kimi no Suizō o Tabitai",
+        "君の膵臓をたべたい"
+      ],
+      "scene": "Кадр из аниме · фильм · 2018",
+      "shot": "Парень читает письмо в библиотеке у окна",
+      "year": 2018,
+      "format": "movie",
+      "difficulty": "hard",
+      "category": "Аниме-фильмы",
+      "source_refs": [
+        "wikipedia:en:I_Want_to_Eat_Your_Pancreas",
+        "wikipedia:ja:思い、憶えてろ"
+      ],
+      "explanation": "Фильм Синъити Noshiro 2018 года.",
+      "enabled": false,
+      "media_status": "pending_license",
+      "asset": null,
+      "media": {
+        "frame": "af_pending_want-to-eat-pancreas_1"
+      }
+    },
+    {
+      "id": "af_37f36cdafd51149d",
+      "work_id": "akira",
+      "answer": "Акира",
+      "accepted": [
+        "Акира",
+        "アキラ",
+        "Akira"
+      ],
+      "scene": "Кадр из аниме · фильм · 1988",
+      "shot": "Мотоцикл в неоновом туннеле ночного киберпанк-Токио",
+      "year": 1988,
+      "format": "movie",
+      "difficulty": "medium",
+      "category": "Аниме-фильмы",
+      "source_refs": [
+        "wikipedia:en:Akira_(1988_film)",
+        "wikipedia:ja:アキラ"
+      ],
+      "explanation": "Фильм Кацухиро Отомо 1988 года.",
+      "enabled": false,
+      "media_status": "pending_license",
+      "asset": null,
+      "media": {
+        "frame": "af_pending_akira_0"
+      }
+    },
+    {
+      "id": "af_0255427b22c4bce7",
+      "work_id": "akira",
+      "answer": "Акира",
+      "accepted": [
+        "Акира",
+        "アキラ",
+        "Akira"
+      ],
+      "scene": "Кадр из аниме · фильм · 1988",
+      "shot": "Рука с киберимплантом и красный мотоцикл у лаборатории",
+      "year": 1988,
+      "format": "movie",
+      "difficulty": "medium",
+      "category": "Аниме-фильмы",
+      "source_refs": [
+        "wikipedia:en:Akira_(1988_film)",
+        "wikipedia:ja:アキラ"
+      ],
+      "explanation": "Фильм Кацухиро Отомо 1988 года.",
+      "enabled": false,
+      "media_status": "pending_license",
+      "asset": null,
+      "media": {
+        "frame": "af_pending_akira_1"
+      }
+    },
+    {
+      "id": "af_8ea4027514c6c542",
+      "work_id": "ghost-in-the-shell",
+      "answer": "Призрак в доспехах",
+      "accepted": [
+        "Призрак в доспехах",
+        "攻殻機動隊",
+        "Ghost in the Shell",
+        "Kōkaku Kidōtai"
+      ],
+      "scene": "Кадр из аниме · фильм · 1995",
+      "shot": "Солдат в полном экзоскелете стоит на крыше в дождь",
+      "year": 1995,
+      "format": "movie",
+      "difficulty": "medium",
+      "category": "Аниме-фильмы",
+      "source_refs": [
+        "wikipedia:en:Ghost_in_the_Shell_(1995_film)",
+        "wikipedia:ja:攻殻機動隊"
+      ],
+      "explanation": "Фильм Мамору Осии 1995 года.",
+      "enabled": false,
+      "media_status": "pending_license",
+      "asset": null,
+      "media": {
+        "frame": "af_pending_ghost-in-the-shell_0"
+      }
+    },
+    {
+      "id": "af_7144b6f653392875",
+      "work_id": "ghost-in-the-shell",
+      "answer": "Призрак в доспехах",
+      "accepted": [
+        "Призрак в доспехах",
+        "攻殻機動隊",
+        "Ghost in the Shell",
+        "Kōkaku Kidōtai"
+      ],
+      "scene": "Кадр из аниме · фильм · 1995",
+      "shot": "Женщина-киборг у окна с нейроинтерфейсом",
+      "year": 1995,
+      "format": "movie",
+      "difficulty": "medium",
+      "category": "Аниме-фильмы",
+      "source_refs": [
+        "wikipedia:en:Ghost_in_the_Shell_(1995_film)",
+        "wikipedia:ja:攻殻機動隊"
+      ],
+      "explanation": "Фильм Мамору Осии 1995 года.",
+      "enabled": false,
+      "media_status": "pending_license",
+      "asset": null,
+      "media": {
+        "frame": "af_pending_ghost-in-the-shell_1"
+      }
+    },
+    {
+      "id": "af_476dbf23168207e4",
+      "work_id": "your-lie-in-april",
+      "answer": "Твоя апрельская ложь",
+      "accepted": [
+        "Твоя апрельская ложь",
+        "四月は君の嘘",
+        "Your Lie in April",
+        "Shigatsu wa Kimi no Uso",
+        "Апрельская ложь"
+      ],
+      "scene": "Кадр из аниме · фильм · 2016",
+      "shot": "Парень за роялем, рядом девушка со скрипкой на сцене",
+      "year": 2016,
+      "format": "movie",
+      "difficulty": "medium",
+      "category": "Аниме-фильмы",
+      "source_refs": [
+        "wikipedia:en:Your_Lie_in_April",
+        "wikipedia:ja:四月は君の嘘"
+      ],
+      "explanation": "Фильм Синъити Noshiro 2016 года.",
+      "enabled": false,
+      "media_status": "pending_license",
+      "asset": null,
+      "media": {
+        "frame": "af_pending_your-lie-in-april_0"
+      }
+    },
+    {
+      "id": "af_eac78bb218ee90c0",
+      "work_id": "your-lie-in-april",
+      "answer": "Твоя апрельская ложь",
+      "accepted": [
+        "Твоя апрельская ложь",
+        "四月は君の嘘",
+        "Your Lie in April",
+        "Shigatsu wa Kimi no Uso",
+        "Апрельская ложь"
+      ],
+      "scene": "Кадр из аниме · фильм · 2016",
+      "shot": "Девушка играет на скрипке под сакурой",
+      "year": 2016,
+      "format": "movie",
+      "difficulty": "medium",
+      "category": "Аниме-фильмы",
+      "source_refs": [
+        "wikipedia:en:Your_Lie_in_April",
+        "wikipedia:ja:四月は君の嘘"
+      ],
+      "explanation": "Фильм Синъити Noshiro 2016 года.",
+      "enabled": false,
+      "media_status": "pending_license",
+      "asset": null,
+      "media": {
+        "frame": "af_pending_your-lie-in-april_1"
+      }
+    },
+    {
+      "id": "af_9b5aa4dcd94db200",
+      "work_id": "promare",
+      "answer": "Promare",
+      "accepted": [
+        "Promare",
+        "プロメア",
+        "Промар"
+      ],
+      "scene": "Кадр из аниме · фильм · 2019",
+      "shot": "Пожарный в оранжевом костюме с маской у пылающего здания",
+      "year": 2019,
+      "format": "movie",
+      "difficulty": "hard",
+      "category": "Аниме-фильмы",
+      "source_refs": [
+        "wikipedia:en:Promare",
+        "wikipedia:ja:プロメア"
+      ],
+      "explanation": "Фильм Хироёки Имаяси 2019 года.",
+      "enabled": false,
+      "media_status": "pending_license",
+      "asset": null,
+      "media": {
+        "frame": "af_pending_promare_0"
+      }
+    },
+    {
+      "id": "af_f0395b3a600e3278",
+      "work_id": "promare",
+      "answer": "Promare",
+      "accepted": [
+        "Promare",
+        "プロメア",
+        "Промар"
+      ],
+      "scene": "Кадр из аниме · фильм · 2019",
+      "shot": "Два пожарных-механика в костюмах с огненными эффектами",
+      "year": 2019,
+      "format": "movie",
+      "difficulty": "hard",
+      "category": "Аниме-фильмы",
+      "source_refs": [
+        "wikipedia:en:Promare",
+        "wikipedia:ja:プロメア"
+      ],
+      "explanation": "Фильм Хироёки Имаяси 2019 года.",
+      "enabled": false,
+      "media_status": "pending_license",
+      "asset": null,
+      "media": {
+        "frame": "af_pending_promare_1"
+      }
+    },
+    {
+      "id": "af_6eb275dab42a7813",
+      "work_id": "devilman-crybaby",
+      "answer": "Devilman Crybaby",
+      "accepted": [
+        "Devilman Crybaby",
+        "デビルマン クライシーベイビー",
+        "Дьявольский человек",
+        "Кричащий дьявол"
+      ],
+      "scene": "Кадр из аниме · OVA/ONA · 2018",
+      "shot": "Парень с демоническими рогами и красной кожей в городе",
+      "year": 2018,
+      "format": "ova_ona",
+      "difficulty": "hard",
+      "category": "OVA и ONA",
+      "source_refs": [
+        "wikipedia:en:Devilman_Crybaby",
+        "wikipedia:ja:デビルマン クライシーベイビー"
+      ],
+      "explanation": "Сериал Netflix 2018 года.",
+      "enabled": false,
+      "media_status": "pending_license",
+      "asset": null,
+      "media": {
+        "frame": "af_pending_devilman-crybaby_0"
+      }
+    },
+    {
+      "id": "af_a16a63a8c2f3b963",
+      "work_id": "devilman-crybaby",
+      "answer": "Devilman Crybaby",
+      "accepted": [
+        "Devilman Crybaby",
+        "デビルマン クライシーベイビー",
+        "Дьявольский человек",
+        "Кричащий дьявол"
+      ],
+      "scene": "Кадр из аниме · OVA/ONA · 2018",
+      "shot": "Демон с крыльями и парнем на фоне пылающего неба",
+      "year": 2018,
+      "format": "ova_ona",
+      "difficulty": "hard",
+      "category": "OVA и ONA",
+      "source_refs": [
+        "wikipedia:en:Devilman_Crybaby",
+        "wikipedia:ja:デビルマン クライシーベイビー"
+      ],
+      "explanation": "Сериал Netflix 2018 года.",
+      "enabled": false,
+      "media_status": "pending_license",
+      "asset": null,
+      "media": {
+        "frame": "af_pending_devilman-crybaby_1"
+      }
+    },
+    {
+      "id": "af_61084d47fb91546d",
+      "work_id": "cyberpunk-edgerunners",
+      "answer": "Cyberpunk: Edgerunners",
+      "accepted": [
+        "Cyberpunk: Edgerunners",
+        "サイバーパンク エッジランナーズ"
+      ],
+      "scene": "Кадр из аниме · OVA/ONA · 2022",
+      "shot": "Парень с киберимплантами-лентами на руках в неоновом городе",
+      "year": 2022,
+      "format": "ova_ona",
+      "difficulty": "medium",
+      "category": "OVA и ONA",
+      "source_refs": [
+        "wikipedia:en:Cyberpunk:_Edgerunners",
+        "wikipedia:ja:サイバーパンク エッジランナーズ"
+      ],
+      "explanation": "Аниме-сериал Netflix 2022 года.",
+      "enabled": false,
+      "media_status": "pending_license",
+      "asset": null,
+      "media": {
+        "frame": "af_pending_cyberpunk-edgerunners_0"
+      }
+    },
+    {
+      "id": "af_20e022a72d5e1e0c",
+      "work_id": "cyberpunk-edgerunners",
+      "answer": "Cyberpunk: Edgerunners",
+      "accepted": [
+        "Cyberpunk: Edgerunners",
+        "サイバーパンク エッジランナーズ"
+      ],
+      "scene": "Кадр из аниме · OVA/ONA · 2022",
+      "shot": "Девушка-нетраннер с катаной у киберспортивной арены",
+      "year": 2022,
+      "format": "ova_ona",
+      "difficulty": "medium",
+      "category": "OVA и ONA",
+      "source_refs": [
+        "wikipedia:en:Cyberpunk:_Edgerunners",
+        "wikipedia:ja:サイバーパンク エッジランナーズ"
+      ],
+      "explanation": "Аниме-сериал Netflix 2022 года.",
+      "enabled": false,
+      "media_status": "pending_license",
+      "asset": null,
+      "media": {
+        "frame": "af_pending_cyberpunk-edgerunners_1"
+      }
+    },
+    {
+      "id": "af_67d9b697897587f1",
+      "work_id": "from-up-on-poppy-hill",
+      "answer": "From Up on Poppy Hill",
+      "accepted": [
+        "From Up on Poppy Hill",
+        "コクリコ坂から",
+        "Kokuriko-zaka kara",
+        "На холме Поппи"
+      ],
+      "scene": "Кадр из аниме · фильм · 2011",
+      "shot": "Девушка поднимает флаг на мачте старого корабля",
+      "year": 2011,
+      "format": "movie",
+      "difficulty": "hard",
+      "category": "Аниме-фильмы",
+      "source_refs": [
+        "wikipedia:en:From_Up_on_Poppy_Hill",
+        "wikipedia:ja:コクリコ坂から"
+      ],
+      "explanation": "Фильм Горо Миядзаки 2011 года.",
+      "enabled": false,
+      "media_status": "pending_license",
+      "asset": null,
+      "media": {
+        "frame": "af_pending_from-up-on-poppy-hill_0"
+      }
+    },
+    {
+      "id": "af_cf72eb23d0309da3",
+      "work_id": "only-yesterday",
+      "answer": "Only Yesterday",
+      "accepted": [
+        "Only Yesterday",
+        "おもひでぽろぽろ",
+        "Omoide Poro Poro",
+        "Только вчера"
+      ],
+      "scene": "Кадр из аниме · фильм · 1991",
+      "shot": "Женщина на семейной ферме среди подсолнухов",
+      "year": 1991,
+      "format": "movie",
+      "difficulty": "hard",
+      "category": "Аниме-фильмы",
+      "source_refs": [
+        "wikipedia:en:Only_Yesterday",
+        "wikipedia:ja:おもひでぽろぽろ"
+      ],
+      "explanation": "Фильм Такахаты 1991 года.",
+      "enabled": false,
+      "media_status": "pending_license",
+      "asset": null,
+      "media": {
+        "frame": "af_pending_only-yesterday_0"
+      }
+    },
+    {
+      "id": "af_d76fdf192ccb8b1d",
+      "work_id": "whisper-of-the-heart",
+      "answer": "Шёпот сердца",
+      "accepted": [
+        "Шёпот сердца",
+        "耳をすませば",
+        "Whisper of the Heart",
+        "Mimi wo Sumaseba",
+        "Слышу сердцем"
+      ],
+      "scene": "Кадр из аниме · фильм · 1995",
+      "shot": "Девушка с блокнотом идёт по старому торговому кварталу",
+      "year": 1995,
+      "format": "movie",
+      "difficulty": "medium",
+      "category": "Аниме-фильмы",
+      "source_refs": [
+        "wikipedia:en:Whisper_of_the_Heart",
+        "wikipedia:ja:耳をすませば"
+      ],
+      "explanation": "Фильм Ёсиаки Кавои 1995 года.",
+      "enabled": false,
+      "media_status": "pending_license",
+      "asset": null,
+      "media": {
+        "frame": "af_pending_whisper-of-the-heart_0"
+      }
+    },
+    {
+      "id": "af_e626d87e41dec133",
+      "work_id": "children-chase-lost-voices",
+      "answer": "Children Who Chase Lost Voices",
+      "accepted": [
+        "Children Who Chase Lost Voices",
+        "星を追う子ども",
+        "Hoshi o Ou Kodomo",
+        "Дети, гонящиеся за звёздами"
+      ],
+      "scene": "Кадр из аниме · фильм · 2011",
+      "shot": "Двое детей с фонариком идут по дороге к светящейся горе",
+      "year": 2011,
+      "format": "movie",
+      "difficulty": "hard",
+      "category": "Аниме-фильмы",
+      "source_refs": [
+        "wikipedia:en:Children_Who_Chase_Lost_Voices",
+        "wikipedia:ja:星を追う子ども"
+      ],
+      "explanation": "Фильм Мамору Хосоды 2011 года.",
+      "enabled": false,
+      "media_status": "pending_license",
+      "asset": null,
+      "media": {
+        "frame": "af_pending_children-chase-lost-voices_0"
+      }
+    },
+    {
+      "id": "af_7ef07cb485759316",
+      "work_id": "earwig-and-the-witch",
+      "answer": "Earwig and the Witch",
+      "accepted": [
+        "Earwig and the Witch",
+        "アーヤと魔女",
+        "Āya to Majo",
+        "Энн и Ведьма"
+      ],
+      "scene": "Кадр из аниме · фильм · 2020",
+      "shot": "Девочка с оранжевыми волосами в высокой шляпе ведьмы",
+      "year": 2020,
+      "format": "movie",
+      "difficulty": "hard",
+      "category": "Аниме-фильмы",
+      "source_refs": [
+        "wikipedia:en:Earwig_and_the_Witch",
+        "wikipedia:ja:アーヤと魔女"
+      ],
+      "explanation": "Фильм Ghibli 2020 года.",
+      "enabled": false,
+      "media_status": "pending_license",
+      "asset": null,
+      "media": {
+        "frame": "af_pending_earwig-and-the-witch_0"
+      }
+    },
+    {
+      "id": "af_5d8b55d6aaddea6d",
+      "work_id": "end-of-evangelion",
+      "answer": "Конец Евангелиона",
+      "accepted": [
+        "Конец Евангелиона",
+        "エヴァンゲリオン新劇場版",
+        "The End of Evangelion",
+        "Evangelion: Death",
+        "EoE"
+      ],
+      "scene": "Кадр из аниме · фильм · 1997",
+      "shot": "Оранжевый робот с рогами и плащом на фоне красного моря",
+      "year": 1997,
+      "format": "movie",
+      "difficulty": "medium",
+      "category": "Аниме-фильмы",
+      "source_refs": [
+        "wikipedia:en:The_End_of_Evangelion",
+        "wikipedia:ja:エヴァンゲリオン新劇場版"
+      ],
+      "explanation": "Финальный фильм Neon Genesis Evangelion, 1997.",
+      "enabled": false,
+      "media_status": "pending_license",
+      "asset": null,
+      "media": {
+        "frame": "af_pending_end-of-evangelion_0"
+      }
+    },
+    {
+      "id": "af_4d9a8fc0c4be72c4",
+      "work_id": "end-of-evangelion",
+      "answer": "Конец Евангелиона",
+      "accepted": [
+        "Конец Евангелиона",
+        "エヴァンゲリオン新劇場版",
+        "The End of Evangelion",
+        "Evangelion: Death",
+        "EoE"
+      ],
+      "scene": "Кадр из аниме · фильм · 1997",
+      "shot": "Девушка с красными волосами и механическими крыльями",
+      "year": 1997,
+      "format": "movie",
+      "difficulty": "medium",
+      "category": "Аниме-фильмы",
+      "source_refs": [
+        "wikipedia:en:The_End_of_Evangelion",
+        "wikipedia:ja:エヴァンゲリオン新劇場版"
+      ],
+      "explanation": "Финальный фильм Neon Genesis Evangelion, 1997.",
+      "enabled": false,
+      "media_status": "pending_license",
+      "asset": null,
+      "media": {
+        "frame": "af_pending_end-of-evangelion_1"
+      }
+    },
+    {
+      "id": "af_099dc29af8f63d20",
+      "work_id": "dragon-ball-z",
+      "answer": "Драгонболл Z",
+      "accepted": [
+        "Драгонболл Z",
+        "ドラゴンボールZ",
+        "Dragon Ball Z",
+        "Doragon Bōru Zetto",
+        "DBZ",
+        "Драгонболл Zет"
+      ],
+      "scene": "Кадр из аниме · сериал · 1989",
+      "shot": "Рыжеволосый воин с хвостом и в оранжевом кимоно стреляет энергетическим лучом",
+      "year": 1989,
+      "format": "tv",
+      "difficulty": "easy",
+      "category": "Аниме-сериалы",
+      "source_refs": [
+        "wikipedia:en:Dragon_Ball_Z",
+        "wikipedia:ja:ドラゴンボールZ"
+      ],
+      "explanation": "Сериал Toei 1989–1996.",
+      "enabled": true,
+      "media_status": "fixture_ready",
+      "asset": {
+        "asset_id": "af_art_dragon-ball-z_0",
+        "kind": "fixture_svg"
+      },
+      "media": {
+        "frame": "af_art_dragon-ball-z_0"
+      }
+    },
+    {
+      "id": "af_37d3743f159ec500",
+      "work_id": "dragon-ball-z",
+      "answer": "Драгонболл Z",
+      "accepted": [
+        "Драгонболл Z",
+        "ドラゴンボールZ",
+        "Dragon Ball Z",
+        "Doragon Bōru Zetto",
+        "DBZ",
+        "Драгонболл Zет"
+      ],
+      "scene": "Кадр из аниме · сериал · 1989",
+      "shot": "Синий воин с точёными волосами стоит на скале с энергетическим шаром",
+      "year": 1989,
+      "format": "tv",
+      "difficulty": "easy",
+      "category": "Аниме-сериалы",
+      "source_refs": [
+        "wikipedia:en:Dragon_Ball_Z",
+        "wikipedia:ja:ドラゴンボールZ"
+      ],
+      "explanation": "Сериал Toei 1989–1996.",
+      "enabled": true,
+      "media_status": "fixture_ready",
+      "asset": {
+        "asset_id": "af_art_dragon-ball-z_1",
+        "kind": "fixture_svg"
+      },
+      "media": {
+        "frame": "af_art_dragon-ball-z_1"
+      }
+    },
+    {
+      "id": "af_de526d6e06f8b42a",
+      "work_id": "dragon-ball-z",
+      "answer": "Драгонболл Z",
+      "accepted": [
+        "Драгонболл Z",
+        "ドラゴンボールZ",
+        "Dragon Ball Z",
+        "Doragon Bōru Zetto",
+        "DBZ",
+        "Драгонболл Zет"
+      ],
+      "scene": "Кадр из аниме · сериал · 1989",
+      "shot": "Парень с жёлтыми волосами и в оранжевом кимоно против ящера",
+      "year": 1989,
+      "format": "tv",
+      "difficulty": "easy",
+      "category": "Аниме-сериалы",
+      "source_refs": [
+        "wikipedia:en:Dragon_Ball_Z",
+        "wikipedia:ja:ドラゴンボールZ"
+      ],
+      "explanation": "Сериал Toei 1989–1996.",
+      "enabled": true,
+      "media_status": "fixture_ready",
+      "asset": {
+        "asset_id": "af_art_dragon-ball-z_2",
+        "kind": "fixture_svg"
+      },
+      "media": {
+        "frame": "af_art_dragon-ball-z_2"
+      }
+    },
+    {
+      "id": "af_d6846e70713cb664",
+      "work_id": "dragon-ball",
+      "answer": "Драгонболл",
+      "accepted": [
+        "Драгонболл",
+        "ドラゴンボール",
+        "Dragon Ball",
+        "Doragon Bōru"
+      ],
+      "scene": "Кадр из аниме · сериал · 1986",
+      "shot": "Мальчик с хвостом-обезьяной в оранжевом кимоно",
+      "year": 1986,
+      "format": "tv",
+      "difficulty": "easy",
+      "category": "Аниме-сериалы",
+      "source_refs": [
+        "wikipedia:en:Dragon_Ball",
+        "wikipedia:ja:ドラゴンボール"
+      ],
+      "explanation": "Сериал Toei 1986–1989.",
+      "enabled": false,
+      "media_status": "pending_license",
+      "asset": null,
+      "media": {
+        "frame": "af_pending_dragon-ball_0"
+      }
+    },
+    {
+      "id": "af_4aeea01677461e10",
+      "work_id": "dragon-ball",
+      "answer": "Драгонболл",
+      "accepted": [
+        "Драгонболл",
+        "ドラゴンボール",
+        "Dragon Ball",
+        "Doragon Bōru"
+      ],
+      "scene": "Кадр из аниме · сериал · 1986",
+      "shot": "Дедушка-торговец с посохом в корабле черепахи",
+      "year": 1986,
+      "format": "tv",
+      "difficulty": "easy",
+      "category": "Аниме-сериалы",
+      "source_refs": [
+        "wikipedia:en:Dragon_Ball",
+        "wikipedia:ja:ドラゴンボール"
+      ],
+      "explanation": "Сериал Toei 1986–1989.",
+      "enabled": false,
+      "media_status": "pending_license",
+      "asset": null,
+      "media": {
+        "frame": "af_pending_dragon-ball_1"
+      }
+    },
+    {
+      "id": "af_81afe277e0165e76",
+      "work_id": "one-piece",
+      "answer": "Ван-Пис",
+      "accepted": [
+        "Ван-Пис",
+        "ワンピース",
+        "One Piece",
+        "Ванпис"
+      ],
+      "scene": "Кадр из аниме · сериал · 1999",
+      "shot": "Мальчик в соломенной шляпе с мечом на палубе корабля",
+      "year": 1999,
+      "format": "tv",
+      "difficulty": "easy",
+      "category": "Аниме-сериалы",
+      "source_refs": [
+        "wikipedia:en:One_Piece",
+        "wikipedia:ja:ワンピース"
+      ],
+      "explanation": "Сериал Toei с 1999 года.",
+      "enabled": true,
+      "media_status": "fixture_ready",
+      "asset": {
+        "asset_id": "af_art_one-piece_0",
+        "kind": "fixture_svg"
+      },
+      "media": {
+        "frame": "af_art_one-piece_0"
+      }
+    },
+    {
+      "id": "af_0b33171f729a732a",
+      "work_id": "one-piece",
+      "answer": "Ван-Пис",
+      "accepted": [
+        "Ван-Пис",
+        "ワンピース",
+        "One Piece",
+        "Ванпис"
+      ],
+      "scene": "Кадр из аниме · сериал · 1999",
+      "shot": "Мальчик растягивает кулак как резину на фоне моря",
+      "year": 1999,
+      "format": "tv",
+      "difficulty": "easy",
+      "category": "Аниме-сериалы",
+      "source_refs": [
+        "wikipedia:en:One_Piece",
+        "wikipedia:ja:ワンピース"
+      ],
+      "explanation": "Сериал Toei с 1999 года.",
+      "enabled": true,
+      "media_status": "fixture_ready",
+      "asset": {
+        "asset_id": "af_art_one-piece_1",
+        "kind": "fixture_svg"
+      },
+      "media": {
+        "frame": "af_art_one-piece_1"
+      }
+    },
+    {
+      "id": "af_216f9a3b6cda3f11",
+      "work_id": "one-piece",
+      "answer": "Ван-Пис",
+      "accepted": [
+        "Ван-Пис",
+        "ワンピース",
+        "One Piece",
+        "Ванпис"
+      ],
+      "scene": "Кадр из аниме · сериал · 1999",
+      "shot": "Группа пиратов со знаком черепа на флаге на корабле",
+      "year": 1999,
+      "format": "tv",
+      "difficulty": "easy",
+      "category": "Аниме-сериалы",
+      "source_refs": [
+        "wikipedia:en:One_Piece",
+        "wikipedia:ja:ワンピース"
+      ],
+      "explanation": "Сериал Toei с 1999 года.",
+      "enabled": true,
+      "media_status": "fixture_ready",
+      "asset": {
+        "asset_id": "af_art_one-piece_2",
+        "kind": "fixture_svg"
+      },
+      "media": {
+        "frame": "af_art_one-piece_2"
+      }
+    },
+    {
+      "id": "af_49e64b3aee2d2b16",
+      "work_id": "naruto",
+      "answer": "Наруто",
+      "accepted": [
+        "Наруто",
+        "ナルト",
+        "Naruto",
+        "Узумаки Наруто",
+        "Наруто Узумаки"
+      ],
+      "scene": "Кадр из аниме · сериал · 2002",
+      "shot": "Блондин в оранжевом с ниндзя-головной повязкой и когтями",
+      "year": 2002,
+      "format": "tv",
+      "difficulty": "easy",
+      "category": "Аниме-сериалы",
+      "source_refs": [
+        "wikipedia:en:Naruto",
+        "wikipedia:ja:ナルト"
+      ],
+      "explanation": "Сериал Pierrot 2002–2007.",
+      "enabled": true,
+      "media_status": "fixture_ready",
+      "asset": {
+        "asset_id": "af_art_naruto_0",
+        "kind": "fixture_svg"
+      },
+      "media": {
+        "frame": "af_art_naruto_0"
+      }
+    },
+    {
+      "id": "af_c1e3c5e0b36c861e",
+      "work_id": "naruto",
+      "answer": "Наруто",
+      "accepted": [
+        "Наруто",
+        "ナルト",
+        "Naruto",
+        "Узумаки Наруто",
+        "Наруто Узумаки"
+      ],
+      "scene": "Кадр из аниме · сериал · 2002",
+      "shot": "Парень с хвостом-обезьяной прыгает между крышами",
+      "year": 2002,
+      "format": "tv",
+      "difficulty": "easy",
+      "category": "Аниме-сериалы",
+      "source_refs": [
+        "wikipedia:en:Naruto",
+        "wikipedia:ja:ナルト"
+      ],
+      "explanation": "Сериал Pierrot 2002–2007.",
+      "enabled": true,
+      "media_status": "fixture_ready",
+      "asset": {
+        "asset_id": "af_art_naruto_1",
+        "kind": "fixture_svg"
+      },
+      "media": {
+        "frame": "af_art_naruto_1"
+      }
+    },
+    {
+      "id": "af_72c0c10fc61e3b20",
+      "work_id": "naruto",
+      "answer": "Наруто",
+      "accepted": [
+        "Наруто",
+        "ナルト",
+        "Naruto",
+        "Узумаки Наруто",
+        "Наруто Узумаки"
+      ],
+      "scene": "Кадр из аниме · сериал · 2002",
+      "shot": "Два ниндзя на крыше ночью с огненными эффектами",
+      "year": 2002,
+      "format": "tv",
+      "difficulty": "easy",
+      "category": "Аниме-сериалы",
+      "source_refs": [
+        "wikipedia:en:Naruto",
+        "wikipedia:ja:ナルト"
+      ],
+      "explanation": "Сериал Pierrot 2002–2007.",
+      "enabled": true,
+      "media_status": "fixture_ready",
+      "asset": {
+        "asset_id": "af_art_naruto_2",
+        "kind": "fixture_svg"
+      },
+      "media": {
+        "frame": "af_art_naruto_2"
+      }
+    },
+    {
+      "id": "af_902297a5faeebc30",
+      "work_id": "boruto",
+      "answer": "Боруто",
+      "accepted": [
+        "Боруто",
+        "BORUTO -ボルト-",
+        "Boruto",
+        "Боруто: Наруто Синдзэнден"
+      ],
+      "scene": "Кадр из аниме · сериал · 2017",
+      "shot": "Рыжеволосый мальчик с пусковой перчаткой-бластером",
+      "year": 2017,
+      "format": "tv",
+      "difficulty": "medium",
+      "category": "Аниме-сериалы",
+      "source_refs": [
+        "wikipedia:en:Boruto",
+        "wikipedia:ja:BORUTO -ボルト-"
+      ],
+      "explanation": "Сиквел-сериал Pierrot 2017 года.",
+      "enabled": false,
+      "media_status": "pending_license",
+      "asset": null,
+      "media": {
+        "frame": "af_pending_boruto_0"
+      }
+    },
+    {
+      "id": "af_c6f2b040a2322d91",
+      "work_id": "boruto",
+      "answer": "Боруто",
+      "accepted": [
+        "Боруто",
+        "BORUTO -ボルト-",
+        "Boruto",
+        "Боруто: Наруто Синдзэнден"
+      ],
+      "scene": "Кадр из аниме · сериал · 2017",
+      "shot": "Мальчик с карманным измерителем силы у портала",
+      "year": 2017,
+      "format": "tv",
+      "difficulty": "medium",
+      "category": "Аниме-сериалы",
+      "source_refs": [
+        "wikipedia:en:Boruto",
+        "wikipedia:ja:BORUTO -ボルト-"
+      ],
+      "explanation": "Сиквел-сериал Pierrot 2017 года.",
+      "enabled": false,
+      "media_status": "pending_license",
+      "asset": null,
+      "media": {
+        "frame": "af_pending_boruto_1"
+      }
+    },
+    {
+      "id": "af_9fb1a5e7dcab863c",
+      "work_id": "attack-on-titan",
+      "answer": "Атака титанов",
+      "accepted": [
+        "Атака титанов",
+        "進撃の巨人",
+        "Attack on Titan",
+        "Shingeki no Kyojin",
+        "Сингэки но Кёдзин",
+        "Сенгеки но Кёдзин"
+      ],
+      "scene": "Кадр из аниме · сериал · 2013",
+      "shot": "Солдаты в манёвренном снаряжении поднимаются по гигантской стене",
+      "year": 2013,
+      "format": "tv",
+      "difficulty": "easy",
+      "category": "Аниме-сериалы",
+      "source_refs": [
+        "wikipedia:en:Attack_on_Titan",
+        "wikipedia:ja:進撃の巨人"
+      ],
+      "explanation": "Сериал Wit/MAPPA 2013–2023.",
+      "enabled": true,
+      "media_status": "fixture_ready",
+      "asset": {
+        "asset_id": "af_art_attack-on-titan_0",
+        "kind": "fixture_svg"
+      },
+      "media": {
+        "frame": "af_art_attack-on-titan_0"
+      }
+    },
+    {
+      "id": "af_9526dd3cf3a0370d",
+      "work_id": "attack-on-titan",
+      "answer": "Атака титанов",
+      "accepted": [
+        "Атака титанов",
+        "進撃の巨人",
+        "Attack on Titan",
+        "Shingeki no Kyojin",
+        "Сингэки но Кёдзин",
+        "Сенгеки но Кёдзин"
+      ],
+      "scene": "Кадр из аниме · сериал · 2013",
+      "shot": "Гигантская рука-кулак пробивает стену с людьми внутри",
+      "year": 2013,
+      "format": "tv",
+      "difficulty": "easy",
+      "category": "Аниме-сериалы",
+      "source_refs": [
+        "wikipedia:en:Attack_on_Titan",
+        "wikipedia:ja:進撃の巨人"
+      ],
+      "explanation": "Сериал Wit/MAPPA 2013–2023.",
+      "enabled": true,
+      "media_status": "fixture_ready",
+      "asset": {
+        "asset_id": "af_art_attack-on-titan_1",
+        "kind": "fixture_svg"
+      },
+      "media": {
+        "frame": "af_art_attack-on-titan_1"
+      }
+    },
+    {
+      "id": "af_cd5247f49a22a761",
+      "work_id": "attack-on-titan",
+      "answer": "Атака титанов",
+      "accepted": [
+        "Атака титанов",
+        "進撃の巨人",
+        "Attack on Titan",
+        "Shingeki no Kyojin",
+        "Сингэки но Кёдзин",
+        "Сенгеки но Кёдзин"
+      ],
+      "scene": "Кадр из аниме · сериал · 2013",
+      "shot": "Разведчик с плащом на фоне трёх огромных стен",
+      "year": 2013,
+      "format": "tv",
+      "difficulty": "easy",
+      "category": "Аниме-сериалы",
+      "source_refs": [
+        "wikipedia:en:Attack_on_Titan",
+        "wikipedia:ja:進撃の巨人"
+      ],
+      "explanation": "Сериал Wit/MAPPA 2013–2023.",
+      "enabled": true,
+      "media_status": "fixture_ready",
+      "asset": {
+        "asset_id": "af_art_attack-on-titan_2",
+        "kind": "fixture_svg"
+      },
+      "media": {
+        "frame": "af_art_attack-on-titan_2"
+      }
+    },
+    {
+      "id": "af_059ae63178a8b195",
+      "work_id": "death-note",
+      "answer": "Тетрадь смерти",
+      "accepted": [
+        "Тетрадь смерти",
+        "デスノート",
+        "Death Note",
+        "Дэд Нот"
+      ],
+      "scene": "Кадр из аниме · сериал · 2006",
+      "shot": "Чёрная тетрадь с красным яблоком на обложке",
+      "year": 2006,
+      "format": "tv",
+      "difficulty": "easy",
+      "category": "Аниме-сериалы",
+      "source_refs": [
+        "wikipedia:en:Death_Note",
+        "wikipedia:ja:デスノート"
+      ],
+      "explanation": "Сериал Madhouse 2006–2007.",
+      "enabled": true,
+      "media_status": "fixture_ready",
+      "asset": {
+        "asset_id": "af_art_death-note_0",
+        "kind": "fixture_svg"
+      },
+      "media": {
+        "frame": "af_art_death-note_0"
+      }
+    },
+    {
+      "id": "af_3ffe4025f342a004",
+      "work_id": "death-note",
+      "answer": "Тетрадь смерти",
+      "accepted": [
+        "Тетрадь смерти",
+        "デスノート",
+        "Death Note",
+        "Дэд Нот"
+      ],
+      "scene": "Кадр из аниме · сериал · 2006",
+      "shot": "Парень в костюме и гангстер в шляпе за шахматным столом",
+      "year": 2006,
+      "format": "tv",
+      "difficulty": "easy",
+      "category": "Аниме-сериалы",
+      "source_refs": [
+        "wikipedia:en:Death_Note",
+        "wikipedia:ja:デスノート"
+      ],
+      "explanation": "Сериал Madhouse 2006–2007.",
+      "enabled": true,
+      "media_status": "fixture_ready",
+      "asset": {
+        "asset_id": "af_art_death-note_1",
+        "kind": "fixture_svg"
+      },
+      "media": {
+        "frame": "af_art_death-note_1"
+      }
+    },
+    {
+      "id": "af_d6aeff7442564744",
+      "work_id": "demon-slayer",
+      "answer": "Клинок, рассекающий демонов",
+      "accepted": [
+        "Клинок, рассекающий демонов",
+        "鬼滅の刃",
+        "Demon Slayer",
+        "Kimetsu no Yaiba",
+        "Кимэцу но Яиба"
+      ],
+      "scene": "Кадр из аниме · сериал · 2019",
+      "shot": "Парень в клетчатой хаори с мечом и змеиным ожерельем",
+      "year": 2019,
+      "format": "tv",
+      "difficulty": "easy",
+      "category": "Аниме-сериалы",
+      "source_refs": [
+        "wikipedia:en:Demon_Slayer:_Kimetsu_no_Yaiba",
+        "wikipedia:ja:鬼滅の刃"
+      ],
+      "explanation": "Сериал ufotable 2019–2024.",
+      "enabled": true,
+      "media_status": "fixture_ready",
+      "asset": {
+        "asset_id": "af_art_demon-slayer_0",
+        "kind": "fixture_svg"
+      },
+      "media": {
+        "frame": "af_art_demon-slayer_0"
+      }
+    },
+    {
+      "id": "af_96f4f5564ad9c3d3",
+      "work_id": "demon-slayer",
+      "answer": "Клинок, рассекающий демонов",
+      "accepted": [
+        "Клинок, рассекающий демонов",
+        "鬼滅の刃",
+        "Demon Slayer",
+        "Kimetsu no Yaiba",
+        "Кимэцу но Яиба"
+      ],
+      "scene": "Кадр из аниме · сериал · 2019",
+      "shot": "Девушка с длинными чёрными волосами и метлой у реки",
+      "year": 2019,
+      "format": "tv",
+      "difficulty": "easy",
+      "category": "Аниме-сериалы",
+      "source_refs": [
+        "wikipedia:en:Demon_Slayer:_Kimetsu_no_Yaiba",
+        "wikipedia:ja:鬼滅の刃"
+      ],
+      "explanation": "Сериал ufotable 2019–2024.",
+      "enabled": true,
+      "media_status": "fixture_ready",
+      "asset": {
+        "asset_id": "af_art_demon-slayer_1",
+        "kind": "fixture_svg"
+      },
+      "media": {
+        "frame": "af_art_demon-slayer_1"
+      }
+    },
+    {
+      "id": "af_258bf0079bac063b",
+      "work_id": "demon-slayer",
+      "answer": "Клинок, рассекающий демонов",
+      "accepted": [
+        "Клинок, рассекающий демонов",
+        "鬼滅の刃",
+        "Demon Slayer",
+        "Kimetsu no Yaiba",
+        "Кимэцу но Яиба"
+      ],
+      "scene": "Кадр из аниме · сериал · 2019",
+      "shot": "Демон с рогами и полосатым узором на теле",
+      "year": 2019,
+      "format": "tv",
+      "difficulty": "easy",
+      "category": "Аниме-сериалы",
+      "source_refs": [
+        "wikipedia:en:Demon_Slayer:_Kimetsu_no_Yaiba",
+        "wikipedia:ja:鬼滅の刃"
+      ],
+      "explanation": "Сериал ufotable 2019–2024.",
+      "enabled": true,
+      "media_status": "fixture_ready",
+      "asset": {
+        "asset_id": "af_art_demon-slayer_2",
+        "kind": "fixture_svg"
+      },
+      "media": {
+        "frame": "af_art_demon-slayer_2"
+      }
+    },
+    {
+      "id": "af_bc2664417b730724",
+      "work_id": "juujutsu-kaisen",
+      "answer": "Магическая битва",
+      "accepted": [
+        "Магическая битва",
+        "呪術廻戦",
+        "Jujutsu Kaisen",
+        "JJK",
+        "Дзюдзюцу Кайсен"
+      ],
+      "scene": "Кадр из аниме · сериал · 2020",
+      "shot": "Парень в тёмном кимоно с повязкой на глазах и светящимися глазами",
+      "year": 2020,
+      "format": "tv",
+      "difficulty": "medium",
+      "category": "Аниме-сериалы",
+      "source_refs": [
+        "wikipedia:en:Jujutsu_Kaisen",
+        "wikipedia:ja:呪術廻戦"
+      ],
+      "explanation": "Сериал MAPPA 2020–2024.",
+      "enabled": true,
+      "media_status": "fixture_ready",
+      "asset": {
+        "asset_id": "af_art_juujutsu-kaisen_0",
+        "kind": "fixture_svg"
+      },
+      "media": {
+        "frame": "af_art_juujutsu-kaisen_0"
+      }
+    },
+    {
+      "id": "af_3d53d501c2e1f00b",
+      "work_id": "juujutsu-kaisen",
+      "answer": "Магическая битва",
+      "accepted": [
+        "Магическая битва",
+        "呪術廻戦",
+        "Jujutsu Kaisen",
+        "JJK",
+        "Дзюдзюцу Кайсен"
+      ],
+      "scene": "Кадр из аниме · сериал · 2020",
+      "shot": "Высокий худой мужчина в костюме с цилиндром и цепью",
+      "year": 2020,
+      "format": "tv",
+      "difficulty": "medium",
+      "category": "Аниме-сериалы",
+      "source_refs": [
+        "wikipedia:en:Jujutsu_Kaisen",
+        "wikipedia:ja:呪術廻戦"
+      ],
+      "explanation": "Сериал MAPPA 2020–2024.",
+      "enabled": true,
+      "media_status": "fixture_ready",
+      "asset": {
+        "asset_id": "af_art_juujutsu-kaisen_1",
+        "kind": "fixture_svg"
+      },
+      "media": {
+        "frame": "af_art_juujutsu-kaisen_1"
+      }
+    },
+    {
+      "id": "af_2c0c69200523dba3",
+      "work_id": "my-hero-academia",
+      "answer": "Моя геройская академия",
+      "accepted": [
+        "Моя геройская академия",
+        "僕のヒーローアカデミア",
+        "My Hero Academia",
+        "МХА",
+        "Боку но Хиро Акадэмиа"
+      ],
+      "scene": "Кадр из аниме · сериал · 2016",
+      "shot": "Парень в зелёном костюме с взрывом энергии из рук",
+      "year": 2016,
+      "format": "tv",
+      "difficulty": "easy",
+      "category": "Аниме-сериалы",
+      "source_refs": [
+        "wikipedia:en:My_Hero_Academia",
+        "wikipedia:ja:僕のヒーローアカデミア"
+      ],
+      "explanation": "Сериал Bones 2016–2024.",
+      "enabled": true,
+      "media_status": "fixture_ready",
+      "asset": {
+        "asset_id": "af_art_my-hero-academia_0",
+        "kind": "fixture_svg"
+      },
+      "media": {
+        "frame": "af_art_my-hero-academia_0"
+      }
+    },
+    {
+      "id": "af_4c7839854244014a",
+      "work_id": "my-hero-academia",
+      "answer": "Моя геройская академия",
+      "accepted": [
+        "Моя геройская академия",
+        "僕のヒーローアカデミア",
+        "My Hero Academia",
+        "МХА",
+        "Боку но Хиро Акадэмиа"
+      ],
+      "scene": "Кадр из аниме · сериал · 2016",
+      "shot": "Парень с зелёными волосами в костюме с широкополой шляпой",
+      "year": 2016,
+      "format": "tv",
+      "difficulty": "easy",
+      "category": "Аниме-сериалы",
+      "source_refs": [
+        "wikipedia:en:My_Hero_Academia",
+        "wikipedia:ja:僕のヒーローアカデミア"
+      ],
+      "explanation": "Сериал Bones 2016–2024.",
+      "enabled": true,
+      "media_status": "fixture_ready",
+      "asset": {
+        "asset_id": "af_art_my-hero-academia_1",
+        "kind": "fixture_svg"
+      },
+      "media": {
+        "frame": "af_art_my-hero-academia_1"
+      }
+    },
+    {
+      "id": "af_40c9cd73f96d9e47",
+      "work_id": "sword-art-online",
+      "answer": "Мастера меча онлайн",
+      "accepted": [
+        "Мастера меча онлайн",
+        "ソードアート・オンライン",
+        "Sword Art Online",
+        "САО"
+      ],
+      "scene": "Кадр из аниме · сериал · 2012",
+      "shot": "Парень в доспехах с огромным мечом на поле битвы",
+      "year": 2012,
+      "format": "tv",
+      "difficulty": "medium",
+      "category": "Аниме-сериалы",
+      "source_refs": [
+        "wikipedia:en:Sword_Art_Online",
+        "wikipedia:ja:ソードアート・オンライン"
+      ],
+      "explanation": "Сериал A-1 Pictures 2012–2024.",
+      "enabled": false,
+      "media_status": "pending_license",
+      "asset": null,
+      "media": {
+        "frame": "af_pending_sword-art-online_0"
+      }
+    },
+    {
+      "id": "af_1c3a9457d64c29f4",
+      "work_id": "sword-art-online",
+      "answer": "Мастера меча онлайн",
+      "accepted": [
+        "Мастера меча онлайн",
+        "ソードアート・オンライン",
+        "Sword Art Online",
+        "САО"
+      ],
+      "scene": "Кадр из аниме · сериал · 2012",
+      "shot": "Девушка-рыцарь с двуручным мечом в игровом мире",
+      "year": 2012,
+      "format": "tv",
+      "difficulty": "medium",
+      "category": "Аниме-сериалы",
+      "source_refs": [
+        "wikipedia:en:Sword_Art_Online",
+        "wikipedia:ja:ソードアート・オンライン"
+      ],
+      "explanation": "Сериал A-1 Pictures 2012–2024.",
+      "enabled": false,
+      "media_status": "pending_license",
+      "asset": null,
+      "media": {
+        "frame": "af_pending_sword-art-online_1"
+      }
+    },
+    {
+      "id": "af_16315dc5ed965ad0",
+      "work_id": "re-zero",
+      "answer": "Re:Zero",
+      "accepted": [
+        "Re:Zero",
+        "リゼロから始める異世界生活",
+        "Re:Zero kara Hajimeru Isekai Seikatsu",
+        "Ре:Ноль"
+      ],
+      "scene": "Кадр из аниме · сериал · 2016",
+      "shot": "Парень в тёмном плаще лежит у входа в подземелье",
+      "year": 2016,
+      "format": "tv",
+      "difficulty": "medium",
+      "category": "Аниме-сериалы",
+      "source_refs": [
+        "wikipedia:en:Re:Zero",
+        "wikipedia:ja:リゼロから始める異世界生活"
+      ],
+      "explanation": "Сериал White Fox 2016–2025.",
+      "enabled": false,
+      "media_status": "pending_license",
+      "asset": null,
+      "media": {
+        "frame": "af_pending_re-zero_0"
+      }
+    },
+    {
+      "id": "af_ea9f3b9430b464c3",
+      "work_id": "re-zero",
+      "answer": "Re:Zero",
+      "accepted": [
+        "Re:Zero",
+        "リゼロから始める異世界生活",
+        "Re:Zero kara Hajimeru Isekai Seikatsu",
+        "Ре:Ноль"
+      ],
+      "scene": "Кадр из аниме · сериал · 2016",
+      "shot": "Девушка с ушами-демона и хвостом в королевском замке",
+      "year": 2016,
+      "format": "tv",
+      "difficulty": "medium",
+      "category": "Аниме-сериалы",
+      "source_refs": [
+        "wikipedia:en:Re:Zero",
+        "wikipedia:ja:リゼロから始める異世界生活"
+      ],
+      "explanation": "Сериал White Fox 2016–2025.",
+      "enabled": false,
+      "media_status": "pending_license",
+      "asset": null,
+      "media": {
+        "frame": "af_pending_re-zero_1"
+      }
+    },
+    {
+      "id": "af_889c21a674da4b93",
+      "work_id": "fullmetal-alchemist-brotherhood",
+      "answer": "Стальной алхимик",
+      "accepted": [
+        "Стальной алхимик",
+        "鋼の錬金術師",
+        "Fullmetal Alchemist: Brotherhood",
+        "FMA",
+        "FMA:B",
+        "Hagane no Renkinjushi"
+      ],
+      "scene": "Кадр из аниме · сериал · 2009",
+      "shot": "Два брата-алхимика с металлическими печатями на руках в лаборатории",
+      "year": 2009,
+      "format": "tv",
+      "difficulty": "easy",
+      "category": "Аниме-сериалы",
+      "source_refs": [
+        "wikipedia:en:Fullmetal_Alchemist:_Brotherhood",
+        "wikipedia:ja:鋼の錬金術師"
+      ],
+      "explanation": "Сериал Bones 2009–2010 (Братство).",
+      "enabled": false,
+      "media_status": "pending_license",
+      "asset": null,
+      "media": {
+        "frame": "af_pending_fullmetal-alchemist-brotherhood_0"
+      }
+    },
+    {
+      "id": "af_0fa4edca20afe7f3",
+      "work_id": "fullmetal-alchemist-brotherhood",
+      "answer": "Стальной алхимик",
+      "accepted": [
+        "Стальной алхимик",
+        "鋼の錬金術師",
+        "Fullmetal Alchemist: Brotherhood",
+        "FMA",
+        "FMA:B",
+        "Hagane no Renkinjushi"
+      ],
+      "scene": "Кадр из аниме · сериал · 2009",
+      "shot": "Существа-гомункулы с металлическими конечностями в городе",
+      "year": 2009,
+      "format": "tv",
+      "difficulty": "easy",
+      "category": "Аниме-сериалы",
+      "source_refs": [
+        "wikipedia:en:Fullmetal_Alchemist:_Brotherhood",
+        "wikipedia:ja:鋼の錬金術師"
+      ],
+      "explanation": "Сериал Bones 2009–2010 (Братство).",
+      "enabled": false,
+      "media_status": "pending_license",
+      "asset": null,
+      "media": {
+        "frame": "af_pending_fullmetal-alchemist-brotherhood_1"
+      }
+    },
+    {
+      "id": "af_f92fdb91233521cb",
+      "work_id": "hunter-x-hunter",
+      "answer": "Hunter x Hunter",
+      "accepted": [
+        "Hunter x Hunter",
+        "Хантер х Охотник",
+        "Хантер × Охотник"
+      ],
+      "scene": "Кадр из аниме · сериал · 2011",
+      "shot": "Мальчик в зелёной куртке с картой в руке",
+      "year": 2011,
+      "format": "tv",
+      "difficulty": "medium",
+      "category": "Аниме-сериалы",
+      "source_refs": [
+        "wikipedia:en:Hunter_%C3%97_Hunter_(2011_TV_series)",
+        "wikipedia:ja:HUNTER×HUNTER"
+      ],
+      "explanation": "Сериал Madhouse 2011–2014.",
+      "enabled": false,
+      "media_status": "pending_license",
+      "asset": null,
+      "media": {
+        "frame": "af_pending_hunter-x-hunter_0"
+      }
+    },
+    {
+      "id": "af_c10d7efb115946fc",
+      "work_id": "hunter-x-hunter",
+      "answer": "Hunter x Hunter",
+      "accepted": [
+        "Hunter x Hunter",
+        "Хантер х Охотник",
+        "Хантер × Охотник"
+      ],
+      "scene": "Кадр из аниме · сериал · 2011",
+      "shot": "Охотник с луком и посохом в постапокалиптическом мире",
+      "year": 2011,
+      "format": "tv",
+      "difficulty": "medium",
+      "category": "Аниме-сериалы",
+      "source_refs": [
+        "wikipedia:en:Hunter_%C3%97_Hunter_(2011_TV_series)",
+        "wikipedia:ja:HUNTER×HUNTER"
+      ],
+      "explanation": "Сериал Madhouse 2011–2014.",
+      "enabled": false,
+      "media_status": "pending_license",
+      "asset": null,
+      "media": {
+        "frame": "af_pending_hunter-x-hunter_1"
+      }
+    },
+    {
+      "id": "af_855e7ab4fa8e7d2b",
+      "work_id": "one-punch-man",
+      "answer": "Ван-Панч Мен",
+      "accepted": [
+        "Ван-Панч Мен",
+        "ワンパンマン",
+        "One Punch Man",
+        "Ванпанчмен"
+      ],
+      "scene": "Кадр из аниме · сериал · 2015",
+      "shot": "Лысый герой в жёлтом костюме с плащом",
+      "year": 2015,
+      "format": "tv",
+      "difficulty": "easy",
+      "category": "Аниме-сериалы",
+      "source_refs": [
+        "wikipedia:en:One-Punch_Man_(TV_series)",
+        "wikipedia:ja:ワンパンマン"
+      ],
+      "explanation": "Сериал Madhouse/J.C.Staff 2015–2019.",
+      "enabled": false,
+      "media_status": "pending_license",
+      "asset": null,
+      "media": {
+        "frame": "af_pending_one-punch-man_0"
+      }
+    },
+    {
+      "id": "af_f0cb354c84886bd6",
+      "work_id": "one-punch-man",
+      "answer": "Ван-Панч Мен",
+      "accepted": [
+        "Ван-Панч Мен",
+        "ワンパンマン",
+        "One Punch Man",
+        "Ванпанчмен"
+      ],
+      "scene": "Кадр из аниме · сериал · 2015",
+      "shot": "Герой в костюме одного удара стоит над поверженным врагом",
+      "year": 2015,
+      "format": "tv",
+      "difficulty": "easy",
+      "category": "Аниме-сериалы",
+      "source_refs": [
+        "wikipedia:en:One-Punch_Man_(TV_series)",
+        "wikipedia:ja:ワンパンマン"
+      ],
+      "explanation": "Сериал Madhouse/J.C.Staff 2015–2019.",
+      "enabled": false,
+      "media_status": "pending_license",
+      "asset": null,
+      "media": {
+        "frame": "af_pending_one-punch-man_1"
+      }
+    },
+    {
+      "id": "af_ee6556043f8f8162",
+      "work_id": "mob-psycho-100",
+      "answer": "Моб Психо 100",
+      "accepted": [
+        "Моб Психо 100",
+        "モブサイコ100",
+        "Mob Psycho 100",
+        "Моб Психо",
+        "Моб Сайко 100"
+      ],
+      "scene": "Кадр из аниме · сериал · 2016",
+      "shot": "Парень с фиолетовыми волосами и наушниками сидит на крыше",
+      "year": 2016,
+      "format": "tv",
+      "difficulty": "medium",
+      "category": "Аниме-сериалы",
+      "source_refs": [
+        "wikipedia:en:Mob_Psycho_100",
+        "wikipedia:ja:モブサイコ100"
+      ],
+      "explanation": "Сериал Bones 2016–2022.",
+      "enabled": false,
+      "media_status": "pending_license",
+      "asset": null,
+      "media": {
+        "frame": "af_pending_mob-psycho-100_0"
+      }
+    },
+    {
+      "id": "af_1643870144eef811",
+      "work_id": "mob-psycho-100",
+      "answer": "Моб Психо 100",
+      "accepted": [
+        "Моб Психо 100",
+        "モブサイコ100",
+        "Mob Psycho 100",
+        "Моб Психо",
+        "Моб Сайко 100"
+      ],
+      "scene": "Кадр из аниме · сериал · 2016",
+      "shot": "Парень с разлетающимися предметами и психической аурой",
+      "year": 2016,
+      "format": "tv",
+      "difficulty": "medium",
+      "category": "Аниме-сериалы",
+      "source_refs": [
+        "wikipedia:en:Mob_Psycho_100",
+        "wikipedia:ja:モブサイコ100"
+      ],
+      "explanation": "Сериал Bones 2016–2022.",
+      "enabled": false,
+      "media_status": "pending_license",
+      "asset": null,
+      "media": {
+        "frame": "af_pending_mob-psycho-100_1"
+      }
+    },
+    {
+      "id": "af_e65667d5e438d7e7",
+      "work_id": "chainsaw-man",
+      "answer": "Человек-бензопила",
+      "accepted": [
+        "Человек-бензопила",
+        "チェンソーマン",
+        "Chainsaw Man",
+        "Человек с бензопилой"
+      ],
+      "scene": "Кадр из аниме · сериал · 2022",
+      "shot": "Парень с бензопилой-грудью и рожками денди",
+      "year": 2022,
+      "format": "tv",
+      "difficulty": "easy",
+      "category": "Аниме-сериалы",
+      "source_refs": [
+        "wikipedia:en:Chainsaw_Man",
+        "wikipedia:ja:チェンソーマン"
+      ],
+      "explanation": "Сериал MAPPA 2022–2024.",
+      "enabled": true,
+      "media_status": "fixture_ready",
+      "asset": {
+        "asset_id": "af_art_chainsaw-man_0",
+        "kind": "fixture_svg"
+      },
+      "media": {
+        "frame": "af_art_chainsaw-man_0"
+      }
+    },
+    {
+      "id": "af_f858aa6629558869",
+      "work_id": "chainsaw-man",
+      "answer": "Человек-бензопила",
+      "accepted": [
+        "Человек-бензопила",
+        "チェンソーマン",
+        "Chainsaw Man",
+        "Человек с бензопилой"
+      ],
+      "scene": "Кадр из аниме · сериал · 2022",
+      "shot": "Девушка с пилами вместо ног в красном платье",
+      "year": 2022,
+      "format": "tv",
+      "difficulty": "easy",
+      "category": "Аниме-сериалы",
+      "source_refs": [
+        "wikipedia:en:Chainsaw_Man",
+        "wikipedia:ja:チェンソーマン"
+      ],
+      "explanation": "Сериал MAPPA 2022–2024.",
+      "enabled": true,
+      "media_status": "fixture_ready",
+      "asset": {
+        "asset_id": "af_art_chainsaw-man_1",
+        "kind": "fixture_svg"
+      },
+      "media": {
+        "frame": "af_art_chainsaw-man_1"
+      }
+    },
+    {
+      "id": "af_9a1dd979838aabe7",
+      "work_id": "spy-x-family",
+      "answer": "Шпион х семья",
+      "accepted": [
+        "Шпион х семья",
+        "スパイファミリー",
+        "Spy x Family",
+        "Шпион × Семья"
+      ],
+      "scene": "Кадр из аниме · сериал · 2022",
+      "shot": "Парень в чёрном костюме, девочка с рогами и пёс-человек за столом",
+      "year": 2022,
+      "format": "tv",
+      "difficulty": "easy",
+      "category": "Аниме-сериалы",
+      "source_refs": [
+        "wikipedia:en:Spy_%C3%97_Family",
+        "wikipedia:ja:スパイファミリー"
+      ],
+      "explanation": "Сериал Wit/CLoverWorks 2022–2023.",
+      "enabled": false,
+      "media_status": "pending_license",
+      "asset": null,
+      "media": {
+        "frame": "af_pending_spy-x-family_0"
+      }
+    },
+    {
+      "id": "af_b1e2e61fdbc57c67",
+      "work_id": "spy-x-family",
+      "answer": "Шпион х семья",
+      "accepted": [
+        "Шпион х семья",
+        "スパイファミリー",
+        "Spy x Family",
+        "Шпион × Семья"
+      ],
+      "scene": "Кадр из аниме · сериал · 2022",
+      "shot": "Семья у камина в кафе, девочка читает книгу",
+      "year": 2022,
+      "format": "tv",
+      "difficulty": "easy",
+      "category": "Аниме-сериалы",
+      "source_refs": [
+        "wikipedia:en:Spy_%C3%97_Family",
+        "wikipedia:ja:スパイファミリー"
+      ],
+      "explanation": "Сериал Wit/CLoverWorks 2022–2023.",
+      "enabled": false,
+      "media_status": "pending_license",
+      "asset": null,
+      "media": {
+        "frame": "af_pending_spy-x-family_1"
+      }
+    },
+    {
+      "id": "af_e0d420290757b775",
+      "work_id": "frieren",
+      "answer": "Фрирен",
+      "accepted": [
+        "Фрирен",
+        "葬送のフリーレン",
+        "Frieren",
+        "Frieren: Beyond Journey's End",
+        "Sōsō no Furīren",
+        "Фрирен: за гранью пути"
+      ],
+      "scene": "Кадр из аниме · сериал · 2023",
+      "shot": "Эльфийка-маг с длинными ушами сидит у окна",
+      "year": 2023,
+      "format": "tv",
+      "difficulty": "medium",
+      "category": "Аниме-сериалы",
+      "source_refs": [
+        "wikipedia:en:Frieren:_Beyond_Journey%27s_End",
+        "wikipedia:ja:葬送のフリーレン"
+      ],
+      "explanation": "Сериал Madhouse 2023–2024.",
+      "enabled": false,
+      "media_status": "pending_license",
+      "asset": null,
+      "media": {
+        "frame": "af_pending_frieren_0"
+      }
+    },
+    {
+      "id": "af_e7e4f8c13b2e72a9",
+      "work_id": "frieren",
+      "answer": "Фрирен",
+      "accepted": [
+        "Фрирен",
+        "葬送のフリーレン",
+        "Frieren",
+        "Frieren: Beyond Journey's End",
+        "Sōsō no Furīren",
+        "Фрирен: за гранью пути"
+      ],
+      "scene": "Кадр из аниме · сериал · 2023",
+      "shot": "Группа героев у камня-эпитафии на холме",
+      "year": 2023,
+      "format": "tv",
+      "difficulty": "medium",
+      "category": "Аниме-сериалы",
+      "source_refs": [
+        "wikipedia:en:Frieren:_Beyond_Journey%27s_End",
+        "wikipedia:ja:葬送のフリーレン"
+      ],
+      "explanation": "Сериал Madhouse 2023–2024.",
+      "enabled": false,
+      "media_status": "pending_license",
+      "asset": null,
+      "media": {
+        "frame": "af_pending_frieren_1"
+      }
+    },
+    {
+      "id": "af_6679f92f29ef7408",
+      "work_id": "vinland-saga",
+      "answer": "Сага о Винланде",
+      "accepted": [
+        "Сага о Винланде",
+        "ヴィンランド・サガ",
+        "Vinland Saga",
+        "Винланд Сага"
+      ],
+      "scene": "Кадр из аниме · сериал · 2019",
+      "shot": "Викинг с мечом и щитом у берега",
+      "year": 2019,
+      "format": "tv",
+      "difficulty": "medium",
+      "category": "Аниме-сериалы",
+      "source_refs": [
+        "wikipedia:en:Vinland_Saga",
+        "wikipedia:ja:ヴィンランド・サガ"
+      ],
+      "explanation": "Сериал Wit/MAPPA 2019–2023.",
+      "enabled": false,
+      "media_status": "pending_license",
+      "asset": null,
+      "media": {
+        "frame": "af_pending_vinland-saga_0"
+      }
+    },
+    {
+      "id": "af_7c8cf823af2d94d6",
+      "work_id": "vinland-saga",
+      "answer": "Сага о Винланде",
+      "accepted": [
+        "Сага о Винланде",
+        "ヴィンランド・サガ",
+        "Vinland Saga",
+        "Винланд Сага"
+      ],
+      "scene": "Кадр из аниме · сериал · 2019",
+      "shot": "Мальчик-викинг учится драться с деревянным мечом",
+      "year": 2019,
+      "format": "tv",
+      "difficulty": "medium",
+      "category": "Аниме-сериалы",
+      "source_refs": [
+        "wikipedia:en:Vinland_Saga",
+        "wikipedia:ja:ヴィンランド・サガ"
+      ],
+      "explanation": "Сериал Wit/MAPPA 2019–2023.",
+      "enabled": false,
+      "media_status": "pending_license",
+      "asset": null,
+      "media": {
+        "frame": "af_pending_vinland-saga_1"
+      }
+    },
+    {
+      "id": "af_c1a72a2b60dd4fa0",
+      "work_id": "violet-evergarden",
+      "answer": "Фиалка из Эвергарден",
+      "accepted": [
+        "Фиалка из Эвергарден",
+        "ヴァイオレット・エヴァーガーデン",
+        "Violet Evergarden",
+        "Вайолет Эвергард"
+      ],
+      "scene": "Кадр из аниме · сериал · 2018",
+      "shot": "Девушка в голубом платье с куклой-автоматоном",
+      "year": 2018,
+      "format": "tv",
+      "difficulty": "medium",
+      "category": "Аниме-сериалы",
+      "source_refs": [
+        "wikipedia:en:Violet_Evergarden",
+        "wikipedia:ja:ヴァイオレット・エヴァーガーデン"
+      ],
+      "explanation": "Сериал Kyoto Animation 2018.",
+      "enabled": false,
+      "media_status": "pending_license",
+      "asset": null,
+      "media": {
+        "frame": "af_pending_violet-evergarden_0"
+      }
+    },
+    {
+      "id": "af_e098fc905438c83e",
+      "work_id": "violet-evergarden",
+      "answer": "Фиалка из Эвергарден",
+      "accepted": [
+        "Фиалка из Эвергарден",
+        "ヴァイオレット・エヴァーガーデン",
+        "Violet Evergarden",
+        "Вайолет Эвергард"
+      ],
+      "scene": "Кадр из аниме · сериал · 2018",
+      "shot": "Девушка за пишущей машинкой в старом доме",
+      "year": 2018,
+      "format": "tv",
+      "difficulty": "medium",
+      "category": "Аниме-сериалы",
+      "source_refs": [
+        "wikipedia:en:Violet_Evergarden",
+        "wikipedia:ja:ヴァイオレット・エヴァーガーデン"
+      ],
+      "explanation": "Сериал Kyoto Animation 2018.",
+      "enabled": false,
+      "media_status": "pending_license",
+      "asset": null,
+      "media": {
+        "frame": "af_pending_violet-evergarden_1"
+      }
+    },
+    {
+      "id": "af_5bce5b16d2784049",
+      "work_id": "cowboy-bebop",
+      "answer": "Ковбой Бибоп",
+      "accepted": [
+        "Ковбой Бибоп",
+        "カウボーイビバップ",
+        "Cowboy Bebop"
+      ],
+      "scene": "Кадр из аниме · сериал · 1998",
+      "shot": "Ковбой с сигаретой у окна космического корабля",
+      "year": 1998,
+      "format": "tv",
+      "difficulty": "easy",
+      "category": "Аниме-сериалы",
+      "source_refs": [
+        "wikipedia:en:Cowboy_Bebop_(TV_series)",
+        "wikipedia:ja:カウボーイビバップ"
+      ],
+      "explanation": "Сериал Sunrise 1998–1999.",
+      "enabled": false,
+      "media_status": "pending_license",
+      "asset": null,
+      "media": {
+        "frame": "af_pending_cowboy-bebop_0"
+      }
+    },
+    {
+      "id": "af_2c2bb9de7f2296e1",
+      "work_id": "cowboy-bebop",
+      "answer": "Ковбой Бибоп",
+      "accepted": [
+        "Ковбой Бибоп",
+        "カウボーイビバップ",
+        "Cowboy Bebop"
+      ],
+      "scene": "Кадр из аниме · сериал · 1998",
+      "shot": "Двое в открытом космосе, один с гитарой у Сатурна",
+      "year": 1998,
+      "format": "tv",
+      "difficulty": "easy",
+      "category": "Аниме-сериалы",
+      "source_refs": [
+        "wikipedia:en:Cowboy_Bebop_(TV_series)",
+        "wikipedia:ja:カウボーイビバップ"
+      ],
+      "explanation": "Сериал Sunrise 1998–1999.",
+      "enabled": false,
+      "media_status": "pending_license",
+      "asset": null,
+      "media": {
+        "frame": "af_pending_cowboy-bebop_1"
+      }
+    },
+    {
+      "id": "af_3dd55c08ceee5d4b",
+      "work_id": "neon-genesis-evangelion",
+      "answer": "Евангелион",
+      "accepted": [
+        "Евангелион",
+        "新世紀エヴァンゲリオン",
+        "Neon Genesis Evangelion",
+        "NGE",
+        "Shin Seiki Evangelion"
+      ],
+      "scene": "Кадр из аниме · сериал · 1995",
+      "shot": "Гигантский фиолетовый робот с копьём на фоне луны",
+      "year": 1995,
+      "format": "tv",
+      "difficulty": "medium",
+      "category": "Аниме-сериалы",
+      "source_refs": [
+        "wikipedia:en:Neon_Genesis_Evangelion",
+        "wikipedia:ja:新世紀エヴァンゲリオン"
+      ],
+      "explanation": "Сериал Gainax 1995–1996.",
+      "enabled": false,
+      "media_status": "pending_license",
+      "asset": null,
+      "media": {
+        "frame": "af_pending_neon-genesis-evangelion_0"
+      }
+    },
+    {
+      "id": "af_4a5bbdd5f8339012",
+      "work_id": "neon-genesis-evangelion",
+      "answer": "Евангелион",
+      "accepted": [
+        "Евангелион",
+        "新世紀エヴァンゲリオン",
+        "Neon Genesis Evangelion",
+        "NGE",
+        "Shin Seiki Evangelion"
+      ],
+      "scene": "Кадр из аниме · сериал · 1995",
+      "shot": "Парень в фиолетовом plugsuit перед гигантским роботом",
+      "year": 1995,
+      "format": "tv",
+      "difficulty": "medium",
+      "category": "Аниме-сериалы",
+      "source_refs": [
+        "wikipedia:en:Neon_Genesis_Evangelion",
+        "wikipedia:ja:新世紀エヴァンゲリオン"
+      ],
+      "explanation": "Сериал Gainax 1995–1996.",
+      "enabled": false,
+      "media_status": "pending_license",
+      "asset": null,
+      "media": {
+        "frame": "af_pending_neon-genesis-evangelion_1"
+      }
+    },
+    {
+      "id": "af_f1d4a406754d6c18",
+      "work_id": "berserk",
+      "answer": "Берсерк",
+      "accepted": [
+        "Берсерк",
+        "ベルセルク",
+        "Berserk"
+      ],
+      "scene": "Кадр из аниме · сериал · 1997",
+      "shot": "Воин с огромным мечом против демонов в кровавом затмении",
+      "year": 1997,
+      "format": "tv",
+      "difficulty": "hard",
+      "category": "Аниме-сериалы",
+      "source_refs": [
+        "wikipedia:en:Berserk_(1997_TV_series)",
+        "wikipedia:ja:ベルセルク"
+      ],
+      "explanation": "Сериал OLM 1997–1998.",
+      "enabled": false,
+      "media_status": "pending_license",
+      "asset": null,
+      "media": {
+        "frame": "af_pending_berserk_0"
+      }
+    },
+    {
+      "id": "af_05a303cda51ebf0a",
+      "work_id": "berserk",
+      "answer": "Берсерк",
+      "accepted": [
+        "Берсерк",
+        "ベルセルク",
+        "Berserk"
+      ],
+      "scene": "Кадр из аниме · сериал · 1997",
+      "shot": "Человек в доспехах с мечом на поле битвы",
+      "year": 1997,
+      "format": "tv",
+      "difficulty": "hard",
+      "category": "Аниме-сериалы",
+      "source_refs": [
+        "wikipedia:en:Berserk_(1997_TV_series)",
+        "wikipedia:ja:ベルセルク"
+      ],
+      "explanation": "Сериал OLM 1997–1998.",
+      "enabled": false,
+      "media_status": "pending_license",
+      "asset": null,
+      "media": {
+        "frame": "af_pending_berserk_1"
+      }
+    },
+    {
+      "id": "af_87ac7b3015c12754",
+      "work_id": "yu-yu-hakusho",
+      "answer": "Ю-Ю Хакусё",
+      "accepted": [
+        "Ю-Ю Хакусё",
+        "幽☆遊☆白書",
+        "Yu Yu Hakusho",
+        "Yū Yū Hakusho",
+        "Юйю Хакусё"
+      ],
+      "scene": "Кадр из аниме · сериал · 1992",
+      "shot": "Парень с зелёными волосами и духовыми сферами",
+      "year": 1992,
+      "format": "tv",
+      "difficulty": "hard",
+      "category": "Аниме-сериалы",
+      "source_refs": [
+        "wikipedia:en:Yu_Yu_Hakusho",
+        "wikipedia:ja:幽☆遊☆白書"
+      ],
+      "explanation": "Сериал Pierrot 1992–1995.",
+      "enabled": false,
+      "media_status": "pending_license",
+      "asset": null,
+      "media": {
+        "frame": "af_pending_yu-yu-hakusho_0"
+      }
+    },
+    {
+      "id": "af_c72f0acadde9a28a",
+      "work_id": "rurouni-kenshin",
+      "answer": "Рурони Кеншин",
+      "accepted": [
+        "Рурони Кеншин",
+        "るろうに剣心",
+        "Rurouni Kenshin",
+        "Рурони Кэнсин",
+        "Рурони Kenshin"
+      ],
+      "scene": "Кадр из аниме · сериал · 1996",
+      "shot": "Самурай с мечом обратным лезвием у храма",
+      "year": 1996,
+      "format": "tv",
+      "difficulty": "medium",
+      "category": "Аниме-сериалы",
+      "source_refs": [
+        "wikipedia:en:Rurouni_Kenshin",
+        "wikipedia:ja:るろうに剣心"
+      ],
+      "explanation": "Сериал studio Deen 1996–1998.",
+      "enabled": false,
+      "media_status": "pending_license",
+      "asset": null,
+      "media": {
+        "frame": "af_pending_rurouni-kenshin_0"
+      }
+    },
+    {
+      "id": "af_73b54a184862725a",
+      "work_id": "inuyasha",
+      "answer": "Инуяша",
+      "accepted": [
+        "Инуяша",
+        "犬夜叉",
+        "Inuyasha",
+        "Инуяся"
+      ],
+      "scene": "Кадр из аниме · сериал · 2000",
+      "shot": "Парень-полукровка с меховыми ушами держит трубку-маяк",
+      "year": 2000,
+      "format": "tv",
+      "difficulty": "easy",
+      "category": "Аниме-сериалы",
+      "source_refs": [
+        "wikipedia:en:Inuyasha",
+        "wikipedia:ja:犬夜叉"
+      ],
+      "explanation": "Сериал Sunrise 2000–2004.",
+      "enabled": false,
+      "media_status": "pending_license",
+      "asset": null,
+      "media": {
+        "frame": "af_pending_inuyasha_0"
+      }
+    },
+    {
+      "id": "af_40f0b1e3c5209438",
+      "work_id": "inuyasha",
+      "answer": "Инуяша",
+      "accepted": [
+        "Инуяша",
+        "犬夜叉",
+        "Inuyasha",
+        "Инуяся"
+      ],
+      "scene": "Кадр из аниме · сериал · 2000",
+      "shot": "Девушка с розовыми волосами и привязью за руку на мосту",
+      "year": 2000,
+      "format": "tv",
+      "difficulty": "easy",
+      "category": "Аниме-сериалы",
+      "source_refs": [
+        "wikipedia:en:Inuyasha",
+        "wikipedia:ja:犬夜叉"
+      ],
+      "explanation": "Сериал Sunrise 2000–2004.",
+      "enabled": false,
+      "media_status": "pending_license",
+      "asset": null,
+      "media": {
+        "frame": "af_pending_inuyasha_1"
+      }
+    },
+    {
+      "id": "af_9d2ab5718b532c48",
+      "work_id": "inuyasha",
+      "answer": "Инуяша",
+      "accepted": [
+        "Инуяша",
+        "犬夜叉",
+        "Inuyasha",
+        "Инуяся"
+      ],
+      "scene": "Кадр из аниме · сериал · 2000",
+      "shot": "Демон-лорд с рогами в круге печатей",
+      "year": 2000,
+      "format": "tv",
+      "difficulty": "easy",
+      "category": "Аниме-сериалы",
+      "source_refs": [
+        "wikipedia:en:Inuyasha",
+        "wikipedia:ja:犬夜叉"
+      ],
+      "explanation": "Сериал Sunrise 2000–2004.",
+      "enabled": false,
+      "media_status": "pending_license",
+      "asset": null,
+      "media": {
+        "frame": "af_pending_inuyasha_2"
+      }
+    },
+    {
+      "id": "af_c41a0c46a265cb11",
+      "work_id": "ranma",
+      "answer": "Ранма ½",
+      "accepted": [
+        "Ранма ½",
+        "らんま1/2",
+        "Ranma 1/2",
+        "Ranma",
+        "Ранма"
+      ],
+      "scene": "Кадр из аниме · сериал · 1989",
+      "shot": "Парень в красном кимоно у бочки с водой",
+      "year": 1989,
+      "format": "tv",
+      "difficulty": "medium",
+      "category": "Аниме-сериалы",
+      "source_refs": [
+        "wikipedia:en:Ranma_%C2%BD",
+        "wikipedia:ja:らんま1/2"
+      ],
+      "explanation": "Сериал studio Deen/NHK 1989–1997.",
+      "enabled": false,
+      "media_status": "pending_license",
+      "asset": null,
+      "media": {
+        "frame": "af_pending_ranma_0"
+      }
+    },
+    {
+      "id": "af_454f6437072198e3",
+      "work_id": "cardcaptor-sakura",
+      "answer": "Карточный охотник Сакура",
+      "accepted": [
+        "Карточный охотник Сакура",
+        "カードキャプターさくら",
+        "Cardcaptor Sakura",
+        "Cardcaptors",
+        "Сакура, ловец карт"
+      ],
+      "scene": "Кадр из аниме · сериал · 1998",
+      "shot": "Девочка с розовыми волосами и волшебной палочкой",
+      "year": 1998,
+      "format": "tv",
+      "difficulty": "easy",
+      "category": "Аниме-сериалы",
+      "source_refs": [
+        "wikipedia:en:Cardcaptor_Sakura",
+        "wikipedia:ja:カードキャプターさくら"
+      ],
+      "explanation": "Сериал Madhouse 1998–2000.",
+      "enabled": false,
+      "media_status": "pending_license",
+      "asset": null,
+      "media": {
+        "frame": "af_pending_cardcaptor-sakura_0"
+      }
+    },
+    {
+      "id": "af_4bf72aad0504ff4f",
+      "work_id": "cardcaptor-sakura",
+      "answer": "Карточный охотник Сакура",
+      "accepted": [
+        "Карточный охотник Сакура",
+        "カードキャプターさくら",
+        "Cardcaptor Sakura",
+        "Cardcaptors",
+        "Сакура, ловец карт"
+      ],
+      "scene": "Кадр из аниме · сериал · 1998",
+      "shot": "Девочка со связкой карт на пристани",
+      "year": 1998,
+      "format": "tv",
+      "difficulty": "easy",
+      "category": "Аниме-сериалы",
+      "source_refs": [
+        "wikipedia:en:Cardcaptor_Sakura",
+        "wikipedia:ja:カードキャプターさくら"
+      ],
+      "explanation": "Сериал Madhouse 1998–2000.",
+      "enabled": false,
+      "media_status": "pending_license",
+      "asset": null,
+      "media": {
+        "frame": "af_pending_cardcaptor-sakura_1"
+      }
+    },
+    {
+      "id": "af_e4acd1bd23147a8f",
+      "work_id": "sailor-moon",
+      "answer": "Сейлор Мун",
+      "accepted": [
+        "Сейлор Мун",
+        "美少女戦士セーラームーン",
+        "Sailor Moon",
+        "Bishōjo Senshi Sērā Mūn",
+        "Сейлормун"
+      ],
+      "scene": "Кадр из аниме · сериал · 1992",
+      "shot": "Девушка с двумя хвостиками-оданго и красным бантом с посохом",
+      "year": 1992,
+      "format": "tv",
+      "difficulty": "easy",
+      "category": "Аниме-сериалы",
+      "source_refs": [
+        "wikipedia:en:Sailor_Moon_(1992_TV_series)",
+        "wikipedia:ja:美少女戦士セーラームーン"
+      ],
+      "explanation": "Сериал Toei 1992–1997.",
+      "enabled": true,
+      "media_status": "fixture_ready",
+      "asset": {
+        "asset_id": "af_art_sailor-moon_0",
+        "kind": "fixture_svg"
+      },
+      "media": {
+        "frame": "af_art_sailor-moon_0"
+      }
+    },
+    {
+      "id": "af_196c539258a8b4b5",
+      "work_id": "sailor-moon",
+      "answer": "Сейлор Мун",
+      "accepted": [
+        "Сейлор Мун",
+        "美少女戦士セーラームーン",
+        "Sailor Moon",
+        "Bishōjo Senshi Sērā Mūn",
+        "Сейлормун"
+      ],
+      "scene": "Кадр из аниме · сериал · 1992",
+      "shot": "Девушка в красном матросском костюме с полумесяцем",
+      "year": 1992,
+      "format": "tv",
+      "difficulty": "easy",
+      "category": "Аниме-сериалы",
+      "source_refs": [
+        "wikipedia:en:Sailor_Moon_(1992_TV_series)",
+        "wikipedia:ja:美少女戦士セーラームーン"
+      ],
+      "explanation": "Сериал Toei 1992–1997.",
+      "enabled": true,
+      "media_status": "fixture_ready",
+      "asset": {
+        "asset_id": "af_art_sailor-moon_1",
+        "kind": "fixture_svg"
+      },
+      "media": {
+        "frame": "af_art_sailor-moon_1"
+      }
+    },
+    {
+      "id": "af_3f2d20646ae7427a",
+      "work_id": "sailor-moon",
+      "answer": "Сейлор Мун",
+      "accepted": [
+        "Сейлор Мун",
+        "美少女戦士セーラームーン",
+        "Sailor Moon",
+        "Bishōjo Senshi Sērā Mūn",
+        "Сейлормун"
+      ],
+      "scene": "Кадр из аниме · сериал · 1992",
+      "shot": "Девушка в красном с тиарой и жезлом под луной",
+      "year": 1992,
+      "format": "tv",
+      "difficulty": "easy",
+      "category": "Аниме-сериалы",
+      "source_refs": [
+        "wikipedia:en:Sailor_Moon_(1992_TV_series)",
+        "wikipedia:ja:美少女戦士セーラームーン"
+      ],
+      "explanation": "Сериал Toei 1992–1997.",
+      "enabled": true,
+      "media_status": "fixture_ready",
+      "asset": {
+        "asset_id": "af_art_sailor-moon_2",
+        "kind": "fixture_svg"
+      },
+      "media": {
+        "frame": "af_art_sailor-moon_2"
+      }
+    },
+    {
+      "id": "af_d5043496de223708",
+      "work_id": "haikyuu",
+      "answer": "Волейбол!!",
+      "accepted": [
+        "Волейбол!!",
+        "ハイキュー!!",
+        "Haikyuu!!",
+        "Haikyu",
+        "Хайкю"
+      ],
+      "scene": "Кадр из аниме · сериал · 2014",
+      "shot": "Парень в спортивной форме прыгает с мячом к сетке",
+      "year": 2014,
+      "format": "tv",
+      "difficulty": "easy",
+      "category": "Аниме-сериалы",
+      "source_refs": [
+        "wikipedia:en:Haikyu!!",
+        "wikipedia:ja:ハイキュー!!"
+      ],
+      "explanation": "Сериал Production I.G 2014–2020.",
+      "enabled": false,
+      "media_status": "pending_license",
+      "asset": null,
+      "media": {
+        "frame": "af_pending_haikyuu_0"
+      }
+    },
+    {
+      "id": "af_6fabd2650c494568",
+      "work_id": "slam-dunk",
+      "answer": "Слэм Данк",
+      "accepted": [
+        "Слэм Данк",
+        "スラムダンク",
+        "Slam Dunk"
+      ],
+      "scene": "Кадр из аниме · сериал · 1993",
+      "shot": "Парень с баскетбольным мячом в прыжке к кольцу",
+      "year": 1993,
+      "format": "tv",
+      "difficulty": "easy",
+      "category": "Аниме-сериалы",
+      "source_refs": [
+        "wikipedia:en:Slam_Dunk",
+        "wikipedia:ja:スラムダンク"
+      ],
+      "explanation": "Сериал Toei 1993–1996.",
+      "enabled": false,
+      "media_status": "pending_license",
+      "asset": null,
+      "media": {
+        "frame": "af_pending_slam-dunk_0"
+      }
+    },
+    {
+      "id": "af_829cc4948cec2e42",
+      "work_id": "kurokos-basketball",
+      "answer": "Куроко но Баскет",
+      "accepted": [
+        "Куроко но Баскет",
+        "黒子のバスケ",
+        "Kuroko's Basketball",
+        "Kuroko no Basuke"
+      ],
+      "scene": "Кадр из аниме · сериал · 2012",
+      "shot": "Парень с рыжими волосами пасует баскетбольный мяч",
+      "year": 2012,
+      "format": "tv",
+      "difficulty": "medium",
+      "category": "Аниме-сериалы",
+      "source_refs": [
+        "wikipedia:en:Kuroko%27s_Basketball",
+        "wikipedia:ja:黒子のバスケ"
+      ],
+      "explanation": "Сериал DLE 2012–2015.",
+      "enabled": false,
+      "media_status": "pending_license",
+      "asset": null,
+      "media": {
+        "frame": "af_pending_kurokos-basketball_0"
+      }
+    },
+    {
+      "id": "af_28d3cb8570f40f0d",
+      "work_id": "captain-tsubasa",
+      "answer": "Капитан Цубаса",
+      "accepted": [
+        "Капитан Цубаса",
+        "キャプテン翼",
+        "Captain Tsubasa"
+      ],
+      "scene": "Кадр из аниме · сериал · 1983",
+      "shot": "Мальчик с синим мячом бьёт по воротам",
+      "year": 1983,
+      "format": "tv",
+      "difficulty": "hard",
+      "category": "Аниме-сериалы",
+      "source_refs": [
+        "wikipedia:en:Captain_Tsubasa",
+        "wikipedia:ja:キャプテン翼"
+      ],
+      "explanation": "Сериал 1983–1986.",
+      "enabled": false,
+      "media_status": "pending_license",
+      "asset": null,
+      "media": {
+        "frame": "af_pending_captain-tsubasa_0"
+      }
+    },
+    {
+      "id": "af_b4bbb399cd9734a7",
+      "work_id": "detective-conan",
+      "answer": "Детектив Конан",
+      "accepted": [
+        "Детектив Конан",
+        "名探偵コナン",
+        "Detective Conan",
+        "Meitantei Conan",
+        "Конан"
+      ],
+      "scene": "Кадр из аниме · сериал · 1996",
+      "shot": "Мальчик в очках с лупой у стены с уликами",
+      "year": 1996,
+      "format": "tv",
+      "difficulty": "medium",
+      "category": "Аниме-сериалы",
+      "source_refs": [
+        "wikipedia:en:Detective_Conan",
+        "wikipedia:ja:名探偵コナン"
+      ],
+      "explanation": "Сериал TMS с 1996 года.",
+      "enabled": false,
+      "media_status": "pending_license",
+      "asset": null,
+      "media": {
+        "frame": "af_pending_detective-conan_0"
+      }
+    },
+    {
+      "id": "af_bd64d6aeaf5f9475",
+      "work_id": "black-clover",
+      "answer": "Чёрный клевер",
+      "accepted": [
+        "Чёрный клевер",
+        "ブラッククローバー",
+        "Black Clover",
+        "Блэк Кловер"
+      ],
+      "scene": "Кадр из аниме · сериал · 2017",
+      "shot": "Парень с четырёхлистным клевером в руке",
+      "year": 2017,
+      "format": "tv",
+      "difficulty": "medium",
+      "category": "Аниме-сериалы",
+      "source_refs": [
+        "wikipedia:en:Black_Clover_(manga)",
+        "wikipedia:ja:ブラッククローバー"
+      ],
+      "explanation": "Сериал Pierrot 2017–2021.",
+      "enabled": false,
+      "media_status": "pending_license",
+      "asset": null,
+      "media": {
+        "frame": "af_pending_black-clover_0"
+      }
+    },
+    {
+      "id": "af_7bdc788b2548f26e",
+      "work_id": "fairy-tail",
+      "answer": "Сказка о хвосте фей",
+      "accepted": [
+        "Сказка о хвосте фей",
+        "FAIRY TAIL",
+        "Фейри Тейл"
+      ],
+      "scene": "Кадр из аниме · сериал · 2009",
+      "shot": "Девушка-маг с длинными розовыми волосами и посохом",
+      "year": 2009,
+      "format": "tv",
+      "difficulty": "medium",
+      "category": "Аниме-сериалы",
+      "source_refs": [
+        "wikipedia:en:Fairy_Tail_(TV_series)",
+        "wikipedia:ja:FAIRY TAIL"
+      ],
+      "explanation": "Сериал Bridge 2009–2019.",
+      "enabled": false,
+      "media_status": "pending_license",
+      "asset": null,
+      "media": {
+        "frame": "af_pending_fairy-tail_0"
+      }
+    },
+    {
+      "id": "af_d61bafb5fe5d881b",
+      "work_id": "tokyo-ghoul",
+      "answer": "Токийский гуль",
+      "accepted": [
+        "Токийский гуль",
+        "東京喰種トーキョーグール",
+        "Tokyo Ghoul",
+        "Tōkyō Ghūru",
+        "Токио Гул"
+      ],
+      "scene": "Кадр из аниме · сериал · 2014",
+      "shot": "Парень с красными гирляндами-антеннами на голове",
+      "year": 2014,
+      "format": "tv",
+      "difficulty": "medium",
+      "category": "Аниме-сериалы",
+      "source_refs": [
+        "wikipedia:en:Tokyo_Ghoul_(TV_series)",
+        "wikipedia:ja:東京喰種トーキョーグール"
+      ],
+      "explanation": "Сериал Pierrot 2014–2018.",
+      "enabled": false,
+      "media_status": "pending_license",
+      "asset": null,
+      "media": {
+        "frame": "af_pending_tokyo-ghoul_0"
+      }
+    },
+    {
+      "id": "af_984e162b90f089c5",
+      "work_id": "tokyo-revengers",
+      "answer": "Токийские мстители",
+      "accepted": [
+        "Токийские мстители",
+        "東京リベンジャーズ",
+        "Tokyo Revengers",
+        "Токио Ревенджерс"
+      ],
+      "scene": "Кадр из аниме · сериал · 2021",
+      "shot": "Парень с тёмными волосами у двери школы",
+      "year": 2021,
+      "format": "tv",
+      "difficulty": "medium",
+      "category": "Аниме-сериалы",
+      "source_refs": [
+        "wikipedia:en:Tokyo_Revengers",
+        "wikipedia:ja:東京リベンジャーズ"
+      ],
+      "explanation": "Сериал Liden Films 2021–2023.",
+      "enabled": false,
+      "media_status": "pending_license",
+      "asset": null,
+      "media": {
+        "frame": "af_pending_tokyo-revengers_0"
+      }
+    },
+    {
+      "id": "af_1ccb2dc4cb5e1ae2",
+      "work_id": "jojo",
+      "answer": "JoJo's Bizarre Adventure",
+      "accepted": [
+        "JoJo's Bizarre Adventure",
+        "ジョジョの奇妙な冒険",
+        "JoJo no Kimyou na Bouken",
+        "ДжоДжо",
+        "JoJo"
+      ],
+      "scene": "Кадр из аниме · сериал · 2012",
+      "shot": "Парень с фиолетовыми волосами в позе, позади статуя",
+      "year": 2012,
+      "format": "tv",
+      "difficulty": "medium",
+      "category": "Аниме-сериалы",
+      "source_refs": [
+        "wikipedia:en:JoJo%27s_Bizarre_Adventure_(TV_series)",
+        "wikipedia:ja:ジョジョの奇妙な冒険"
+      ],
+      "explanation": "Сериал David Production 2012–2022.",
+      "enabled": false,
+      "media_status": "pending_license",
+      "asset": null,
+      "media": {
+        "frame": "af_pending_jojo_0"
+      }
+    },
+    {
+      "id": "af_58be8ff74cba4d3d",
+      "work_id": "steins-gate",
+      "answer": "Штайнз;Гейт",
+      "accepted": [
+        "Штайнз;Гейт",
+        "シュタインズ・ゲート",
+        "Steins;Gate",
+        "Штайнс Гейт"
+      ],
+      "scene": "Кадр из аниме · сериал · 2011",
+      "shot": "Парень с микроволновкой в руке на фоне часов",
+      "year": 2011,
+      "format": "tv",
+      "difficulty": "medium",
+      "category": "Аниме-сериалы",
+      "source_refs": [
+        "wikipedia:en:Steins;Gate",
+        "wikipedia:ja:シュタインズ・ゲート"
+      ],
+      "explanation": "Сериал White Fox 2011.",
+      "enabled": false,
+      "media_status": "pending_license",
+      "asset": null,
+      "media": {
+        "frame": "af_pending_steins-gate_0"
+      }
+    },
+    {
+      "id": "af_812b353d34e83557",
+      "work_id": "made-in-abyss",
+      "answer": "Made in Abyss",
+      "accepted": [
+        "Made in Abyss",
+        "メイドインアビス",
+        "Мейд ин Эйбисс",
+        "В Бездне",
+        "Сделано в Бездне"
+      ],
+      "scene": "Кадр из аниме · сериал · 2017",
+      "shot": "Девочка с оранжевыми волосами спускается в многоуровневую пропасть",
+      "year": 2017,
+      "format": "tv",
+      "difficulty": "hard",
+      "category": "Аниме-сериалы",
+      "source_refs": [
+        "wikipedia:en:Made_in_Abyss",
+        "wikipedia:ja:メイドインアビス"
+      ],
+      "explanation": "Сериал Kinema Citrus 2017.",
+      "enabled": false,
+      "media_status": "pending_license",
+      "asset": null,
+      "media": {
+        "frame": "af_pending_made-in-abyss_0"
+      }
+    },
+    {
+      "id": "af_13a6c8c2b0b9fbc8",
+      "work_id": "oshi-no-ko",
+      "answer": "Oshi no Ko",
+      "accepted": [
+        "Oshi no Ko",
+        "【推しの子】",
+        "Оси но ко",
+        "Моя звезда"
+      ],
+      "scene": "Кадр из аниме · сериал · 2023",
+      "shot": "Девочка-айдол с микрофоном на сцене",
+      "year": 2023,
+      "format": "tv",
+      "difficulty": "medium",
+      "category": "Аниме-сериалы",
+      "source_refs": [
+        "wikipedia:en:Oshi_no_Ko",
+        "wikipedia:ja:【推しの子】"
+      ],
+      "explanation": "Сериал Doga Kobo 2023–2024.",
+      "enabled": false,
+      "media_status": "pending_license",
+      "asset": null,
+      "media": {
+        "frame": "af_pending_oshi-no-ko_0"
+      }
+    },
+    {
+      "id": "af_6e2647511bbf6f06",
+      "work_id": "dandadan",
+      "answer": "Dandadan",
+      "accepted": [
+        "Dandadan",
+        "ダンダダン",
+        "Дандадан"
+      ],
+      "scene": "Кадр из аниме · сериал · 2024",
+      "shot": "Парень и девушка с оккультными предметами в переулке",
+      "year": 2024,
+      "format": "tv",
+      "difficulty": "medium",
+      "category": "Аниме-сериалы",
+      "source_refs": [
+        "wikipedia:en:Dandadan",
+        "wikipedia:ja:ダンダダン"
+      ],
+      "explanation": "Сериал Science SARU 2024.",
+      "enabled": false,
+      "media_status": "pending_license",
+      "asset": null,
+      "media": {
+        "frame": "af_pending_dandadan_0"
+      }
+    },
+    {
+      "id": "af_856f0304bd1342a2",
+      "work_id": "solo-leveling",
+      "answer": "Solo Leveling",
+      "accepted": [
+        "Solo Leveling",
+        "俺だけレベルアップな件",
+        "Ore dake Level Up na Ken",
+        "Соло Левелинг",
+        "Я только поднял уровень"
+      ],
+      "scene": "Кадр из аниме · сериал · 2024",
+      "shot": "Парень в тёмном плаще с светящимся мечом",
+      "year": 2024,
+      "format": "tv",
+      "difficulty": "medium",
+      "category": "Аниме-сериалы",
+      "source_refs": [
+        "wikipedia:en:Solo_Leveling",
+        "wikipedia:ja:俺だけレベルアップな件"
+      ],
+      "explanation": "Аниме A-1 Pictures 2024 (по манхве).",
+      "enabled": false,
+      "media_status": "pending_license",
+      "asset": null,
+      "media": {
+        "frame": "af_pending_solo-leveling_0"
+      }
+    },
+    {
+      "id": "af_b813b3c0b5528a54",
+      "work_id": "apothecary-diaries",
+      "answer": "Дневник фармацевта",
+      "accepted": [
+        "Дневник фармацевта",
+        "薬屋のひとりごと",
+        "The Apothecary Diaries",
+        "Kusuriya no Hitorigoto",
+        "Кусурия но Хиторигото"
+      ],
+      "scene": "Кадр из аниме · сериал · 2023",
+      "shot": "Девушка-фармацевт в зелёном кимоно с подносом лекарств",
+      "year": 2023,
+      "format": "tv",
+      "difficulty": "medium",
+      "category": "Аниме-сериалы",
+      "source_refs": [
+        "wikipedia:en:The_Apothecary_Diaries",
+        "wikipedia:ja:薬屋のひとりごと"
+      ],
+      "explanation": "Сериал TOHO 2023–2025.",
+      "enabled": false,
+      "media_status": "pending_license",
+      "asset": null,
+      "media": {
+        "frame": "af_pending_apothecary-diaries_0"
+      }
+    },
+    {
+      "id": "af_1893a4fd95a6193b",
+      "work_id": "86-eight-six",
+      "answer": "86 -Eighty Six-",
+      "accepted": [
+        "86 -Eighty Six-",
+        "86―エイティシックス―",
+        "Эйти-Сикс",
+        "Восемьдесят шесть"
+      ],
+      "scene": "Кадр из аниме · сериал · 2021",
+      "shot": "Девушка в наушниках и с пистолетом у радара",
+      "year": 2021,
+      "format": "tv",
+      "difficulty": "hard",
+      "category": "Аниме-сериалы",
+      "source_refs": [
+        "wikipedia:en:86_(novel_series)",
+        "wikipedia:ja:86―エイティシックス―"
+      ],
+      "explanation": "Сериал A-1 Pictures 2021–2022.",
+      "enabled": false,
+      "media_status": "pending_license",
+      "asset": null,
+      "media": {
+        "frame": "af_pending_86-eight-six_0"
+      }
+    },
+    {
+      "id": "af_561b969d87fbabb0",
+      "work_id": "bocchi-the-rock",
+      "answer": "Ботти",
+      "accepted": [
+        "Ботти",
+        "ぼっち・ざ・ろっく！",
+        "Bocchi the Rock!",
+        "ぼっち"
+      ],
+      "scene": "Кадр из аниме · сериал · 2022",
+      "shot": "Девушка с закрытым лицом и наушниками за ударными",
+      "year": 2022,
+      "format": "tv",
+      "difficulty": "medium",
+      "category": "Аниме-сериалы",
+      "source_refs": [
+        "wikipedia:en:Bocchi_the_Rock!",
+        "wikipedia:ja:ぼっち・ざ・ろっく！"
+      ],
+      "explanation": "Сериал CloverWorks 2022–2024.",
+      "enabled": false,
+      "media_status": "pending_license",
+      "asset": null,
+      "media": {
+        "frame": "af_pending_bocchi-the-rock_0"
+      }
+    },
+    {
+      "id": "af_b09f99a41a7648ab",
+      "work_id": "k-on",
+      "answer": "K-ON!",
+      "accepted": [
+        "K-ON!",
+        "けいおん！"
+      ],
+      "scene": "Кадр из аниме · сериал · 2009",
+      "shot": "Девушка с бас-гитарой в школьном клубе",
+      "year": 2009,
+      "format": "tv",
+      "difficulty": "easy",
+      "category": "Аниме-сериалы",
+      "source_refs": [
+        "wikipedia:en:K-ON!",
+        "wikipedia:ja:けいおん！"
+      ],
+      "explanation": "Сериал Kyoto Animation 2009–2010.",
+      "enabled": false,
+      "media_status": "pending_license",
+      "asset": null,
+      "media": {
+        "frame": "af_pending_k-on_0"
+      }
+    },
+    {
+      "id": "af_750cb4fc3aa11901",
+      "work_id": "samurai-champloo",
+      "answer": "Самурай Чамплу",
+      "accepted": [
+        "Самурай Чамплу",
+        "サムライチャンプルー",
+        "Samurai Champloo",
+        "Самурай Чампу"
+      ],
+      "scene": "Кадр из аниме · сериал · 2004",
+      "shot": "Самурай с мечом и рваным плащом на дороге",
+      "year": 2004,
+      "format": "tv",
+      "difficulty": "medium",
+      "category": "Аниме-сериалы",
+      "source_refs": [
+        "wikipedia:en:Samurai_Champloo",
+        "wikipedia:ja:サムライチャンプルー"
+      ],
+      "explanation": "Сериал Manglobe 2004–2005.",
+      "enabled": false,
+      "media_status": "pending_license",
+      "asset": null,
+      "media": {
+        "frame": "af_pending_samurai-champloo_0"
+      }
+    },
+    {
+      "id": "af_a85966241c4f4a1d",
+      "work_id": "monster",
+      "answer": "Монстр",
+      "accepted": [
+        "Монстр",
+        "MONSTER",
+        "モンスター"
+      ],
+      "scene": "Кадр из аниме · сериал · 2004",
+      "shot": "Мужчина в очках и плаще у детектива",
+      "year": 2004,
+      "format": "tv",
+      "difficulty": "hard",
+      "category": "Аниме-сериалы",
+      "source_refs": [
+        "wikipedia:en:Monster_(2004_TV_series)",
+        "wikipedia:ja:MONSTER"
+      ],
+      "explanation": "Сериал Madhouse 2004–2005.",
+      "enabled": false,
+      "media_status": "pending_license",
+      "asset": null,
+      "media": {
+        "frame": "af_pending_monster_0"
+      }
+    },
+    {
+      "id": "af_3b472c5ae77fb519",
+      "work_id": "gintama",
+      "answer": "Гинтама",
+      "accepted": [
+        "Гинтама",
+        "Gintama"
+      ],
+      "scene": "Кадр из аниме · сериал · 2006",
+      "shot": "Парень в хаори и солнцезащитных очках с деревянным мечом",
+      "year": 2006,
+      "format": "tv",
+      "difficulty": "medium",
+      "category": "Аниме-сериалы",
+      "source_refs": [
+        "wikipedia:en:Gintama_(TV_series)",
+        "wikipedia:ja:銀魂"
+      ],
+      "explanation": "Сериал Sunrise 2006–2018.",
+      "enabled": false,
+      "media_status": "pending_license",
+      "asset": null,
+      "media": {
+        "frame": "af_pending_gintama_0"
+      }
+    },
+    {
+      "id": "af_93f024f9b8a4a0ba",
+      "work_id": "bleach",
+      "answer": "Блич",
+      "accepted": [
+        "Блич",
+        "ブリーチ",
+        "Bleach"
+      ],
+      "scene": "Кадр из аниме · сериал · 2004",
+      "shot": "Парень с оранжевыми волосами и огромным мечом",
+      "year": 2004,
+      "format": "tv",
+      "difficulty": "easy",
+      "category": "Аниме-сериалы",
+      "source_refs": [
+        "wikipedia:en:Bleach_(TV_series)",
+        "wikipedia:ja:ブリーチ"
+      ],
+      "explanation": "Сериал Pierrot 2004–2012.",
+      "enabled": false,
+      "media_status": "pending_license",
+      "asset": null,
+      "media": {
+        "frame": "af_pending_bleach_0"
+      }
+    },
+    {
+      "id": "af_ec5817b8aca610a0",
+      "work_id": "noragami",
+      "answer": "Норагами",
+      "accepted": [
+        "Норагами",
+        "ノラガミ",
+        "Noragami"
+      ],
+      "scene": "Кадр из аниме · сериал · 2014",
+      "shot": "Парень с кандзой и в шароварах у святилища",
+      "year": 2014,
+      "format": "tv",
+      "difficulty": "hard",
+      "category": "Аниме-сериалы",
+      "source_refs": [
+        "wikipedia:en:Noragami_(manga)",
+        "wikipedia:ja:ノラガミ"
+      ],
+      "explanation": "Сериал Bones 2014–2015.",
+      "enabled": false,
+      "media_status": "pending_license",
+      "asset": null,
+      "media": {
+        "frame": "af_pending_noragami_0"
+      }
+    },
+    {
+      "id": "af_ab051b533e48aa74",
+      "work_id": "food-wars-shokugeki",
+      "answer": "Войны едоков",
+      "accepted": [
+        "Войны едоков",
+        "食戟のソーマ",
+        "Food Wars! Shokugeki no Soma",
+        "Shokugeki no Soma",
+        "Сёкугеки но Сома",
+        "Шокугэки"
+      ],
+      "scene": "Кадр из аниме · сериал · 2015",
+      "shot": "Парень в поварском колпаке с тарелкой",
+      "year": 2015,
+      "format": "tv",
+      "difficulty": "medium",
+      "category": "Аниме-сериалы",
+      "source_refs": [
+        "wikipedia:en:Food_Wars!_Shokugeki_no_Soma",
+        "wikipedia:ja:食戟のソーマ"
+      ],
+      "explanation": "Сериал J.C.Staff/MADHOUSE 2015–2020.",
+      "enabled": false,
+      "media_status": "pending_license",
+      "asset": null,
+      "media": {
+        "frame": "af_pending_food-wars-shokugeki_0"
+      }
+    },
+    {
+      "id": "af_c2ae60cea77cd014",
+      "work_id": "assassination-classroom",
+      "answer": "Класс убийц",
+      "accepted": [
+        "Класс убийц",
+        "暗殺教室",
+        "Assassination Classroom",
+        "Ansatsukyōshitsu",
+        "Ансацу кё:сицу"
+      ],
+      "scene": "Кадр из аниме · сериал · 2015",
+      "shot": "Каракатица-учитель с щупальцами перед классом",
+      "year": 2015,
+      "format": "tv",
+      "difficulty": "medium",
+      "category": "Аниме-сериалы",
+      "source_refs": [
+        "wikipedia:en:Assassination_Classroom",
+        "wikipedia:ja:暗殺教室"
+      ],
+      "explanation": "Сериал Lerche 2015–2019.",
+      "enabled": false,
+      "media_status": "pending_license",
+      "asset": null,
+      "media": {
+        "frame": "af_pending_assassination-classroom_0"
+      }
+    }
+  ]
+}

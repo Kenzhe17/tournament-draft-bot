@@ -4,7 +4,7 @@
 - /reputation profile|history|stats — аналитика REP (Components V2).
 - /invites — статистика приглашений пользователя.
 - /rep — реализован в cogs/tournament.py через services.reputation.
-- on_member_join — атрибуция приглашения и кандидат на +5 REP.
+- on_member_join — атрибуция приглашения и кандидат на +3 REP.
 - on_member_update — обнаружение старта/остановки буста.
 - Фоновый sweep подтверждает награды (72ч / 7 дней).
 """
@@ -36,7 +36,7 @@ from storage.reputation_store import (
 )
 from utils.design import colors
 from utils.design.layouts import DesignView, profile_view
-from utils.permissions import is_admin
+from utils.permissions import is_bot_owner
 
 if TYPE_CHECKING:
     from bot import TournamentBot
@@ -73,12 +73,23 @@ def _card(title: str, lines: list[str], accent: int = colors.NEUTRAL) -> DesignV
     )
 
 
+def _invite_rep_amount() -> int:
+    """Эффективная награда за приглашение: Control Center → env →
+    registry default (G3: 3)."""
+    try:
+        from services.settings_service import settings_service
+        return int(settings_service.peek(
+            None, "reputation.invite_amount"))
+    except Exception:
+        return REP_INVITE_AMOUNT
+
+
 def _invite_link_text(url: str) -> str:
     return (
         "**ТВОЯ ПРИГЛАСИТЕЛЬНАЯ ССЫЛКА**\n"
         f"{url}\n\n"
-        "Приглашай друзей в r!z3 и получай +5 REP за каждого "
-        "подтверждённого участника.\n"
+        f"Приглашай друзей в r!z3 и получай +{_invite_rep_amount()} REP "
+        "за каждого подтверждённого участника.\n"
         "Проверка приглашения: 72 часа.\n"
         "Ссылка постоянная и не меняется при повторном нажатии."
     )
@@ -143,7 +154,7 @@ async def _on_my_invite_click(interaction: discord.Interaction) -> None:
             if fcode and await _reply_existing(fcode):
                 return
             await interaction.followup.send(
-                "❌ Ссылка создаётся другим запросом — попробуйте через пару секунд.",
+                "Ссылка создаётся другим запросом — попробуйте через пару секунд.",
                 ephemeral=True,
             )
             return
@@ -169,7 +180,7 @@ async def _on_my_invite_click(interaction: discord.Interaction) -> None:
             if fcode and await _reply_existing(fcode):
                 return
         await interaction.followup.send(
-            "⏳ Ссылка уже создаётся — попробуйте через несколько секунд.",
+            "Ссылка уже создаётся — попробуйте через несколько секунд.",
             ephemeral=True,
         )
         return
@@ -199,7 +210,7 @@ async def _create_personal_invite(interaction, channel):
     """Создать Discord-инвайт или вернуть None с уже отправленной ошибкой."""
     if channel is None or not isinstance(channel, discord.TextChannel):
         await interaction.followup.send(
-            "❌ Персональную ссылку можно создать только в текстовом канале.",
+            "Персональную ссылку можно создать только в текстовом канале.",
             ephemeral=True,
         )
         return None
@@ -210,14 +221,14 @@ async def _create_personal_invite(interaction, channel):
         )
     except discord.Forbidden:
         await interaction.followup.send(
-            "❌ У бота нет права создавать приглашения в этом канале.",
+            "У бота нет права создавать приглашения в этом канале.",
             ephemeral=True,
         )
         return None
     except Exception as exc:
         logger.warning("create_invite failed: %s", exc)
         await interaction.followup.send(
-            "❌ Не удалось создать ссылку, попробуйте позже.",
+            "Не удалось создать ссылку, попробуйте позже.",
             ephemeral=True,
         )
         return None
@@ -225,7 +236,7 @@ async def _create_personal_invite(interaction, channel):
 
 def _invite_link_button(owner_id: int) -> discord.ui.Button:
     btn = discord.ui.Button(
-        label="🔗 Моя ссылка",
+        label="Моя ссылка",
         style=discord.ButtonStyle.primary,
         custom_id=f"rep_my_invite_link:{owner_id}",
     )
@@ -233,7 +244,7 @@ def _invite_link_button(owner_id: int) -> discord.ui.Button:
     async def _cb(interaction: discord.Interaction) -> None:
         if interaction.user.id != owner_id:
             await interaction.response.send_message(
-                "❌ Эта кнопка показывает ссылку только владельцу статистики.",
+                "Эта кнопка показывает ссылку только владельцу статистики.",
                 ephemeral=True,
             )
             return
@@ -446,12 +457,26 @@ class ReputationCog(commands.Cog):
         invite_stats = await reputation_store.get_user_invite_stats(guild_id, user.id)
         given = await reputation_store.count_manual_given(guild_id, user.id)
 
+        # Расходуемый REP-баланс (SHOP 2.0) и история трат
+        rep_info = {"balance": 0, "earned_total": 0, "spent_total": 0}
+        spend_history: list = []
+        try:
+            from storage.rep_balance_store import rep_balance_store
+            rep_info = await rep_balance_store.get_info(guild_id, user.id)
+            spend_history = await rep_balance_store.get_spend_history(
+                guild_id, user.id, limit=5
+            )
+        except Exception:
+            pass
+
         tracked = sum(breakdown.values())
         legacy = max(0, total - tracked)
 
         lines = [
             f"**{user.display_name}**",
             f"Всего репутации: {total}",
+            f"Доступно REP: **{rep_info['balance']}** "
+            f"(потрачено: {rep_info['spent_total']})",
         ]
         if breakdown.get(SRC_INVITE):
             lines.append(f"Получено за приглашения: {breakdown[SRC_INVITE]}")
@@ -466,6 +491,21 @@ class ReputationCog(commands.Cog):
             lines.append(f"Репутация до обновления: {legacy}")
         lines.append(f"Подтверждённых приглашений: {invite_stats['rewarded']}")
         lines.append(f"Выдано репутации другим: {given}")
+        if spend_history:
+            lines.append("")
+            lines.append("**Расходы REP (магазин):**")
+            for sp in spend_history:
+                ts = sp.get("created_at") or 0
+                date_str = ""
+                if isinstance(ts, (int, float)) and ts > 0:
+                    date_str = f" <t:{int(ts)}:d>"
+                elif hasattr(ts, "timestamp"):
+                    date_str = f" <t:{int(ts.timestamp())}:d>"
+                status = "↩" if sp.get("status") == "refunded" else ""
+                lines.append(
+                    f"-{sp['rep']} REP · {sp.get('item_id')} "
+                    f"({sp.get('price')} монет){status}{date_str}"
+                )
 
         await interaction.response.send_message(
             view=profile_view(
@@ -479,7 +519,7 @@ class ReputationCog(commands.Cog):
 
     @reputation_group.command(name="history", description="История начислений репутации (админ)")
     @app_commands.describe(user="Участник сервера")
-    @is_admin()
+    @is_bot_owner()
     async def rep_history(
         self, interaction: discord.Interaction, user: discord.Member
     ) -> None:
@@ -554,7 +594,7 @@ class ReputationCog(commands.Cog):
         amount="Изменение REP (может быть отрицательным)",
         reason="Причина корректировки (не публикуется публично)",
     )
-    @is_admin()
+    @is_bot_owner()
     async def rep_adjust(
         self,
         interaction: discord.Interaction,
@@ -680,13 +720,19 @@ class ReputationCog(commands.Cog):
         guild_id = interaction.guild_id
         user = interaction.user
         stats = await reputation_store.get_user_invite_stats(guild_id, user.id)
+        # Ledger-based: сумма подтверждённых транзакций INVITE, а не
+        # count × текущая награда — исторические начисления по +5
+        # не пересчитываются при смене размера награды.
+        breakdown = await reputation_store.get_source_breakdown(
+            guild_id, user.id)
+        invite_rep = breakdown.get(SRC_INVITE, 0)
 
         lines = [
             f"Всего приглашено: {stats['invited']}",
             f"Подтверждено: {stats['rewarded']}",
             f"Ожидают проверки: {stats['pending']}",
             f"Отклонено: {stats['rejected'] + stats.get('cancelled', 0)}",
-            f"REP за приглашения: {stats['rewarded'] * REP_INVITE_AMOUNT}",
+            f"REP за приглашения: {invite_rep}",
         ]
         view = DesignView(
             title="ПРИГЛАШЕНИЯ", accent=colors.INFO, timeout=None
@@ -703,7 +749,7 @@ class ReputationCog(commands.Cog):
         name="invites_debug",
         description="Диагностика атрибуции приглашений (админ)",
     )
-    @is_admin()
+    @is_bot_owner()
     async def invites_debug(self, interaction: discord.Interaction) -> None:
         data = await reputation_store.get_invite_debug(interaction.guild_id)
         lines = ["**По attribution / статусу:**"]

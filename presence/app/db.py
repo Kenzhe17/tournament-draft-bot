@@ -1,0 +1,228 @@
+"""PostgreSQL: пул соединений и схема presence (изолированная схема)."""
+
+from __future__ import annotations
+
+import logging
+from typing import Any
+
+import asyncpg
+
+from .config import SETTINGS
+
+logger = logging.getLogger(__name__)
+
+_pool: asyncpg.Pool | None = None
+
+SCHEMA_SQL = """
+CREATE SCHEMA IF NOT EXISTS presence;
+
+CREATE TABLE IF NOT EXISTS presence.users (
+    discord_id        text PRIMARY KEY,
+    username          text NOT NULL DEFAULT '',
+    avatar            text,
+    access_token      text NOT NULL,
+    refresh_token     text,
+    token_expires_at  timestamptz,
+    scope             text NOT NULL DEFAULT '',
+    template_id       text NOT NULL DEFAULT 'only_you',
+    details_override  text,
+    state_override    text,
+    enabled           boolean NOT NULL DEFAULT true,
+    session_token     text,
+    session_at        timestamptz,
+    next_retry_at     timestamptz,
+    fail_count        integer NOT NULL DEFAULT 0,
+    last_error        text,
+    status            text NOT NULL DEFAULT 'active',
+    created_at        timestamptz NOT NULL DEFAULT now(),
+    updated_at        timestamptz NOT NULL DEFAULT now()
+);
+
+CREATE TABLE IF NOT EXISTS presence.oauth_states (
+    state           text PRIMARY KEY,
+    code_verifier   text NOT NULL,
+    template_id     text,
+    next_path       text,
+    expires_at      timestamptz NOT NULL,
+    used            boolean NOT NULL DEFAULT false,
+    created_at      timestamptz NOT NULL DEFAULT now()
+);
+
+CREATE TABLE IF NOT EXISTS presence.events (
+    id          bigserial PRIMARY KEY,
+    discord_id  text,
+    template_id text,
+    kind        text NOT NULL,
+    created_at  timestamptz NOT NULL DEFAULT now()
+);
+CREATE INDEX IF NOT EXISTS presence_events_kind_idx ON presence.events (kind, created_at);
+CREATE INDEX IF NOT EXISTS presence_events_template_idx ON presence.events (template_id);
+
+CREATE TABLE IF NOT EXISTS presence.kv (
+    key        text PRIMARY KEY,
+    value      jsonb NOT NULL DEFAULT '{}'::jsonb,
+    updated_at timestamptz NOT NULL DEFAULT now()
+);
+
+-- Связка Discord interaction ↔ OAuth2: link_id выдаётся боту,
+-- пользователь проходит OAuth в браузере, бот завершает привязку.
+CREATE TABLE IF NOT EXISTS presence.link_sessions (
+    link_id          text PRIMARY KEY,
+    discord_id       text NOT NULL,
+    state            text NOT NULL,
+    code_verifier    text NOT NULL,
+    status           text NOT NULL DEFAULT 'pending',
+    oauth_discord_id text,
+    expires_at       timestamptz NOT NULL,
+    consumed         boolean NOT NULL DEFAULT false,
+    created_at       timestamptz NOT NULL DEFAULT now()
+);
+
+-- Hotfix: аккаунт может быть подключён без выбранного шаблона
+-- (template_id NULL = «подключён, но ничего не установлено»).
+-- Идемпотентная миграция для уже существующей БД.
+ALTER TABLE presence.users ALTER COLUMN template_id DROP NOT NULL;
+
+-- Стоимость смены оформлений (REP): персистентная история первой
+-- успешной установки и последнего реально установленного шаблона.
+ALTER TABLE presence.users
+    ADD COLUMN IF NOT EXISTS first_install_used boolean NOT NULL DEFAULT false;
+ALTER TABLE presence.users
+    ADD COLUMN IF NOT EXISTS last_installed_template_id text;
+
+-- Backfill: «подтверждённая установка» = успешный publish (событие)
+-- или живая headless-сессия. REP при миграции не списывается.
+UPDATE presence.users u SET first_install_used = true
+WHERE NOT u.first_install_used AND (
+    u.session_at IS NOT NULL
+    OR EXISTS (SELECT 1 FROM presence.events e
+               WHERE e.discord_id = u.discord_id AND e.kind = 'publish')
+);
+
+-- Последнее установленное оформление — из последнего publish-события;
+-- fallback — текущая сессия.
+UPDATE presence.users u SET last_installed_template_id = sub.tid
+FROM (
+    SELECT DISTINCT ON (discord_id) discord_id, template_id AS tid
+    FROM presence.events
+    WHERE kind = 'publish'
+      AND discord_id IS NOT NULL
+      AND template_id IS NOT NULL
+    ORDER BY discord_id, id DESC
+) sub
+WHERE u.discord_id = sub.discord_id
+  AND u.last_installed_template_id IS NULL;
+
+UPDATE presence.users SET last_installed_template_id = template_id
+WHERE last_installed_template_id IS NULL
+  AND template_id IS NOT NULL
+  AND session_at IS NOT NULL;
+
+-- Per-operation подтверждение установки (REP hardening): publish
+-- привязан к уникальному op_id Durable-операции бота. last_installed_
+-- template_id НЕ является доказательством — пользователь мог уже
+-- переключиться на другое оформление.
+CREATE TABLE IF NOT EXISTS presence.install_ops (
+    op_id        text PRIMARY KEY,
+    discord_id   text NOT NULL,
+    template_id  text NOT NULL,
+    status       text NOT NULL DEFAULT 'attempted',
+    created_at   timestamptz NOT NULL DEFAULT now(),
+    confirmed_at timestamptz
+);
+CREATE INDEX IF NOT EXISTS presence_install_ops_user_idx
+    ON presence.install_ops (discord_id, created_at);
+
+-- Discord-session timer (I8): реальный online-статус участника.
+-- Пишет бот (gateway on_presence_update + READY seed) в общий PG;
+-- presence-сервис использует его как единственный источник истины
+-- для таймера активности. 'invisible' маппится в 'offline' —
+-- режим невидимости не обходится.
+CREATE TABLE IF NOT EXISTS presence.user_presence (
+    discord_id    text PRIMARY KEY,
+    status        text NOT NULL,
+    online_since  timestamptz,
+    offline_since timestamptz,
+    updated_at    timestamptz NOT NULL DEFAULT now()
+);
+
+-- Миграция для БД, созданных до offline_since (grace-логика
+-- P0.1): offline-события фиксируют начало offline-стрика один раз,
+-- повторные события его не продлевают.
+ALTER TABLE presence.user_presence
+    ADD COLUMN IF NOT EXISTS offline_since timestamptz;
+
+-- Момент, для которого опубликован текущий elapsed-таймер
+-- (= online_since на момент publish). Worker перепубликует, если
+-- разошлось с текущим online_since — таймер не сбрасывается
+-- при смене оформления и рестартах.
+ALTER TABLE presence.users
+    ADD COLUMN IF NOT EXISTS activity_started_at timestamptz;
+"""
+
+
+async def init() -> None:
+    global _pool
+    if not SETTINGS.database_url:
+        raise RuntimeError("DATABASE_URL is not configured")
+    # min 2: worker держит advisory-lock соединение + рабочие запросы;
+    # 10 — запас для HTTP-эндпоинтов под нагрузкой батч-обработки.
+    _pool = await asyncpg.create_pool(SETTINGS.database_url, min_size=2, max_size=10)
+    async with _pool.acquire() as conn:
+        await conn.execute(SCHEMA_SQL)
+    logger.info("presence db schema ready")
+
+
+async def close() -> None:
+    global _pool
+    if _pool is not None:
+        await _pool.close()
+        _pool = None
+
+
+def pool() -> asyncpg.Pool:
+    if _pool is None:
+        raise RuntimeError("db pool is not initialized")
+    return _pool
+
+
+async def fetch_all(query: str, *args: Any) -> list[asyncpg.Record]:
+    async with pool().acquire() as conn:
+        return await conn.fetch(query, *args)
+
+
+async def fetch_one(query: str, *args: Any) -> asyncpg.Record | None:
+    async with pool().acquire() as conn:
+        return await conn.fetchrow(query, *args)
+
+
+async def fetch_val(query: str, *args: Any) -> Any:
+    async with pool().acquire() as conn:
+        return await conn.fetchval(query, *args)
+
+
+async def execute(query: str, *args: Any) -> str:
+    async with pool().acquire() as conn:
+        return await conn.execute(query, *args)
+
+
+async def kv_get(key: str, default: Any = None) -> Any:
+    import json
+
+    raw = await fetch_val("SELECT value FROM presence.kv WHERE key = $1", key)
+    if raw is None:
+        return default
+    if isinstance(raw, str):
+        return json.loads(raw)
+    return raw
+
+
+async def kv_set(key: str, value: Any) -> None:
+    import json
+
+    await execute(
+        """INSERT INTO presence.kv (key, value, updated_at) VALUES ($1, $2::jsonb, now())
+           ON CONFLICT (key) DO UPDATE SET value = $2::jsonb, updated_at = now()""",
+        key,
+        json.dumps(value),
+    )

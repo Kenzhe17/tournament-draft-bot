@@ -1,0 +1,207 @@
+{
+ "categories": [
+  "anime",
+  "doramas",
+  "kpop"
+ ],
+ "guild_id": 1196165488565289012,
+ "approve": true,
+ "bundles": 13,
+ "questions_selected": 723,
+ "per_category": {
+  "anime": 652,
+  "doramas": 29,
+  "kpop": 42
+ },
+ "prepared_bytes_total": 264046361,
+ "original_bytes_total": 186022542,
+ "storage_bytes_total": 450068903,
+ "storage_mib_total": 429.2,
+ "storage_mib_prepared": 251.8,
+ "storage_mib_originals": 177.4,
+ "packs": [
+  {
+   "bundle": "fp_13691",
+   "source_file": "fp_13691.siq",
+   "playable": 75,
+   "selected": 52,
+   "dup_skipped": 6,
+   "cats": {
+    "kpop": 30,
+    "doramas": 22
+   },
+   "assets_kept": 74,
+   "prepared_bytes": 18880983,
+   "original_bytes": 9866376,
+   "bundle_dir_bytes": 34747776
+  },
+  {
+   "bundle": "fp_15733",
+   "source_file": "fp_15733.siq",
+   "playable": 144,
+   "selected": 6,
+   "dup_skipped": 0,
+   "cats": {
+    "anime": 6
+   },
+   "assets_kept": 6,
+   "prepared_bytes": 3123385,
+   "original_bytes": 4650401,
+   "bundle_dir_bytes": 88185739
+  },
+  {
+   "bundle": "sib_19313",
+   "source_file": "sib_19313.siq",
+   "playable": 102,
+   "selected": 12,
+   "dup_skipped": 0,
+   "cats": {
+    "kpop": 12
+   },
+   "assets_kept": 26,
+   "prepared_bytes": 10006943,
+   "original_bytes": 7371468,
+   "bundle_dir_bytes": 181928847
+  },
+  {
+   "bundle": "sib_19897",
+   "source_file": "sib_19897.siq",
+   "playable": 198,
+   "selected": 192,
+   "dup_skipped": 6,
+   "cats": {
+    "anime": 192
+   },
+   "assets_kept": 273,
+   "prepared_bytes": 56260112,
+   "original_bytes": 35647537,
+   "bundle_dir_bytes": 195689421
+  },
+  {
+   "bundle": "sib_20851",
+   "source_file": "sib_20851.siq",
+   "playable": 66,
+   "selected": 3,
+   "dup_skipped": 1,
+   "cats": {
+    "anime": 3
+   },
+   "assets_kept": 7,
+   "prepared_bytes": 6344065,
+   "original_bytes": 4764243,
+   "bundle_dir_bytes": 116036124
+  },
+  {
+   "bundle": "sib_20892",
+   "source_file": "sib_20892.siq",
+   "playable": 150,
+   "selected": 28,
+   "dup_skipped": 0,
+   "cats": {
+    "anime": 28
+   },
+   "assets_kept": 34,
+   "prepared_bytes": 7016569,
+   "original_bytes": 6618987,
+   "bundle_dir_bytes": 66691700
+  },
+  {
+   "bundle": "sib_20926",
+   "source_file": "sib_20926.siq",
+   "playable": 119,
+   "selected": 8,
+   "dup_skipped": 1,
+   "cats": {
+    "anime": 8
+   },
+   "assets_kept": 8,
+   "prepared_bytes": 1253617,
+   "original_bytes": 1353965,
+   "bundle_dir_bytes": 177317373
+  },
+  {
+   "bundle": "sib_21368",
+   "source_file": "sib_21368.siq",
+   "playable": 77,
+   "selected": 3,
+   "dup_skipped": 0,
+   "cats": {
+    "anime": 3
+   },
+   "assets_kept": 4,
+   "prepared_bytes": 580493,
+   "original_bytes": 563986,
+   "bundle_dir_bytes": 97978684
+  },
+  {
+   "bundle": "sib_23628",
+   "source_file": "sib_23628.siq",
+   "playable": 98,
+   "selected": 13,
+   "dup_skipped": 1,
+   "cats": {
+    "anime": 13
+   },
+   "assets_kept": 15,
+   "prepared_bytes": 3971146,
+   "original_bytes": 4931046,
+   "bundle_dir_bytes": 37847166
+  },
+  {
+   "bundle": "sib_23944",
+   "source_file": "sib_23944.siq",
+   "playable": 166,
+   "selected": 12,
+   "dup_skipped": 4,
+   "cats": {
+    "anime": 12
+   },
+   "assets_kept": 18,
+   "prepared_bytes": 2744561,
+   "original_bytes": 2396270,
+   "bundle_dir_bytes": 89771862
+  },
+  {
+   "bundle": "sib_24064",
+   "source_file": "sib_24064.siq",
+   "playable": 91,
+   "selected": 7,
+   "dup_skipped": 2,
+   "cats": {
+    "doramas": 7
+   },
+   "assets_kept": 6,
+   "prepared_bytes": 609801,
+   "original_bytes": 570755,
+   "bundle_dir_bytes": 209564588
+  },
+  {
+   "bundle": "sib_24327",
+   "source_file": "sib_24327.siq",
+   "playable": 170,
+   "selected": 162,
+   "dup_skipped": 8,
+   "cats": {
+    "anime": 162
+   },
+   "assets_kept": 201,
+   "prepared_bytes": 84898707,
+   "original_bytes": 60149277,
+   "bundle_dir_bytes": 200534163
+  },
+  {
+   "bundle": "sib_25086",
+   "source_file": "sib_25086.siq",
+   "playable": 227,
+   "selected": 225,
+   "dup_skipped": 2,
+   "cats": {
+    "anime": 225
+   },
+   "assets_kept": 274,
+   "prepared_bytes": 68355979,
+   "original_bytes": 47138231,
+   "bundle_dir_bytes": 190013136
+  }
+ ]
+}

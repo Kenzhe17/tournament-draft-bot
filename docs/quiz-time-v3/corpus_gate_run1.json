@@ -1,0 +1,2536 @@
+{
+ "revisions": 181,
+ "by_compat_status": {
+  "partial": 153,
+  "supported": 26,
+  "unsupported": 2
+ },
+ "legacy": {
+  "questions": 22417,
+  "admitted": 17294,
+  "engine_accept": 183273,
+  "automod_hide": 145880,
+  "coverage_miss": 37393,
+  "over_coverage": 21531,
+  "misses_admitted": 27,
+  "excluded": {
+   "alias_uncoverable": 4926,
+   "too_many_patterns:11": 1,
+   "empty_answer": 96,
+   "choice_id_uncoverable:'B'": 53,
+   "choice_id_uncoverable:'A'": 64,
+   "choice_id_uncoverable:'D'": 30,
+   "choice_id_uncoverable:'C'": 35,
+   "too_many_patterns:44": 1,
+   "choice_id_uncoverable:'E'": 5,
+   "choice_id_uncoverable:'F'": 2,
+   "no_correct_choice": 1,
+   "too_many_patterns:13": 1,
+   "too_many_patterns:12": 1
+  }
+ },
+ "smart": {
+  "questions": 22417,
+  "compiled": 22416,
+  "accepted_total": 45341,
+  "rejected_total": 950,
+  "coverage_full": 22010,
+  "coverage_budget_overflow": 200,
+  "coverage_uncoverable": 206,
+  "issues": 1,
+  "alias_miss": 3229,
+  "alias_over": 3,
+  "alias_checked": 339798,
+  "uncovered_aliases": 336
+ },
+ "alias_preservation": {
+  "source_aliases": 24456,
+  "accepted_keys": 24399
+ },
+ "smart_misses_sample": [
+  {
+   "rev": 1,
+   "q": "247b854a-24bf-45bf-b361-82d1b3a83193#7",
+   "msg": "������-�����������"
+  },
+  {
+   "rev": 1,
+   "q": "247b854a-24bf-45bf-b361-82d1b3a83193#7",
+   "msg": "two-hundred-sixteen"
+  },
+  {
+   "rev": 1,
+   "q": "247b854a-24bf-45bf-b361-82d1b3a83193#12",
+   "msg": "��������-������"
+  },
+  {
+   "rev": 1,
+   "q": "247b854a-24bf-45bf-b361-82d1b3a83193#12",
+   "msg": "thirty-eight"
+  },
+  {
+   "rev": 1,
+   "q": "247b854a-24bf-45bf-b361-82d1b3a83193#22",
+   "msg": "10-p.m-���-22:00"
+  },
+  {
+   "rev": 1,
+   "q": "247b854a-24bf-45bf-b361-82d1b3a83193#23",
+   "msg": "5-p.m-���-17:00"
+  },
+  {
+   "rev": 1,
+   "q": "247b854a-24bf-45bf-b361-82d1b3a83193#37",
+   "msg": "���-������"
+  },
+  {
+   "rev": 1,
+   "q": "247b854a-24bf-45bf-b361-82d1b3a83193#37",
+   "msg": "one-hundred-ten"
+  },
+  {
+   "rev": 1,
+   "q": "247b854a-24bf-45bf-b361-82d1b3a83193#43",
+   "msg": "���-���������"
+  },
+  {
+   "rev": 1,
+   "q": "247b854a-24bf-45bf-b361-82d1b3a83193#43",
+   "msg": "one-hundred-fifty"
+  },
+  {
+   "rev": 1,
+   "q": "247b854a-24bf-45bf-b361-82d1b3a83193#44",
+   "msg": "�����-����"
+  },
+  {
+   "rev": 1,
+   "q": "247b854a-24bf-45bf-b361-82d1b3a83193#44",
+   "msg": "forty-five"
+  },
+  {
+   "rev": 1,
+   "q": "247b854a-24bf-45bf-b361-82d1b3a83193#51",
+   "msg": "������-��������-��-5-�����,-�-���-��������---�������-��-5-��"
+  },
+  {
+   "rev": 1,
+   "q": "247b854a-24bf-45bf-b361-82d1b3a83193#66",
+   "msg": "d/dx(x^2)-=-2x^1"
+  },
+  {
+   "rev": 1,
+   "q": "247b854a-24bf-45bf-b361-82d1b3a83193#76",
+   "msg": "���������-����"
+  },
+  {
+   "rev": 1,
+   "q": "247b854a-24bf-45bf-b361-82d1b3a83193#76",
+   "msg": "fifty-five"
+  },
+  {
+   "rev": 1,
+   "q": "247b854a-24bf-45bf-b361-82d1b3a83193#77",
+   "msg": "���-��������-����"
+  },
+  {
+   "rev": 1,
+   "q": "247b854a-24bf-45bf-b361-82d1b3a83193#77",
+   "msg": "one-hundred-twenty-one"
+  },
+  {
+   "rev": 1,
+   "q": "247b854a-24bf-45bf-b361-82d1b3a83193#78",
+   "msg": "�������-��������-������"
+  },
+  {
+   "rev": 1,
+   "q": "247b854a-24bf-45bf-b361-82d1b3a83193#78",
+   "msg": "five-hundred-twenty-nine"
+  },
+  {
+   "rev": 2,
+   "q": "8e9efb81-de6b-4a12-9bda-05aa2ef9d9fc#6",
+   "msg": "����������-�������"
+  },
+  {
+   "rev": 2,
+   "q": "8e9efb81-de6b-4a12-9bda-05aa2ef9d9fc#21",
+   "msg": "t-71"
+  },
+  {
+   "rev": 2,
+   "q": "8e9efb81-de6b-4a12-9bda-05aa2ef9d9fc#23",
+   "msg": "t29-(������������-���"
+  },
+  {
+   "rev": 2,
+   "q": "8e9efb81-de6b-4a12-9bda-05aa2ef9d9fc#24",
+   "msg": "�-28-(���������-�������-����"
+  },
+  {
+   "rev": 2,
+   "q": "8e9efb81-de6b-4a12-9bda-05aa2ef9d9fc#26",
+   "msg": "type-5-heavy"
+  },
+  {
+   "rev": 2,
+   "q": "8e9efb81-de6b-4a12-9bda-05aa2ef9d9fc#26",
+   "msg": "type-5"
+  },
+  {
+   "rev": 2,
+   "q": "8e9efb81-de6b-4a12-9bda-05aa2ef9d9fc#26",
+   "msg": "����-5"
+  },
+  {
+   "rev": 2,
+   "q": "8e9efb81-de6b-4a12-9bda-05aa2ef9d9fc#26",
+   "msg": "����-5-����"
+  },
+  {
+   "rev": 2,
+   "q": "8e9efb81-de6b-4a12-9bda-05aa2ef9d9fc#26",
+   "msg": "����-5-����"
+  },
+  {
+   "rev": 2,
+   "q": "8e9efb81-de6b-4a12-9bda-05aa2ef9d9fc#26",
+   "msg": "type-5heavy"
+  },
+  {
+   "rev": 2,
+   "q": "8e9efb81-de6b-4a12-9bda-05aa2ef9d9fc#30",
+   "msg": "������������-���-16"
+  },
+  {
+   "rev": 2,
+   "q": "8e9efb81-de6b-4a12-9bda-05aa2ef9d9fc#43",
+   "msg": "lynx-6x6"
+  },
+  {
+   "rev": 2,
+   "q": "8e9efb81-de6b-4a12-9bda-05aa2ef9d9fc#44",
+   "msg": "60-tp"
+  },
+  {
+   "rev": 2,
+   "q": "8e9efb81-de6b-4a12-9bda-05aa2ef9d9fc#44",
+   "msg": "60-��"
+  },
+  {
+   "rev": 2,
+   "q": "8e9efb81-de6b-4a12-9bda-05aa2ef9d9fc#45",
+   "msg": "tvp-t-50/51"
+  },
+  {
+   "rev": 2,
+   "q": "8e9efb81-de6b-4a12-9bda-05aa2ef9d9fc#45",
+   "msg": "tvp-50-51"
+  },
+  {
+   "rev": 2,
+   "q": "8e9efb81-de6b-4a12-9bda-05aa2ef9d9fc#46",
+   "msg": "������-263"
+  },
+  {
+   "rev": 2,
+   "q": "8e9efb81-de6b-4a12-9bda-05aa2ef9d9fc#46",
+   "msg": "��.-263"
+  },
+  {
+   "rev": 2,
+   "q": "8e9efb81-de6b-4a12-9bda-05aa2ef9d9fc#48",
+   "msg": "progetto-66"
+  },
+  {
+   "rev": 2,
+   "q": "8e9efb81-de6b-4a12-9bda-05aa2ef9d9fc#48",
+   "msg": "��������-66"
+  }
+ ],
+ "per_revision": [
+  {
+   "rev": 1,
+   "pack": 1,
+   "compat": "partial",
+   "questions": 89,
+   "admitted": 76,
+   "misses": 97,
+   "overs": 89,
+   "excluded": {
+    "alias_uncoverable": 13
+   }
+  },
+  {
+   "rev": 2,
+   "pack": 2,
+   "compat": "supported",
+   "questions": 97,
+   "admitted": 89,
+   "misses": 79,
+   "overs": 299,
+   "excluded": {
+    "alias_uncoverable": 7,
+    "too_many_patterns:11": 1
+   }
+  },
+  {
+   "rev": 3,
+   "pack": 3,
+   "compat": "partial",
+   "questions": 132,
+   "admitted": 94,
+   "misses": 308,
+   "overs": 94,
+   "excluded": {
+    "alias_uncoverable": 38
+   }
+  },
+  {
+   "rev": 4,
+   "pack": 4,
+   "compat": "partial",
+   "questions": 99,
+   "admitted": 89,
+   "misses": 30,
+   "overs": 93,
+   "excluded": {
+    "alias_uncoverable": 4,
+    "empty_answer": 6
+   }
+  },
+  {
+   "rev": 5,
+   "pack": 5,
+   "compat": "partial",
+   "questions": 207,
+   "admitted": 153,
+   "misses": 428,
+   "overs": 159,
+   "excluded": {
+    "alias_uncoverable": 54
+   }
+  },
+  {
+   "rev": 6,
+   "pack": 6,
+   "compat": "partial",
+   "questions": 185,
+   "admitted": 135,
+   "misses": 379,
+   "overs": 139,
+   "excluded": {
+    "alias_uncoverable": 50
+   }
+  },
+  {
+   "rev": 7,
+   "pack": 7,
+   "compat": "partial",
+   "questions": 97,
+   "admitted": 86,
+   "misses": 87,
+   "overs": 86,
+   "excluded": {
+    "alias_uncoverable": 11
+   }
+  },
+  {
+   "rev": 8,
+   "pack": 8,
+   "compat": "partial",
+   "questions": 181,
+   "admitted": 151,
+   "misses": 176,
+   "overs": 178,
+   "excluded": {
+    "alias_uncoverable": 23,
+    "empty_answer": 7
+   }
+  },
+  {
+   "rev": 9,
+   "pack": 9,
+   "compat": "partial",
+   "questions": 87,
+   "admitted": 76,
+   "misses": 71,
+   "overs": 76,
+   "excluded": {
+    "alias_uncoverable": 9,
+    "empty_answer": 2
+   }
+  },
+  {
+   "rev": 10,
+   "pack": 10,
+   "compat": "unsupported",
+   "questions": 27,
+   "admitted": 27,
+   "misses": 0,
+   "overs": 27,
+   "excluded": {}
+  },
+  {
+   "rev": 11,
+   "pack": 11,
+   "compat": "partial",
+   "questions": 147,
+   "admitted": 105,
+   "misses": 340,
+   "overs": 111,
+   "excluded": {
+    "alias_uncoverable": 42
+   }
+  },
+  {
+   "rev": 12,
+   "pack": 12,
+   "compat": "partial",
+   "questions": 152,
+   "admitted": 140,
+   "misses": 88,
+   "overs": 141,
+   "excluded": {
+    "empty_answer": 2,
+    "alias_uncoverable": 10
+   }
+  },
+  {
+   "rev": 13,
+   "pack": 13,
+   "compat": "partial",
+   "questions": 86,
+   "admitted": 34,
+   "misses": 418,
+   "overs": 34,
+   "excluded": {
+    "alias_uncoverable": 52
+   }
+  },
+  {
+   "rev": 14,
+   "pack": 14,
+   "compat": "partial",
+   "questions": 71,
+   "admitted": 31,
+   "misses": 322,
+   "overs": 31,
+   "excluded": {
+    "alias_uncoverable": 40
+   }
+  },
+  {
+   "rev": 15,
+   "pack": 16,
+   "compat": "partial",
+   "questions": 91,
+   "admitted": 67,
+   "misses": 190,
+   "overs": 67,
+   "excluded": {
+    "alias_uncoverable": 24
+   }
+  },
+  {
+   "rev": 16,
+   "pack": 17,
+   "compat": "supported",
+   "questions": 90,
+   "admitted": 60,
+   "misses": 241,
+   "overs": 60,
+   "excluded": {
+    "alias_uncoverable": 30
+   }
+  },
+  {
+   "rev": 17,
+   "pack": 18,
+   "compat": "partial",
+   "questions": 90,
+   "admitted": 83,
+   "misses": 59,
+   "overs": 147,
+   "excluded": {
+    "alias_uncoverable": 9
+   }
+  },
+  {
+   "rev": 18,
+   "pack": 19,
+   "compat": "partial",
+   "questions": 175,
+   "admitted": 118,
+   "misses": 439,
+   "overs": 119,
+   "excluded": {
+    "alias_uncoverable": 57
+   }
+  },
+  {
+   "rev": 19,
+   "pack": 21,
+   "compat": "partial",
+   "questions": 144,
+   "admitted": 111,
+   "misses": 261,
+   "overs": 114,
+   "excluded": {
+    "alias_uncoverable": 33
+   }
+  },
+  {
+   "rev": 20,
+   "pack": 22,
+   "compat": "partial",
+   "questions": 95,
+   "admitted": 93,
+   "misses": 7,
+   "overs": 93,
+   "excluded": {
+    "empty_answer": 1,
+    "alias_uncoverable": 1
+   }
+  },
+  {
+   "rev": 21,
+   "pack": 23,
+   "compat": "partial",
+   "questions": 350,
+   "admitted": 301,
+   "misses": 369,
+   "overs": 322,
+   "excluded": {
+    "alias_uncoverable": 49
+   }
+  },
+  {
+   "rev": 22,
+   "pack": 24,
+   "compat": "supported",
+   "questions": 136,
+   "admitted": 78,
+   "misses": 445,
+   "overs": 84,
+   "excluded": {
+    "alias_uncoverable": 58
+   }
+  },
+  {
+   "rev": 23,
+   "pack": 25,
+   "compat": "partial",
+   "questions": 366,
+   "admitted": 303,
+   "misses": 507,
+   "overs": 319,
+   "excluded": {
+    "alias_uncoverable": 63
+   }
+  },
+  {
+   "rev": 24,
+   "pack": 26,
+   "compat": "partial",
+   "questions": 369,
+   "admitted": 314,
+   "misses": 430,
+   "overs": 326,
+   "excluded": {
+    "alias_uncoverable": 55
+   }
+  },
+  {
+   "rev": 25,
+   "pack": 27,
+   "compat": "partial",
+   "questions": 186,
+   "admitted": 125,
+   "misses": 505,
+   "overs": 127,
+   "excluded": {
+    "alias_uncoverable": 61
+   }
+  },
+  {
+   "rev": 26,
+   "pack": 28,
+   "compat": "partial",
+   "questions": 97,
+   "admitted": 52,
+   "misses": 328,
+   "overs": 52,
+   "excluded": {
+    "alias_uncoverable": 44,
+    "empty_answer": 1
+   }
+  },
+  {
+   "rev": 27,
+   "pack": 29,
+   "compat": "partial",
+   "questions": 103,
+   "admitted": 82,
+   "misses": 159,
+   "overs": 88,
+   "excluded": {
+    "alias_uncoverable": 21
+   }
+  },
+  {
+   "rev": 28,
+   "pack": 31,
+   "compat": "partial",
+   "questions": 82,
+   "admitted": 69,
+   "misses": 92,
+   "overs": 69,
+   "excluded": {
+    "alias_uncoverable": 12,
+    "empty_answer": 1
+   }
+  },
+  {
+   "rev": 29,
+   "pack": 32,
+   "compat": "partial",
+   "questions": 180,
+   "admitted": 140,
+   "misses": 348,
+   "overs": 244,
+   "excluded": {
+    "alias_uncoverable": 47
+   }
+  },
+  {
+   "rev": 30,
+   "pack": 33,
+   "compat": "partial",
+   "questions": 67,
+   "admitted": 58,
+   "misses": 50,
+   "overs": 62,
+   "excluded": {
+    "alias_uncoverable": 6,
+    "empty_answer": 3
+   }
+  },
+  {
+   "rev": 31,
+   "pack": 34,
+   "compat": "partial",
+   "questions": 97,
+   "admitted": 81,
+   "misses": 123,
+   "overs": 82,
+   "excluded": {
+    "alias_uncoverable": 15,
+    "empty_answer": 1
+   }
+  },
+  {
+   "rev": 32,
+   "pack": 35,
+   "compat": "partial",
+   "questions": 341,
+   "admitted": 292,
+   "misses": 369,
+   "overs": 304,
+   "excluded": {
+    "alias_uncoverable": 47,
+    "empty_answer": 2
+   }
+  },
+  {
+   "rev": 33,
+   "pack": 36,
+   "compat": "partial",
+   "questions": 192,
+   "admitted": 157,
+   "misses": 296,
+   "overs": 157,
+   "excluded": {
+    "alias_uncoverable": 35
+   }
+  },
+  {
+   "rev": 34,
+   "pack": 37,
+   "compat": "partial",
+   "questions": 199,
+   "admitted": 171,
+   "misses": 228,
+   "overs": 173,
+   "excluded": {
+    "alias_uncoverable": 28
+   }
+  },
+  {
+   "rev": 35,
+   "pack": 38,
+   "compat": "partial",
+   "questions": 194,
+   "admitted": 110,
+   "misses": 642,
+   "overs": 169,
+   "excluded": {
+    "alias_uncoverable": 84
+   }
+  },
+  {
+   "rev": 36,
+   "pack": 39,
+   "compat": "partial",
+   "questions": 170,
+   "admitted": 133,
+   "misses": 297,
+   "overs": 133,
+   "excluded": {
+    "alias_uncoverable": 37
+   }
+  },
+  {
+   "rev": 37,
+   "pack": 40,
+   "compat": "partial",
+   "questions": 201,
+   "admitted": 173,
+   "misses": 234,
+   "overs": 173,
+   "excluded": {
+    "alias_uncoverable": 28
+   }
+  },
+  {
+   "rev": 38,
+   "pack": 41,
+   "compat": "partial",
+   "questions": 203,
+   "admitted": 171,
+   "misses": 258,
+   "overs": 177,
+   "excluded": {
+    "alias_uncoverable": 32
+   }
+  },
+  {
+   "rev": 39,
+   "pack": 44,
+   "compat": "partial",
+   "questions": 90,
+   "admitted": 61,
+   "misses": 213,
+   "overs": 61,
+   "excluded": {
+    "alias_uncoverable": 27,
+    "choice_id_uncoverable:'B'": 2
+   }
+  },
+  {
+   "rev": 40,
+   "pack": 47,
+   "compat": "partial",
+   "questions": 90,
+   "admitted": 72,
+   "misses": 61,
+   "overs": 72,
+   "excluded": {
+    "alias_uncoverable": 8,
+    "choice_id_uncoverable:'A'": 5,
+    "choice_id_uncoverable:'D'": 1,
+    "choice_id_uncoverable:'B'": 3,
+    "choice_id_uncoverable:'C'": 1
+   }
+  },
+  {
+   "rev": 41,
+   "pack": 48,
+   "compat": "partial",
+   "questions": 95,
+   "admitted": 73,
+   "misses": 184,
+   "overs": 75,
+   "excluded": {
+    "alias_uncoverable": 22
+   }
+  },
+  {
+   "rev": 42,
+   "pack": 49,
+   "compat": "partial",
+   "questions": 105,
+   "admitted": 94,
+   "misses": 161,
+   "overs": 240,
+   "excluded": {
+    "alias_uncoverable": 20,
+    "empty_answer": 1
+   }
+  },
+  {
+   "rev": 43,
+   "pack": 50,
+   "compat": "partial",
+   "questions": 108,
+   "admitted": 94,
+   "misses": 115,
+   "overs": 216,
+   "excluded": {
+    "alias_uncoverable": 17
+   }
+  },
+  {
+   "rev": 44,
+   "pack": 51,
+   "compat": "partial",
+   "questions": 108,
+   "admitted": 86,
+   "misses": 151,
+   "overs": 196,
+   "excluded": {
+    "alias_uncoverable": 26
+   }
+  },
+  {
+   "rev": 45,
+   "pack": 52,
+   "compat": "partial",
+   "questions": 109,
+   "admitted": 87,
+   "misses": 172,
+   "overs": 89,
+   "excluded": {
+    "alias_uncoverable": 22
+   }
+  },
+  {
+   "rev": 46,
+   "pack": 53,
+   "compat": "partial",
+   "questions": 54,
+   "admitted": 43,
+   "misses": 90,
+   "overs": 47,
+   "excluded": {
+    "alias_uncoverable": 11
+   }
+  },
+  {
+   "rev": 47,
+   "pack": 54,
+   "compat": "partial",
+   "questions": 111,
+   "admitted": 88,
+   "misses": 179,
+   "overs": 90,
+   "excluded": {
+    "alias_uncoverable": 23
+   }
+  },
+  {
+   "rev": 48,
+   "pack": 55,
+   "compat": "supported",
+   "questions": 75,
+   "admitted": 55,
+   "misses": 61,
+   "overs": 192,
+   "excluded": {
+    "alias_uncoverable": 21
+   }
+  },
+  {
+   "rev": 49,
+   "pack": 56,
+   "compat": "supported",
+   "questions": 75,
+   "admitted": 63,
+   "misses": 102,
+   "overs": 122,
+   "excluded": {
+    "alias_uncoverable": 13
+   }
+  },
+  {
+   "rev": 50,
+   "pack": 57,
+   "compat": "partial",
+   "questions": 69,
+   "admitted": 52,
+   "misses": 138,
+   "overs": 55,
+   "excluded": {
+    "alias_uncoverable": 17
+   }
+  },
+  {
+   "rev": 51,
+   "pack": 59,
+   "compat": "partial",
+   "questions": 60,
+   "admitted": 53,
+   "misses": 58,
+   "overs": 53,
+   "excluded": {
+    "alias_uncoverable": 7
+   }
+  },
+  {
+   "rev": 52,
+   "pack": 60,
+   "compat": "partial",
+   "questions": 91,
+   "admitted": 81,
+   "misses": 82,
+   "overs": 81,
+   "excluded": {
+    "alias_uncoverable": 10
+   }
+  },
+  {
+   "rev": 53,
+   "pack": 61,
+   "compat": "partial",
+   "questions": 195,
+   "admitted": 142,
+   "misses": 677,
+   "overs": 290,
+   "excluded": {
+    "alias_uncoverable": 58,
+    "too_many_patterns:44": 1
+   }
+  },
+  {
+   "rev": 54,
+   "pack": 62,
+   "compat": "partial",
+   "questions": 77,
+   "admitted": 72,
+   "misses": 42,
+   "overs": 72,
+   "excluded": {
+    "alias_uncoverable": 5
+   }
+  },
+  {
+   "rev": 55,
+   "pack": 63,
+   "compat": "partial",
+   "questions": 82,
+   "admitted": 71,
+   "misses": 40,
+   "overs": 71,
+   "excluded": {
+    "alias_uncoverable": 5,
+    "empty_answer": 6
+   }
+  },
+  {
+   "rev": 56,
+   "pack": 64,
+   "compat": "partial",
+   "questions": 90,
+   "admitted": 84,
+   "misses": 44,
+   "overs": 114,
+   "excluded": {
+    "alias_uncoverable": 6
+   }
+  },
+  {
+   "rev": 57,
+   "pack": 65,
+   "compat": "partial",
+   "questions": 76,
+   "admitted": 26,
+   "misses": 384,
+   "overs": 28,
+   "excluded": {
+    "alias_uncoverable": 50
+   }
+  },
+  {
+   "rev": 58,
+   "pack": 66,
+   "compat": "partial",
+   "questions": 101,
+   "admitted": 81,
+   "misses": 159,
+   "overs": 87,
+   "excluded": {
+    "alias_uncoverable": 20
+   }
+  },
+  {
+   "rev": 59,
+   "pack": 67,
+   "compat": "supported",
+   "questions": 40,
+   "admitted": 39,
+   "misses": 7,
+   "overs": 39,
+   "excluded": {
+    "alias_uncoverable": 1
+   }
+  },
+  {
+   "rev": 60,
+   "pack": 68,
+   "compat": "partial",
+   "questions": 40,
+   "admitted": 36,
+   "misses": 32,
+   "overs": 36,
+   "excluded": {
+    "alias_uncoverable": 4
+   }
+  },
+  {
+   "rev": 61,
+   "pack": 69,
+   "compat": "supported",
+   "questions": 96,
+   "admitted": 90,
+   "misses": 9,
+   "overs": 192,
+   "excluded": {
+    "alias_uncoverable": 6
+   }
+  },
+  {
+   "rev": 62,
+   "pack": 70,
+   "compat": "supported",
+   "questions": 75,
+   "admitted": 72,
+   "misses": 26,
+   "overs": 73,
+   "excluded": {
+    "alias_uncoverable": 3
+   }
+  },
+  {
+   "rev": 63,
+   "pack": 71,
+   "compat": "supported",
+   "questions": 75,
+   "admitted": 71,
+   "misses": 35,
+   "overs": 71,
+   "excluded": {
+    "alias_uncoverable": 4
+   }
+  },
+  {
+   "rev": 64,
+   "pack": 72,
+   "compat": "partial",
+   "questions": 97,
+   "admitted": 73,
+   "misses": 202,
+   "overs": 92,
+   "excluded": {
+    "alias_uncoverable": 27
+   }
+  },
+  {
+   "rev": 65,
+   "pack": 73,
+   "compat": "partial",
+   "questions": 30,
+   "admitted": 30,
+   "misses": 0,
+   "overs": 30,
+   "excluded": {}
+  },
+  {
+   "rev": 66,
+   "pack": 74,
+   "compat": "partial",
+   "questions": 80,
+   "admitted": 50,
+   "misses": 230,
+   "overs": 53,
+   "excluded": {
+    "alias_uncoverable": 30
+   }
+  },
+  {
+   "rev": 67,
+   "pack": 75,
+   "compat": "partial",
+   "questions": 91,
+   "admitted": 37,
+   "misses": 436,
+   "overs": 37,
+   "excluded": {
+    "alias_uncoverable": 54
+   }
+  },
+  {
+   "rev": 68,
+   "pack": 76,
+   "compat": "supported",
+   "questions": 111,
+   "admitted": 105,
+   "misses": 50,
+   "overs": 105,
+   "excluded": {
+    "alias_uncoverable": 6
+   }
+  },
+  {
+   "rev": 69,
+   "pack": 78,
+   "compat": "partial",
+   "questions": 97,
+   "admitted": 85,
+   "misses": 82,
+   "overs": 87,
+   "excluded": {
+    "alias_uncoverable": 9,
+    "empty_answer": 3
+   }
+  },
+  {
+   "rev": 70,
+   "pack": 79,
+   "compat": "partial",
+   "questions": 204,
+   "admitted": 165,
+   "misses": 324,
+   "overs": 220,
+   "excluded": {
+    "alias_uncoverable": 42
+   }
+  },
+  {
+   "rev": 71,
+   "pack": 80,
+   "compat": "partial",
+   "questions": 92,
+   "admitted": 65,
+   "misses": 199,
+   "overs": 67,
+   "excluded": {
+    "alias_uncoverable": 27
+   }
+  },
+  {
+   "rev": 72,
+   "pack": 81,
+   "compat": "partial",
+   "questions": 180,
+   "admitted": 180,
+   "misses": 0,
+   "overs": 180,
+   "excluded": {}
+  },
+  {
+   "rev": 73,
+   "pack": 82,
+   "compat": "partial",
+   "questions": 109,
+   "admitted": 30,
+   "misses": 582,
+   "overs": 34,
+   "excluded": {
+    "alias_uncoverable": 79
+   }
+  },
+  {
+   "rev": 74,
+   "pack": 83,
+   "compat": "partial",
+   "questions": 99,
+   "admitted": 54,
+   "misses": 324,
+   "overs": 55,
+   "excluded": {
+    "alias_uncoverable": 45
+   }
+  },
+  {
+   "rev": 75,
+   "pack": 84,
+   "compat": "partial",
+   "questions": 145,
+   "admitted": 68,
+   "misses": 567,
+   "overs": 71,
+   "excluded": {
+    "alias_uncoverable": 76,
+    "empty_answer": 1
+   }
+  },
+  {
+   "rev": 76,
+   "pack": 85,
+   "compat": "partial",
+   "questions": 120,
+   "admitted": 116,
+   "misses": 34,
+   "overs": 184,
+   "excluded": {
+    "alias_uncoverable": 7
+   }
+  },
+  {
+   "rev": 77,
+   "pack": 86,
+   "compat": "partial",
+   "questions": 127,
+   "admitted": 93,
+   "misses": 257,
+   "overs": 96,
+   "excluded": {
+    "alias_uncoverable": 34
+   }
+  },
+  {
+   "rev": 78,
+   "pack": 87,
+   "compat": "partial",
+   "questions": 85,
+   "admitted": 69,
+   "misses": 86,
+   "overs": 69,
+   "excluded": {
+    "alias_uncoverable": 11,
+    "empty_answer": 5
+   }
+  },
+  {
+   "rev": 79,
+   "pack": 88,
+   "compat": "partial",
+   "questions": 98,
+   "admitted": 81,
+   "misses": 128,
+   "overs": 81,
+   "excluded": {
+    "alias_uncoverable": 16,
+    "empty_answer": 1
+   }
+  },
+  {
+   "rev": 80,
+   "pack": 89,
+   "compat": "supported",
+   "questions": 45,
+   "admitted": 36,
+   "misses": 61,
+   "overs": 36,
+   "excluded": {
+    "alias_uncoverable": 9
+   }
+  },
+  {
+   "rev": 81,
+   "pack": 90,
+   "compat": "partial",
+   "questions": 75,
+   "admitted": 69,
+   "misses": 50,
+   "overs": 69,
+   "excluded": {
+    "alias_uncoverable": 6
+   }
+  },
+  {
+   "rev": 82,
+   "pack": 91,
+   "compat": "supported",
+   "questions": 187,
+   "admitted": 181,
+   "misses": 50,
+   "overs": 181,
+   "excluded": {
+    "alias_uncoverable": 6
+   }
+  },
+  {
+   "rev": 83,
+   "pack": 92,
+   "compat": "partial",
+   "questions": 187,
+   "admitted": 146,
+   "misses": 329,
+   "overs": 151,
+   "excluded": {
+    "alias_uncoverable": 41
+   }
+  },
+  {
+   "rev": 84,
+   "pack": 93,
+   "compat": "supported",
+   "questions": 178,
+   "admitted": 114,
+   "misses": 475,
+   "overs": 114,
+   "excluded": {
+    "alias_uncoverable": 64
+   }
+  },
+  {
+   "rev": 85,
+   "pack": 94,
+   "compat": "partial",
+   "questions": 97,
+   "admitted": 72,
+   "misses": 191,
+   "overs": 72,
+   "excluded": {
+    "alias_uncoverable": 25
+   }
+  },
+  {
+   "rev": 86,
+   "pack": 95,
+   "compat": "partial",
+   "questions": 164,
+   "admitted": 145,
+   "misses": 143,
+   "overs": 178,
+   "excluded": {
+    "alias_uncoverable": 19
+   }
+  },
+  {
+   "rev": 87,
+   "pack": 96,
+   "compat": "supported",
+   "questions": 256,
+   "admitted": 195,
+   "misses": 454,
+   "overs": 214,
+   "excluded": {
+    "alias_uncoverable": 61
+   }
+  },
+  {
+   "rev": 88,
+   "pack": 97,
+   "compat": "partial",
+   "questions": 120,
+   "admitted": 105,
+   "misses": 121,
+   "overs": 115,
+   "excluded": {
+    "alias_uncoverable": 15
+   }
+  },
+  {
+   "rev": 89,
+   "pack": 98,
+   "compat": "partial",
+   "questions": 82,
+   "admitted": 72,
+   "misses": 72,
+   "overs": 74,
+   "excluded": {
+    "alias_uncoverable": 10
+   }
+  },
+  {
+   "rev": 90,
+   "pack": 99,
+   "compat": "partial",
+   "questions": 93,
+   "admitted": 81,
+   "misses": 93,
+   "overs": 89,
+   "excluded": {
+    "alias_uncoverable": 12
+   }
+  },
+  {
+   "rev": 91,
+   "pack": 100,
+   "compat": "partial",
+   "questions": 91,
+   "admitted": 70,
+   "misses": 153,
+   "overs": 82,
+   "excluded": {
+    "alias_uncoverable": 21
+   }
+  },
+  {
+   "rev": 92,
+   "pack": 101,
+   "compat": "partial",
+   "questions": 92,
+   "admitted": 79,
+   "misses": 108,
+   "overs": 93,
+   "excluded": {
+    "alias_uncoverable": 14
+   }
+  },
+  {
+   "rev": 93,
+   "pack": 102,
+   "compat": "partial",
+   "questions": 102,
+   "admitted": 75,
+   "misses": 224,
+   "overs": 76,
+   "excluded": {
+    "alias_uncoverable": 27
+   }
+  },
+  {
+   "rev": 94,
+   "pack": 103,
+   "compat": "supported",
+   "questions": 95,
+   "admitted": 45,
+   "misses": 394,
+   "overs": 45,
+   "excluded": {
+    "alias_uncoverable": 50
+   }
+  },
+  {
+   "rev": 95,
+   "pack": 106,
+   "compat": "partial",
+   "questions": 105,
+   "admitted": 92,
+   "misses": 100,
+   "overs": 95,
+   "excluded": {
+    "alias_uncoverable": 13
+   }
+  },
+  {
+   "rev": 96,
+   "pack": 107,
+   "compat": "partial",
+   "questions": 99,
+   "admitted": 74,
+   "misses": 195,
+   "overs": 78,
+   "excluded": {
+    "alias_uncoverable": 25
+   }
+  },
+  {
+   "rev": 97,
+   "pack": 108,
+   "compat": "partial",
+   "questions": 96,
+   "admitted": 88,
+   "misses": 18,
+   "overs": 183,
+   "excluded": {
+    "alias_uncoverable": 8
+   }
+  },
+  {
+   "rev": 98,
+   "pack": 109,
+   "compat": "partial",
+   "questions": 97,
+   "admitted": 84,
+   "misses": 61,
+   "overs": 173,
+   "excluded": {
+    "alias_uncoverable": 14
+   }
+  },
+  {
+   "rev": 99,
+   "pack": 110,
+   "compat": "partial",
+   "questions": 97,
+   "admitted": 89,
+   "misses": 25,
+   "overs": 149,
+   "excluded": {
+    "alias_uncoverable": 8
+   }
+  },
+  {
+   "rev": 100,
+   "pack": 111,
+   "compat": "partial",
+   "questions": 113,
+   "admitted": 79,
+   "misses": 256,
+   "overs": 83,
+   "excluded": {
+    "alias_uncoverable": 33,
+    "empty_answer": 1
+   }
+  },
+  {
+   "rev": 101,
+   "pack": 112,
+   "compat": "partial",
+   "questions": 97,
+   "admitted": 90,
+   "misses": 46,
+   "overs": 187,
+   "excluded": {
+    "alias_uncoverable": 10
+   }
+  },
+  {
+   "rev": 102,
+   "pack": 113,
+   "compat": "partial",
+   "questions": 94,
+   "admitted": 90,
+   "misses": 16,
+   "overs": 165,
+   "excluded": {
+    "alias_uncoverable": 4
+   }
+  },
+  {
+   "rev": 103,
+   "pack": 114,
+   "compat": "supported",
+   "questions": 97,
+   "admitted": 88,
+   "misses": 69,
+   "overs": 90,
+   "excluded": {
+    "alias_uncoverable": 9
+   }
+  },
+  {
+   "rev": 104,
+   "pack": 115,
+   "compat": "partial",
+   "questions": 98,
+   "admitted": 81,
+   "misses": 127,
+   "overs": 97,
+   "excluded": {
+    "alias_uncoverable": 17
+   }
+  },
+  {
+   "rev": 105,
+   "pack": 116,
+   "compat": "partial",
+   "questions": 97,
+   "admitted": 81,
+   "misses": 130,
+   "overs": 81,
+   "excluded": {
+    "alias_uncoverable": 16
+   }
+  },
+  {
+   "rev": 106,
+   "pack": 117,
+   "compat": "partial",
+   "questions": 95,
+   "admitted": 94,
+   "misses": 7,
+   "overs": 221,
+   "excluded": {
+    "alias_uncoverable": 1
+   }
+  },
+  {
+   "rev": 107,
+   "pack": 118,
+   "compat": "partial",
+   "questions": 93,
+   "admitted": 78,
+   "misses": 113,
+   "overs": 82,
+   "excluded": {
+    "alias_uncoverable": 15
+   }
+  },
+  {
+   "rev": 108,
+   "pack": 119,
+   "compat": "partial",
+   "questions": 97,
+   "admitted": 94,
+   "misses": 27,
+   "overs": 94,
+   "excluded": {
+    "alias_uncoverable": 3
+   }
+  },
+  {
+   "rev": 109,
+   "pack": 120,
+   "compat": "partial",
+   "questions": 93,
+   "admitted": 81,
+   "misses": 93,
+   "overs": 89,
+   "excluded": {
+    "alias_uncoverable": 12
+   }
+  },
+  {
+   "rev": 110,
+   "pack": 121,
+   "compat": "partial",
+   "questions": 82,
+   "admitted": 65,
+   "misses": 129,
+   "overs": 75,
+   "excluded": {
+    "alias_uncoverable": 17
+   }
+  },
+  {
+   "rev": 111,
+   "pack": 122,
+   "compat": "partial",
+   "questions": 95,
+   "admitted": 75,
+   "misses": 152,
+   "overs": 83,
+   "excluded": {
+    "alias_uncoverable": 20
+   }
+  },
+  {
+   "rev": 112,
+   "pack": 123,
+   "compat": "partial",
+   "questions": 95,
+   "admitted": 77,
+   "misses": 136,
+   "overs": 93,
+   "excluded": {
+    "alias_uncoverable": 18
+   }
+  },
+  {
+   "rev": 113,
+   "pack": 124,
+   "compat": "partial",
+   "questions": 95,
+   "admitted": 81,
+   "misses": 110,
+   "overs": 93,
+   "excluded": {
+    "alias_uncoverable": 14
+   }
+  },
+  {
+   "rev": 114,
+   "pack": 125,
+   "compat": "supported",
+   "questions": 85,
+   "admitted": 75,
+   "misses": 82,
+   "overs": 79,
+   "excluded": {
+    "alias_uncoverable": 10
+   }
+  },
+  {
+   "rev": 115,
+   "pack": 126,
+   "compat": "partial",
+   "questions": 120,
+   "admitted": 102,
+   "misses": 148,
+   "overs": 104,
+   "excluded": {
+    "alias_uncoverable": 18
+   }
+  },
+  {
+   "rev": 116,
+   "pack": 127,
+   "compat": "partial",
+   "questions": 82,
+   "admitted": 74,
+   "misses": 49,
+   "overs": 74,
+   "excluded": {
+    "alias_uncoverable": 7,
+    "empty_answer": 1
+   }
+  },
+  {
+   "rev": 117,
+   "pack": 128,
+   "compat": "supported",
+   "questions": 97,
+   "admitted": 90,
+   "misses": 69,
+   "overs": 204,
+   "excluded": {
+    "alias_uncoverable": 11
+   }
+  },
+  {
+   "rev": 118,
+   "pack": 129,
+   "compat": "supported",
+   "questions": 112,
+   "admitted": 97,
+   "misses": 75,
+   "overs": 202,
+   "excluded": {
+    "alias_uncoverable": 17
+   }
+  },
+  {
+   "rev": 119,
+   "pack": 130,
+   "compat": "partial",
+   "questions": 123,
+   "admitted": 90,
+   "misses": 226,
+   "overs": 90,
+   "excluded": {
+    "alias_uncoverable": 31,
+    "choice_id_uncoverable:'D'": 1,
+    "choice_id_uncoverable:'B'": 1
+   }
+  },
+  {
+   "rev": 120,
+   "pack": 131,
+   "compat": "partial",
+   "questions": 83,
+   "admitted": 68,
+   "misses": 107,
+   "overs": 71,
+   "excluded": {
+    "alias_uncoverable": 14,
+    "empty_answer": 1
+   }
+  },
+  {
+   "rev": 121,
+   "pack": 132,
+   "compat": "partial",
+   "questions": 327,
+   "admitted": 302,
+   "misses": 191,
+   "overs": 308,
+   "excluded": {
+    "alias_uncoverable": 25
+   }
+  },
+  {
+   "rev": 122,
+   "pack": 133,
+   "compat": "partial",
+   "questions": 82,
+   "admitted": 65,
+   "misses": 107,
+   "overs": 65,
+   "excluded": {
+    "alias_uncoverable": 13,
+    "empty_answer": 4
+   }
+  },
+  {
+   "rev": 123,
+   "pack": 134,
+   "compat": "partial",
+   "questions": 104,
+   "admitted": 39,
+   "misses": 501,
+   "overs": 39,
+   "excluded": {
+    "alias_uncoverable": 65
+   }
+  },
+  {
+   "rev": 124,
+   "pack": 135,
+   "compat": "partial",
+   "questions": 76,
+   "admitted": 63,
+   "misses": 99,
+   "overs": 67,
+   "excluded": {
+    "alias_uncoverable": 13
+   }
+  },
+  {
+   "rev": 125,
+   "pack": 136,
+   "compat": "supported",
+   "questions": 160,
+   "admitted": 75,
+   "misses": 667,
+   "overs": 81,
+   "excluded": {
+    "alias_uncoverable": 85
+   }
+  },
+  {
+   "rev": 126,
+   "pack": 137,
+   "compat": "partial",
+   "questions": 146,
+   "admitted": 125,
+   "misses": 102,
+   "overs": 129,
+   "excluded": {
+    "alias_uncoverable": 14,
+    "choice_id_uncoverable:'C'": 1,
+    "choice_id_uncoverable:'A'": 2,
+    "choice_id_uncoverable:'D'": 2,
+    "choice_id_uncoverable:'B'": 2
+   }
+  },
+  {
+   "rev": 127,
+   "pack": 138,
+   "compat": "supported",
+   "questions": 111,
+   "admitted": 94,
+   "misses": 144,
+   "overs": 108,
+   "excluded": {
+    "alias_uncoverable": 18
+   }
+  },
+  {
+   "rev": 128,
+   "pack": 139,
+   "compat": "partial",
+   "questions": 128,
+   "admitted": 89,
+   "misses": 236,
+   "overs": 95,
+   "excluded": {
+    "alias_uncoverable": 30,
+    "empty_answer": 10
+   }
+  },
+  {
+   "rev": 129,
+   "pack": 140,
+   "compat": "partial",
+   "questions": 86,
+   "admitted": 77,
+   "misses": 66,
+   "overs": 82,
+   "excluded": {
+    "alias_uncoverable": 8,
+    "empty_answer": 1
+   }
+  },
+  {
+   "rev": 130,
+   "pack": 142,
+   "compat": "partial",
+   "questions": 329,
+   "admitted": 251,
+   "misses": 615,
+   "overs": 262,
+   "excluded": {
+    "alias_uncoverable": 77,
+    "choice_id_uncoverable:'A'": 1
+   }
+  },
+  {
+   "rev": 131,
+   "pack": 143,
+   "compat": "partial",
+   "questions": 106,
+   "admitted": 86,
+   "misses": 127,
+   "overs": 91,
+   "excluded": {
+    "empty_answer": 5,
+    "alias_uncoverable": 15
+   }
+  },
+  {
+   "rev": 132,
+   "pack": 144,
+   "compat": "partial",
+   "questions": 80,
+   "admitted": 55,
+   "misses": 192,
+   "overs": 59,
+   "excluded": {
+    "alias_uncoverable": 24,
+    "choice_id_uncoverable:'C'": 1
+   }
+  },
+  {
+   "rev": 133,
+   "pack": 145,
+   "compat": "partial",
+   "questions": 226,
+   "admitted": 182,
+   "misses": 268,
+   "overs": 190,
+   "excluded": {
+    "alias_uncoverable": 34,
+    "empty_answer": 10
+   }
+  },
+  {
+   "rev": 134,
+   "pack": 146,
+   "compat": "partial",
+   "questions": 83,
+   "admitted": 66,
+   "misses": 125,
+   "overs": 67,
+   "excluded": {
+    "alias_uncoverable": 16,
+    "empty_answer": 1
+   }
+  },
+  {
+   "rev": 135,
+   "pack": 147,
+   "compat": "partial",
+   "questions": 148,
+   "admitted": 125,
+   "misses": 189,
+   "overs": 130,
+   "excluded": {
+    "alias_uncoverable": 23
+   }
+  },
+  {
+   "rev": 136,
+   "pack": 148,
+   "compat": "partial",
+   "questions": 115,
+   "admitted": 89,
+   "misses": 198,
+   "overs": 89,
+   "excluded": {
+    "alias_uncoverable": 26
+   }
+  },
+  {
+   "rev": 137,
+   "pack": 149,
+   "compat": "partial",
+   "questions": 152,
+   "admitted": 73,
+   "misses": 566,
+   "overs": 90,
+   "excluded": {
+    "alias_uncoverable": 78,
+    "choice_id_uncoverable:'A'": 2,
+    "empty_answer": 1
+   }
+  },
+  {
+   "rev": 138,
+   "pack": 150,
+   "compat": "partial",
+   "questions": 90,
+   "admitted": 87,
+   "misses": 18,
+   "overs": 87,
+   "excluded": {
+    "alias_uncoverable": 2,
+    "empty_answer": 1
+   }
+  },
+  {
+   "rev": 139,
+   "pack": 151,
+   "compat": "supported",
+   "questions": 87,
+   "admitted": 87,
+   "misses": 0,
+   "overs": 87,
+   "excluded": {}
+  },
+  {
+   "rev": 140,
+   "pack": 152,
+   "compat": "partial",
+   "questions": 151,
+   "admitted": 135,
+   "misses": 86,
+   "overs": 135,
+   "excluded": {
+    "alias_uncoverable": 10,
+    "choice_id_uncoverable:'C'": 1,
+    "choice_id_uncoverable:'A'": 2,
+    "choice_id_uncoverable:'B'": 3
+   }
+  },
+  {
+   "rev": 141,
+   "pack": 153,
+   "compat": "partial",
+   "questions": 95,
+   "admitted": 56,
+   "misses": 295,
+   "overs": 56,
+   "excluded": {
+    "alias_uncoverable": 39
+   }
+  },
+  {
+   "rev": 142,
+   "pack": 154,
+   "compat": "partial",
+   "questions": 139,
+   "admitted": 108,
+   "misses": 249,
+   "overs": 108,
+   "excluded": {
+    "alias_uncoverable": 31
+   }
+  },
+  {
+   "rev": 143,
+   "pack": 155,
+   "compat": "unsupported",
+   "questions": 27,
+   "admitted": 27,
+   "misses": 0,
+   "overs": 27,
+   "excluded": {}
+  },
+  {
+   "rev": 144,
+   "pack": 157,
+   "compat": "partial",
+   "questions": 175,
+   "admitted": 126,
+   "misses": 260,
+   "overs": 129,
+   "excluded": {
+    "alias_uncoverable": 33,
+    "choice_id_uncoverable:'D'": 5,
+    "choice_id_uncoverable:'C'": 5,
+    "choice_id_uncoverable:'A'": 3,
+    "choice_id_uncoverable:'B'": 3
+   }
+  },
+  {
+   "rev": 145,
+   "pack": 158,
+   "compat": "partial",
+   "questions": 150,
+   "admitted": 117,
+   "misses": 260,
+   "overs": 120,
+   "excluded": {
+    "alias_uncoverable": 33
+   }
+  },
+  {
+   "rev": 146,
+   "pack": 159,
+   "compat": "partial",
+   "questions": 176,
+   "admitted": 131,
+   "misses": 348,
+   "overs": 135,
+   "excluded": {
+    "alias_uncoverable": 45
+   }
+  },
+  {
+   "rev": 147,
+   "pack": 160,
+   "compat": "partial",
+   "questions": 82,
+   "admitted": 67,
+   "misses": 115,
+   "overs": 68,
+   "excluded": {
+    "alias_uncoverable": 15
+   }
+  },
+  {
+   "rev": 148,
+   "pack": 161,
+   "compat": "partial",
+   "questions": 225,
+   "admitted": 152,
+   "misses": 571,
+   "overs": 161,
+   "excluded": {
+    "alias_uncoverable": 74
+   }
+  },
+  {
+   "rev": 149,
+   "pack": 162,
+   "compat": "partial",
+   "questions": 88,
+   "admitted": 86,
+   "misses": 32,
+   "overs": 202,
+   "excluded": {
+    "alias_uncoverable": 4
+   }
+  },
+  {
+   "rev": 150,
+   "pack": 163,
+   "compat": "partial",
+   "questions": 114,
+   "admitted": 73,
+   "misses": 286,
+   "overs": 73,
+   "excluded": {
+    "alias_uncoverable": 36,
+    "choice_id_uncoverable:'E'": 1,
+    "choice_id_uncoverable:'B'": 2,
+    "choice_id_uncoverable:'D'": 1,
+    "choice_id_uncoverable:'A'": 1
+   }
+  },
+  {
+   "rev": 151,
+   "pack": 164,
+   "compat": "partial",
+   "questions": 98,
+   "admitted": 87,
+   "misses": 80,
+   "overs": 87,
+   "excluded": {
+    "alias_uncoverable": 11
+   }
+  },
+  {
+   "rev": 152,
+   "pack": 165,
+   "compat": "partial",
+   "questions": 126,
+   "admitted": 100,
+   "misses": 173,
+   "overs": 103,
+   "excluded": {
+    "alias_uncoverable": 21,
+    "choice_id_uncoverable:'E'": 1,
+    "choice_id_uncoverable:'A'": 1,
+    "choice_id_uncoverable:'D'": 1,
+    "choice_id_uncoverable:'C'": 1,
+    "choice_id_uncoverable:'F'": 1
+   }
+  },
+  {
+   "rev": 153,
+   "pack": 166,
+   "compat": "partial",
+   "questions": 192,
+   "admitted": 151,
+   "misses": 202,
+   "overs": 153,
+   "excluded": {
+    "alias_uncoverable": 25,
+    "empty_answer": 8,
+    "choice_id_uncoverable:'A'": 5,
+    "choice_id_uncoverable:'C'": 2,
+    "choice_id_uncoverable:'B'": 1
+   }
+  },
+  {
+   "rev": 154,
+   "pack": 167,
+   "compat": "partial",
+   "questions": 186,
+   "admitted": 137,
+   "misses": 451,
+   "overs": 273,
+   "excluded": {
+    "alias_uncoverable": 61
+   }
+  },
+  {
+   "rev": 155,
+   "pack": 168,
+   "compat": "partial",
+   "questions": 94,
+   "admitted": 69,
+   "misses": 184,
+   "overs": 69,
+   "excluded": {
+    "alias_uncoverable": 24,
+    "choice_id_uncoverable:'A'": 1
+   }
+  },
+  {
+   "rev": 156,
+   "pack": 169,
+   "compat": "partial",
+   "questions": 175,
+   "admitted": 123,
+   "misses": 365,
+   "overs": 129,
+   "excluded": {
+    "alias_uncoverable": 48,
+    "choice_id_uncoverable:'D'": 1,
+    "choice_id_uncoverable:'A'": 1,
+    "choice_id_uncoverable:'B'": 2
+   }
+  },
+  {
+   "rev": 157,
+   "pack": 170,
+   "compat": "partial",
+   "questions": 199,
+   "admitted": 170,
+   "misses": 201,
+   "overs": 178,
+   "excluded": {
+    "alias_uncoverable": 27,
+    "choice_id_uncoverable:'D'": 1,
+    "no_correct_choice": 1
+   }
+  },
+  {
+   "rev": 158,
+   "pack": 171,
+   "compat": "partial",
+   "questions": 168,
+   "admitted": 108,
+   "misses": 197,
+   "overs": 752,
+   "excluded": {
+    "alias_uncoverable": 70,
+    "choice_id_uncoverable:'C'": 1
+   }
+  },
+  {
+   "rev": 159,
+   "pack": 172,
+   "compat": "partial",
+   "questions": 80,
+   "admitted": 70,
+   "misses": 41,
+   "overs": 82,
+   "excluded": {
+    "alias_uncoverable": 5,
+    "empty_answer": 5
+   }
+  },
+  {
+   "rev": 160,
+   "pack": 173,
+   "compat": "partial",
+   "questions": 98,
+   "admitted": 56,
+   "misses": 338,
+   "overs": 56,
+   "excluded": {
+    "alias_uncoverable": 42
+   }
+  },
+  {
+   "rev": 161,
+   "pack": 174,
+   "compat": "partial",
+   "questions": 90,
+   "admitted": 58,
+   "misses": 219,
+   "overs": 60,
+   "excluded": {
+    "alias_uncoverable": 30,
+    "choice_id_uncoverable:'C'": 1,
+    "choice_id_uncoverable:'A'": 1
+   }
+  },
+  {
+   "rev": 162,
+   "pack": 175,
+   "compat": "partial",
+   "questions": 97,
+   "admitted": 63,
+   "misses": 220,
+   "overs": 63,
+   "excluded": {
+    "alias_uncoverable": 28,
+    "choice_id_uncoverable:'A'": 3,
+    "choice_id_uncoverable:'B'": 3
+   }
+  },
+  {
+   "rev": 163,
+   "pack": 176,
+   "compat": "partial",
+   "questions": 120,
+   "admitted": 66,
+   "misses": 145,
+   "overs": 544,
+   "excluded": {
+    "alias_uncoverable": 46,
+    "choice_id_uncoverable:'A'": 4,
+    "choice_id_uncoverable:'D'": 2,
+    "choice_id_uncoverable:'C'": 3,
+    "choice_id_uncoverable:'B'": 5,
+    "too_many_patterns:13": 1,
+    "too_many_patterns:12": 1
+   }
+  },
+  {
+   "rev": 164,
+   "pack": 177,
+   "compat": "partial",
+   "questions": 95,
+   "admitted": 71,
+   "misses": 169,
+   "overs": 71,
+   "excluded": {
+    "alias_uncoverable": 24
+   }
+  },
+  {
+   "rev": 165,
+   "pack": 178,
+   "compat": "partial",
+   "questions": 90,
+   "admitted": 60,
+   "misses": 182,
+   "overs": 64,
+   "excluded": {
+    "alias_uncoverable": 25,
+    "choice_id_uncoverable:'B'": 1,
+    "choice_id_uncoverable:'D'": 1,
+    "choice_id_uncoverable:'A'": 2,
+    "choice_id_uncoverable:'C'": 1
+   }
+  },
+  {
+   "rev": 166,
+   "pack": 179,
+   "compat": "partial",
+   "questions": 133,
+   "admitted": 102,
+   "misses": 184,
+   "overs": 104,
+   "excluded": {
+    "alias_uncoverable": 23,
+    "choice_id_uncoverable:'B'": 1,
+    "choice_id_uncoverable:'C'": 4,
+    "choice_id_uncoverable:'D'": 2,
+    "empty_answer": 1
+   }
+  },
+  {
+   "rev": 167,
+   "pack": 180,
+   "compat": "partial",
+   "questions": 195,
+   "admitted": 155,
+   "misses": 188,
+   "overs": 171,
+   "excluded": {
+    "alias_uncoverable": 24,
+    "empty_answer": 2,
+    "choice_id_uncoverable:'C'": 4,
+    "choice_id_uncoverable:'B'": 5,
+    "choice_id_uncoverable:'D'": 3,
+    "choice_id_uncoverable:'A'": 2
+   }
+  },
+  {
+   "rev": 168,
+   "pack": 181,
+   "compat": "supported",
+   "questions": 275,
+   "admitted": 220,
+   "misses": 461,
+   "overs": 224,
+   "excluded": {
+    "alias_uncoverable": 55
+   }
+  },
+  {
+   "rev": 169,
+   "pack": 182,
+   "compat": "supported",
+   "questions": 120,
+   "admitted": 47,
+   "misses": 566,
+   "overs": 47,
+   "excluded": {
+    "alias_uncoverable": 73
+   }
+  },
+  {
+   "rev": 170,
+   "pack": 183,
+   "compat": "partial",
+   "questions": 95,
+   "admitted": 68,
+   "misses": 171,
+   "overs": 69,
+   "excluded": {
+    "alias_uncoverable": 22,
+    "choice_id_uncoverable:'B'": 1,
+    "choice_id_uncoverable:'A'": 2,
+    "choice_id_uncoverable:'D'": 2
+   }
+  },
+  {
+   "rev": 171,
+   "pack": 184,
+   "compat": "partial",
+   "questions": 156,
+   "admitted": 116,
+   "misses": 198,
+   "overs": 124,
+   "excluded": {
+    "alias_uncoverable": 25,
+    "choice_id_uncoverable:'C'": 3,
+    "choice_id_uncoverable:'B'": 4,
+    "choice_id_uncoverable:'F'": 1,
+    "choice_id_uncoverable:'E'": 2,
+    "choice_id_uncoverable:'A'": 4,
+    "choice_id_uncoverable:'D'": 1
+   }
+  },
+  {
+   "rev": 172,
+   "pack": 185,
+   "compat": "partial",
+   "questions": 97,
+   "admitted": 54,
+   "misses": 350,
+   "overs": 54,
+   "excluded": {
+    "alias_uncoverable": 43
+   }
+  },
+  {
+   "rev": 173,
+   "pack": 186,
+   "compat": "supported",
+   "questions": 110,
+   "admitted": 48,
+   "misses": 470,
+   "overs": 48,
+   "excluded": {
+    "alias_uncoverable": 62
+   }
+  },
+  {
+   "rev": 174,
+   "pack": 187,
+   "compat": "partial",
+   "questions": 96,
+   "admitted": 59,
+   "misses": 186,
+   "overs": 70,
+   "excluded": {
+    "alias_uncoverable": 26,
+    "choice_id_uncoverable:'D'": 3,
+    "choice_id_uncoverable:'B'": 3,
+    "choice_id_uncoverable:'C'": 2,
+    "choice_id_uncoverable:'A'": 3
+   }
+  },
+  {
+   "rev": 175,
+   "pack": 188,
+   "compat": "partial",
+   "questions": 172,
+   "admitted": 152,
+   "misses": 161,
+   "overs": 155,
+   "excluded": {
+    "alias_uncoverable": 20
+   }
+  },
+  {
+   "rev": 176,
+   "pack": 189,
+   "compat": "partial",
+   "questions": 97,
+   "admitted": 87,
+   "misses": 83,
+   "overs": 87,
+   "excluded": {
+    "alias_uncoverable": 10
+   }
+  },
+  {
+   "rev": 177,
+   "pack": 190,
+   "compat": "partial",
+   "questions": 126,
+   "admitted": 90,
+   "misses": 191,
+   "overs": 162,
+   "excluded": {
+    "alias_uncoverable": 28,
+    "choice_id_uncoverable:'A'": 2,
+    "choice_id_uncoverable:'C'": 3,
+    "choice_id_uncoverable:'B'": 1,
+    "choice_id_uncoverable:'D'": 2,
+    "choice_id_uncoverable:'E'": 1
+   }
+  },
+  {
+   "rev": 178,
+   "pack": 191,
+   "compat": "partial",
+   "questions": 131,
+   "admitted": 80,
+   "misses": 256,
+   "overs": 82,
+   "excluded": {
+    "choice_id_uncoverable:'B'": 4,
+    "choice_id_uncoverable:'A'": 8,
+    "alias_uncoverable": 36,
+    "choice_id_uncoverable:'C'": 1,
+    "choice_id_uncoverable:'D'": 1,
+    "empty_answer": 1
+   }
+  },
+  {
+   "rev": 179,
+   "pack": 192,
+   "compat": "partial",
+   "questions": 152,
+   "admitted": 104,
+   "misses": 240,
+   "overs": 107,
+   "excluded": {
+    "alias_uncoverable": 33,
+    "choice_id_uncoverable:'A'": 9,
+    "choice_id_uncoverable:'B'": 6
+   }
+  },
+  {
+   "rev": 180,
+   "pack": 193,
+   "compat": "supported",
+   "questions": 156,
+   "admitted": 1,
+   "misses": 1105,
+   "overs": 1,
+   "excluded": {
+    "alias_uncoverable": 155
+   }
+  },
+  {
+   "rev": 181,
+   "pack": 194,
+   "compat": "partial",
+   "questions": 112,
+   "admitted": 37,
+   "misses": 596,
+   "overs": 37,
+   "excluded": {
+    "alias_uncoverable": 75
+   }
+  }
+ ],
+ "admission_rate": 0.7715
+}

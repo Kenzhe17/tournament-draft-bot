@@ -1,0 +1,321 @@
+{
+  "schema_version": 1,
+  "invite_url_env": "RIZ3_SERVER_INVITE_URL",
+  "templates": [
+    {
+      "id": "only_you",
+      "order": 1,
+      "category": "romance",
+      "display_name": "only you ♡",
+      "activity_name": "своё сердце",
+      "activity_type": "listening",
+      "details": "only you ♡",
+      "state": "in every universe",
+      "large_image_asset_key": "only_you",
+      "large_image_file": "assets/only_you.png",
+      "large_image_text": "only you ♡",
+      "small_image_asset_key": null,
+      "timer": "elapsed",
+      "buttons": [
+        {
+          "label": "♡ find your person",
+          "url_env": "RIZ3_SERVER_INVITE_URL"
+        }
+      ]
+    },
+    {
+      "id": "somewhere_with_you",
+      "order": 2,
+      "category": "romance",
+      "display_name": "somewhere with you",
+      "activity_name": "на закат",
+      "activity_type": "watching",
+      "details": "somewhere with you",
+      "state": "君と一緒に",
+      "large_image_asset_key": "somewhere_with_you",
+      "large_image_file": "assets/somewhere_with_you.png",
+      "large_image_text": "somewhere with you",
+      "small_image_asset_key": null,
+      "timer": "elapsed",
+      "buttons": [
+        {
+          "label": "our little world ↗",
+          "url_env": "RIZ3_SERVER_INVITE_URL"
+        }
+      ]
+    },
+    {
+      "id": "love_endlessly",
+      "order": 3,
+      "category": "romance",
+      "display_name": "love, endlessly",
+      "activity_name": "мелодию любви",
+      "activity_type": "listening",
+      "details": "love, endlessly",
+      "state": "∞",
+      "large_image_asset_key": "love_endlessly",
+      "large_image_file": "assets/love_endlessly.png",
+      "large_image_text": "love, endlessly",
+      "small_image_asset_key": null,
+      "timer": "elapsed",
+      "buttons": [
+        {
+          "label": "come closer ♡",
+          "url_env": "RIZ3_SERVER_INVITE_URL"
+        }
+      ]
+    },
+    {
+      "id": "daydream",
+      "order": 4,
+      "category": "anime",
+      "display_name": "夢 · daydream",
+      "activity_name": "цветные сны",
+      "activity_type": "watching",
+      "details": "夢 · daydream",
+      "state": "between dreams and reality",
+      "large_image_asset_key": "daydream",
+      "large_image_file": "assets/daydream.png",
+      "large_image_text": "夢 · daydream",
+      "small_image_asset_key": null,
+      "timer": "elapsed",
+      "buttons": [
+        {
+          "label": "enter my world ↗",
+          "url_env": "RIZ3_SERVER_INVITE_URL"
+        }
+      ]
+    },
+    {
+      "id": "fallen_angel",
+      "order": 5,
+      "category": "anime",
+      "display_name": "fallen angel",
+      "activity_name": "на небеса",
+      "activity_type": "watching",
+      "details": "fallen angel",
+      "state": "໒꒱ ‧₊˚",
+      "large_image_asset_key": "fallen_angel",
+      "large_image_file": "assets/fallen_angel.png",
+      "large_image_text": "fallen angel",
+      "small_image_asset_key": null,
+      "timer": "elapsed",
+      "buttons": [
+        {
+          "label": "໒꒱ find your angels",
+          "url_env": "RIZ3_SERVER_INVITE_URL"
+        }
+      ]
+    },
+    {
+      "id": "after_midnight",
+      "order": 6,
+      "category": "anime",
+      "display_name": "after midnight",
+      "activity_name": "ночную тишину",
+      "activity_type": "listening",
+      "details": "after midnight",
+      "state": "夜の静けさ",
+      "large_image_asset_key": "after_midnight",
+      "large_image_file": "assets/after_midnight.png",
+      "large_image_text": "after midnight",
+      "small_image_asset_key": null,
+      "timer": "elapsed",
+      "buttons": [
+        {
+          "label": "join the night ☾",
+          "url_env": "RIZ3_SERVER_INVITE_URL"
+        }
+      ]
+    },
+    {
+      "id": "under_the_same_sky",
+      "order": 7,
+      "category": "anime",
+      "display_name": "君の名は。",
+      "activity_name": "на падающие звёзды",
+      "activity_type": "watching",
+      "details": "君の名は。",
+      "state": "under the same sky",
+      "large_image_asset_key": "under_the_same_sky",
+      "large_image_file": "assets/under_the_same_sky.png",
+      "large_image_text": "君の名は。",
+      "small_image_asset_key": null,
+      "timer": "elapsed",
+      "buttons": [
+        {
+          "label": "meet me here ♡",
+          "url_env": "RIZ3_SERVER_INVITE_URL"
+        }
+      ]
+    },
+    {
+      "id": "nothing",
+      "order": 8,
+      "category": "minimal",
+      "display_name": "nothing.",
+      "activity_name": "в никуда",
+      "activity_type": "watching",
+      "details": "nothing.",
+      "state": "just existing",
+      "large_image_asset_key": "nothing",
+      "large_image_file": "assets/nothing.png",
+      "large_image_text": "nothing.",
+      "small_image_asset_key": null,
+      "timer": "none",
+      "buttons": [
+        {
+          "label": "somewhere quiet ↗",
+          "url_env": "RIZ3_SERVER_INVITE_URL"
+        }
+      ]
+    },
+    {
+      "id": "lost_in_stars",
+      "order": 9,
+      "category": "minimal",
+      "display_name": "⋆｡°✩",
+      "activity_name": "в бесконечность",
+      "activity_type": "watching",
+      "details": "⋆｡°✩",
+      "state": "lost in the stars",
+      "large_image_asset_key": "lost_in_stars",
+      "large_image_file": "assets/lost_in_stars.png",
+      "large_image_text": "⋆｡°✩",
+      "small_image_asset_key": null,
+      "timer": "none",
+      "buttons": [
+        {
+          "label": "explore our universe",
+          "url_env": "RIZ3_SERVER_INVITE_URL"
+        }
+      ]
+    },
+    {
+      "id": "in_silence",
+      "order": 10,
+      "category": "minimal",
+      "display_name": "in silence",
+      "activity_name": "тишину",
+      "activity_type": "listening",
+      "details": "in silence",
+      "state": "less is more",
+      "large_image_asset_key": "in_silence",
+      "large_image_file": "assets/in_silence.png",
+      "large_image_text": "in silence",
+      "small_image_asset_key": null,
+      "timer": "none",
+      "buttons": [
+        {
+          "label": "stay awhile ♡",
+          "url_env": "RIZ3_SERVER_INVITE_URL"
+        }
+      ]
+    },
+    {
+      "id": "rainroom",
+      "order": 11,
+      "category": "riz3_originals",
+      "display_name": "雨 · rainroom",
+      "activity_name": "шум дождя",
+      "activity_type": "listening",
+      "details": "雨 · rainroom",
+      "state": "let it rain.",
+      "large_image_asset_key": "rainroom",
+      "large_image_file": "assets/rainroom.png",
+      "large_image_text": "rainroom",
+      "small_image_asset_key": null,
+      "timer": "elapsed",
+      "buttons": [
+        {
+          "label": "under the same rain",
+          "url_env": "RIZ3_SERVER_INVITE_URL"
+        }
+      ]
+    },
+    {
+      "id": "manga_panel",
+      "order": 12,
+      "category": "riz3_originals",
+      "display_name": "manga panel",
+      "activity_name": "на страницы манги",
+      "activity_type": "watching",
+      "details": "manga panel",
+      "state": "between the lines",
+      "large_image_asset_key": "manga_panel",
+      "large_image_file": "assets/manga_panel.png",
+      "large_image_text": "manga panel",
+      "small_image_asset_key": null,
+      "timer": "none",
+      "buttons": [
+        {
+          "label": "turn the page ↗",
+          "url_env": "RIZ3_SERVER_INVITE_URL"
+        }
+      ]
+    },
+    {
+      "id": "nowhere_softly",
+      "order": 13,
+      "category": "riz3_originals",
+      "display_name": "nowhere, softly",
+      "activity_name": "на горизонт",
+      "activity_type": "watching",
+      "details": "nowhere, softly",
+      "state": "a little further away",
+      "large_image_asset_key": "nowhere_softly",
+      "large_image_file": "assets/nowhere_softly.png",
+      "large_image_text": "nowhere, softly",
+      "small_image_asset_key": null,
+      "timer": "none",
+      "buttons": [
+        {
+          "label": "somewhere with us",
+          "url_env": "RIZ3_SERVER_INVITE_URL"
+        }
+      ]
+    },
+    {
+      "id": "silver_bloom",
+      "order": 14,
+      "category": "riz3_originals",
+      "display_name": "silver bloom",
+      "activity_name": "на серебряные цветы",
+      "activity_type": "watching",
+      "details": "silver bloom",
+      "state": "静かに咲く",
+      "large_image_asset_key": "silver_bloom",
+      "large_image_file": "assets/silver_bloom.png",
+      "large_image_text": "silver bloom",
+      "small_image_asset_key": null,
+      "timer": "none",
+      "buttons": [
+        {
+          "label": "bloom with me ♡",
+          "url_env": "RIZ3_SERVER_INVITE_URL"
+        }
+      ]
+    },
+    {
+      "id": "neon_dusk",
+      "order": 15,
+      "category": "riz3_originals",
+      "display_name": "夜 · neon dusk",
+      "activity_name": "шум ночного города",
+      "activity_type": "listening",
+      "details": "夜 · neon dusk",
+      "state": "the city never sleeps",
+      "large_image_asset_key": "neon_dusk",
+      "large_image_file": "assets/neon_dusk.png",
+      "large_image_text": "neon dusk",
+      "small_image_asset_key": null,
+      "timer": "elapsed",
+      "buttons": [
+        {
+          "label": "meet after dark ☾",
+          "url_env": "RIZ3_SERVER_INVITE_URL"
+        }
+      ]
+    }
+  ]
+}

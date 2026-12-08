@@ -22,6 +22,7 @@ import logging
 import os
 import time
 from collections import deque
+from pathlib import Path
 from typing import Any, Callable
 
 logger = logging.getLogger(__name__)
@@ -235,10 +236,77 @@ def _process_stats() -> dict[str, float]:
                 rss_mb = rss / (1024 * 1024)
             else:  # Linux и прочие — KiB
                 rss_mb = rss / 1024
-            out["rss_mb"] = round(float(rss_mb), 1)
+            out["rss_peak_mb"] = round(float(rss_mb), 1)
         except Exception:
             pass
     return out
+
+
+def _container_stats(
+    cgroup: Path = Path("/sys/fs/cgroup"),
+    data_dir: Path | None = None,
+) -> dict[str, Any]:
+    """Best-effort cgroup v2 and destination-volume metrics, in bytes.
+
+    Missing cgroup files (including non-Linux systems) are omitted.
+    Report file cache separately; do not subtract it from the hard limit.
+    f_bavail excludes blocks unavailable to an unprivileged writer.
+    """
+    out: dict[str, Any] = {}
+    for filename, key in (
+        ("memory.current", "cgroup_memory_bytes"),
+        ("memory.max", "cgroup_memory_limit_bytes"),
+    ):
+        try:
+            value = (cgroup / filename).read_text().strip()
+            if value != "max":
+                out[key] = int(value)
+        except (OSError, ValueError):
+            pass
+    for filename, fields, prefix in (
+        ("memory.stat", ("anon", "file", "inactive_file", "kernel", "shmem"),
+         "cgroup_memory_"),
+        ("memory.events", ("oom", "oom_kill", "high", "max"), "cgroup_events_"),
+    ):
+        try:
+            for line in (cgroup / filename).read_text().splitlines():
+                parts = line.split()
+                if len(parts) == 2 and parts[0] in fields:
+                    suffix = "_bytes" if filename == "memory.stat" else ""
+                    out[prefix + parts[0] + suffix] = int(parts[1])
+        except (OSError, ValueError):
+            pass
+    try:
+        if data_dir is None:
+            data_dir = Path(os.getenv(
+                "DATA_DIR", str(Path(__file__).resolve().parents[1] / "data")))
+        stat = os.statvfs(data_dir)
+        block = stat.f_frsize
+        out["data_total_bytes"] = stat.f_blocks * block
+        out["data_free_bytes"] = stat.f_bavail * block
+        out["data_used_bytes"] = (stat.f_blocks - stat.f_bfree) * block
+    except (AttributeError, OSError, ValueError):
+        pass
+    return out
+
+
+def _resource_levels(metrics: dict[str, Any]) -> dict[str, str]:
+    """Warn on sustained risk through the existing structured log only."""
+    levels: dict[str, str] = {}
+    current = metrics.get("cgroup_memory_bytes")
+    limit = metrics.get("cgroup_memory_limit_bytes")
+    if current is not None and limit and limit > 0:
+        ratio = current / limit
+        levels["memory"] = (
+            "critical" if ratio >= 0.90 else "warning" if ratio >= 0.80 else "ok")
+    free = metrics.get("data_free_bytes")
+    total = metrics.get("data_total_bytes")
+    if free is not None and total and total > 0:
+        ratio = 1 - free / total
+        levels["disk"] = (
+            "critical" if free < 80 * 1024**2 or ratio >= 0.90
+            else "warning" if ratio >= 0.85 else "ok")
+    return levels
 
 
 async def _lag_loop() -> None:
@@ -281,10 +349,13 @@ async def _emit_report() -> None:
     metrics: dict[str, Any] = {
         "event": "perf_report",
         "ts": int(time.time()),
-        **_process_stats(),
+        **(await asyncio.to_thread(_process_stats)),
+        **(await asyncio.to_thread(_container_stats)),
         **lag_stats,
         "asyncio_tasks": _safe(lambda: len(asyncio.all_tasks())),
     }
+
+    metrics["resource_levels"] = _resource_levels(metrics)
 
     # Счётчики за интервал: сбрасываем после чтения (rate, не total)
     counters = dict(_COUNTERS)
@@ -334,18 +405,28 @@ def _wrap_discord_http(bot) -> None:
         return
 
     async def wrapped(*args, **kwargs):
+        # Count logical discord.py requests, NOT its internal wire retries.
+        incr("discord_api_calls")
+        start = time.perf_counter()
         try:
             resp = await orig(*args, **kwargs)
-        except Exception:
-            incr("discord_http_errors")
+        except asyncio.CancelledError:
+            incr("discord_http_cancelled")
             raise
-        status = getattr(resp, "status", None)
-        incr("discord_api_calls")
-        if status == 429:
-            incr("discord_429")
-        elif status is not None and status >= 400:
+        except Exception as exc:
             incr("discord_http_errors")
-        return resp
+            if getattr(exc, "status", None) == 429:
+                incr("discord_429")
+            raise
+        else:
+            status = getattr(resp, "status", None)
+            if status == 429:
+                incr("discord_429")
+            elif isinstance(status, int) and status >= 400:
+                incr("discord_http_errors")
+            return resp
+        finally:
+            record("discord_rest_request_ms", (time.perf_counter() - start) * 1000.0)
 
     wrapped._rz3_wrapped = True  # type: ignore[attr-defined]
     try:

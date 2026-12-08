@@ -1,0 +1,4249 @@
+{
+ "schema_version": 1,
+ "content_version": "1.0.0",
+ "locale": "multi",
+ "game": "flag_quiz",
+ "source_note": "Sovereign/observer states per Flagpedia; names from flagcdn (en/ru) + CLDR (kk) + curated aliases; flag images flagcdn/Flagpedia public domain.",
+ "entries": [
+  {
+   "id": "flag_ad",
+   "enabled": true,
+   "difficulty": "hard",
+   "category": "Европа",
+   "answer": "Андорра",
+   "names": {
+    "en": "Andorra",
+    "ru": "Андорра",
+    "kk": "Андорра"
+   },
+   "accepted": [
+    "Андорра",
+    "Andorra"
+   ],
+   "iso2": "ad",
+   "iso3": "AND",
+   "media": {
+    "flag": "flag_ad"
+   }
+  },
+  {
+   "id": "flag_ae",
+   "enabled": true,
+   "difficulty": "easy",
+   "category": "Азия",
+   "answer": "ОАЭ",
+   "names": {
+    "en": "United Arab Emirates",
+    "ru": "Объединённые Арабские Эмираты",
+    "kk": "Біріккен Араб Әмірліктері"
+   },
+   "accepted": [
+    "ОАЭ",
+    "United Arab Emirates",
+    "Объединённые Арабские Эмираты",
+    "Біріккен Араб Әмірліктері",
+    "UAE"
+   ],
+   "iso2": "ae",
+   "iso3": "ARE",
+   "media": {
+    "flag": "flag_ae"
+   }
+  },
+  {
+   "id": "flag_af",
+   "enabled": true,
+   "difficulty": "medium",
+   "category": "Азия",
+   "answer": "Афганистан",
+   "names": {
+    "en": "Afghanistan",
+    "ru": "Афганистан",
+    "kk": "Ауғанстан"
+   },
+   "accepted": [
+    "Афганистан",
+    "Afghanistan",
+    "Ауғанстан"
+   ],
+   "iso2": "af",
+   "iso3": "AFG",
+   "media": {
+    "flag": "flag_af"
+   }
+  },
+  {
+   "id": "flag_ag",
+   "enabled": true,
+   "difficulty": "hard",
+   "category": "Северная Америка",
+   "answer": "Антигуа и Барбуда",
+   "names": {
+    "en": "Antigua and Barbuda",
+    "ru": "Антигуа и Барбуда",
+    "kk": "Антигуа және Барбуда"
+   },
+   "accepted": [
+    "Антигуа и Барбуда",
+    "Antigua and Barbuda",
+    "Антигуа және Барбуда",
+    "Antigua & Barbuda"
+   ],
+   "iso2": "ag",
+   "iso3": "ATG",
+   "media": {
+    "flag": "flag_ag"
+   }
+  },
+  {
+   "id": "flag_al",
+   "enabled": true,
+   "difficulty": "medium",
+   "category": "Европа",
+   "answer": "Албания",
+   "names": {
+    "en": "Albania",
+    "ru": "Албания",
+    "kk": "Албания"
+   },
+   "accepted": [
+    "Албания",
+    "Albania"
+   ],
+   "iso2": "al",
+   "iso3": "ALB",
+   "media": {
+    "flag": "flag_al"
+   }
+  },
+  {
+   "id": "flag_am",
+   "enabled": true,
+   "difficulty": "easy",
+   "category": "Азия",
+   "answer": "Армения",
+   "names": {
+    "en": "Armenia",
+    "ru": "Армения",
+    "kk": "Армения"
+   },
+   "accepted": [
+    "Армения",
+    "Armenia"
+   ],
+   "iso2": "am",
+   "iso3": "ARM",
+   "media": {
+    "flag": "flag_am"
+   }
+  },
+  {
+   "id": "flag_ao",
+   "enabled": true,
+   "difficulty": "medium",
+   "category": "Африка",
+   "answer": "Ангола",
+   "names": {
+    "en": "Angola",
+    "ru": "Ангола",
+    "kk": "Ангола"
+   },
+   "accepted": [
+    "Ангола",
+    "Angola"
+   ],
+   "iso2": "ao",
+   "iso3": "AGO",
+   "media": {
+    "flag": "flag_ao"
+   }
+  },
+  {
+   "id": "flag_ar",
+   "enabled": true,
+   "difficulty": "easy",
+   "category": "Южная Америка",
+   "answer": "Аргентина",
+   "names": {
+    "en": "Argentina",
+    "ru": "Аргентина",
+    "kk": "Аргентина"
+   },
+   "accepted": [
+    "Аргентина",
+    "Argentina"
+   ],
+   "iso2": "ar",
+   "iso3": "ARG",
+   "media": {
+    "flag": "flag_ar"
+   }
+  },
+  {
+   "id": "flag_at",
+   "enabled": true,
+   "difficulty": "easy",
+   "category": "Европа",
+   "answer": "Австрия",
+   "names": {
+    "en": "Austria",
+    "ru": "Австрия",
+    "kk": "Аустрия"
+   },
+   "accepted": [
+    "Австрия",
+    "Austria",
+    "Аустрия"
+   ],
+   "iso2": "at",
+   "iso3": "AUT",
+   "media": {
+    "flag": "flag_at"
+   }
+  },
+  {
+   "id": "flag_au",
+   "enabled": true,
+   "difficulty": "easy",
+   "category": "Океания",
+   "answer": "Австралия",
+   "names": {
+    "en": "Australia",
+    "ru": "Австралия",
+    "kk": "Аустралия"
+   },
+   "accepted": [
+    "Австралия",
+    "Australia",
+    "Аустралия"
+   ],
+   "iso2": "au",
+   "iso3": "AUS",
+   "media": {
+    "flag": "flag_au"
+   }
+  },
+  {
+   "id": "flag_az",
+   "enabled": true,
+   "difficulty": "easy",
+   "category": "Азия",
+   "answer": "Азербайджан",
+   "names": {
+    "en": "Azerbaijan",
+    "ru": "Азербайджан",
+    "kk": "Әзірбайжан"
+   },
+   "accepted": [
+    "Азербайджан",
+    "Azerbaijan",
+    "Әзірбайжан"
+   ],
+   "iso2": "az",
+   "iso3": "AZE",
+   "media": {
+    "flag": "flag_az"
+   }
+  },
+  {
+   "id": "flag_ba",
+   "enabled": true,
+   "difficulty": "medium",
+   "category": "Европа",
+   "answer": "Босния и Герцеговина",
+   "names": {
+    "en": "Bosnia and Herzegovina",
+    "ru": "Босния и Герцеговина",
+    "kk": "Босния және Герцеговина"
+   },
+   "accepted": [
+    "Босния и Герцеговина",
+    "Bosnia and Herzegovina",
+    "Босния және Герцеговина",
+    "Bosnia & Herzegovina",
+    "Bosnia",
+    "Босния"
+   ],
+   "iso2": "ba",
+   "iso3": "BIH",
+   "media": {
+    "flag": "flag_ba"
+   }
+  },
+  {
+   "id": "flag_bb",
+   "enabled": true,
+   "difficulty": "hard",
+   "category": "Северная Америка",
+   "answer": "Барбадос",
+   "names": {
+    "en": "Barbados",
+    "ru": "Барбадос",
+    "kk": "Барбадос"
+   },
+   "accepted": [
+    "Барбадос",
+    "Barbados"
+   ],
+   "iso2": "bb",
+   "iso3": "BRB",
+   "media": {
+    "flag": "flag_bb"
+   }
+  },
+  {
+   "id": "flag_bd",
+   "enabled": true,
+   "difficulty": "easy",
+   "category": "Азия",
+   "answer": "Бангладеш",
+   "names": {
+    "en": "Bangladesh",
+    "ru": "Бангладеш",
+    "kk": "Бангладеш"
+   },
+   "accepted": [
+    "Бангладеш",
+    "Bangladesh"
+   ],
+   "iso2": "bd",
+   "iso3": "BGD",
+   "media": {
+    "flag": "flag_bd"
+   }
+  },
+  {
+   "id": "flag_be",
+   "enabled": true,
+   "difficulty": "easy",
+   "category": "Европа",
+   "answer": "Бельгия",
+   "names": {
+    "en": "Belgium",
+    "ru": "Бельгия",
+    "kk": "Бельгия"
+   },
+   "accepted": [
+    "Бельгия",
+    "Belgium"
+   ],
+   "iso2": "be",
+   "iso3": "BEL",
+   "media": {
+    "flag": "flag_be"
+   }
+  },
+  {
+   "id": "flag_bf",
+   "enabled": true,
+   "difficulty": "medium",
+   "category": "Африка",
+   "answer": "Буркина-Фасо",
+   "names": {
+    "en": "Burkina Faso",
+    "ru": "Буркина-Фасо",
+    "kk": "Буркина-Фасо"
+   },
+   "accepted": [
+    "Буркина-Фасо",
+    "Burkina Faso"
+   ],
+   "iso2": "bf",
+   "iso3": "BFA",
+   "media": {
+    "flag": "flag_bf"
+   }
+  },
+  {
+   "id": "flag_bg",
+   "enabled": true,
+   "difficulty": "easy",
+   "category": "Европа",
+   "answer": "Болгария",
+   "names": {
+    "en": "Bulgaria",
+    "ru": "Болгария",
+    "kk": "Болгария"
+   },
+   "accepted": [
+    "Болгария",
+    "Bulgaria"
+   ],
+   "iso2": "bg",
+   "iso3": "BGR",
+   "media": {
+    "flag": "flag_bg"
+   }
+  },
+  {
+   "id": "flag_bh",
+   "enabled": true,
+   "difficulty": "hard",
+   "category": "Азия",
+   "answer": "Бахрейн",
+   "names": {
+    "en": "Bahrain",
+    "ru": "Бахрейн",
+    "kk": "Бахрейн"
+   },
+   "accepted": [
+    "Бахрейн",
+    "Bahrain"
+   ],
+   "iso2": "bh",
+   "iso3": "BHR",
+   "media": {
+    "flag": "flag_bh"
+   }
+  },
+  {
+   "id": "flag_bi",
+   "enabled": true,
+   "difficulty": "medium",
+   "category": "Африка",
+   "answer": "Бурунди",
+   "names": {
+    "en": "Burundi",
+    "ru": "Бурунди",
+    "kk": "Бурунди"
+   },
+   "accepted": [
+    "Бурунди",
+    "Burundi"
+   ],
+   "iso2": "bi",
+   "iso3": "BDI",
+   "media": {
+    "flag": "flag_bi"
+   }
+  },
+  {
+   "id": "flag_bj",
+   "enabled": true,
+   "difficulty": "medium",
+   "category": "Африка",
+   "answer": "Бенин",
+   "names": {
+    "en": "Benin",
+    "ru": "Бенин",
+    "kk": "Бенин"
+   },
+   "accepted": [
+    "Бенин",
+    "Benin"
+   ],
+   "iso2": "bj",
+   "iso3": "BEN",
+   "media": {
+    "flag": "flag_bj"
+   }
+  },
+  {
+   "id": "flag_bn",
+   "enabled": true,
+   "difficulty": "medium",
+   "category": "Азия",
+   "answer": "Бруней",
+   "names": {
+    "en": "Brunei",
+    "ru": "Бруней",
+    "kk": "Бруней"
+   },
+   "accepted": [
+    "Бруней",
+    "Brunei"
+   ],
+   "iso2": "bn",
+   "iso3": "BRN",
+   "media": {
+    "flag": "flag_bn"
+   }
+  },
+  {
+   "id": "flag_bo",
+   "enabled": true,
+   "difficulty": "medium",
+   "category": "Южная Америка",
+   "answer": "Боливия",
+   "names": {
+    "en": "Bolivia",
+    "ru": "Боливия",
+    "kk": "Боливия"
+   },
+   "accepted": [
+    "Боливия",
+    "Bolivia",
+    "Plurinational State of Bolivia",
+    "Многонациональное Государство Боливия"
+   ],
+   "iso2": "bo",
+   "iso3": "BOL",
+   "media": {
+    "flag": "flag_bo"
+   }
+  },
+  {
+   "id": "flag_br",
+   "enabled": true,
+   "difficulty": "easy",
+   "category": "Южная Америка",
+   "answer": "Бразилия",
+   "names": {
+    "en": "Brazil",
+    "ru": "Бразилия",
+    "kk": "Бразилия"
+   },
+   "accepted": [
+    "Бразилия",
+    "Brazil"
+   ],
+   "iso2": "br",
+   "iso3": "BRA",
+   "media": {
+    "flag": "flag_br"
+   }
+  },
+  {
+   "id": "flag_bs",
+   "enabled": true,
+   "difficulty": "hard",
+   "category": "Северная Америка",
+   "answer": "Багамские Острова",
+   "names": {
+    "en": "Bahamas",
+    "ru": "Багамские Острова",
+    "kk": "Багам аралдары"
+   },
+   "accepted": [
+    "Багамские Острова",
+    "Bahamas",
+    "Багам аралдары",
+    "Багамы"
+   ],
+   "iso2": "bs",
+   "iso3": "BHS",
+   "media": {
+    "flag": "flag_bs"
+   }
+  },
+  {
+   "id": "flag_bt",
+   "enabled": true,
+   "difficulty": "medium",
+   "category": "Азия",
+   "answer": "Бутан",
+   "names": {
+    "en": "Bhutan",
+    "ru": "Бутан",
+    "kk": "Бутан"
+   },
+   "accepted": [
+    "Бутан",
+    "Bhutan"
+   ],
+   "iso2": "bt",
+   "iso3": "BTN",
+   "media": {
+    "flag": "flag_bt"
+   }
+  },
+  {
+   "id": "flag_bw",
+   "enabled": true,
+   "difficulty": "medium",
+   "category": "Африка",
+   "answer": "Ботсвана",
+   "names": {
+    "en": "Botswana",
+    "ru": "Ботсвана",
+    "kk": "Ботсвана"
+   },
+   "accepted": [
+    "Ботсвана",
+    "Botswana"
+   ],
+   "iso2": "bw",
+   "iso3": "BWA",
+   "media": {
+    "flag": "flag_bw"
+   }
+  },
+  {
+   "id": "flag_by",
+   "enabled": true,
+   "difficulty": "medium",
+   "category": "Европа",
+   "answer": "Белоруссия",
+   "names": {
+    "en": "Belarus",
+    "ru": "Белоруссия",
+    "kk": "Беларусь"
+   },
+   "accepted": [
+    "Белоруссия",
+    "Belarus",
+    "Беларусь"
+   ],
+   "iso2": "by",
+   "iso3": "BLR",
+   "media": {
+    "flag": "flag_by"
+   }
+  },
+  {
+   "id": "flag_bz",
+   "enabled": true,
+   "difficulty": "medium",
+   "category": "Северная Америка",
+   "answer": "Белиз",
+   "names": {
+    "en": "Belize",
+    "ru": "Белиз",
+    "kk": "Белиз"
+   },
+   "accepted": [
+    "Белиз",
+    "Belize"
+   ],
+   "iso2": "bz",
+   "iso3": "BLZ",
+   "media": {
+    "flag": "flag_bz"
+   }
+  },
+  {
+   "id": "flag_ca",
+   "enabled": true,
+   "difficulty": "easy",
+   "category": "Северная Америка",
+   "answer": "Канада",
+   "names": {
+    "en": "Canada",
+    "ru": "Канада",
+    "kk": "Канада"
+   },
+   "accepted": [
+    "Канада",
+    "Canada"
+   ],
+   "iso2": "ca",
+   "iso3": "CAN",
+   "media": {
+    "flag": "flag_ca"
+   }
+  },
+  {
+   "id": "flag_cd",
+   "enabled": true,
+   "difficulty": "medium",
+   "category": "Африка",
+   "answer": "ДР Конго",
+   "names": {
+    "en": "DR Congo",
+    "ru": "Демократическая Республика Конго",
+    "kk": "Демократиялық Конго"
+   },
+   "accepted": [
+    "ДР Конго",
+    "DR Congo",
+    "Демократическая Республика Конго",
+    "Демократиялық Конго",
+    "Congo - Kinshasa",
+    "Конго - Киншаса",
+    "DRC",
+    "Democratic Republic of the Congo"
+   ],
+   "iso2": "cd",
+   "iso3": "COD",
+   "media": {
+    "flag": "flag_cd"
+   }
+  },
+  {
+   "id": "flag_cf",
+   "enabled": true,
+   "difficulty": "medium",
+   "category": "Африка",
+   "answer": "Центральноафриканская Республика",
+   "names": {
+    "en": "Central African Republic",
+    "ru": "Центральноафриканская Республика",
+    "kk": "Орталық Африка Республикасы"
+   },
+   "accepted": [
+    "Центральноафриканская Республика",
+    "Central African Republic",
+    "Орталық Африка Республикасы",
+    "Центрально-Африканская Республика",
+    "CAR"
+   ],
+   "iso2": "cf",
+   "iso3": "CAF",
+   "media": {
+    "flag": "flag_cf"
+   }
+  },
+  {
+   "id": "flag_cg",
+   "enabled": true,
+   "difficulty": "medium",
+   "category": "Африка",
+   "answer": "Республика Конго",
+   "names": {
+    "en": "Republic of the Congo",
+    "ru": "Республика Конго",
+    "kk": "Конго-Браззавиль Республикасы"
+   },
+   "accepted": [
+    "Республика Конго",
+    "Republic of the Congo",
+    "Конго-Браззавиль Республикасы",
+    "Congo - Brazzaville",
+    "Конго - Браззавиль"
+   ],
+   "iso2": "cg",
+   "iso3": "COG",
+   "media": {
+    "flag": "flag_cg"
+   }
+  },
+  {
+   "id": "flag_ch",
+   "enabled": true,
+   "difficulty": "easy",
+   "category": "Европа",
+   "answer": "Швейцария",
+   "names": {
+    "en": "Switzerland",
+    "ru": "Швейцария",
+    "kk": "Швейцария"
+   },
+   "accepted": [
+    "Швейцария",
+    "Switzerland"
+   ],
+   "iso2": "ch",
+   "iso3": "CHE",
+   "media": {
+    "flag": "flag_ch"
+   }
+  },
+  {
+   "id": "flag_ci",
+   "enabled": true,
+   "difficulty": "medium",
+   "category": "Африка",
+   "answer": "Кот-д’Ивуар",
+   "names": {
+    "en": "Côte d'Ivoire",
+    "ru": "Кот-д’Ивуар",
+    "kk": "Кот-д’Ивуар"
+   },
+   "accepted": [
+    "Кот-д’Ивуар",
+    "Côte d'Ivoire",
+    "Cote d'Ivoire",
+    "Ivory Coast"
+   ],
+   "iso2": "ci",
+   "iso3": "CIV",
+   "media": {
+    "flag": "flag_ci"
+   }
+  },
+  {
+   "id": "flag_cl",
+   "enabled": true,
+   "difficulty": "easy",
+   "category": "Южная Америка",
+   "answer": "Чили",
+   "names": {
+    "en": "Chile",
+    "ru": "Чили",
+    "kk": "Чили"
+   },
+   "accepted": [
+    "Чили",
+    "Chile"
+   ],
+   "iso2": "cl",
+   "iso3": "CHL",
+   "media": {
+    "flag": "flag_cl"
+   }
+  },
+  {
+   "id": "flag_cm",
+   "enabled": true,
+   "difficulty": "medium",
+   "category": "Африка",
+   "answer": "Камерун",
+   "names": {
+    "en": "Cameroon",
+    "ru": "Камерун",
+    "kk": "Камерун"
+   },
+   "accepted": [
+    "Камерун",
+    "Cameroon"
+   ],
+   "iso2": "cm",
+   "iso3": "CMR",
+   "media": {
+    "flag": "flag_cm"
+   }
+  },
+  {
+   "id": "flag_cn",
+   "enabled": true,
+   "difficulty": "easy",
+   "category": "Азия",
+   "answer": "Китай",
+   "names": {
+    "en": "China",
+    "ru": "Китай",
+    "kk": "Қытай"
+   },
+   "accepted": [
+    "Китай",
+    "China",
+    "Қытай",
+    "People's Republic of China",
+    "ҚХР",
+    "КНР",
+    "Китайская Народная Республика"
+   ],
+   "iso2": "cn",
+   "iso3": "CHN",
+   "media": {
+    "flag": "flag_cn"
+   }
+  },
+  {
+   "id": "flag_co",
+   "enabled": true,
+   "difficulty": "easy",
+   "category": "Южная Америка",
+   "answer": "Колумбия",
+   "names": {
+    "en": "Colombia",
+    "ru": "Колумбия",
+    "kk": "Колумбия"
+   },
+   "accepted": [
+    "Колумбия",
+    "Colombia"
+   ],
+   "iso2": "co",
+   "iso3": "COL",
+   "media": {
+    "flag": "flag_co"
+   }
+  },
+  {
+   "id": "flag_cr",
+   "enabled": true,
+   "difficulty": "medium",
+   "category": "Северная Америка",
+   "answer": "Коста-Рика",
+   "names": {
+    "en": "Costa Rica",
+    "ru": "Коста-Рика",
+    "kk": "Коста-Рика"
+   },
+   "accepted": [
+    "Коста-Рика",
+    "Costa Rica"
+   ],
+   "iso2": "cr",
+   "iso3": "CRI",
+   "media": {
+    "flag": "flag_cr"
+   }
+  },
+  {
+   "id": "flag_cu",
+   "enabled": true,
+   "difficulty": "medium",
+   "category": "Северная Америка",
+   "answer": "Куба",
+   "names": {
+    "en": "Cuba",
+    "ru": "Куба",
+    "kk": "Куба"
+   },
+   "accepted": [
+    "Куба",
+    "Cuba"
+   ],
+   "iso2": "cu",
+   "iso3": "CUB",
+   "media": {
+    "flag": "flag_cu"
+   }
+  },
+  {
+   "id": "flag_cv",
+   "enabled": true,
+   "difficulty": "medium",
+   "category": "Африка",
+   "answer": "Кабо-Верде",
+   "names": {
+    "en": "Cape Verde",
+    "ru": "Кабо-Верде",
+    "kk": "Кабо-Верде"
+   },
+   "accepted": [
+    "Кабо-Верде",
+    "Cape Verde",
+    "Cabo Verde",
+    "Кабо-Верде Республикасы"
+   ],
+   "iso2": "cv",
+   "iso3": "CPV",
+   "media": {
+    "flag": "flag_cv"
+   }
+  },
+  {
+   "id": "flag_cy",
+   "enabled": true,
+   "difficulty": "medium",
+   "category": "Азия",
+   "answer": "Республика Кипр",
+   "names": {
+    "en": "Cyprus",
+    "ru": "Республика Кипр",
+    "kk": "Кипр"
+   },
+   "accepted": [
+    "Республика Кипр",
+    "Cyprus",
+    "Кипр"
+   ],
+   "iso2": "cy",
+   "iso3": "CYP",
+   "media": {
+    "flag": "flag_cy"
+   }
+  },
+  {
+   "id": "flag_cz",
+   "enabled": true,
+   "difficulty": "easy",
+   "category": "Европа",
+   "answer": "Чехия",
+   "names": {
+    "en": "Czechia",
+    "ru": "Чехия",
+    "kk": "Чехия"
+   },
+   "accepted": [
+    "Чехия",
+    "Czechia"
+   ],
+   "iso2": "cz",
+   "iso3": "CZE",
+   "media": {
+    "flag": "flag_cz"
+   }
+  },
+  {
+   "id": "flag_de",
+   "enabled": true,
+   "difficulty": "easy",
+   "category": "Европа",
+   "answer": "Германия",
+   "names": {
+    "en": "Germany",
+    "ru": "Германия",
+    "kk": "Германия"
+   },
+   "accepted": [
+    "Германия",
+    "Germany"
+   ],
+   "iso2": "de",
+   "iso3": "DEU",
+   "media": {
+    "flag": "flag_de"
+   }
+  },
+  {
+   "id": "flag_dj",
+   "enabled": true,
+   "difficulty": "medium",
+   "category": "Африка",
+   "answer": "Джибути",
+   "names": {
+    "en": "Djibouti",
+    "ru": "Джибути",
+    "kk": "Джибути"
+   },
+   "accepted": [
+    "Джибути",
+    "Djibouti"
+   ],
+   "iso2": "dj",
+   "iso3": "DJI",
+   "media": {
+    "flag": "flag_dj"
+   }
+  },
+  {
+   "id": "flag_dk",
+   "enabled": true,
+   "difficulty": "easy",
+   "category": "Европа",
+   "answer": "Дания",
+   "names": {
+    "en": "Denmark",
+    "ru": "Дания",
+    "kk": "Дания"
+   },
+   "accepted": [
+    "Дания",
+    "Denmark"
+   ],
+   "iso2": "dk",
+   "iso3": "DNK",
+   "media": {
+    "flag": "flag_dk"
+   }
+  },
+  {
+   "id": "flag_dm",
+   "enabled": true,
+   "difficulty": "hard",
+   "category": "Северная Америка",
+   "answer": "Доминика",
+   "names": {
+    "en": "Dominica",
+    "ru": "Доминика",
+    "kk": "Доминика"
+   },
+   "accepted": [
+    "Доминика",
+    "Dominica"
+   ],
+   "iso2": "dm",
+   "iso3": "DMA",
+   "media": {
+    "flag": "flag_dm"
+   }
+  },
+  {
+   "id": "flag_do",
+   "enabled": true,
+   "difficulty": "medium",
+   "category": "Северная Америка",
+   "answer": "Доминиканская Республика",
+   "names": {
+    "en": "Dominican Republic",
+    "ru": "Доминиканская Республика",
+    "kk": "Доминикан Республикасы"
+   },
+   "accepted": [
+    "Доминиканская Республика",
+    "Dominican Republic",
+    "Доминикан Республикасы"
+   ],
+   "iso2": "do",
+   "iso3": "DOM",
+   "media": {
+    "flag": "flag_do"
+   }
+  },
+  {
+   "id": "flag_dz",
+   "enabled": true,
+   "difficulty": "medium",
+   "category": "Африка",
+   "answer": "Алжир",
+   "names": {
+    "en": "Algeria",
+    "ru": "Алжир",
+    "kk": "Алжир"
+   },
+   "accepted": [
+    "Алжир",
+    "Algeria"
+   ],
+   "iso2": "dz",
+   "iso3": "DZA",
+   "media": {
+    "flag": "flag_dz"
+   }
+  },
+  {
+   "id": "flag_ec",
+   "enabled": true,
+   "difficulty": "medium",
+   "category": "Южная Америка",
+   "answer": "Эквадор",
+   "names": {
+    "en": "Ecuador",
+    "ru": "Эквадор",
+    "kk": "Эквадор"
+   },
+   "accepted": [
+    "Эквадор",
+    "Ecuador"
+   ],
+   "iso2": "ec",
+   "iso3": "ECU",
+   "media": {
+    "flag": "flag_ec"
+   }
+  },
+  {
+   "id": "flag_ee",
+   "enabled": true,
+   "difficulty": "easy",
+   "category": "Европа",
+   "answer": "Эстония",
+   "names": {
+    "en": "Estonia",
+    "ru": "Эстония",
+    "kk": "Эстония"
+   },
+   "accepted": [
+    "Эстония",
+    "Estonia"
+   ],
+   "iso2": "ee",
+   "iso3": "EST",
+   "media": {
+    "flag": "flag_ee"
+   }
+  },
+  {
+   "id": "flag_eg",
+   "enabled": true,
+   "difficulty": "easy",
+   "category": "Африка",
+   "answer": "Египет",
+   "names": {
+    "en": "Egypt",
+    "ru": "Египет",
+    "kk": "Мысыр"
+   },
+   "accepted": [
+    "Египет",
+    "Egypt",
+    "Мысыр"
+   ],
+   "iso2": "eg",
+   "iso3": "EGY",
+   "media": {
+    "flag": "flag_eg"
+   }
+  },
+  {
+   "id": "flag_er",
+   "enabled": true,
+   "difficulty": "medium",
+   "category": "Африка",
+   "answer": "Эритрея",
+   "names": {
+    "en": "Eritrea",
+    "ru": "Эритрея",
+    "kk": "Эритрея"
+   },
+   "accepted": [
+    "Эритрея",
+    "Eritrea"
+   ],
+   "iso2": "er",
+   "iso3": "ERI",
+   "media": {
+    "flag": "flag_er"
+   }
+  },
+  {
+   "id": "flag_es",
+   "enabled": true,
+   "difficulty": "easy",
+   "category": "Европа",
+   "answer": "Испания",
+   "names": {
+    "en": "Spain",
+    "ru": "Испания",
+    "kk": "Испания"
+   },
+   "accepted": [
+    "Испания",
+    "Spain"
+   ],
+   "iso2": "es",
+   "iso3": "ESP",
+   "media": {
+    "flag": "flag_es"
+   }
+  },
+  {
+   "id": "flag_et",
+   "enabled": true,
+   "difficulty": "medium",
+   "category": "Африка",
+   "answer": "Эфиопия",
+   "names": {
+    "en": "Ethiopia",
+    "ru": "Эфиопия",
+    "kk": "Эфиопия"
+   },
+   "accepted": [
+    "Эфиопия",
+    "Ethiopia"
+   ],
+   "iso2": "et",
+   "iso3": "ETH",
+   "media": {
+    "flag": "flag_et"
+   }
+  },
+  {
+   "id": "flag_fi",
+   "enabled": true,
+   "difficulty": "easy",
+   "category": "Европа",
+   "answer": "Финляндия",
+   "names": {
+    "en": "Finland",
+    "ru": "Финляндия",
+    "kk": "Финляндия"
+   },
+   "accepted": [
+    "Финляндия",
+    "Finland"
+   ],
+   "iso2": "fi",
+   "iso3": "FIN",
+   "media": {
+    "flag": "flag_fi"
+   }
+  },
+  {
+   "id": "flag_fj",
+   "enabled": true,
+   "difficulty": "medium",
+   "category": "Океания",
+   "answer": "Фиджи",
+   "names": {
+    "en": "Fiji",
+    "ru": "Фиджи",
+    "kk": "Фиджи"
+   },
+   "accepted": [
+    "Фиджи",
+    "Fiji"
+   ],
+   "iso2": "fj",
+   "iso3": "FJI",
+   "media": {
+    "flag": "flag_fj"
+   }
+  },
+  {
+   "id": "flag_fm",
+   "enabled": true,
+   "difficulty": "hard",
+   "category": "Океания",
+   "answer": "Микронезия",
+   "names": {
+    "en": "Micronesia",
+    "ru": "Федеративные Штаты Микронезии",
+    "kk": "Микронезия"
+   },
+   "accepted": [
+    "Микронезия",
+    "Micronesia",
+    "Федеративные Штаты Микронезии",
+    "Federated States of Micronesia",
+    "Микронезия Федеративтік Штаттары"
+   ],
+   "iso2": "fm",
+   "iso3": "FSM",
+   "media": {
+    "flag": "flag_fm"
+   }
+  },
+  {
+   "id": "flag_fr",
+   "enabled": true,
+   "difficulty": "easy",
+   "category": "Европа",
+   "answer": "Франция",
+   "names": {
+    "en": "France",
+    "ru": "Франция",
+    "kk": "Франция"
+   },
+   "accepted": [
+    "Франция",
+    "France"
+   ],
+   "iso2": "fr",
+   "iso3": "FRA",
+   "media": {
+    "flag": "flag_fr"
+   }
+  },
+  {
+   "id": "flag_ga",
+   "enabled": true,
+   "difficulty": "medium",
+   "category": "Африка",
+   "answer": "Габон",
+   "names": {
+    "en": "Gabon",
+    "ru": "Габон",
+    "kk": "Габон"
+   },
+   "accepted": [
+    "Габон",
+    "Gabon"
+   ],
+   "iso2": "ga",
+   "iso3": "GAB",
+   "media": {
+    "flag": "flag_ga"
+   }
+  },
+  {
+   "id": "flag_gb",
+   "enabled": true,
+   "difficulty": "easy",
+   "category": "Европа",
+   "answer": "Великобритания",
+   "names": {
+    "en": "United Kingdom",
+    "ru": "Великобритания",
+    "kk": "Ұлыбритания"
+   },
+   "accepted": [
+    "Великобритания",
+    "United Kingdom",
+    "Ұлыбритания",
+    "UK",
+    "Great Britain",
+    "Britain",
+    "United Kingdom of Great Britain and Northern Ireland",
+    "Британия"
+   ],
+   "iso2": "gb",
+   "iso3": "GBR",
+   "media": {
+    "flag": "flag_gb"
+   }
+  },
+  {
+   "id": "flag_gd",
+   "enabled": true,
+   "difficulty": "hard",
+   "category": "Северная Америка",
+   "answer": "Гренада",
+   "names": {
+    "en": "Grenada",
+    "ru": "Гренада",
+    "kk": "Гренада"
+   },
+   "accepted": [
+    "Гренада",
+    "Grenada"
+   ],
+   "iso2": "gd",
+   "iso3": "GRD",
+   "media": {
+    "flag": "flag_gd"
+   }
+  },
+  {
+   "id": "flag_ge",
+   "enabled": true,
+   "difficulty": "easy",
+   "category": "Азия",
+   "answer": "Грузия",
+   "names": {
+    "en": "Georgia",
+    "ru": "Грузия",
+    "kk": "Грузия"
+   },
+   "accepted": [
+    "Грузия",
+    "Georgia"
+   ],
+   "iso2": "ge",
+   "iso3": "GEO",
+   "media": {
+    "flag": "flag_ge"
+   }
+  },
+  {
+   "id": "flag_gh",
+   "enabled": true,
+   "difficulty": "medium",
+   "category": "Африка",
+   "answer": "Гана",
+   "names": {
+    "en": "Ghana",
+    "ru": "Гана",
+    "kk": "Гана"
+   },
+   "accepted": [
+    "Гана",
+    "Ghana"
+   ],
+   "iso2": "gh",
+   "iso3": "GHA",
+   "media": {
+    "flag": "flag_gh"
+   }
+  },
+  {
+   "id": "flag_gm",
+   "enabled": true,
+   "difficulty": "medium",
+   "category": "Африка",
+   "answer": "Гамбия",
+   "names": {
+    "en": "Gambia",
+    "ru": "Гамбия",
+    "kk": "Гамбия"
+   },
+   "accepted": [
+    "Гамбия",
+    "Gambia"
+   ],
+   "iso2": "gm",
+   "iso3": "GMB",
+   "media": {
+    "flag": "flag_gm"
+   }
+  },
+  {
+   "id": "flag_gn",
+   "enabled": true,
+   "difficulty": "medium",
+   "category": "Африка",
+   "answer": "Гвинея",
+   "names": {
+    "en": "Guinea",
+    "ru": "Гвинея",
+    "kk": "Гвинея"
+   },
+   "accepted": [
+    "Гвинея",
+    "Guinea"
+   ],
+   "iso2": "gn",
+   "iso3": "GIN",
+   "media": {
+    "flag": "flag_gn"
+   }
+  },
+  {
+   "id": "flag_gq",
+   "enabled": true,
+   "difficulty": "medium",
+   "category": "Африка",
+   "answer": "Экваториальная Гвинея",
+   "names": {
+    "en": "Equatorial Guinea",
+    "ru": "Экваториальная Гвинея",
+    "kk": "Экваторлық Гвинея"
+   },
+   "accepted": [
+    "Экваториальная Гвинея",
+    "Equatorial Guinea",
+    "Экваторлық Гвинея"
+   ],
+   "iso2": "gq",
+   "iso3": "GNQ",
+   "media": {
+    "flag": "flag_gq"
+   }
+  },
+  {
+   "id": "flag_gr",
+   "enabled": true,
+   "difficulty": "easy",
+   "category": "Европа",
+   "answer": "Греция",
+   "names": {
+    "en": "Greece",
+    "ru": "Греция",
+    "kk": "Грекия"
+   },
+   "accepted": [
+    "Греция",
+    "Greece",
+    "Грекия"
+   ],
+   "iso2": "gr",
+   "iso3": "GRC",
+   "media": {
+    "flag": "flag_gr"
+   }
+  },
+  {
+   "id": "flag_gt",
+   "enabled": true,
+   "difficulty": "medium",
+   "category": "Северная Америка",
+   "answer": "Гватемала",
+   "names": {
+    "en": "Guatemala",
+    "ru": "Гватемала",
+    "kk": "Гватемала"
+   },
+   "accepted": [
+    "Гватемала",
+    "Guatemala"
+   ],
+   "iso2": "gt",
+   "iso3": "GTM",
+   "media": {
+    "flag": "flag_gt"
+   }
+  },
+  {
+   "id": "flag_gw",
+   "enabled": true,
+   "difficulty": "medium",
+   "category": "Африка",
+   "answer": "Гвинея-Бисау",
+   "names": {
+    "en": "Guinea-Bissau",
+    "ru": "Гвинея-Бисау",
+    "kk": "Гвинея-Бисау"
+   },
+   "accepted": [
+    "Гвинея-Бисау",
+    "Guinea-Bissau"
+   ],
+   "iso2": "gw",
+   "iso3": "GNB",
+   "media": {
+    "flag": "flag_gw"
+   }
+  },
+  {
+   "id": "flag_gy",
+   "enabled": true,
+   "difficulty": "medium",
+   "category": "Южная Америка",
+   "answer": "Гайана",
+   "names": {
+    "en": "Guyana",
+    "ru": "Гайана",
+    "kk": "Гайана"
+   },
+   "accepted": [
+    "Гайана",
+    "Guyana"
+   ],
+   "iso2": "gy",
+   "iso3": "GUY",
+   "media": {
+    "flag": "flag_gy"
+   }
+  },
+  {
+   "id": "flag_hn",
+   "enabled": true,
+   "difficulty": "medium",
+   "category": "Северная Америка",
+   "answer": "Гондурас",
+   "names": {
+    "en": "Honduras",
+    "ru": "Гондурас",
+    "kk": "Гондурас"
+   },
+   "accepted": [
+    "Гондурас",
+    "Honduras"
+   ],
+   "iso2": "hn",
+   "iso3": "HND",
+   "media": {
+    "flag": "flag_hn"
+   }
+  },
+  {
+   "id": "flag_hr",
+   "enabled": true,
+   "difficulty": "easy",
+   "category": "Европа",
+   "answer": "Хорватия",
+   "names": {
+    "en": "Croatia",
+    "ru": "Хорватия",
+    "kk": "Хорватия"
+   },
+   "accepted": [
+    "Хорватия",
+    "Croatia"
+   ],
+   "iso2": "hr",
+   "iso3": "HRV",
+   "media": {
+    "flag": "flag_hr"
+   }
+  },
+  {
+   "id": "flag_ht",
+   "enabled": true,
+   "difficulty": "medium",
+   "category": "Северная Америка",
+   "answer": "Республика Гаити",
+   "names": {
+    "en": "Haiti",
+    "ru": "Республика Гаити",
+    "kk": "Гаити"
+   },
+   "accepted": [
+    "Республика Гаити",
+    "Haiti",
+    "Гаити"
+   ],
+   "iso2": "ht",
+   "iso3": "HTI",
+   "media": {
+    "flag": "flag_ht"
+   }
+  },
+  {
+   "id": "flag_hu",
+   "enabled": true,
+   "difficulty": "easy",
+   "category": "Европа",
+   "answer": "Венгрия",
+   "names": {
+    "en": "Hungary",
+    "ru": "Венгрия",
+    "kk": "Венгрия"
+   },
+   "accepted": [
+    "Венгрия",
+    "Hungary"
+   ],
+   "iso2": "hu",
+   "iso3": "HUN",
+   "media": {
+    "flag": "flag_hu"
+   }
+  },
+  {
+   "id": "flag_id",
+   "enabled": true,
+   "difficulty": "easy",
+   "category": "Азия",
+   "answer": "Индонезия",
+   "names": {
+    "en": "Indonesia",
+    "ru": "Индонезия",
+    "kk": "Индонезия"
+   },
+   "accepted": [
+    "Индонезия",
+    "Indonesia"
+   ],
+   "iso2": "id",
+   "iso3": "IDN",
+   "media": {
+    "flag": "flag_id"
+   }
+  },
+  {
+   "id": "flag_ie",
+   "enabled": true,
+   "difficulty": "medium",
+   "category": "Европа",
+   "answer": "Ирландия",
+   "names": {
+    "en": "Ireland",
+    "ru": "Ирландия",
+    "kk": "Ирландия"
+   },
+   "accepted": [
+    "Ирландия",
+    "Ireland"
+   ],
+   "iso2": "ie",
+   "iso3": "IRL",
+   "media": {
+    "flag": "flag_ie"
+   }
+  },
+  {
+   "id": "flag_il",
+   "enabled": true,
+   "difficulty": "easy",
+   "category": "Азия",
+   "answer": "Израиль",
+   "names": {
+    "en": "Israel",
+    "ru": "Израиль",
+    "kk": "Израиль"
+   },
+   "accepted": [
+    "Израиль",
+    "Israel"
+   ],
+   "iso2": "il",
+   "iso3": "ISR",
+   "media": {
+    "flag": "flag_il"
+   }
+  },
+  {
+   "id": "flag_in",
+   "enabled": true,
+   "difficulty": "easy",
+   "category": "Азия",
+   "answer": "Индия",
+   "names": {
+    "en": "India",
+    "ru": "Индия",
+    "kk": "Үндістан"
+   },
+   "accepted": [
+    "Индия",
+    "India",
+    "Үндістан"
+   ],
+   "iso2": "in",
+   "iso3": "IND",
+   "media": {
+    "flag": "flag_in"
+   }
+  },
+  {
+   "id": "flag_iq",
+   "enabled": true,
+   "difficulty": "easy",
+   "category": "Азия",
+   "answer": "Ирак",
+   "names": {
+    "en": "Iraq",
+    "ru": "Ирак",
+    "kk": "Ирак"
+   },
+   "accepted": [
+    "Ирак",
+    "Iraq"
+   ],
+   "iso2": "iq",
+   "iso3": "IRQ",
+   "media": {
+    "flag": "flag_iq"
+   }
+  },
+  {
+   "id": "flag_ir",
+   "enabled": true,
+   "difficulty": "easy",
+   "category": "Азия",
+   "answer": "Иран",
+   "names": {
+    "en": "Iran",
+    "ru": "Иран",
+    "kk": "Иран"
+   },
+   "accepted": [
+    "Иран",
+    "Iran",
+    "Иран Ислам Республикасы"
+   ],
+   "iso2": "ir",
+   "iso3": "IRN",
+   "media": {
+    "flag": "flag_ir"
+   }
+  },
+  {
+   "id": "flag_is",
+   "enabled": true,
+   "difficulty": "medium",
+   "category": "Европа",
+   "answer": "Исландия",
+   "names": {
+    "en": "Iceland",
+    "ru": "Исландия",
+    "kk": "Исландия"
+   },
+   "accepted": [
+    "Исландия",
+    "Iceland"
+   ],
+   "iso2": "is",
+   "iso3": "ISL",
+   "media": {
+    "flag": "flag_is"
+   }
+  },
+  {
+   "id": "flag_it",
+   "enabled": true,
+   "difficulty": "easy",
+   "category": "Европа",
+   "answer": "Италия",
+   "names": {
+    "en": "Italy",
+    "ru": "Италия",
+    "kk": "Италия"
+   },
+   "accepted": [
+    "Италия",
+    "Italy"
+   ],
+   "iso2": "it",
+   "iso3": "ITA",
+   "media": {
+    "flag": "flag_it"
+   }
+  },
+  {
+   "id": "flag_jm",
+   "enabled": true,
+   "difficulty": "medium",
+   "category": "Северная Америка",
+   "answer": "Ямайка",
+   "names": {
+    "en": "Jamaica",
+    "ru": "Ямайка",
+    "kk": "Ямайка"
+   },
+   "accepted": [
+    "Ямайка",
+    "Jamaica"
+   ],
+   "iso2": "jm",
+   "iso3": "JAM",
+   "media": {
+    "flag": "flag_jm"
+   }
+  },
+  {
+   "id": "flag_jo",
+   "enabled": true,
+   "difficulty": "medium",
+   "category": "Азия",
+   "answer": "Иордания",
+   "names": {
+    "en": "Jordan",
+    "ru": "Иордания",
+    "kk": "Иордания"
+   },
+   "accepted": [
+    "Иордания",
+    "Jordan"
+   ],
+   "iso2": "jo",
+   "iso3": "JOR",
+   "media": {
+    "flag": "flag_jo"
+   }
+  },
+  {
+   "id": "flag_jp",
+   "enabled": true,
+   "difficulty": "easy",
+   "category": "Азия",
+   "answer": "Япония",
+   "names": {
+    "en": "Japan",
+    "ru": "Япония",
+    "kk": "Жапония"
+   },
+   "accepted": [
+    "Япония",
+    "Japan",
+    "Жапония"
+   ],
+   "iso2": "jp",
+   "iso3": "JPN",
+   "media": {
+    "flag": "flag_jp"
+   }
+  },
+  {
+   "id": "flag_ke",
+   "enabled": true,
+   "difficulty": "easy",
+   "category": "Африка",
+   "answer": "Кения",
+   "names": {
+    "en": "Kenya",
+    "ru": "Кения",
+    "kk": "Кения"
+   },
+   "accepted": [
+    "Кения",
+    "Kenya"
+   ],
+   "iso2": "ke",
+   "iso3": "KEN",
+   "media": {
+    "flag": "flag_ke"
+   }
+  },
+  {
+   "id": "flag_kg",
+   "enabled": true,
+   "difficulty": "medium",
+   "category": "Азия",
+   "answer": "Киргизия",
+   "names": {
+    "en": "Kyrgyzstan",
+    "ru": "Киргизия",
+    "kk": "Қырғызстан"
+   },
+   "accepted": [
+    "Киргизия",
+    "Kyrgyzstan",
+    "Қырғызстан"
+   ],
+   "iso2": "kg",
+   "iso3": "KGZ",
+   "media": {
+    "flag": "flag_kg"
+   }
+  },
+  {
+   "id": "flag_kh",
+   "enabled": true,
+   "difficulty": "medium",
+   "category": "Азия",
+   "answer": "Камбоджа",
+   "names": {
+    "en": "Cambodia",
+    "ru": "Камбоджа",
+    "kk": "Камбоджа"
+   },
+   "accepted": [
+    "Камбоджа",
+    "Cambodia"
+   ],
+   "iso2": "kh",
+   "iso3": "KHM",
+   "media": {
+    "flag": "flag_kh"
+   }
+  },
+  {
+   "id": "flag_ki",
+   "enabled": true,
+   "difficulty": "hard",
+   "category": "Океания",
+   "answer": "Кирибати",
+   "names": {
+    "en": "Kiribati",
+    "ru": "Кирибати",
+    "kk": "Кирибати"
+   },
+   "accepted": [
+    "Кирибати",
+    "Kiribati"
+   ],
+   "iso2": "ki",
+   "iso3": "KIR",
+   "media": {
+    "flag": "flag_ki"
+   }
+  },
+  {
+   "id": "flag_km",
+   "enabled": true,
+   "difficulty": "hard",
+   "category": "Африка",
+   "answer": "Коморы",
+   "names": {
+    "en": "Comoros",
+    "ru": "Коморы",
+    "kk": "Комор аралдары"
+   },
+   "accepted": [
+    "Коморы",
+    "Comoros",
+    "Комор аралдары"
+   ],
+   "iso2": "km",
+   "iso3": "COM",
+   "media": {
+    "flag": "flag_km"
+   }
+  },
+  {
+   "id": "flag_kn",
+   "enabled": true,
+   "difficulty": "hard",
+   "category": "Северная Америка",
+   "answer": "Сент-Китс и Невис",
+   "names": {
+    "en": "Saint Kitts and Nevis",
+    "ru": "Сент-Китс и Невис",
+    "kk": "Сент-Китс және Невис"
+   },
+   "accepted": [
+    "Сент-Китс и Невис",
+    "Saint Kitts and Nevis",
+    "Сент-Китс және Невис",
+    "St. Kitts & Nevis",
+    "St. Kitts and Nevis"
+   ],
+   "iso2": "kn",
+   "iso3": "KNA",
+   "media": {
+    "flag": "flag_kn"
+   }
+  },
+  {
+   "id": "flag_kp",
+   "enabled": true,
+   "difficulty": "medium",
+   "category": "Азия",
+   "answer": "КНДР",
+   "names": {
+    "en": "North Korea",
+    "ru": "Корейская Народно-Демократическая Республика",
+    "kk": "Солтүстік Корея"
+   },
+   "accepted": [
+    "КНДР",
+    "North Korea",
+    "Корейская Народно-Демократическая Республика",
+    "Солтүстік Корея",
+    "DPRK",
+    "Северная Корея"
+   ],
+   "iso2": "kp",
+   "iso3": "PRK",
+   "media": {
+    "flag": "flag_kp"
+   }
+  },
+  {
+   "id": "flag_kr",
+   "enabled": true,
+   "difficulty": "easy",
+   "category": "Азия",
+   "answer": "Южная Корея",
+   "names": {
+    "en": "South Korea",
+    "ru": "Республика Корея",
+    "kk": "Оңтүстік Корея"
+   },
+   "accepted": [
+    "Южная Корея",
+    "South Korea",
+    "Республика Корея",
+    "Оңтүстік Корея",
+    "ROK"
+   ],
+   "iso2": "kr",
+   "iso3": "KOR",
+   "media": {
+    "flag": "flag_kr"
+   }
+  },
+  {
+   "id": "flag_kw",
+   "enabled": true,
+   "difficulty": "medium",
+   "category": "Азия",
+   "answer": "Кувейт",
+   "names": {
+    "en": "Kuwait",
+    "ru": "Кувейт",
+    "kk": "Кувейт"
+   },
+   "accepted": [
+    "Кувейт",
+    "Kuwait"
+   ],
+   "iso2": "kw",
+   "iso3": "KWT",
+   "media": {
+    "flag": "flag_kw"
+   }
+  },
+  {
+   "id": "flag_kz",
+   "enabled": true,
+   "difficulty": "easy",
+   "category": "Азия",
+   "answer": "Казахстан",
+   "names": {
+    "en": "Kazakhstan",
+    "ru": "Казахстан",
+    "kk": "Қазақстан"
+   },
+   "accepted": [
+    "Казахстан",
+    "Kazakhstan",
+    "Қазақстан"
+   ],
+   "iso2": "kz",
+   "iso3": "KAZ",
+   "media": {
+    "flag": "flag_kz"
+   }
+  },
+  {
+   "id": "flag_la",
+   "enabled": true,
+   "difficulty": "medium",
+   "category": "Азия",
+   "answer": "Лаос",
+   "names": {
+    "en": "Laos",
+    "ru": "Лаос",
+    "kk": "Лаос"
+   },
+   "accepted": [
+    "Лаос",
+    "Laos",
+    "Lao PDR",
+    "Лаос Халық-Демократиялық Республикасы"
+   ],
+   "iso2": "la",
+   "iso3": "LAO",
+   "media": {
+    "flag": "flag_la"
+   }
+  },
+  {
+   "id": "flag_lb",
+   "enabled": true,
+   "difficulty": "medium",
+   "category": "Азия",
+   "answer": "Ливан",
+   "names": {
+    "en": "Lebanon",
+    "ru": "Ливан",
+    "kk": "Ливан"
+   },
+   "accepted": [
+    "Ливан",
+    "Lebanon"
+   ],
+   "iso2": "lb",
+   "iso3": "LBN",
+   "media": {
+    "flag": "flag_lb"
+   }
+  },
+  {
+   "id": "flag_lc",
+   "enabled": true,
+   "difficulty": "hard",
+   "category": "Северная Америка",
+   "answer": "Сент-Люсия",
+   "names": {
+    "en": "Saint Lucia",
+    "ru": "Сент-Люсия",
+    "kk": "Сент-Люсия"
+   },
+   "accepted": [
+    "Сент-Люсия",
+    "Saint Lucia",
+    "St. Lucia"
+   ],
+   "iso2": "lc",
+   "iso3": "LCA",
+   "media": {
+    "flag": "flag_lc"
+   }
+  },
+  {
+   "id": "flag_li",
+   "enabled": true,
+   "difficulty": "hard",
+   "category": "Европа",
+   "answer": "Лихтенштейн",
+   "names": {
+    "en": "Liechtenstein",
+    "ru": "Лихтенштейн",
+    "kk": "Лихтенштейн"
+   },
+   "accepted": [
+    "Лихтенштейн",
+    "Liechtenstein"
+   ],
+   "iso2": "li",
+   "iso3": "LIE",
+   "media": {
+    "flag": "flag_li"
+   }
+  },
+  {
+   "id": "flag_lk",
+   "enabled": true,
+   "difficulty": "medium",
+   "category": "Азия",
+   "answer": "Шри-Ланка",
+   "names": {
+    "en": "Sri Lanka",
+    "ru": "Шри-Ланка",
+    "kk": "Шри-Ланка"
+   },
+   "accepted": [
+    "Шри-Ланка",
+    "Sri Lanka"
+   ],
+   "iso2": "lk",
+   "iso3": "LKA",
+   "media": {
+    "flag": "flag_lk"
+   }
+  },
+  {
+   "id": "flag_lr",
+   "enabled": true,
+   "difficulty": "medium",
+   "category": "Африка",
+   "answer": "Либерия",
+   "names": {
+    "en": "Liberia",
+    "ru": "Либерия",
+    "kk": "Либерия"
+   },
+   "accepted": [
+    "Либерия",
+    "Liberia"
+   ],
+   "iso2": "lr",
+   "iso3": "LBR",
+   "media": {
+    "flag": "flag_lr"
+   }
+  },
+  {
+   "id": "flag_ls",
+   "enabled": true,
+   "difficulty": "medium",
+   "category": "Африка",
+   "answer": "Лесото",
+   "names": {
+    "en": "Lesotho",
+    "ru": "Лесото",
+    "kk": "Лесото"
+   },
+   "accepted": [
+    "Лесото",
+    "Lesotho"
+   ],
+   "iso2": "ls",
+   "iso3": "LSO",
+   "media": {
+    "flag": "flag_ls"
+   }
+  },
+  {
+   "id": "flag_lt",
+   "enabled": true,
+   "difficulty": "easy",
+   "category": "Европа",
+   "answer": "Литва",
+   "names": {
+    "en": "Lithuania",
+    "ru": "Литва",
+    "kk": "Литва"
+   },
+   "accepted": [
+    "Литва",
+    "Lithuania"
+   ],
+   "iso2": "lt",
+   "iso3": "LTU",
+   "media": {
+    "flag": "flag_lt"
+   }
+  },
+  {
+   "id": "flag_lu",
+   "enabled": true,
+   "difficulty": "hard",
+   "category": "Европа",
+   "answer": "Люксембург",
+   "names": {
+    "en": "Luxembourg",
+    "ru": "Люксембург",
+    "kk": "Люксембург"
+   },
+   "accepted": [
+    "Люксембург",
+    "Luxembourg"
+   ],
+   "iso2": "lu",
+   "iso3": "LUX",
+   "media": {
+    "flag": "flag_lu"
+   }
+  },
+  {
+   "id": "flag_lv",
+   "enabled": true,
+   "difficulty": "easy",
+   "category": "Европа",
+   "answer": "Латвия",
+   "names": {
+    "en": "Latvia",
+    "ru": "Латвия",
+    "kk": "Латвия"
+   },
+   "accepted": [
+    "Латвия",
+    "Latvia"
+   ],
+   "iso2": "lv",
+   "iso3": "LVA",
+   "media": {
+    "flag": "flag_lv"
+   }
+  },
+  {
+   "id": "flag_ly",
+   "enabled": true,
+   "difficulty": "medium",
+   "category": "Африка",
+   "answer": "Ливия",
+   "names": {
+    "en": "Libya",
+    "ru": "Ливия",
+    "kk": "Ливия"
+   },
+   "accepted": [
+    "Ливия",
+    "Libya"
+   ],
+   "iso2": "ly",
+   "iso3": "LBY",
+   "media": {
+    "flag": "flag_ly"
+   }
+  },
+  {
+   "id": "flag_ma",
+   "enabled": true,
+   "difficulty": "easy",
+   "category": "Африка",
+   "answer": "Марокко",
+   "names": {
+    "en": "Morocco",
+    "ru": "Марокко",
+    "kk": "Марокко"
+   },
+   "accepted": [
+    "Марокко",
+    "Morocco"
+   ],
+   "iso2": "ma",
+   "iso3": "MAR",
+   "media": {
+    "flag": "flag_ma"
+   }
+  },
+  {
+   "id": "flag_mc",
+   "enabled": true,
+   "difficulty": "hard",
+   "category": "Европа",
+   "answer": "Монако",
+   "names": {
+    "en": "Monaco",
+    "ru": "Монако",
+    "kk": "Монако"
+   },
+   "accepted": [
+    "Монако",
+    "Monaco"
+   ],
+   "iso2": "mc",
+   "iso3": "MCO",
+   "media": {
+    "flag": "flag_mc"
+   }
+  },
+  {
+   "id": "flag_md",
+   "enabled": true,
+   "difficulty": "medium",
+   "category": "Европа",
+   "answer": "Молдова",
+   "names": {
+    "en": "Moldova",
+    "ru": "Молдавия",
+    "kk": "Молдова"
+   },
+   "accepted": [
+    "Молдова",
+    "Moldova",
+    "Молдавия",
+    "Молдова Республикасы",
+    "Republic of Moldova"
+   ],
+   "iso2": "md",
+   "iso3": "MDA",
+   "media": {
+    "flag": "flag_md"
+   }
+  },
+  {
+   "id": "flag_me",
+   "enabled": true,
+   "difficulty": "medium",
+   "category": "Европа",
+   "answer": "Черногория",
+   "names": {
+    "en": "Montenegro",
+    "ru": "Черногория",
+    "kk": "Черногория"
+   },
+   "accepted": [
+    "Черногория",
+    "Montenegro"
+   ],
+   "iso2": "me",
+   "iso3": "MNE",
+   "media": {
+    "flag": "flag_me"
+   }
+  },
+  {
+   "id": "flag_mg",
+   "enabled": true,
+   "difficulty": "medium",
+   "category": "Африка",
+   "answer": "Мадагаскар",
+   "names": {
+    "en": "Madagascar",
+    "ru": "Мадагаскар",
+    "kk": "Мадагаскар"
+   },
+   "accepted": [
+    "Мадагаскар",
+    "Madagascar"
+   ],
+   "iso2": "mg",
+   "iso3": "MDG",
+   "media": {
+    "flag": "flag_mg"
+   }
+  },
+  {
+   "id": "flag_mh",
+   "enabled": true,
+   "difficulty": "hard",
+   "category": "Океания",
+   "answer": "Маршалловы Острова",
+   "names": {
+    "en": "Marshall Islands",
+    "ru": "Маршалловы Острова",
+    "kk": "Маршалл аралдары"
+   },
+   "accepted": [
+    "Маршалловы Острова",
+    "Marshall Islands",
+    "Маршалл аралдары",
+    "Маршалловы о-ва",
+    "Республика Маршалловы Острова"
+   ],
+   "iso2": "mh",
+   "iso3": "MHL",
+   "media": {
+    "flag": "flag_mh"
+   }
+  },
+  {
+   "id": "flag_mk",
+   "enabled": true,
+   "difficulty": "medium",
+   "category": "Европа",
+   "answer": "Северная Македония",
+   "names": {
+    "en": "North Macedonia",
+    "ru": "Северная Македония",
+    "kk": "Солтүстік Македония"
+   },
+   "accepted": [
+    "Северная Македония",
+    "North Macedonia",
+    "Солтүстік Македония",
+    "Macedonia",
+    "Македония",
+    "Республика Македония"
+   ],
+   "iso2": "mk",
+   "iso3": "MKD",
+   "media": {
+    "flag": "flag_mk"
+   }
+  },
+  {
+   "id": "flag_ml",
+   "enabled": true,
+   "difficulty": "medium",
+   "category": "Африка",
+   "answer": "Мали",
+   "names": {
+    "en": "Mali",
+    "ru": "Мали",
+    "kk": "Мали"
+   },
+   "accepted": [
+    "Мали",
+    "Mali"
+   ],
+   "iso2": "ml",
+   "iso3": "MLI",
+   "media": {
+    "flag": "flag_ml"
+   }
+  },
+  {
+   "id": "flag_mm",
+   "enabled": true,
+   "difficulty": "medium",
+   "category": "Азия",
+   "answer": "Мьянма",
+   "names": {
+    "en": "Myanmar",
+    "ru": "Мьянма",
+    "kk": "Мьянма"
+   },
+   "accepted": [
+    "Мьянма",
+    "Myanmar"
+   ],
+   "iso2": "mm",
+   "iso3": "MMR",
+   "media": {
+    "flag": "flag_mm"
+   }
+  },
+  {
+   "id": "flag_mn",
+   "enabled": true,
+   "difficulty": "medium",
+   "category": "Азия",
+   "answer": "Монголия",
+   "names": {
+    "en": "Mongolia",
+    "ru": "Монголия",
+    "kk": "Моңғолия"
+   },
+   "accepted": [
+    "Монголия",
+    "Mongolia",
+    "Моңғолия"
+   ],
+   "iso2": "mn",
+   "iso3": "MNG",
+   "media": {
+    "flag": "flag_mn"
+   }
+  },
+  {
+   "id": "flag_mr",
+   "enabled": true,
+   "difficulty": "medium",
+   "category": "Африка",
+   "answer": "Мавритания",
+   "names": {
+    "en": "Mauritania",
+    "ru": "Мавритания",
+    "kk": "Мавритания"
+   },
+   "accepted": [
+    "Мавритания",
+    "Mauritania"
+   ],
+   "iso2": "mr",
+   "iso3": "MRT",
+   "media": {
+    "flag": "flag_mr"
+   }
+  },
+  {
+   "id": "flag_mt",
+   "enabled": true,
+   "difficulty": "hard",
+   "category": "Европа",
+   "answer": "Мальта",
+   "names": {
+    "en": "Malta",
+    "ru": "Мальта",
+    "kk": "Мальта"
+   },
+   "accepted": [
+    "Мальта",
+    "Malta"
+   ],
+   "iso2": "mt",
+   "iso3": "MLT",
+   "media": {
+    "flag": "flag_mt"
+   }
+  },
+  {
+   "id": "flag_mu",
+   "enabled": true,
+   "difficulty": "hard",
+   "category": "Африка",
+   "answer": "Маврикий",
+   "names": {
+    "en": "Mauritius",
+    "ru": "Маврикий",
+    "kk": "Маврикий"
+   },
+   "accepted": [
+    "Маврикий",
+    "Mauritius"
+   ],
+   "iso2": "mu",
+   "iso3": "MUS",
+   "media": {
+    "flag": "flag_mu"
+   }
+  },
+  {
+   "id": "flag_mv",
+   "enabled": true,
+   "difficulty": "hard",
+   "category": "Азия",
+   "answer": "Мальдивы",
+   "names": {
+    "en": "Maldives",
+    "ru": "Мальдивы",
+    "kk": "Мальдив аралдары"
+   },
+   "accepted": [
+    "Мальдивы",
+    "Maldives",
+    "Мальдив аралдары"
+   ],
+   "iso2": "mv",
+   "iso3": "MDV",
+   "media": {
+    "flag": "flag_mv"
+   }
+  },
+  {
+   "id": "flag_mw",
+   "enabled": true,
+   "difficulty": "medium",
+   "category": "Африка",
+   "answer": "Малави",
+   "names": {
+    "en": "Malawi",
+    "ru": "Малави",
+    "kk": "Малави"
+   },
+   "accepted": [
+    "Малави",
+    "Malawi"
+   ],
+   "iso2": "mw",
+   "iso3": "MWI",
+   "media": {
+    "flag": "flag_mw"
+   }
+  },
+  {
+   "id": "flag_mx",
+   "enabled": true,
+   "difficulty": "easy",
+   "category": "Северная Америка",
+   "answer": "Мексика",
+   "names": {
+    "en": "Mexico",
+    "ru": "Мексика",
+    "kk": "Мексика"
+   },
+   "accepted": [
+    "Мексика",
+    "Mexico"
+   ],
+   "iso2": "mx",
+   "iso3": "MEX",
+   "media": {
+    "flag": "flag_mx"
+   }
+  },
+  {
+   "id": "flag_my",
+   "enabled": true,
+   "difficulty": "easy",
+   "category": "Азия",
+   "answer": "Малайзия",
+   "names": {
+    "en": "Malaysia",
+    "ru": "Малайзия",
+    "kk": "Малайзия"
+   },
+   "accepted": [
+    "Малайзия",
+    "Malaysia"
+   ],
+   "iso2": "my",
+   "iso3": "MYS",
+   "media": {
+    "flag": "flag_my"
+   }
+  },
+  {
+   "id": "flag_mz",
+   "enabled": true,
+   "difficulty": "medium",
+   "category": "Африка",
+   "answer": "Мозамбик",
+   "names": {
+    "en": "Mozambique",
+    "ru": "Мозамбик",
+    "kk": "Мозамбик"
+   },
+   "accepted": [
+    "Мозамбик",
+    "Mozambique"
+   ],
+   "iso2": "mz",
+   "iso3": "MOZ",
+   "media": {
+    "flag": "flag_mz"
+   }
+  },
+  {
+   "id": "flag_na",
+   "enabled": true,
+   "difficulty": "medium",
+   "category": "Африка",
+   "answer": "Намибия",
+   "names": {
+    "en": "Namibia",
+    "ru": "Намибия",
+    "kk": "Намибия"
+   },
+   "accepted": [
+    "Намибия",
+    "Namibia"
+   ],
+   "iso2": "na",
+   "iso3": "NAM",
+   "media": {
+    "flag": "flag_na"
+   }
+  },
+  {
+   "id": "flag_ne",
+   "enabled": true,
+   "difficulty": "medium",
+   "category": "Африка",
+   "answer": "Нигер",
+   "names": {
+    "en": "Niger",
+    "ru": "Нигер",
+    "kk": "Нигер"
+   },
+   "accepted": [
+    "Нигер",
+    "Niger"
+   ],
+   "iso2": "ne",
+   "iso3": "NER",
+   "media": {
+    "flag": "flag_ne"
+   }
+  },
+  {
+   "id": "flag_ng",
+   "enabled": true,
+   "difficulty": "easy",
+   "category": "Африка",
+   "answer": "Нигерия",
+   "names": {
+    "en": "Nigeria",
+    "ru": "Нигерия",
+    "kk": "Нигерия"
+   },
+   "accepted": [
+    "Нигерия",
+    "Nigeria"
+   ],
+   "iso2": "ng",
+   "iso3": "NGA",
+   "media": {
+    "flag": "flag_ng"
+   }
+  },
+  {
+   "id": "flag_ni",
+   "enabled": true,
+   "difficulty": "medium",
+   "category": "Северная Америка",
+   "answer": "Никарагуа",
+   "names": {
+    "en": "Nicaragua",
+    "ru": "Никарагуа",
+    "kk": "Никарагуа"
+   },
+   "accepted": [
+    "Никарагуа",
+    "Nicaragua"
+   ],
+   "iso2": "ni",
+   "iso3": "NIC",
+   "media": {
+    "flag": "flag_ni"
+   }
+  },
+  {
+   "id": "flag_nl",
+   "enabled": true,
+   "difficulty": "easy",
+   "category": "Европа",
+   "answer": "Нидерланды",
+   "names": {
+    "en": "Netherlands",
+    "ru": "Королевство Нидерландов",
+    "kk": "Нидерланд"
+   },
+   "accepted": [
+    "Нидерланды",
+    "Netherlands",
+    "Королевство Нидерландов",
+    "Нидерланд",
+    "Holland",
+    "Kingdom of the Netherlands"
+   ],
+   "iso2": "nl",
+   "iso3": "NLD",
+   "media": {
+    "flag": "flag_nl"
+   }
+  },
+  {
+   "id": "flag_no",
+   "enabled": true,
+   "difficulty": "easy",
+   "category": "Европа",
+   "answer": "Норвегия",
+   "names": {
+    "en": "Norway",
+    "ru": "Норвегия",
+    "kk": "Норвегия"
+   },
+   "accepted": [
+    "Норвегия",
+    "Norway"
+   ],
+   "iso2": "no",
+   "iso3": "NOR",
+   "media": {
+    "flag": "flag_no"
+   }
+  },
+  {
+   "id": "flag_np",
+   "enabled": true,
+   "difficulty": "medium",
+   "category": "Азия",
+   "answer": "Непал",
+   "names": {
+    "en": "Nepal",
+    "ru": "Непал",
+    "kk": "Непал"
+   },
+   "accepted": [
+    "Непал",
+    "Nepal"
+   ],
+   "iso2": "np",
+   "iso3": "NPL",
+   "media": {
+    "flag": "flag_np"
+   }
+  },
+  {
+   "id": "flag_nr",
+   "enabled": true,
+   "difficulty": "hard",
+   "category": "Океания",
+   "answer": "Науру",
+   "names": {
+    "en": "Nauru",
+    "ru": "Науру",
+    "kk": "Науру"
+   },
+   "accepted": [
+    "Науру",
+    "Nauru"
+   ],
+   "iso2": "nr",
+   "iso3": "NRU",
+   "media": {
+    "flag": "flag_nr"
+   }
+  },
+  {
+   "id": "flag_nz",
+   "enabled": true,
+   "difficulty": "easy",
+   "category": "Океания",
+   "answer": "Новая Зеландия",
+   "names": {
+    "en": "New Zealand",
+    "ru": "Новая Зеландия",
+    "kk": "Жаңа Зеландия"
+   },
+   "accepted": [
+    "Новая Зеландия",
+    "New Zealand",
+    "Жаңа Зеландия"
+   ],
+   "iso2": "nz",
+   "iso3": "NZL",
+   "media": {
+    "flag": "flag_nz"
+   }
+  },
+  {
+   "id": "flag_om",
+   "enabled": true,
+   "difficulty": "medium",
+   "category": "Азия",
+   "answer": "Оман",
+   "names": {
+    "en": "Oman",
+    "ru": "Оман",
+    "kk": "Оман"
+   },
+   "accepted": [
+    "Оман",
+    "Oman"
+   ],
+   "iso2": "om",
+   "iso3": "OMN",
+   "media": {
+    "flag": "flag_om"
+   }
+  },
+  {
+   "id": "flag_pa",
+   "enabled": true,
+   "difficulty": "medium",
+   "category": "Северная Америка",
+   "answer": "Панама",
+   "names": {
+    "en": "Panama",
+    "ru": "Панама",
+    "kk": "Панама"
+   },
+   "accepted": [
+    "Панама",
+    "Panama"
+   ],
+   "iso2": "pa",
+   "iso3": "PAN",
+   "media": {
+    "flag": "flag_pa"
+   }
+  },
+  {
+   "id": "flag_pe",
+   "enabled": true,
+   "difficulty": "easy",
+   "category": "Южная Америка",
+   "answer": "Перу",
+   "names": {
+    "en": "Peru",
+    "ru": "Перу",
+    "kk": "Перу"
+   },
+   "accepted": [
+    "Перу",
+    "Peru"
+   ],
+   "iso2": "pe",
+   "iso3": "PER",
+   "media": {
+    "flag": "flag_pe"
+   }
+  },
+  {
+   "id": "flag_pg",
+   "enabled": true,
+   "difficulty": "medium",
+   "category": "Океания",
+   "answer": "Папуа — Новая Гвинея",
+   "names": {
+    "en": "Papua New Guinea",
+    "ru": "Папуа — Новая Гвинея",
+    "kk": "Папуа — Жаңа Гвинея"
+   },
+   "accepted": [
+    "Папуа — Новая Гвинея",
+    "Papua New Guinea",
+    "Папуа — Жаңа Гвинея"
+   ],
+   "iso2": "pg",
+   "iso3": "PNG",
+   "media": {
+    "flag": "flag_pg"
+   }
+  },
+  {
+   "id": "flag_ph",
+   "enabled": true,
+   "difficulty": "easy",
+   "category": "Азия",
+   "answer": "Филиппины",
+   "names": {
+    "en": "Philippines",
+    "ru": "Филиппины",
+    "kk": "Филиппин аралдары"
+   },
+   "accepted": [
+    "Филиппины",
+    "Philippines",
+    "Филиппин аралдары"
+   ],
+   "iso2": "ph",
+   "iso3": "PHL",
+   "media": {
+    "flag": "flag_ph"
+   }
+  },
+  {
+   "id": "flag_pk",
+   "enabled": true,
+   "difficulty": "easy",
+   "category": "Азия",
+   "answer": "Пакистан",
+   "names": {
+    "en": "Pakistan",
+    "ru": "Пакистан",
+    "kk": "Пәкістан"
+   },
+   "accepted": [
+    "Пакистан",
+    "Pakistan",
+    "Пәкістан"
+   ],
+   "iso2": "pk",
+   "iso3": "PAK",
+   "media": {
+    "flag": "flag_pk"
+   }
+  },
+  {
+   "id": "flag_pl",
+   "enabled": true,
+   "difficulty": "easy",
+   "category": "Европа",
+   "answer": "Польша",
+   "names": {
+    "en": "Poland",
+    "ru": "Польша",
+    "kk": "Польша"
+   },
+   "accepted": [
+    "Польша",
+    "Poland"
+   ],
+   "iso2": "pl",
+   "iso3": "POL",
+   "media": {
+    "flag": "flag_pl"
+   }
+  },
+  {
+   "id": "flag_ps",
+   "enabled": true,
+   "difficulty": "medium",
+   "category": "Азия",
+   "answer": "Палестина",
+   "names": {
+    "en": "Palestine",
+    "ru": "Государство Палестина",
+    "kk": "Палестина аймақтары"
+   },
+   "accepted": [
+    "Палестина",
+    "Palestine",
+    "Государство Палестина",
+    "Палестина аймақтары",
+    "Palestinian Territories",
+    "Палестинские территории",
+    "State of Palestine",
+    "Палестина Республикасы"
+   ],
+   "iso2": "ps",
+   "iso3": "PSE",
+   "media": {
+    "flag": "flag_ps"
+   }
+  },
+  {
+   "id": "flag_pt",
+   "enabled": true,
+   "difficulty": "easy",
+   "category": "Европа",
+   "answer": "Португалия",
+   "names": {
+    "en": "Portugal",
+    "ru": "Португалия",
+    "kk": "Португалия"
+   },
+   "accepted": [
+    "Португалия",
+    "Portugal"
+   ],
+   "iso2": "pt",
+   "iso3": "PRT",
+   "media": {
+    "flag": "flag_pt"
+   }
+  },
+  {
+   "id": "flag_pw",
+   "enabled": true,
+   "difficulty": "hard",
+   "category": "Океания",
+   "answer": "Палау",
+   "names": {
+    "en": "Palau",
+    "ru": "Палау",
+    "kk": "Палау"
+   },
+   "accepted": [
+    "Палау",
+    "Palau"
+   ],
+   "iso2": "pw",
+   "iso3": "PLW",
+   "media": {
+    "flag": "flag_pw"
+   }
+  },
+  {
+   "id": "flag_py",
+   "enabled": true,
+   "difficulty": "medium",
+   "category": "Южная Америка",
+   "answer": "Парагвай",
+   "names": {
+    "en": "Paraguay",
+    "ru": "Парагвай",
+    "kk": "Парагвай"
+   },
+   "accepted": [
+    "Парагвай",
+    "Paraguay"
+   ],
+   "iso2": "py",
+   "iso3": "PRY",
+   "media": {
+    "flag": "flag_py"
+   }
+  },
+  {
+   "id": "flag_qa",
+   "enabled": true,
+   "difficulty": "medium",
+   "category": "Азия",
+   "answer": "Катар",
+   "names": {
+    "en": "Qatar",
+    "ru": "Катар",
+    "kk": "Катар"
+   },
+   "accepted": [
+    "Катар",
+    "Qatar"
+   ],
+   "iso2": "qa",
+   "iso3": "QAT",
+   "media": {
+    "flag": "flag_qa"
+   }
+  },
+  {
+   "id": "flag_ro",
+   "enabled": true,
+   "difficulty": "easy",
+   "category": "Европа",
+   "answer": "Румыния",
+   "names": {
+    "en": "Romania",
+    "ru": "Румыния",
+    "kk": "Румыния"
+   },
+   "accepted": [
+    "Румыния",
+    "Romania"
+   ],
+   "iso2": "ro",
+   "iso3": "ROU",
+   "media": {
+    "flag": "flag_ro"
+   }
+  },
+  {
+   "id": "flag_rs",
+   "enabled": true,
+   "difficulty": "easy",
+   "category": "Европа",
+   "answer": "Сербия",
+   "names": {
+    "en": "Serbia",
+    "ru": "Сербия",
+    "kk": "Сербия"
+   },
+   "accepted": [
+    "Сербия",
+    "Serbia"
+   ],
+   "iso2": "rs",
+   "iso3": "SRB",
+   "media": {
+    "flag": "flag_rs"
+   }
+  },
+  {
+   "id": "flag_ru",
+   "enabled": true,
+   "difficulty": "easy",
+   "category": "Европа",
+   "answer": "Россия",
+   "names": {
+    "en": "Russia",
+    "ru": "Россия",
+    "kk": "Ресей"
+   },
+   "accepted": [
+    "Россия",
+    "Russia",
+    "Ресей",
+    "Russian Federation",
+    "РФ",
+    "Российская Федерация"
+   ],
+   "iso2": "ru",
+   "iso3": "RUS",
+   "media": {
+    "flag": "flag_ru"
+   }
+  },
+  {
+   "id": "flag_rw",
+   "enabled": true,
+   "difficulty": "medium",
+   "category": "Африка",
+   "answer": "Руанда",
+   "names": {
+    "en": "Rwanda",
+    "ru": "Руанда",
+    "kk": "Руанда"
+   },
+   "accepted": [
+    "Руанда",
+    "Rwanda"
+   ],
+   "iso2": "rw",
+   "iso3": "RWA",
+   "media": {
+    "flag": "flag_rw"
+   }
+  },
+  {
+   "id": "flag_sa",
+   "enabled": true,
+   "difficulty": "easy",
+   "category": "Азия",
+   "answer": "Саудовская Аравия",
+   "names": {
+    "en": "Saudi Arabia",
+    "ru": "Саудовская Аравия",
+    "kk": "Сауд Арабиясы"
+   },
+   "accepted": [
+    "Саудовская Аравия",
+    "Saudi Arabia",
+    "Сауд Арабиясы"
+   ],
+   "iso2": "sa",
+   "iso3": "SAU",
+   "media": {
+    "flag": "flag_sa"
+   }
+  },
+  {
+   "id": "flag_sb",
+   "enabled": true,
+   "difficulty": "medium",
+   "category": "Океания",
+   "answer": "Соломоновы Острова",
+   "names": {
+    "en": "Solomon Islands",
+    "ru": "Соломоновы Острова",
+    "kk": "Соломон аралдары"
+   },
+   "accepted": [
+    "Соломоновы Острова",
+    "Solomon Islands",
+    "Соломон аралдары",
+    "Соломоновы о-ва"
+   ],
+   "iso2": "sb",
+   "iso3": "SLB",
+   "media": {
+    "flag": "flag_sb"
+   }
+  },
+  {
+   "id": "flag_sc",
+   "enabled": true,
+   "difficulty": "hard",
+   "category": "Африка",
+   "answer": "Сейшельские Острова",
+   "names": {
+    "en": "Seychelles",
+    "ru": "Сейшельские Острова",
+    "kk": "Сейшель аралдары"
+   },
+   "accepted": [
+    "Сейшельские Острова",
+    "Seychelles",
+    "Сейшель аралдары",
+    "Сейшельские о-ва"
+   ],
+   "iso2": "sc",
+   "iso3": "SYC",
+   "media": {
+    "flag": "flag_sc"
+   }
+  },
+  {
+   "id": "flag_sd",
+   "enabled": true,
+   "difficulty": "medium",
+   "category": "Африка",
+   "answer": "Судан",
+   "names": {
+    "en": "Sudan",
+    "ru": "Судан",
+    "kk": "Судан"
+   },
+   "accepted": [
+    "Судан",
+    "Sudan"
+   ],
+   "iso2": "sd",
+   "iso3": "SDN",
+   "media": {
+    "flag": "flag_sd"
+   }
+  },
+  {
+   "id": "flag_se",
+   "enabled": true,
+   "difficulty": "easy",
+   "category": "Европа",
+   "answer": "Швеция",
+   "names": {
+    "en": "Sweden",
+    "ru": "Швеция",
+    "kk": "Швеция"
+   },
+   "accepted": [
+    "Швеция",
+    "Sweden"
+   ],
+   "iso2": "se",
+   "iso3": "SWE",
+   "media": {
+    "flag": "flag_se"
+   }
+  },
+  {
+   "id": "flag_sg",
+   "enabled": true,
+   "difficulty": "easy",
+   "category": "Азия",
+   "answer": "Сингапур",
+   "names": {
+    "en": "Singapore",
+    "ru": "Сингапур",
+    "kk": "Сингапур"
+   },
+   "accepted": [
+    "Сингапур",
+    "Singapore"
+   ],
+   "iso2": "sg",
+   "iso3": "SGP",
+   "media": {
+    "flag": "flag_sg"
+   }
+  },
+  {
+   "id": "flag_si",
+   "enabled": true,
+   "difficulty": "easy",
+   "category": "Европа",
+   "answer": "Словения",
+   "names": {
+    "en": "Slovenia",
+    "ru": "Словения",
+    "kk": "Словения"
+   },
+   "accepted": [
+    "Словения",
+    "Slovenia"
+   ],
+   "iso2": "si",
+   "iso3": "SVN",
+   "media": {
+    "flag": "flag_si"
+   }
+  },
+  {
+   "id": "flag_sk",
+   "enabled": true,
+   "difficulty": "easy",
+   "category": "Европа",
+   "answer": "Словакия",
+   "names": {
+    "en": "Slovakia",
+    "ru": "Словакия",
+    "kk": "Словакия"
+   },
+   "accepted": [
+    "Словакия",
+    "Slovakia"
+   ],
+   "iso2": "sk",
+   "iso3": "SVK",
+   "media": {
+    "flag": "flag_sk"
+   }
+  },
+  {
+   "id": "flag_sl",
+   "enabled": true,
+   "difficulty": "medium",
+   "category": "Африка",
+   "answer": "Сьерра-Леоне",
+   "names": {
+    "en": "Sierra Leone",
+    "ru": "Сьерра-Леоне",
+    "kk": "Сьерра-Леоне"
+   },
+   "accepted": [
+    "Сьерра-Леоне",
+    "Sierra Leone"
+   ],
+   "iso2": "sl",
+   "iso3": "SLE",
+   "media": {
+    "flag": "flag_sl"
+   }
+  },
+  {
+   "id": "flag_sm",
+   "enabled": true,
+   "difficulty": "hard",
+   "category": "Европа",
+   "answer": "Сан-Марино",
+   "names": {
+    "en": "San Marino",
+    "ru": "Сан-Марино",
+    "kk": "Сан-Марино"
+   },
+   "accepted": [
+    "Сан-Марино",
+    "San Marino"
+   ],
+   "iso2": "sm",
+   "iso3": "SMR",
+   "media": {
+    "flag": "flag_sm"
+   }
+  },
+  {
+   "id": "flag_sn",
+   "enabled": true,
+   "difficulty": "medium",
+   "category": "Африка",
+   "answer": "Сенегал",
+   "names": {
+    "en": "Senegal",
+    "ru": "Сенегал",
+    "kk": "Сенегал"
+   },
+   "accepted": [
+    "Сенегал",
+    "Senegal"
+   ],
+   "iso2": "sn",
+   "iso3": "SEN",
+   "media": {
+    "flag": "flag_sn"
+   }
+  },
+  {
+   "id": "flag_so",
+   "enabled": true,
+   "difficulty": "medium",
+   "category": "Африка",
+   "answer": "Сомали",
+   "names": {
+    "en": "Somalia",
+    "ru": "Сомали",
+    "kk": "Сомали"
+   },
+   "accepted": [
+    "Сомали",
+    "Somalia"
+   ],
+   "iso2": "so",
+   "iso3": "SOM",
+   "media": {
+    "flag": "flag_so"
+   }
+  },
+  {
+   "id": "flag_sr",
+   "enabled": true,
+   "difficulty": "medium",
+   "category": "Южная Америка",
+   "answer": "Суринам",
+   "names": {
+    "en": "Suriname",
+    "ru": "Суринам",
+    "kk": "Суринам"
+   },
+   "accepted": [
+    "Суринам",
+    "Suriname"
+   ],
+   "iso2": "sr",
+   "iso3": "SUR",
+   "media": {
+    "flag": "flag_sr"
+   }
+  },
+  {
+   "id": "flag_ss",
+   "enabled": true,
+   "difficulty": "medium",
+   "category": "Африка",
+   "answer": "Южный Судан",
+   "names": {
+    "en": "South Sudan",
+    "ru": "Южный Судан",
+    "kk": "Оңтүстік Судан"
+   },
+   "accepted": [
+    "Южный Судан",
+    "South Sudan",
+    "Оңтүстік Судан"
+   ],
+   "iso2": "ss",
+   "iso3": "SSD",
+   "media": {
+    "flag": "flag_ss"
+   }
+  },
+  {
+   "id": "flag_st",
+   "enabled": true,
+   "difficulty": "hard",
+   "category": "Африка",
+   "answer": "Сан-Томе и Принсипи",
+   "names": {
+    "en": "São Tomé and Príncipe",
+    "ru": "Сан-Томе и Принсипи",
+    "kk": "Сан-Томе және Принсипи"
+   },
+   "accepted": [
+    "Сан-Томе и Принсипи",
+    "São Tomé and Príncipe",
+    "Sao Tome and Principe",
+    "Сан-Томе және Принсипи",
+    "São Tomé & Príncipe",
+    "Sao Tome & Principe",
+    "Sao Tome"
+   ],
+   "iso2": "st",
+   "iso3": "STP",
+   "media": {
+    "flag": "flag_st"
+   }
+  },
+  {
+   "id": "flag_sv",
+   "enabled": true,
+   "difficulty": "medium",
+   "category": "Северная Америка",
+   "answer": "Сальвадор",
+   "names": {
+    "en": "El Salvador",
+    "ru": "Сальвадор",
+    "kk": "Сальвадор"
+   },
+   "accepted": [
+    "Сальвадор",
+    "El Salvador"
+   ],
+   "iso2": "sv",
+   "iso3": "SLV",
+   "media": {
+    "flag": "flag_sv"
+   }
+  },
+  {
+   "id": "flag_sy",
+   "enabled": true,
+   "difficulty": "medium",
+   "category": "Азия",
+   "answer": "Сирия",
+   "names": {
+    "en": "Syria",
+    "ru": "Сирия",
+    "kk": "Сирия"
+   },
+   "accepted": [
+    "Сирия",
+    "Syria",
+    "Syrian Arab Republic",
+    "Сирийская Арабская Республика",
+    "Сирия Араб Республикасы"
+   ],
+   "iso2": "sy",
+   "iso3": "SYR",
+   "media": {
+    "flag": "flag_sy"
+   }
+  },
+  {
+   "id": "flag_sz",
+   "enabled": true,
+   "difficulty": "medium",
+   "category": "Африка",
+   "answer": "Эсватини",
+   "names": {
+    "en": "Eswatini",
+    "ru": "Эсватини",
+    "kk": "Эсватини"
+   },
+   "accepted": [
+    "Эсватини",
+    "Eswatini",
+    "Swaziland",
+    "Свазиленд",
+    "Kingdom of Eswatini"
+   ],
+   "iso2": "sz",
+   "iso3": "SWZ",
+   "media": {
+    "flag": "flag_sz"
+   }
+  },
+  {
+   "id": "flag_td",
+   "enabled": true,
+   "difficulty": "medium",
+   "category": "Африка",
+   "answer": "Чад",
+   "names": {
+    "en": "Chad",
+    "ru": "Чад",
+    "kk": "Чад"
+   },
+   "accepted": [
+    "Чад",
+    "Chad"
+   ],
+   "iso2": "td",
+   "iso3": "TCD",
+   "media": {
+    "flag": "flag_td"
+   }
+  },
+  {
+   "id": "flag_tg",
+   "enabled": true,
+   "difficulty": "medium",
+   "category": "Африка",
+   "answer": "Того",
+   "names": {
+    "en": "Togo",
+    "ru": "Того",
+    "kk": "Того"
+   },
+   "accepted": [
+    "Того",
+    "Togo"
+   ],
+   "iso2": "tg",
+   "iso3": "TGO",
+   "media": {
+    "flag": "flag_tg"
+   }
+  },
+  {
+   "id": "flag_th",
+   "enabled": true,
+   "difficulty": "easy",
+   "category": "Азия",
+   "answer": "Таиланд",
+   "names": {
+    "en": "Thailand",
+    "ru": "Таиланд",
+    "kk": "Таиланд"
+   },
+   "accepted": [
+    "Таиланд",
+    "Thailand"
+   ],
+   "iso2": "th",
+   "iso3": "THA",
+   "media": {
+    "flag": "flag_th"
+   }
+  },
+  {
+   "id": "flag_tj",
+   "enabled": true,
+   "difficulty": "medium",
+   "category": "Азия",
+   "answer": "Таджикистан",
+   "names": {
+    "en": "Tajikistan",
+    "ru": "Таджикистан",
+    "kk": "Тәжікстан"
+   },
+   "accepted": [
+    "Таджикистан",
+    "Tajikistan",
+    "Тәжікстан"
+   ],
+   "iso2": "tj",
+   "iso3": "TJK",
+   "media": {
+    "flag": "flag_tj"
+   }
+  },
+  {
+   "id": "flag_tl",
+   "enabled": true,
+   "difficulty": "medium",
+   "category": "Азия",
+   "answer": "Восточный Тимор",
+   "names": {
+    "en": "Timor-Leste",
+    "ru": "Восточный Тимор",
+    "kk": "Тимор-Лесте"
+   },
+   "accepted": [
+    "Восточный Тимор",
+    "Timor-Leste",
+    "Тимор-Лесте",
+    "East Timor"
+   ],
+   "iso2": "tl",
+   "iso3": "TLS",
+   "media": {
+    "flag": "flag_tl"
+   }
+  },
+  {
+   "id": "flag_tm",
+   "enabled": true,
+   "difficulty": "medium",
+   "category": "Азия",
+   "answer": "Туркменистан",
+   "names": {
+    "en": "Turkmenistan",
+    "ru": "Туркменистан",
+    "kk": "Түрікменстан"
+   },
+   "accepted": [
+    "Туркменистан",
+    "Turkmenistan",
+    "Түрікменстан"
+   ],
+   "iso2": "tm",
+   "iso3": "TKM",
+   "media": {
+    "flag": "flag_tm"
+   }
+  },
+  {
+   "id": "flag_tn",
+   "enabled": true,
+   "difficulty": "medium",
+   "category": "Африка",
+   "answer": "Тунис",
+   "names": {
+    "en": "Tunisia",
+    "ru": "Тунис",
+    "kk": "Тунис"
+   },
+   "accepted": [
+    "Тунис",
+    "Tunisia"
+   ],
+   "iso2": "tn",
+   "iso3": "TUN",
+   "media": {
+    "flag": "flag_tn"
+   }
+  },
+  {
+   "id": "flag_to",
+   "enabled": true,
+   "difficulty": "hard",
+   "category": "Океания",
+   "answer": "Тонга",
+   "names": {
+    "en": "Tonga",
+    "ru": "Тонга",
+    "kk": "Тонга"
+   },
+   "accepted": [
+    "Тонга",
+    "Tonga"
+   ],
+   "iso2": "to",
+   "iso3": "TON",
+   "media": {
+    "flag": "flag_to"
+   }
+  },
+  {
+   "id": "flag_tr",
+   "enabled": true,
+   "difficulty": "easy",
+   "category": "Азия",
+   "answer": "Турция",
+   "names": {
+    "en": "Turkey",
+    "ru": "Турция",
+    "kk": "Түркия"
+   },
+   "accepted": [
+    "Турция",
+    "Turkey",
+    "Түркия",
+    "Türkiye",
+    "Turkiye"
+   ],
+   "iso2": "tr",
+   "iso3": "TUR",
+   "media": {
+    "flag": "flag_tr"
+   }
+  },
+  {
+   "id": "flag_tt",
+   "enabled": true,
+   "difficulty": "medium",
+   "category": "Северная Америка",
+   "answer": "Тринидад и Тобаго",
+   "names": {
+    "en": "Trinidad and Tobago",
+    "ru": "Тринидад и Тобаго",
+    "kk": "Тринидад және Тобаго"
+   },
+   "accepted": [
+    "Тринидад и Тобаго",
+    "Trinidad and Tobago",
+    "Тринидад және Тобаго",
+    "Trinidad & Tobago"
+   ],
+   "iso2": "tt",
+   "iso3": "TTO",
+   "media": {
+    "flag": "flag_tt"
+   }
+  },
+  {
+   "id": "flag_tv",
+   "enabled": true,
+   "difficulty": "hard",
+   "category": "Океания",
+   "answer": "Тувалу",
+   "names": {
+    "en": "Tuvalu",
+    "ru": "Тувалу",
+    "kk": "Тувалу"
+   },
+   "accepted": [
+    "Тувалу",
+    "Tuvalu"
+   ],
+   "iso2": "tv",
+   "iso3": "TUV",
+   "media": {
+    "flag": "flag_tv"
+   }
+  },
+  {
+   "id": "flag_tz",
+   "enabled": true,
+   "difficulty": "medium",
+   "category": "Африка",
+   "answer": "Танзания",
+   "names": {
+    "en": "Tanzania",
+    "ru": "Танзания",
+    "kk": "Танзания"
+   },
+   "accepted": [
+    "Танзания",
+    "Tanzania"
+   ],
+   "iso2": "tz",
+   "iso3": "TZA",
+   "media": {
+    "flag": "flag_tz"
+   }
+  },
+  {
+   "id": "flag_ua",
+   "enabled": true,
+   "difficulty": "easy",
+   "category": "Европа",
+   "answer": "Украина",
+   "names": {
+    "en": "Ukraine",
+    "ru": "Украина",
+    "kk": "Украина"
+   },
+   "accepted": [
+    "Украина",
+    "Ukraine"
+   ],
+   "iso2": "ua",
+   "iso3": "UKR",
+   "media": {
+    "flag": "flag_ua"
+   }
+  },
+  {
+   "id": "flag_ug",
+   "enabled": true,
+   "difficulty": "medium",
+   "category": "Африка",
+   "answer": "Уганда",
+   "names": {
+    "en": "Uganda",
+    "ru": "Уганда",
+    "kk": "Уганда"
+   },
+   "accepted": [
+    "Уганда",
+    "Uganda"
+   ],
+   "iso2": "ug",
+   "iso3": "UGA",
+   "media": {
+    "flag": "flag_ug"
+   }
+  },
+  {
+   "id": "flag_us",
+   "enabled": true,
+   "difficulty": "easy",
+   "category": "Северная Америка",
+   "answer": "США",
+   "names": {
+    "en": "United States",
+    "ru": "Соединённые Штаты Америки",
+    "kk": "Америка Құрама Штаттары"
+   },
+   "accepted": [
+    "США",
+    "United States",
+    "Соединённые Штаты Америки",
+    "Америка Құрама Штаттары",
+    "Соединенные Штаты",
+    "United States of America",
+    "America",
+    "Америка",
+    "АҚШ"
+   ],
+   "iso2": "us",
+   "iso3": "USA",
+   "media": {
+    "flag": "flag_us"
+   }
+  },
+  {
+   "id": "flag_uy",
+   "enabled": true,
+   "difficulty": "medium",
+   "category": "Южная Америка",
+   "answer": "Уругвай",
+   "names": {
+    "en": "Uruguay",
+    "ru": "Уругвай",
+    "kk": "Уругвай"
+   },
+   "accepted": [
+    "Уругвай",
+    "Uruguay"
+   ],
+   "iso2": "uy",
+   "iso3": "URY",
+   "media": {
+    "flag": "flag_uy"
+   }
+  },
+  {
+   "id": "flag_uz",
+   "enabled": true,
+   "difficulty": "easy",
+   "category": "Азия",
+   "answer": "Узбекистан",
+   "names": {
+    "en": "Uzbekistan",
+    "ru": "Узбекистан",
+    "kk": "Өзбекстан"
+   },
+   "accepted": [
+    "Узбекистан",
+    "Uzbekistan",
+    "Өзбекстан"
+   ],
+   "iso2": "uz",
+   "iso3": "UZB",
+   "media": {
+    "flag": "flag_uz"
+   }
+  },
+  {
+   "id": "flag_va",
+   "enabled": true,
+   "difficulty": "hard",
+   "category": "Европа",
+   "answer": "Ватикан",
+   "names": {
+    "en": "Vatican City",
+    "ru": "Ватикан",
+    "kk": "Ватикан"
+   },
+   "accepted": [
+    "Ватикан",
+    "Vatican City",
+    "Holy See",
+    "Vatican"
+   ],
+   "iso2": "va",
+   "iso3": "VAT",
+   "media": {
+    "flag": "flag_va"
+   }
+  },
+  {
+   "id": "flag_vc",
+   "enabled": true,
+   "difficulty": "hard",
+   "category": "Северная Америка",
+   "answer": "Сент-Винсент и Гренадины",
+   "names": {
+    "en": "Saint Vincent and the Grenadines",
+    "ru": "Сент-Винсент и Гренадины",
+    "kk": "Сент-Винсент және Гренадин аралдары"
+   },
+   "accepted": [
+    "Сент-Винсент и Гренадины",
+    "Saint Vincent and the Grenadines",
+    "Сент-Винсент және Гренадин аралдары",
+    "St. Vincent & Grenadines",
+    "St. Vincent and the Grenadines"
+   ],
+   "iso2": "vc",
+   "iso3": "VCT",
+   "media": {
+    "flag": "flag_vc"
+   }
+  },
+  {
+   "id": "flag_ve",
+   "enabled": true,
+   "difficulty": "easy",
+   "category": "Южная Америка",
+   "answer": "Венесуэла",
+   "names": {
+    "en": "Venezuela",
+    "ru": "Венесуэла",
+    "kk": "Венесуэла"
+   },
+   "accepted": [
+    "Венесуэла",
+    "Venezuela",
+    "Bolivarian Republic of Venezuela",
+    "Боливарлық Венесуэла Республикасы"
+   ],
+   "iso2": "ve",
+   "iso3": "VEN",
+   "media": {
+    "flag": "flag_ve"
+   }
+  },
+  {
+   "id": "flag_vn",
+   "enabled": true,
+   "difficulty": "easy",
+   "category": "Азия",
+   "answer": "Вьетнам",
+   "names": {
+    "en": "Vietnam",
+    "ru": "Вьетнам",
+    "kk": "Вьетнам"
+   },
+   "accepted": [
+    "Вьетнам",
+    "Vietnam"
+   ],
+   "iso2": "vn",
+   "iso3": "VNM",
+   "media": {
+    "flag": "flag_vn"
+   }
+  },
+  {
+   "id": "flag_vu",
+   "enabled": true,
+   "difficulty": "medium",
+   "category": "Океания",
+   "answer": "Вануату",
+   "names": {
+    "en": "Vanuatu",
+    "ru": "Вануату",
+    "kk": "Вануату"
+   },
+   "accepted": [
+    "Вануату",
+    "Vanuatu"
+   ],
+   "iso2": "vu",
+   "iso3": "VUT",
+   "media": {
+    "flag": "flag_vu"
+   }
+  },
+  {
+   "id": "flag_ws",
+   "enabled": true,
+   "difficulty": "hard",
+   "category": "Океания",
+   "answer": "Самоа",
+   "names": {
+    "en": "Samoa",
+    "ru": "Самоа",
+    "kk": "Самоа"
+   },
+   "accepted": [
+    "Самоа",
+    "Samoa"
+   ],
+   "iso2": "ws",
+   "iso3": "WSM",
+   "media": {
+    "flag": "flag_ws"
+   }
+  },
+  {
+   "id": "flag_ye",
+   "enabled": true,
+   "difficulty": "medium",
+   "category": "Азия",
+   "answer": "Йемен",
+   "names": {
+    "en": "Yemen",
+    "ru": "Йемен",
+    "kk": "Йемен"
+   },
+   "accepted": [
+    "Йемен",
+    "Yemen"
+   ],
+   "iso2": "ye",
+   "iso3": "YEM",
+   "media": {
+    "flag": "flag_ye"
+   }
+  },
+  {
+   "id": "flag_za",
+   "enabled": true,
+   "difficulty": "easy",
+   "category": "Африка",
+   "answer": "Южно-Африканская Республика",
+   "names": {
+    "en": "South Africa",
+    "ru": "Южно-Африканская Республика",
+    "kk": "Оңтүстік Африка"
+   },
+   "accepted": [
+    "Южно-Африканская Республика",
+    "South Africa",
+    "Оңтүстік Африка"
+   ],
+   "iso2": "za",
+   "iso3": "ZAF",
+   "media": {
+    "flag": "flag_za"
+   }
+  },
+  {
+   "id": "flag_zm",
+   "enabled": true,
+   "difficulty": "medium",
+   "category": "Африка",
+   "answer": "Замбия",
+   "names": {
+    "en": "Zambia",
+    "ru": "Замбия",
+    "kk": "Замбия"
+   },
+   "accepted": [
+    "Замбия",
+    "Zambia"
+   ],
+   "iso2": "zm",
+   "iso3": "ZMB",
+   "media": {
+    "flag": "flag_zm"
+   }
+  },
+  {
+   "id": "flag_zw",
+   "enabled": true,
+   "difficulty": "medium",
+   "category": "Африка",
+   "answer": "Зимбабве",
+   "names": {
+    "en": "Zimbabwe",
+    "ru": "Зимбабве",
+    "kk": "Зимбабве"
+   },
+   "accepted": [
+    "Зимбабве",
+    "Zimbabwe"
+   ],
+   "iso2": "zw",
+   "iso3": "ZWE",
+   "media": {
+    "flag": "flag_zw"
+   }
+  }
+ ]
+}

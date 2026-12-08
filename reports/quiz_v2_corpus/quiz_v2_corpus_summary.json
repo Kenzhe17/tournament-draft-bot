@@ -1,0 +1,5337 @@
+{
+  "generated_by": "scripts/quiz_time_v2_corpus_audit.py",
+  "corpus_dir": "C:\\Users\\2006k\\Downloads\\qt2-corpus",
+  "ffmpeg_available": true,
+  "prepare_runs": 0,
+  "packs_total": 194,
+  "packs_imported": 183,
+  "packs_failed": [
+    "fp_11762.siq",
+    "fp_11951.siq",
+    "fp_12922.siq",
+    "fp_27258.siq",
+    "fp_27260.siq",
+    "fp_27326.siq",
+    "fp_27327.siq",
+    "fp_4640.siq",
+    "fp_7364.siq",
+    "sib_23343.siq",
+    "sib_23366.siq"
+  ],
+  "questions_total": 22580,
+  "siq_version_pack_counts": {
+    "4": 115,
+    "5": 68
+  },
+  "question_status_counts": {
+    "playable": 20338,
+    "unsupported": 2028,
+    "invalid": 214
+  },
+  "primary_reason_counts": {
+    "unsupported_mechanic": 1798,
+    "answer_kind_not_playable": 191,
+    "invalid_question": 138,
+    "empty_answer": 76,
+    "unsupported_answer_kind": 27,
+    "unsupported_media_kind": 7,
+    "unsupported_qtype": 4,
+    "window_exceeded": 1
+  },
+  "primary_stage_counts": {
+    "structural": 2241,
+    "timeline": 1
+  },
+  "media_kind_counts": {
+    "image": 12509,
+    "text": 22580,
+    "audio": 3580,
+    "video": 1121,
+    "html": 8
+  },
+  "mechanism_counts": {
+    "simple": 20560,
+    "cat": 517,
+    "auction": 393,
+    "secret": 254,
+    "sponsored": 221,
+    "bagcat": 217,
+    "answer_type:select": 200,
+    "stake": 71,
+    "norisk": 50,
+    "forall": 38,
+    "answer_type:point": 27,
+    "secretpublicprice": 14,
+    "stakeall": 14,
+    "игры": 1,
+    "аниме": 1,
+    "изи мульт !": 1,
+    "другой": 1
+  },
+  "answer_kind_counts": {
+    "aliases": 22380,
+    "choice": 200
+  },
+  "total_elapsed_s": 60.0,
+  "total_size_bytes": 7505681689,
+  "asset_count_total": 20793,
+  "asset_status_totals": {},
+  "pack_rows": [
+    {
+      "file": "fp_10052.siq",
+      "source_url": "https://vk.com/doc187786978_589946579?hash=sERhU1D7CDpDHlt3dbNAYd4mEQsthwkvALH1mn638MH&api=1&no_preview=1",
+      "page_url": "https://firepacks.net/pack/10052-matematika-dlya-matematikov",
+      "title": "Математика для Математиков",
+      "sha256": "bd3e0bd491b61a291fbb028a496c88e25106de2c8991462fb5806fde68e64f81",
+      "size_bytes": 4847278,
+      "siq_version": 4,
+      "version_detect": "xml_attr",
+      "question_count": 89,
+      "import_status": "ok",
+      "import_error": "",
+      "compat_status": "partial",
+      "prepare_status": "not_tested",
+      "prepare_error": "",
+      "admission_status": "partial",
+      "counts": {
+        "playable": 75,
+        "unsupported": 14
+      },
+      "reason_counts": {
+        "unsupported_mechanic": 14
+      },
+      "asset_count": 57,
+      "asset_status_counts": {},
+      "elapsed_s": 0.19
+    },
+    {
+      "file": "fp_10189.siq",
+      "source_url": "https://vk.com/doc170402736_591073133?hash=iV14zQs1sJzhcUNowTleYevQ1LmhLo3XUuEAoB2iGq0&api=1&no_preview=1",
+      "page_url": "https://firepacks.net/pack/10189-world-of-tanks",
+      "title": "World of Tanks",
+      "sha256": "e3dd909bf8d8941c1d6f6b71fafcfc822b61d054e4ea3b6ad2ce50d2fc67f369",
+      "size_bytes": 17975830,
+      "siq_version": 4,
+      "version_detect": "xml_attr",
+      "question_count": 97,
+      "import_status": "ok",
+      "import_error": "",
+      "compat_status": "supported",
+      "prepare_status": "not_tested",
+      "prepare_error": "",
+      "admission_status": "playable",
+      "counts": {
+        "playable": 97
+      },
+      "reason_counts": {},
+      "asset_count": 47,
+      "asset_status_counts": {},
+      "elapsed_s": 0.15
+    },
+    {
+      "file": "fp_10508.siq",
+      "source_url": "https://vk.com/doc138212546_593821612?hash=hVIYdC3ZuDTvf3WHDojEvlDf2K7Nnr7HgpOAFlGyfgP&api=1&no_preview=1",
+      "page_url": "https://firepacks.net/pack/10508-voprosy-sigame",
+      "title": "Вопросы SIGame",
+      "sha256": "55254063a4dcb948fce70bb8299f3efc9ae855761b1291b53c92b01616eda96c",
+      "size_bytes": 97535754,
+      "siq_version": 4,
+      "version_detect": "xml_attr",
+      "question_count": 132,
+      "import_status": "ok",
+      "import_error": "",
+      "compat_status": "partial",
+      "prepare_status": "not_tested",
+      "prepare_error": "",
+      "admission_status": "partial",
+      "counts": {
+        "playable": 121,
+        "unsupported": 11
+      },
+      "reason_counts": {
+        "unsupported_mechanic": 11
+      },
+      "asset_count": 166,
+      "asset_status_counts": {},
+      "elapsed_s": 0.77
+    },
+    {
+      "file": "fp_10640.siq",
+      "source_url": "https://vk.com/doc426662473_600146816?hash=2PYgkvaTP3caWjNEOivMRAIjO0v6lpkeIINcUpYYPWP&api=1&no_preview=1",
+      "page_url": "https://firepacks.net/pack/10640-valorant",
+      "title": "Valorant",
+      "sha256": "1ba3e42ece1281260c7d584017df74b970fd11006007a2c95958566204767f9a",
+      "size_bytes": 20070796,
+      "siq_version": 4,
+      "version_detect": "xml_attr",
+      "question_count": 99,
+      "import_status": "ok",
+      "import_error": "",
+      "compat_status": "partial",
+      "prepare_status": "not_tested",
+      "prepare_error": "",
+      "admission_status": "partial",
+      "counts": {
+        "unsupported": 34,
+        "playable": 58,
+        "invalid": 7
+      },
+      "reason_counts": {
+        "unsupported_mechanic": 34,
+        "invalid_question": 1,
+        "empty_answer": 6
+      },
+      "asset_count": 51,
+      "asset_status_counts": {},
+      "elapsed_s": 0.17
+    },
+    {
+      "file": "fp_10676.siq",
+      "source_url": "https://vk.com/doc50680941_593891438?hash=jkgUFmtR4tqjco4psoXiznmtErZI4SAt9hGL0cqGiBT&api=1&no_preview=1",
+      "page_url": "https://firepacks.net/pack/10676-smeshannyy-paket-26",
+      "title": "Смешанный пакет №26",
+      "sha256": "cbb2e909c3679d95077e07becb2de1c51f59de9bae5046559aff3c571b4a390a",
+      "size_bytes": 96518899,
+      "siq_version": 4,
+      "version_detect": "xml_attr",
+      "question_count": 207,
+      "import_status": "ok",
+      "import_error": "",
+      "compat_status": "partial",
+      "prepare_status": "not_tested",
+      "prepare_error": "",
+      "admission_status": "partial",
+      "counts": {
+        "playable": 177,
+        "unsupported": 30
+      },
+      "reason_counts": {
+        "unsupported_mechanic": 30
+      },
+      "asset_count": 137,
+      "asset_status_counts": {},
+      "elapsed_s": 0.97
+    },
+    {
+      "file": "fp_10677.siq",
+      "source_url": "https://vk.com/doc50680941_593891617?hash=Sx7FWLfIdpcAJ6GS2qLPsttWYrvNzruSR4mMpZemmkH&api=1&no_preview=1",
+      "page_url": "https://firepacks.net/pack/10677-smeshannyy-paket-26",
+      "title": "Смешанный пакет №26",
+      "sha256": "928f787560f3280dde12a4129296dd54a27c8a8a4427433b70bab6a00a4062c6",
+      "size_bytes": 93495558,
+      "siq_version": 4,
+      "version_detect": "xml_attr",
+      "question_count": 185,
+      "import_status": "ok",
+      "import_error": "",
+      "compat_status": "partial",
+      "prepare_status": "not_tested",
+      "prepare_error": "",
+      "admission_status": "partial",
+      "counts": {
+        "playable": 180,
+        "unsupported": 5
+      },
+      "reason_counts": {
+        "unsupported_mechanic": 5
+      },
+      "asset_count": 131,
+      "asset_status_counts": {},
+      "elapsed_s": 0.92
+    },
+    {
+      "file": "fp_10865.siq",
+      "source_url": "https://vk.com/doc558235134_601038100?hash=TtpG05gdi4JxKGZ3DFzoS5KXSa8z9JtwZfZMygT3e8k&api=1&no_preview=1",
+      "page_url": "https://firepacks.net/pack/10865-jojo-pack",
+      "title": "JoJo Pack",
+      "sha256": "dc2cf82bb0a570656101136d9e350bae873d061e1dca5bc39cbede64faa3709b",
+      "size_bytes": 8915353,
+      "siq_version": 4,
+      "version_detect": "xml_attr",
+      "question_count": 97,
+      "import_status": "ok",
+      "import_error": "",
+      "compat_status": "partial",
+      "prepare_status": "not_tested",
+      "prepare_error": "",
+      "admission_status": "partial",
+      "counts": {
+        "playable": 84,
+        "unsupported": 12,
+        "invalid": 1
+      },
+      "reason_counts": {
+        "unsupported_mechanic": 12,
+        "invalid_question": 1
+      },
+      "asset_count": 26,
+      "asset_status_counts": {},
+      "elapsed_s": 0.1
+    },
+    {
+      "file": "fp_10973.siq",
+      "source_url": "https://vk.com/doc623327693_601624072?hash=8LgOGQKeumJPlVrJBPzZHfVZqzOO2ZHxzJDKyOCDy7g&api=1&no_preview=1",
+      "page_url": "https://firepacks.net/pack/10973-voprosy-po-anime-2",
+      "title": "Вопросы по аниме 2",
+      "sha256": "9eeb235fbe71c8a648cb8a9489a8ab5bf9113126b6b3f89cad634eaa1c911850",
+      "size_bytes": 15536947,
+      "siq_version": 4,
+      "version_detect": "xml_attr",
+      "question_count": 181,
+      "import_status": "ok",
+      "import_error": "",
+      "compat_status": "partial",
+      "prepare_status": "not_tested",
+      "prepare_error": "",
+      "admission_status": "partial",
+      "counts": {
+        "playable": 168,
+        "unsupported": 6,
+        "invalid": 7
+      },
+      "reason_counts": {
+        "unsupported_mechanic": 6,
+        "empty_answer": 7
+      },
+      "asset_count": 100,
+      "asset_status_counts": {},
+      "elapsed_s": 0.18
+    },
+    {
+      "file": "fp_11063.siq",
+      "source_url": "https://vk.com/doc22361384_608466161?hash=gTymWyz63YQkdxjHQ8ImLxmd3kF4X2P6lAO3oqGW698&api=1&no_preview=1",
+      "page_url": "https://firepacks.net/pack/11063-detskiy-svoyak",
+      "title": "Детский свояк",
+      "sha256": "662585e8e18a3e2c2c754f12bdefd10fd9e5a86a71c8246329cc03c4db6a46b0",
+      "size_bytes": 1467236,
+      "siq_version": 4,
+      "version_detect": "xml_attr",
+      "question_count": 87,
+      "import_status": "ok",
+      "import_error": "",
+      "compat_status": "partial",
+      "prepare_status": "not_tested",
+      "prepare_error": "",
+      "admission_status": "partial",
+      "counts": {
+        "playable": 67,
+        "unsupported": 18,
+        "invalid": 2
+      },
+      "reason_counts": {
+        "unsupported_mechanic": 18,
+        "empty_answer": 2
+      },
+      "asset_count": 13,
+      "asset_status_counts": {},
+      "elapsed_s": 0.05
+    },
+    {
+      "file": "fp_11135.siq",
+      "source_url": "https://vk.com/doc405889953_609916849?hash=yp3TTPiHUzczpR4HapvJe4HAk0w2r7AMuayQ3kvmAcD&api=1&no_preview=1",
+      "page_url": "https://firepacks.net/pack/11135-karaoke-pak",
+      "title": "Караоке пак",
+      "sha256": "fdb9368e75d707d5629031cd476dc5fed0fa491697dbaed4d2f1e4364ff7f0dc",
+      "size_bytes": 100095548,
+      "siq_version": 4,
+      "version_detect": "xml_attr",
+      "question_count": 27,
+      "import_status": "ok",
+      "import_error": "",
+      "compat_status": "unsupported",
+      "prepare_status": "not_tested",
+      "prepare_error": "",
+      "admission_status": "blocked",
+      "counts": {
+        "unsupported": 27
+      },
+      "reason_counts": {
+        "unsupported_mechanic": 27
+      },
+      "asset_count": 53,
+      "asset_status_counts": {},
+      "elapsed_s": 0.78
+    },
+    {
+      "file": "fp_11213.siq",
+      "source_url": "https://vk.com/doc176843305_609325467?hash=sGP2bY4hbqzmZZFnwpa75PEZBUpKWgVbHRMRITzzE2P&api=1&no_preview=1",
+      "page_url": "https://firepacks.net/pack/11213-pornpack-18",
+      "title": "PornPack_18+",
+      "sha256": "1810aa28cefffcb0fa5333a28108e59ece67a81d4f89f01794506afd82bf19dc",
+      "size_bytes": 103952932,
+      "siq_version": 4,
+      "version_detect": "xml_attr",
+      "question_count": 147,
+      "import_status": "ok",
+      "import_error": "",
+      "compat_status": "partial",
+      "prepare_status": "not_tested",
+      "prepare_error": "",
+      "admission_status": "partial",
+      "counts": {
+        "playable": 113,
+        "unsupported": 34
+      },
+      "reason_counts": {
+        "unsupported_mechanic": 34
+      },
+      "asset_count": 171,
+      "asset_status_counts": {},
+      "elapsed_s": 0.99
+    },
+    {
+      "file": "fp_11408.siq",
+      "source_url": "https://vk.com/doc23386389_617712401?hash=oKdbnYwXIIoZwfBtUmwVoUIrZrc5CSHcahtcDSDQSWT&api=1&no_preview=1",
+      "page_url": "https://firepacks.net/pack/11408-futbol-pak-ot-bena-1",
+      "title": "Футбол-пак от Бэна №1",
+      "sha256": "f519374ae8c57d6c7452a9623c9bc0a370e8b7586d3c15988ba7d56ee58c4b35",
+      "size_bytes": 15752485,
+      "siq_version": 4,
+      "version_detect": "xml_attr",
+      "question_count": 152,
+      "import_status": "ok",
+      "import_error": "",
+      "compat_status": "partial",
+      "prepare_status": "not_tested",
+      "prepare_error": "",
+      "admission_status": "partial",
+      "counts": {
+        "invalid": 2,
+        "playable": 137,
+        "unsupported": 13
+      },
+      "reason_counts": {
+        "empty_answer": 2,
+        "unsupported_mechanic": 13
+      },
+      "asset_count": 122,
+      "asset_status_counts": {},
+      "elapsed_s": 0.29
+    },
+    {
+      "file": "fp_11464.siq",
+      "source_url": "https://vk.com/doc145646446_620379090?hash=l8homx8dHMebeN87IO3IZAIV7NfPqjFUezjlwMknQ8z&api=1&no_preview=1",
+      "page_url": "https://firepacks.net/pack/11464-muz-paket-ot-nepovtorimogo-evgeshi",
+      "title": "Муз.пакет от неповторимого Евгеши",
+      "sha256": "fc4c8b23261c9b26142187f1f2f74ba52abf0a051940f0f0a499ab662a0ede6d",
+      "size_bytes": 35498408,
+      "siq_version": 4,
+      "version_detect": "xml_attr",
+      "question_count": 86,
+      "import_status": "ok",
+      "import_error": "",
+      "compat_status": "partial",
+      "prepare_status": "not_tested",
+      "prepare_error": "",
+      "admission_status": "partial",
+      "counts": {
+        "playable": 83,
+        "invalid": 3
+      },
+      "reason_counts": {
+        "invalid_question": 3
+      },
+      "asset_count": 81,
+      "asset_status_counts": {},
+      "elapsed_s": 0.38
+    },
+    {
+      "file": "fp_11465.siq",
+      "source_url": "https://vk.com/doc145646446_620379259?hash=Ylr8H61QeeEtu6Z6re1vJaP7dwIBg14ZZVFfEsbdjPX&api=1&no_preview=1",
+      "page_url": "https://firepacks.net/pack/11465-muz-pak-ot-evgeshi",
+      "title": "Муз.пак от Евгеши",
+      "sha256": "e4b95a9fc177463052bdac66efb41dda0bc2540df08078830e8e2f5c2eb1ca89",
+      "size_bytes": 23686211,
+      "siq_version": 4,
+      "version_detect": "xml_attr",
+      "question_count": 71,
+      "import_status": "ok",
+      "import_error": "",
+      "compat_status": "partial",
+      "prepare_status": "not_tested",
+      "prepare_error": "",
+      "admission_status": "partial",
+      "counts": {
+        "playable": 70,
+        "invalid": 1
+      },
+      "reason_counts": {
+        "invalid_question": 1
+      },
+      "asset_count": 66,
+      "asset_status_counts": {},
+      "elapsed_s": 0.27
+    },
+    {
+      "file": "fp_11762.siq",
+      "source_url": "https://vk.com/doc138754373_630127741?hash=fZZW1ng0l6xut2RTuJZL2w65537GKLeZ8FZY2TJVp4c&api=1&no_preview=1",
+      "page_url": "https://firepacks.net/pack/11762-dota-2-26-01-2022",
+      "title": "Dota 2 | 26.01.2022",
+      "sha256": "45b9044bfd6fe33cbd9e689e70336efb8f3f10ed6dd191adba0218b5e7e42428",
+      "size_bytes": 4316821,
+      "siq_version": 4,
+      "version_detect": "xml_attr",
+      "question_count": 0,
+      "import_status": "import_error:SiqV2ImportError:('duplicate_entry', '')",
+      "import_error": "",
+      "compat_status": "",
+      "prepare_status": "not_tested",
+      "prepare_error": "",
+      "admission_status": "",
+      "counts": {},
+      "reason_counts": {},
+      "asset_count": 0,
+      "asset_status_counts": {},
+      "elapsed_s": 0.01
+    },
+    {
+      "file": "fp_11821.siq",
+      "source_url": "https://vk.com/doc82979794_624333714?hash=yrTh05ezmlHcLrQqL2BZpBjky5gcnWIxKJZH8J2vLCs&api=1&no_preview=1",
+      "page_url": "https://firepacks.net/pack/11821-legkie-voprosy",
+      "title": "Легкие вопросы",
+      "sha256": "184bb138d610e67dfc2f2e61c58a3970788340ba7b6c360185e4b6fd6ecfc14c",
+      "size_bytes": 11438472,
+      "siq_version": 4,
+      "version_detect": "xml_attr",
+      "question_count": 91,
+      "import_status": "ok",
+      "import_error": "",
+      "compat_status": "partial",
+      "prepare_status": "not_tested",
+      "prepare_error": "",
+      "admission_status": "partial",
+      "counts": {
+        "playable": 84,
+        "unsupported": 7
+      },
+      "reason_counts": {
+        "unsupported_mechanic": 7
+      },
+      "asset_count": 42,
+      "asset_status_counts": {},
+      "elapsed_s": 0.14
+    },
+    {
+      "file": "fp_11824.siq",
+      "source_url": "https://vk.com/doc28347801_628411483?hash=JZjzyK9jOGc7Jx75H4OeZ5ZsRYqYihsnduiX9YEVKAk&api=1&no_preview=1",
+      "page_url": "https://firepacks.net/pack/11824-ugaday-melodiyu",
+      "title": "Угадай мелодию",
+      "sha256": "02d46d273a368bd576ffcda28aaea28a52896601cc8816997241f01dabf30797",
+      "size_bytes": 34044109,
+      "siq_version": 4,
+      "version_detect": "xml_attr",
+      "question_count": 90,
+      "import_status": "ok",
+      "import_error": "",
+      "compat_status": "supported",
+      "prepare_status": "not_tested",
+      "prepare_error": "",
+      "admission_status": "playable",
+      "counts": {
+        "playable": 90
+      },
+      "reason_counts": {},
+      "asset_count": 124,
+      "asset_status_counts": {},
+      "elapsed_s": 0.36
+    },
+    {
+      "file": "fp_11826.siq",
+      "source_url": "https://vk.com/doc87507856_628459354?hash=IjzxamtJ3qXzhI3C6S9iz6C5Z1o6Zx6JaZ7J08lehHo&api=1&no_preview=1",
+      "page_url": "https://firepacks.net/pack/11826-voprosy-sigame",
+      "title": "Вопросы SIGame",
+      "sha256": "01fc8d1aa9e6dfbac1463209724249936b496cf0dd91feec051b3eecfd4a99a6",
+      "size_bytes": 17966840,
+      "siq_version": 4,
+      "version_detect": "xml_attr",
+      "question_count": 90,
+      "import_status": "ok",
+      "import_error": "",
+      "compat_status": "partial",
+      "prepare_status": "not_tested",
+      "prepare_error": "",
+      "admission_status": "partial",
+      "counts": {
+        "playable": 84,
+        "unsupported": 6
+      },
+      "reason_counts": {
+        "unsupported_mechanic": 6
+      },
+      "asset_count": 36,
+      "asset_status_counts": {},
+      "elapsed_s": 0.2
+    },
+    {
+      "file": "fp_11828.siq",
+      "source_url": "https://vk.com/doc610795163_630471061?hash=tdDzbRjFWFNPjWSH6VBtrDQMmxgoeLqW73uNPdIPAiT&api=1&no_preview=1",
+      "page_url": "https://firepacks.net/pack/11828-dolgiy-pak-ot-tolyana",
+      "title": "Долгий пак от Толяна",
+      "sha256": "98dcd1eb6764c0462066ad9b654b2544769e7bfa549e784ae9d42791f455bb09",
+      "size_bytes": 51084102,
+      "siq_version": 4,
+      "version_detect": "xml_attr",
+      "question_count": 175,
+      "import_status": "ok",
+      "import_error": "",
+      "compat_status": "partial",
+      "prepare_status": "not_tested",
+      "prepare_error": "",
+      "admission_status": "partial",
+      "counts": {
+        "playable": 152,
+        "unsupported": 23
+      },
+      "reason_counts": {
+        "unsupported_mechanic": 23
+      },
+      "asset_count": 164,
+      "asset_status_counts": {},
+      "elapsed_s": 0.59
+    },
+    {
+      "file": "fp_11951.siq",
+      "source_url": "https://vk.com/doc151503453_632697409?hash=lag6P9kVaTSPyi1fzGo2omrgcoSKCHsY2SnhloJ5j9s&api=1&no_preview=1",
+      "page_url": "https://firepacks.net/pack/11951-tc-questions-2",
+      "title": "TC questions #2",
+      "sha256": "16d3c0fd5c8b298e75594f2b00c6b19a3fa0953f4d3aca5b124b40118e888c4c",
+      "size_bytes": 76722771,
+      "siq_version": 4,
+      "version_detect": "xml_attr",
+      "question_count": 0,
+      "import_status": "import_error:SiqV2ImportError:('duplicate_entry', '')",
+      "import_error": "",
+      "compat_status": "",
+      "prepare_status": "not_tested",
+      "prepare_error": "",
+      "admission_status": "",
+      "counts": {},
+      "reason_counts": {},
+      "asset_count": 0,
+      "asset_status_counts": {},
+      "elapsed_s": 0.15
+    },
+    {
+      "file": "fp_12153.siq",
+      "source_url": "https://vk.com/doc610795163_636504233?hash=i8HZbgCoTvRnXAyGs0tGe4sLCjMZ4tVT89mTkKytQt4&api=1&no_preview=1",
+      "page_url": "https://firepacks.net/pack/12153-dolgiy-pak-ot-tolyana-3",
+      "title": "Долгий пак от Толяна 3",
+      "sha256": "b9c492aecca1b52a161daf713671fd310cb9560b749c25b00dd9becf5916fb42",
+      "size_bytes": 14037812,
+      "siq_version": 4,
+      "version_detect": "xml_attr",
+      "question_count": 144,
+      "import_status": "ok",
+      "import_error": "",
+      "compat_status": "partial",
+      "prepare_status": "not_tested",
+      "prepare_error": "",
+      "admission_status": "partial",
+      "counts": {
+        "playable": 129,
+        "unsupported": 14,
+        "invalid": 1
+      },
+      "reason_counts": {
+        "unsupported_mechanic": 14,
+        "invalid_question": 1
+      },
+      "asset_count": 182,
+      "asset_status_counts": {},
+      "elapsed_s": 0.21
+    },
+    {
+      "file": "fp_12308.siq",
+      "source_url": "https://vk.com/doc153720088_637284661?hash=Y18E6YmsZZ11uPz6zGYGWi5OlNMxf4MiN0Mm1vblTj8&api=1&no_preview=1",
+      "page_url": "https://firepacks.net/pack/12308-shlakoblokun",
+      "title": "Шлакоблокунь",
+      "sha256": "62d5a29f70898e9b973f32d71063a9aad42aec56fe5a80ff5185cceff11b429d",
+      "size_bytes": 28761666,
+      "siq_version": 4,
+      "version_detect": "xml_attr",
+      "question_count": 95,
+      "import_status": "ok",
+      "import_error": "",
+      "compat_status": "partial",
+      "prepare_status": "not_tested",
+      "prepare_error": "",
+      "admission_status": "partial",
+      "counts": {
+        "playable": 91,
+        "unsupported": 2,
+        "invalid": 2
+      },
+      "reason_counts": {
+        "unsupported_mechanic": 2,
+        "empty_answer": 1,
+        "invalid_question": 1
+      },
+      "asset_count": 95,
+      "asset_status_counts": {},
+      "elapsed_s": 0.28
+    },
+    {
+      "file": "fp_12669.siq",
+      "source_url": "https://vk.com/doc138754373_647802861?hash=r5nvHms9d3Jl5MjftZZtAYyXjGJE8PcZ6ZLSDQeSgJg&api=1&no_preview=1",
+      "page_url": "https://firepacks.net/pack/12669-majestic-9",
+      "title": "Majestic #9",
+      "sha256": "cdb327bf997c10fd10dee17f818d4107727bbe4cfa8e1efe194710462da7e63a",
+      "size_bytes": 82063985,
+      "siq_version": 4,
+      "version_detect": "xml_attr",
+      "question_count": 350,
+      "import_status": "ok",
+      "import_error": "",
+      "compat_status": "partial",
+      "prepare_status": "not_tested",
+      "prepare_error": "",
+      "admission_status": "partial",
+      "counts": {
+        "playable": 307,
+        "unsupported": 43
+      },
+      "reason_counts": {
+        "unsupported_mechanic": 43
+      },
+      "asset_count": 404,
+      "asset_status_counts": {},
+      "elapsed_s": 0.94
+    },
+    {
+      "file": "fp_12775.siq",
+      "source_url": "https://vk.com/doc141525436_646798086?hash=QLcw8nplybeD2GWr6ZoQ6A6q7gQz7CYRTOsrcKWlsNo&api=1&no_preview=1",
+      "page_url": "https://firepacks.net/pack/12775-roger-music-pack-iii",
+      "title": "Roger Music Pack III",
+      "sha256": "8a53c24bf6fe684ffd4a7847543a90ed8a1072c4b53e696133329e052990c122",
+      "size_bytes": 32874439,
+      "siq_version": 4,
+      "version_detect": "xml_attr",
+      "question_count": 136,
+      "import_status": "ok",
+      "import_error": "",
+      "compat_status": "supported",
+      "prepare_status": "not_tested",
+      "prepare_error": "",
+      "admission_status": "playable",
+      "counts": {
+        "playable": 136
+      },
+      "reason_counts": {},
+      "asset_count": 138,
+      "asset_status_counts": {},
+      "elapsed_s": 0.21
+    },
+    {
+      "file": "fp_12783.siq",
+      "source_url": "https://vk.com/doc138754373_650455421?hash=iJFDuODzL0gugYIz5Apr532nPLFUv0Pd4yWGf2gcDrs&api=1&no_preview=1",
+      "page_url": "https://firepacks.net/pack/12783-majestic-10",
+      "title": "Majestic #10",
+      "sha256": "bad0c368b5b8749d99375efd04f7751f881db20229d5827c6e75f6fd5b7502ac",
+      "size_bytes": 98622562,
+      "siq_version": 4,
+      "version_detect": "xml_attr",
+      "question_count": 366,
+      "import_status": "ok",
+      "import_error": "",
+      "compat_status": "partial",
+      "prepare_status": "not_tested",
+      "prepare_error": "",
+      "admission_status": "partial",
+      "counts": {
+        "playable": 320,
+        "unsupported": 45,
+        "invalid": 1
+      },
+      "reason_counts": {
+        "unsupported_mechanic": 45,
+        "invalid_question": 1
+      },
+      "asset_count": 393,
+      "asset_status_counts": {},
+      "elapsed_s": 0.6
+    },
+    {
+      "file": "fp_12834.siq",
+      "source_url": "https://vk.com/doc138754373_651603283?hash=JUgh6Lu2SJnZ6eH7IqIRlUDXnJLHWOBGmeATqlHZYIL&api=1&no_preview=1",
+      "page_url": "https://firepacks.net/pack/12834-majestic-11",
+      "title": "Majestic #11",
+      "sha256": "458dfcc04236cb62a27ba915041a4af6d3ce735c5d530d456d057d2d886535ac",
+      "size_bytes": 103607260,
+      "siq_version": 4,
+      "version_detect": "xml_attr",
+      "question_count": 369,
+      "import_status": "ok",
+      "import_error": "",
+      "compat_status": "partial",
+      "prepare_status": "not_tested",
+      "prepare_error": "",
+      "admission_status": "partial",
+      "counts": {
+        "playable": 326,
+        "unsupported": 43
+      },
+      "reason_counts": {
+        "unsupported_mechanic": 43
+      },
+      "asset_count": 454,
+      "asset_status_counts": {},
+      "elapsed_s": 0.68
+    },
+    {
+      "file": "fp_12846.siq",
+      "source_url": "https://vk.com/doc433449759_647570065?hash=kEdZO6Sdd9nOhRWOyvJUII7tXsJLRSzULlPtQMZbac4&api=1&no_preview=1",
+      "page_url": "https://firepacks.net/pack/12846-kinopak-ot-darka-chast-5",
+      "title": "Кинопак от дарка. Часть 5",
+      "sha256": "abdba4ba9e56c72832f11fd514a8910fd3eb278d7b982ba075674d2664390e6a",
+      "size_bytes": 40265655,
+      "siq_version": 4,
+      "version_detect": "xml_attr",
+      "question_count": 186,
+      "import_status": "ok",
+      "import_error": "",
+      "compat_status": "partial",
+      "prepare_status": "not_tested",
+      "prepare_error": "",
+      "admission_status": "partial",
+      "counts": {
+        "playable": 184,
+        "unsupported": 1,
+        "invalid": 1
+      },
+      "reason_counts": {
+        "unsupported_mechanic": 1,
+        "invalid_question": 1
+      },
+      "asset_count": 491,
+      "asset_status_counts": {},
+      "elapsed_s": 0.5
+    },
+    {
+      "file": "fp_12876.siq",
+      "source_url": "https://vk.com/doc232660942_645140033?hash=NbedWZHQEB1lH6bCZQrWUelshgHXtBKdJj4Mv1WQmCz&api=1&no_preview=1",
+      "page_url": "https://firepacks.net/pack/12876-memy",
+      "title": "Мемы",
+      "sha256": "311a129775e856c7f724e9727d4bd9ed62155755458b56273daf4550781d2ca9",
+      "size_bytes": 104842121,
+      "siq_version": 4,
+      "version_detect": "xml_attr",
+      "question_count": 97,
+      "import_status": "ok",
+      "import_error": "",
+      "compat_status": "partial",
+      "prepare_status": "not_tested",
+      "prepare_error": "",
+      "admission_status": "partial",
+      "counts": {
+        "playable": 74,
+        "unsupported": 23
+      },
+      "reason_counts": {
+        "unsupported_mechanic": 23
+      },
+      "asset_count": 178,
+      "asset_status_counts": {},
+      "elapsed_s": 0.48
+    },
+    {
+      "file": "fp_12914.siq",
+      "source_url": "https://vk.com/doc489744231_644383222?hash=VEidP5fpVXwXlArH3KsRNoV5dIk6ZKrth8tFCC7Ke78&api=1&no_preview=1",
+      "page_url": "https://firepacks.net/pack/12914-genshin-impaktery",
+      "title": "Genshin Импактеры",
+      "sha256": "0627ab6c1a2cbbc597ac2c8cef11bf71cc430e7f98bde8122b26d4a2f376452f",
+      "size_bytes": 30075800,
+      "siq_version": 4,
+      "version_detect": "xml_attr",
+      "question_count": 103,
+      "import_status": "ok",
+      "import_error": "",
+      "compat_status": "partial",
+      "prepare_status": "not_tested",
+      "prepare_error": "",
+      "admission_status": "partial",
+      "counts": {
+        "playable": 73,
+        "unsupported": 30
+      },
+      "reason_counts": {
+        "unsupported_mechanic": 30
+      },
+      "asset_count": 84,
+      "asset_status_counts": {},
+      "elapsed_s": 0.25
+    },
+    {
+      "file": "fp_12922.siq",
+      "source_url": "https://vk.com/doc33987352_646691920?hash=DzEzZ6p8ihma7GWgKYG1DWQNnu6VW7319Mvoctn86mL&api=1&no_preview=1",
+      "page_url": "https://firepacks.net/pack/12922-dota2-pack",
+      "title": "dota2 pack",
+      "sha256": "1c0433cdb31e05b4a790a9d4451cf8b5aee6af8f5e96c32e542b1df29f142f0f",
+      "size_bytes": 32704288,
+      "siq_version": 4,
+      "version_detect": "xml_attr",
+      "question_count": 0,
+      "import_status": "import_error:SiqV2ImportError:('duplicate_entry', '')",
+      "import_error": "",
+      "compat_status": "",
+      "prepare_status": "not_tested",
+      "prepare_error": "",
+      "admission_status": "",
+      "counts": {},
+      "reason_counts": {},
+      "asset_count": 0,
+      "asset_status_counts": {},
+      "elapsed_s": 0.04
+    },
+    {
+      "file": "fp_12924.siq",
+      "source_url": "https://vk.com/doc95596288_651448489?hash=t3rZxzLxqaSjcaYOZqSKZlXfpiWfNmWZLFIQsrXfAKo&api=1&no_preview=1",
+      "page_url": "https://firepacks.net/pack/12924-voprosy-sigame",
+      "title": "Вопросы SIGame",
+      "sha256": "db8cc905d5022cc38686574e244a37789470b1c501dd005f7859fb2f74d07e59",
+      "size_bytes": 34010026,
+      "siq_version": 4,
+      "version_detect": "xml_attr",
+      "question_count": 82,
+      "import_status": "ok",
+      "import_error": "",
+      "compat_status": "partial",
+      "prepare_status": "not_tested",
+      "prepare_error": "",
+      "admission_status": "partial",
+      "counts": {
+        "playable": 71,
+        "unsupported": 10,
+        "invalid": 1
+      },
+      "reason_counts": {
+        "unsupported_mechanic": 10,
+        "empty_answer": 1
+      },
+      "asset_count": 34,
+      "asset_status_counts": {},
+      "elapsed_s": 0.32
+    },
+    {
+      "file": "fp_13003.siq",
+      "source_url": "https://vk.com/doc222910802_648925535?hash=I02Zcs9fnfHJLkLzSCE81jicWAV7ZB0a8e7ALzTHAjo&api=1&no_preview=1",
+      "page_url": "https://firepacks.net/pack/13003-solyanoy-phuket",
+      "title": "Соляной Пхукет",
+      "sha256": "010d0ae4a279fca57100d913fcbd3e6fd89b43a933a0b61e4f9fa9df6c60c9a6",
+      "size_bytes": 53778709,
+      "siq_version": 4,
+      "version_detect": "xml_attr",
+      "question_count": 180,
+      "import_status": "ok",
+      "import_error": "",
+      "compat_status": "partial",
+      "prepare_status": "not_tested",
+      "prepare_error": "",
+      "admission_status": "partial",
+      "counts": {
+        "playable": 165,
+        "unsupported": 15
+      },
+      "reason_counts": {
+        "unsupported_mechanic": 15
+      },
+      "asset_count": 155,
+      "asset_status_counts": {},
+      "elapsed_s": 0.3
+    },
+    {
+      "file": "fp_13181.siq",
+      "source_url": "https://vk.com/doc22361384_654241835?hash=EZ9vPhF321p1pWZuwzull9Z38F6tMgGaa3qVsGsT8zw&api=1&no_preview=1",
+      "page_url": "https://firepacks.net/pack/13181-novogodniy-svoyak",
+      "title": "Новогодний свояк",
+      "sha256": "d766d83b5d16a77d61bf1c5bcdf93242eb229cca35ade49283c181478d71bca0",
+      "size_bytes": 38681755,
+      "siq_version": 4,
+      "version_detect": "xml_attr",
+      "question_count": 67,
+      "import_status": "ok",
+      "import_error": "",
+      "compat_status": "partial",
+      "prepare_status": "not_tested",
+      "prepare_error": "",
+      "admission_status": "partial",
+      "counts": {
+        "playable": 52,
+        "unsupported": 12,
+        "invalid": 3
+      },
+      "reason_counts": {
+        "unsupported_mechanic": 12,
+        "empty_answer": 3
+      },
+      "asset_count": 32,
+      "asset_status_counts": {},
+      "elapsed_s": 0.18
+    },
+    {
+      "file": "fp_13280.siq",
+      "source_url": "https://vk.com/doc321830080_653313732?hash=OPW6hZM6qIEegwrt4Funqnktr4DkVP5qTndTiTYEAP4&api=1&no_preview=1",
+      "page_url": "https://firepacks.net/pack/13280-ukrinskiy-i-ne-tolko-pak",
+      "title": "укринский и не только пак",
+      "sha256": "bbb4eaa02b9790bc9a0925200aef227a3149ad00625057157fae598b6b4d98bb",
+      "size_bytes": 26542696,
+      "siq_version": 4,
+      "version_detect": "xml_attr",
+      "question_count": 97,
+      "import_status": "ok",
+      "import_error": "",
+      "compat_status": "partial",
+      "prepare_status": "not_tested",
+      "prepare_error": "",
+      "admission_status": "partial",
+      "counts": {
+        "playable": 77,
+        "unsupported": 19,
+        "invalid": 1
+      },
+      "reason_counts": {
+        "unsupported_mechanic": 19,
+        "empty_answer": 1
+      },
+      "asset_count": 90,
+      "asset_status_counts": {},
+      "elapsed_s": 0.16
+    },
+    {
+      "file": "fp_13329.siq",
+      "source_url": "https://vk.com/doc302807084_654288016?hash=cT31rMkyT0JSIo8zMDDVLL63wqttomVqhCQ6AYNSZtP&api=1&no_preview=1",
+      "page_url": "https://firepacks.net/pack/13329-luchshiy-2",
+      "title": "Лучший #2",
+      "sha256": "f3675063729e517e2ca3e188606f68e269458551cc9345b420e01870593d1f41",
+      "size_bytes": 98787028,
+      "siq_version": 4,
+      "version_detect": "xml_attr",
+      "question_count": 341,
+      "import_status": "ok",
+      "import_error": "",
+      "compat_status": "partial",
+      "prepare_status": "not_tested",
+      "prepare_error": "",
+      "admission_status": "partial",
+      "counts": {
+        "playable": 285,
+        "unsupported": 56
+      },
+      "reason_counts": {
+        "unsupported_mechanic": 56
+      },
+      "asset_count": 372,
+      "asset_status_counts": {},
+      "elapsed_s": 0.62
+    },
+    {
+      "file": "fp_13351.siq",
+      "source_url": "https://vk.com/doc28452224_653665142?hash=85Ex6I0MxEIj7KcjAk6gPvXx57GdxShrJEQrBDLyS5s&api=1&no_preview=1",
+      "page_url": "https://firepacks.net/pack/13351-nochnye-posidelki-20",
+      "title": "Ночные посиделки №20",
+      "sha256": "e5e2761231090861e6b76f3df3646f8b15600111788199acbfbedb3e483e92bd",
+      "size_bytes": 15073262,
+      "siq_version": 4,
+      "version_detect": "xml_attr",
+      "question_count": 192,
+      "import_status": "ok",
+      "import_error": "",
+      "compat_status": "partial",
+      "prepare_status": "not_tested",
+      "prepare_error": "",
+      "admission_status": "partial",
+      "counts": {
+        "playable": 179,
+        "unsupported": 10,
+        "invalid": 3
+      },
+      "reason_counts": {
+        "unsupported_mechanic": 10,
+        "invalid_question": 3
+      },
+      "asset_count": 167,
+      "asset_status_counts": {},
+      "elapsed_s": 0.19
+    },
+    {
+      "file": "fp_13358.siq",
+      "source_url": "https://vk.com/doc28452224_653764669?hash=QcjPTKlKrqZ6HP8qjMs2uSwcrsztPedc1QahXeDA3g4&api=1&no_preview=1",
+      "page_url": "https://firepacks.net/pack/13358-nochnye-posidelki-21",
+      "title": "Ночные посиделки №21",
+      "sha256": "2d39cdd49cdef0f3b1d483f4adf526611ff284f23ee46bcfcdfb770ea151af94",
+      "size_bytes": 23130925,
+      "siq_version": 4,
+      "version_detect": "xml_attr",
+      "question_count": 199,
+      "import_status": "ok",
+      "import_error": "",
+      "compat_status": "partial",
+      "prepare_status": "not_tested",
+      "prepare_error": "",
+      "admission_status": "partial",
+      "counts": {
+        "playable": 185,
+        "invalid": 3,
+        "unsupported": 11
+      },
+      "reason_counts": {
+        "invalid_question": 3,
+        "unsupported_mechanic": 11
+      },
+      "asset_count": 166,
+      "asset_status_counts": {},
+      "elapsed_s": 0.22
+    },
+    {
+      "file": "fp_13363.siq",
+      "source_url": "https://vk.com/doc137774838_653492580?hash=P2hIKgmU2HJRrVH3PbQZNv4CLIUliRthEXbnKz8gTxc&api=1&no_preview=1",
+      "page_url": "https://firepacks.net/pack/13363-all-around-of-danganronpa",
+      "title": "All around of Danganronpa",
+      "sha256": "73190d8d047528d7c1fc3e9bd617993ad0db15495db0b03f5a655c7e77b31eec",
+      "size_bytes": 59076245,
+      "siq_version": 4,
+      "version_detect": "xml_attr",
+      "question_count": 194,
+      "import_status": "ok",
+      "import_error": "",
+      "compat_status": "partial",
+      "prepare_status": "not_tested",
+      "prepare_error": "",
+      "admission_status": "partial",
+      "counts": {
+        "playable": 178,
+        "unsupported": 16
+      },
+      "reason_counts": {
+        "unsupported_mechanic": 16
+      },
+      "asset_count": 147,
+      "asset_status_counts": {},
+      "elapsed_s": 0.33
+    },
+    {
+      "file": "fp_13364.siq",
+      "source_url": "https://vk.com/doc116564143_657521764?hash=UAGT5TN87jWUu9zX76r8Pvv3cO1DidKxsNHaM1xkN7g&api=1&no_preview=1",
+      "page_url": "https://firepacks.net/pack/13364-eto-baza",
+      "title": "Это база",
+      "sha256": "0b6ee1b1a5f59875b696f517b98cb8ba762e3460a05fb4cc45ff39736e281236",
+      "size_bytes": 38168680,
+      "siq_version": 4,
+      "version_detect": "xml_attr",
+      "question_count": 170,
+      "import_status": "ok",
+      "import_error": "",
+      "compat_status": "partial",
+      "prepare_status": "not_tested",
+      "prepare_error": "",
+      "admission_status": "partial",
+      "counts": {
+        "unsupported": 7,
+        "playable": 163
+      },
+      "reason_counts": {
+        "unsupported_mechanic": 7
+      },
+      "asset_count": 133,
+      "asset_status_counts": {},
+      "elapsed_s": 0.24
+    },
+    {
+      "file": "fp_13388.siq",
+      "source_url": "https://vk.com/doc28452224_654253847?hash=UtYLTBjLUuxKtt78BOwaZo0pBHZoSHck29TirdKyNKs&api=1&no_preview=1",
+      "page_url": "https://firepacks.net/pack/13388-nochnye-posidelki-22",
+      "title": "Ночные посиделки №22",
+      "sha256": "8e3d223d49eb42692ceeae0dcf23b6362b413c53137a06df8656c2d82a4ea54f",
+      "size_bytes": 19908557,
+      "siq_version": 4,
+      "version_detect": "xml_attr",
+      "question_count": 201,
+      "import_status": "ok",
+      "import_error": "",
+      "compat_status": "partial",
+      "prepare_status": "not_tested",
+      "prepare_error": "",
+      "admission_status": "partial",
+      "counts": {
+        "playable": 191,
+        "invalid": 2,
+        "unsupported": 8
+      },
+      "reason_counts": {
+        "invalid_question": 2,
+        "unsupported_mechanic": 8
+      },
+      "asset_count": 196,
+      "asset_status_counts": {},
+      "elapsed_s": 0.25
+    },
+    {
+      "file": "fp_13416.siq",
+      "source_url": "https://vk.com/doc28452224_654540490?hash=Z8zXJYzxUmmU2qo0UKj9uwVOdjxWvzQHMrQdSEYbzIk&api=1&no_preview=1",
+      "page_url": "https://firepacks.net/pack/13416-nochnye-posidelki-23",
+      "title": "Ночные посиделки №23",
+      "sha256": "c23a094fd0b83c7d2d18572fbf572b762dcd64828494ed2c043842bf78d7e67d",
+      "size_bytes": 22306449,
+      "siq_version": 4,
+      "version_detect": "xml_attr",
+      "question_count": 203,
+      "import_status": "ok",
+      "import_error": "",
+      "compat_status": "partial",
+      "prepare_status": "not_tested",
+      "prepare_error": "",
+      "admission_status": "partial",
+      "counts": {
+        "playable": 198,
+        "unsupported": 5
+      },
+      "reason_counts": {
+        "unsupported_mechanic": 5
+      },
+      "asset_count": 168,
+      "asset_status_counts": {},
+      "elapsed_s": 0.21
+    },
+    {
+      "file": "fp_27258.siq",
+      "source_url": "https://vk.com/doc129121280_710717130?hash=VMUVIy1zgjYsz9fZqMApzVTIlK5ogpewTgIRRyjFZfw&api=1&no_preview=1",
+      "page_url": "https://firepacks.net/pack/27258-muzpak-15",
+      "title": "Музпак 15",
+      "sha256": "f20507ebb46ddce9c56db569b9a320dc392b34e96bc5f973ed7c601c7472df4c",
+      "size_bytes": 47715942,
+      "siq_version": null,
+      "version_detect": "zip_error:File is not a zip file",
+      "question_count": 0,
+      "import_status": "no_version",
+      "import_error": "",
+      "compat_status": "",
+      "prepare_status": "not_tested",
+      "prepare_error": "",
+      "admission_status": "",
+      "counts": {},
+      "reason_counts": {},
+      "asset_count": 0,
+      "asset_status_counts": {},
+      "elapsed_s": 0.0
+    },
+    {
+      "file": "fp_27260.siq",
+      "source_url": "https://vk.com/doc188194953_711778088?hash=W0ABw5UjuqlPxhQFX1ZY4YKZTsA8r40p5Df8AAiIhzc&api=1&no_preview=1",
+      "page_url": "https://firepacks.net/pack/27260-smeshariki",
+      "title": "СМЕШАРИКИ",
+      "sha256": "da77aed2c22361ec46434a20159633c93f5791d5a4f9d997c4fb1f5b015ea924",
+      "size_bytes": 121255670,
+      "siq_version": null,
+      "version_detect": "zip_error:File is not a zip file",
+      "question_count": 0,
+      "import_status": "no_version",
+      "import_error": "",
+      "compat_status": "",
+      "prepare_status": "not_tested",
+      "prepare_error": "",
+      "admission_status": "",
+      "counts": {},
+      "reason_counts": {},
+      "asset_count": 0,
+      "asset_status_counts": {},
+      "elapsed_s": 0.0
+    },
+    {
+      "file": "fp_27261.siq",
+      "source_url": "https://vk.com/doc1032452613_706964910?hash=zxj6MZ36ifyQYQdZANlok7ZOzlOjE8Z0ipv4aCjtESL&api=1&no_preview=1",
+      "page_url": "https://firepacks.net/pack/27261-isaac-pack3-xctl",
+      "title": "Isaac pack3_xCTL",
+      "sha256": "6c047f30ff1541a9d18611f46b50a415bd0ba643f95c7713f91286a149ef39a1",
+      "size_bytes": 14741397,
+      "siq_version": 5,
+      "version_detect": "xml_attr",
+      "question_count": 90,
+      "import_status": "ok",
+      "import_error": "",
+      "compat_status": "partial",
+      "prepare_status": "not_tested",
+      "prepare_error": "",
+      "admission_status": "partial",
+      "counts": {
+        "playable": 88,
+        "unsupported": 2
+      },
+      "reason_counts": {
+        "answer_kind_not_playable": 2
+      },
+      "asset_count": 101,
+      "asset_status_counts": {},
+      "elapsed_s": 0.13
+    },
+    {
+      "file": "fp_27326.siq",
+      "source_url": "https://vk.com/doc195529275_704474852?hash=mFhZWiiBxcnZdk3rmSVQemEiI0cZ32GfzqdOGaMmWaX&api=1&no_preview=1",
+      "page_url": "https://firepacks.net/pack/27326-koshachiy-bred-2",
+      "title": "Кошачий Бред №2",
+      "sha256": "91d147897fe73d3b629138103b3a08c12e376ca02399908681a1c0cb78da057a",
+      "size_bytes": 69489503,
+      "siq_version": null,
+      "version_detect": "zip_error:File is not a zip file",
+      "question_count": 0,
+      "import_status": "no_version",
+      "import_error": "",
+      "compat_status": "",
+      "prepare_status": "not_tested",
+      "prepare_error": "",
+      "admission_status": "",
+      "counts": {},
+      "reason_counts": {},
+      "asset_count": 0,
+      "asset_status_counts": {},
+      "elapsed_s": 0.0
+    },
+    {
+      "file": "fp_27327.siq",
+      "source_url": "https://vk.com/doc188194953_711833456?hash=rq4qylpzmB6kLbbcnCUnuIuFgO9Tu44P0laj7FdZiUL&api=1&no_preview=1",
+      "page_url": "https://firepacks.net/pack/27327-79-muzpak-pleylist-sergey-staryh-magicalstarykh",
+      "title": "#79 МузПак (Плейлист: Сергей Старых/MagicalStarykh)",
+      "sha256": "862aeb2a4f349e87db0b11a4142005ea7c0afc0cde8337db819f3f5a208590c1",
+      "size_bytes": 101205997,
+      "siq_version": null,
+      "version_detect": "zip_error:File is not a zip file",
+      "question_count": 0,
+      "import_status": "no_version",
+      "import_error": "",
+      "compat_status": "",
+      "prepare_status": "not_tested",
+      "prepare_error": "",
+      "admission_status": "",
+      "counts": {},
+      "reason_counts": {},
+      "asset_count": 0,
+      "asset_status_counts": {},
+      "elapsed_s": 0.0
+    },
+    {
+      "file": "fp_27350.siq",
+      "source_url": "https://vk.com/doc1032452613_707061473?hash=DLpIYpapJmYlyBs71FvhMxEC2tfaQ4lJIu0ZXC7mAOo&api=1&no_preview=1",
+      "page_url": "https://firepacks.net/pack/27350-isaac-pack5-xctl",
+      "title": "Isaac pack5_xCTL",
+      "sha256": "62aef55c9f623129d88d8cb6074e8543e5cd91704a2a437a4e0da855f66ce9d8",
+      "size_bytes": 1089581,
+      "siq_version": 5,
+      "version_detect": "xml_attr",
+      "question_count": 90,
+      "import_status": "ok",
+      "import_error": "",
+      "compat_status": "partial",
+      "prepare_status": "not_tested",
+      "prepare_error": "",
+      "admission_status": "partial",
+      "counts": {
+        "playable": 80,
+        "unsupported": 10
+      },
+      "reason_counts": {
+        "answer_kind_not_playable": 10
+      },
+      "asset_count": 107,
+      "asset_status_counts": {},
+      "elapsed_s": 0.08
+    },
+    {
+      "file": "fp_27358.siq",
+      "source_url": "https://vk.com/doc1032452613_707095219?hash=XZQti2K8AUyzOUIZo3qwjjbnDTET5Vb2LZui2upZTU0&api=1&no_preview=1",
+      "page_url": "https://firepacks.net/pack/27358-solyanka-xctl-6-lite",
+      "title": "солянка xCTL №6(lite)",
+      "sha256": "e47656288ab4bf345bb8f013714bb8c9c32a8124d8d22b62d2a8cb1e96ec1e7d",
+      "size_bytes": 44508471,
+      "siq_version": 5,
+      "version_detect": "xml_attr",
+      "question_count": 95,
+      "import_status": "ok",
+      "import_error": "",
+      "compat_status": "partial",
+      "prepare_status": "not_tested",
+      "prepare_error": "",
+      "admission_status": "partial",
+      "counts": {
+        "playable": 93,
+        "unsupported": 2
+      },
+      "reason_counts": {
+        "unsupported_mechanic": 2
+      },
+      "asset_count": 157,
+      "asset_status_counts": {},
+      "elapsed_s": 0.28
+    },
+    {
+      "file": "fp_3328.siq",
+      "source_url": "https://vk.com/doc-133214983_438981126?hash=LHsOel3i1yPrEjOf8nAsapUwLz9I4X41pBzxiDyDzVo&api=1&no_preview=1",
+      "page_url": "https://firepacks.net/pack/3328-hikka-pak-2",
+      "title": "Хикка-пак №2",
+      "sha256": "5a45b531ff5ca57313481b1f4539e733b1a867f6520e5ca9303f644e9db63cc0",
+      "size_bytes": 796233,
+      "siq_version": 4,
+      "version_detect": "xml_attr",
+      "question_count": 105,
+      "import_status": "ok",
+      "import_error": "",
+      "compat_status": "partial",
+      "prepare_status": "not_tested",
+      "prepare_error": "",
+      "admission_status": "partial",
+      "counts": {
+        "playable": 87,
+        "unsupported": 18
+      },
+      "reason_counts": {
+        "unsupported_mechanic": 18
+      },
+      "asset_count": 41,
+      "asset_status_counts": {},
+      "elapsed_s": 0.08
+    },
+    {
+      "file": "fp_3330.siq",
+      "source_url": "https://vk.com/doc-133214983_440746717?hash=rpRSNoz9GiM1dYz3GAvxuH5HCEqOD2R23rmzIVwXNRw&api=1&no_preview=1",
+      "page_url": "https://firepacks.net/pack/3330-hikka-pak-4",
+      "title": "Хикка-пак №4",
+      "sha256": "5034ecce5c6a534c07b1e01ec4d74f4fdd5978d3a9291024ec36949ce8800927",
+      "size_bytes": 1927029,
+      "siq_version": 4,
+      "version_detect": "xml_attr",
+      "question_count": 108,
+      "import_status": "ok",
+      "import_error": "",
+      "compat_status": "partial",
+      "prepare_status": "not_tested",
+      "prepare_error": "",
+      "admission_status": "partial",
+      "counts": {
+        "playable": 93,
+        "unsupported": 15
+      },
+      "reason_counts": {
+        "unsupported_mechanic": 15
+      },
+      "asset_count": 49,
+      "asset_status_counts": {},
+      "elapsed_s": 0.09
+    },
+    {
+      "file": "fp_3334.siq",
+      "source_url": "https://vk.com/doc-133214983_574335354?hash=T9EaixU82xqdlo4kqNRP4D3XdqLIbjW0N34WPqAzPD0&api=1&no_preview=1",
+      "page_url": "https://firepacks.net/pack/3334-hikka-pak-8",
+      "title": "Хикка-пак №8",
+      "sha256": "aa3f1d6b39a9fc1bd5e234de25087779911be8b742c59610e81d65df70a3f4d1",
+      "size_bytes": 2112084,
+      "siq_version": 4,
+      "version_detect": "xml_attr",
+      "question_count": 108,
+      "import_status": "ok",
+      "import_error": "",
+      "compat_status": "partial",
+      "prepare_status": "not_tested",
+      "prepare_error": "",
+      "admission_status": "partial",
+      "counts": {
+        "playable": 97,
+        "unsupported": 11
+      },
+      "reason_counts": {
+        "unsupported_mechanic": 11
+      },
+      "asset_count": 38,
+      "asset_status_counts": {},
+      "elapsed_s": 0.07
+    },
+    {
+      "file": "fp_3360.siq",
+      "source_url": "https://vk.com/doc17533951_566031678?hash=XnFVkv3ALxV1YVZN3lcMheWRZ9NvDDgGvz9Ez0KcfkX&api=1&no_preview=1",
+      "page_url": "https://firepacks.net/pack/3360-smeshannyy-by-chaks-1",
+      "title": "Смешанный by Чакс #1",
+      "sha256": "a60e77d2b301f7071d9d07c5783b1145eef2cbbc59617097ecd31bfcbdb5f759",
+      "size_bytes": 13979259,
+      "siq_version": 4,
+      "version_detect": "xml_attr",
+      "question_count": 109,
+      "import_status": "ok",
+      "import_error": "",
+      "compat_status": "partial",
+      "prepare_status": "not_tested",
+      "prepare_error": "",
+      "admission_status": "partial",
+      "counts": {
+        "playable": 92,
+        "unsupported": 17
+      },
+      "reason_counts": {
+        "unsupported_mechanic": 17
+      },
+      "asset_count": 83,
+      "asset_status_counts": {},
+      "elapsed_s": 0.2
+    },
+    {
+      "file": "fp_3393.siq",
+      "source_url": "https://vk.com/doc139353719_441463534?hash=m2xzekcEyugUMwAv5ZciTSLygZE3oRHxRHzKyGsma68&api=1&no_preview=1",
+      "page_url": "https://firepacks.net/pack/3393-1-pak",
+      "title": "1 пак",
+      "sha256": "6249e299bcf2353011f1c621fcdb6063896f96dacfb6e18a2644e3bdd9703303",
+      "size_bytes": 8310701,
+      "siq_version": 4,
+      "version_detect": "xml_attr",
+      "question_count": 54,
+      "import_status": "ok",
+      "import_error": "",
+      "compat_status": "partial",
+      "prepare_status": "not_tested",
+      "prepare_error": "",
+      "admission_status": "partial",
+      "counts": {
+        "playable": 39,
+        "unsupported": 15
+      },
+      "reason_counts": {
+        "unsupported_mechanic": 15
+      },
+      "asset_count": 32,
+      "asset_status_counts": {},
+      "elapsed_s": 0.09
+    },
+    {
+      "file": "fp_3666.siq",
+      "source_url": "https://vk.com/doc17533951_444716488?hash=koLM8KsiRfsDSC9jiV8ZXXeABO5xc41AiGlFA3Uc3OP&api=1&no_preview=1",
+      "page_url": "https://firepacks.net/pack/3666-smeshannyy-by-chaks-1",
+      "title": "Смешанный by Чакс #1",
+      "sha256": "f497b6f1f14a7dee307aca98200b87c639b855cdf001df7d9be1f6a8224ca18b",
+      "size_bytes": 14091006,
+      "siq_version": 4,
+      "version_detect": "xml_attr",
+      "question_count": 111,
+      "import_status": "ok",
+      "import_error": "",
+      "compat_status": "partial",
+      "prepare_status": "not_tested",
+      "prepare_error": "",
+      "admission_status": "partial",
+      "counts": {
+        "playable": 93,
+        "unsupported": 17,
+        "invalid": 1
+      },
+      "reason_counts": {
+        "unsupported_mechanic": 17,
+        "invalid_question": 1
+      },
+      "asset_count": 85,
+      "asset_status_counts": {},
+      "elapsed_s": 0.19
+    },
+    {
+      "file": "fp_3751.siq",
+      "source_url": "https://vk.com/doc841205_446937624?hash=6OTGsOyVHShZeVozIDZRmNI95f5Srqsub0Lf7jr9Z70&api=1&no_preview=1",
+      "page_url": "https://firepacks.net/pack/3751-svoya-igra-inostrannaya-literatura-1",
+      "title": "Своя игра. Иностранная литература #1",
+      "sha256": "825ff50cb83e677b3136f7d247a982947fae7a634f3d3079bc43fdf8818f93b0",
+      "size_bytes": 8808,
+      "siq_version": 4,
+      "version_detect": "xml_attr",
+      "question_count": 75,
+      "import_status": "ok",
+      "import_error": "",
+      "compat_status": "supported",
+      "prepare_status": "not_tested",
+      "prepare_error": "",
+      "admission_status": "playable",
+      "counts": {
+        "playable": 75
+      },
+      "reason_counts": {},
+      "asset_count": 0,
+      "asset_status_counts": {},
+      "elapsed_s": 0.04
+    },
+    {
+      "file": "fp_3757.siq",
+      "source_url": "https://vk.com/doc841205_446937874?hash=L4JyqyBQXBkDVs3GGmZIOMuVykUTxKFbKjkvS04WiaT&api=1&no_preview=1",
+      "page_url": "https://firepacks.net/pack/3757-svoya-igra-multfilmy-i-ne-tolko-2",
+      "title": "Своя игра. Мультфильмы и не только #2",
+      "sha256": "1887d73c85fbed6b06186f0e42ead3fe5a72516f9929ec822c31225873b33a08",
+      "size_bytes": 7004,
+      "siq_version": 4,
+      "version_detect": "xml_attr",
+      "question_count": 75,
+      "import_status": "ok",
+      "import_error": "",
+      "compat_status": "supported",
+      "prepare_status": "not_tested",
+      "prepare_error": "",
+      "admission_status": "playable",
+      "counts": {
+        "playable": 75
+      },
+      "reason_counts": {},
+      "asset_count": 0,
+      "asset_status_counts": {},
+      "elapsed_s": 0.03
+    },
+    {
+      "file": "fp_4150.siq",
+      "source_url": "https://vk.com/doc19325270_457610707?hash=HitNicOmU2XTAE4ibJnSQUrVflkyRHzQw1NH4D0zOak&api=1&no_preview=1",
+      "page_url": "https://firepacks.net/pack/4150-pak-dlya-igr-s-roditelyami-i-druzyami",
+      "title": "Пак для игр с родителями и друзьями",
+      "sha256": "b76cc336249e6299e26641ac8a78d1f9b615df4396ca56a456d239c999e82105",
+      "size_bytes": 31946938,
+      "siq_version": 4,
+      "version_detect": "xml_attr",
+      "question_count": 69,
+      "import_status": "ok",
+      "import_error": "",
+      "compat_status": "partial",
+      "prepare_status": "not_tested",
+      "prepare_error": "",
+      "admission_status": "partial",
+      "counts": {
+        "playable": 64,
+        "invalid": 2,
+        "unsupported": 3
+      },
+      "reason_counts": {
+        "invalid_question": 2,
+        "unsupported_mechanic": 3
+      },
+      "asset_count": 42,
+      "asset_status_counts": {},
+      "elapsed_s": 0.26
+    },
+    {
+      "file": "fp_4640.siq",
+      "source_url": "https://vk.com/doc38184589_465248225?hash=tpVanUMpgLPMZhKPFvwCauIxblYCZsfLuDK5shNpVY8&api=1&no_preview=1",
+      "page_url": "https://firepacks.net/pack/4640-chtivo-igra-prestolov",
+      "title": "Чтиво Игра Престолов",
+      "sha256": "87ec1cce8d1aee952f0c81bd630376a59cfc2958246bc0369e39b464d9ab3a73",
+      "size_bytes": 2761581,
+      "siq_version": 3,
+      "version_detect": "xml_attr",
+      "question_count": 0,
+      "import_status": "unsupported_version",
+      "import_error": "",
+      "compat_status": "",
+      "prepare_status": "not_tested",
+      "prepare_error": "",
+      "admission_status": "",
+      "counts": {},
+      "reason_counts": {},
+      "asset_count": 0,
+      "asset_status_counts": {},
+      "elapsed_s": 0.0
+    },
+    {
+      "file": "fp_4673.siq",
+      "source_url": "https://vk.com/doc143180144_465346737?hash=5i9cnZWmNyc2N6rKNOk60Kp95pLp3eGvpGN7nzNNLeT&api=1&no_preview=1",
+      "page_url": "https://firepacks.net/pack/4673-lyubitelyam-ukrainy",
+      "title": "Любителям Украины",
+      "sha256": "f72076708f22bef541501694d1e2e067c04c5eda8672f33c1218cddfb10c962d",
+      "size_bytes": 68242667,
+      "siq_version": 4,
+      "version_detect": "xml_attr",
+      "question_count": 60,
+      "import_status": "ok",
+      "import_error": "",
+      "compat_status": "partial",
+      "prepare_status": "not_tested",
+      "prepare_error": "",
+      "admission_status": "partial",
+      "counts": {
+        "playable": 56,
+        "unsupported": 4
+      },
+      "reason_counts": {
+        "unsupported_mechanic": 4
+      },
+      "asset_count": 55,
+      "asset_status_counts": {},
+      "elapsed_s": 0.69
+    },
+    {
+      "file": "fp_4688.siq",
+      "source_url": "https://vk.com/doc35776396_466591804?hash=IFAHqekzomBU5cRvUMdTNzI6UBoPSKipN0fvSWftiP0&api=1&no_preview=1",
+      "page_url": "https://firepacks.net/pack/4688-ultimativnyy-pak-voprosov-by-mse-frostik-3",
+      "title": "Ультимативный пак вопросов by Мьсе Фростик #3",
+      "sha256": "1902d74212c2136cf5e9afc4192c094de345c2d76538ea6892576f698705c86d",
+      "size_bytes": 10942941,
+      "siq_version": 4,
+      "version_detect": "xml_attr",
+      "question_count": 91,
+      "import_status": "ok",
+      "import_error": "",
+      "compat_status": "partial",
+      "prepare_status": "not_tested",
+      "prepare_error": "",
+      "admission_status": "partial",
+      "counts": {
+        "playable": 87,
+        "unsupported": 2,
+        "invalid": 2
+      },
+      "reason_counts": {
+        "unsupported_mechanic": 2,
+        "invalid_question": 2
+      },
+      "asset_count": 86,
+      "asset_status_counts": {},
+      "elapsed_s": 0.12
+    },
+    {
+      "file": "fp_5002.siq",
+      "source_url": "https://vk.com/doc105120892_471773167?hash=sC04gEQBc8ZqA6XszK0TY7YXYZvKuzUF1rNATbyfrbP&api=1&no_preview=1",
+      "page_url": "https://firepacks.net/pack/5002-jojo-all-anime-season-not-manga",
+      "title": "JoJo all anime season(not manga)",
+      "sha256": "a6c9beb6bd542b358882a64ec110be565575c728d5be03300238fb192a6d6d6a",
+      "size_bytes": 45930728,
+      "siq_version": 4,
+      "version_detect": "xml_attr",
+      "question_count": 195,
+      "import_status": "ok",
+      "import_error": "",
+      "compat_status": "partial",
+      "prepare_status": "not_tested",
+      "prepare_error": "",
+      "admission_status": "partial",
+      "counts": {
+        "playable": 169,
+        "unsupported": 26
+      },
+      "reason_counts": {
+        "unsupported_mechanic": 26
+      },
+      "asset_count": 92,
+      "asset_status_counts": {},
+      "elapsed_s": 0.51
+    },
+    {
+      "file": "fp_5140.siq",
+      "source_url": "https://vk.com/doc90035919_475142005?hash=xlwgvPo5eq7vNnzwQxdOH1IgOHVWeVfCnnIPvg0KG2k&api=1&no_preview=1",
+      "page_url": "https://firepacks.net/pack/5140-razvlekatelnyy-pak",
+      "title": "Развлекательный пак",
+      "sha256": "aa0ac1a98941c6f297c1ae401f442b1acea5af02709f76bdcfcdce47b85531de",
+      "size_bytes": 11080211,
+      "siq_version": 4,
+      "version_detect": "xml_attr",
+      "question_count": 77,
+      "import_status": "ok",
+      "import_error": "",
+      "compat_status": "partial",
+      "prepare_status": "not_tested",
+      "prepare_error": "",
+      "admission_status": "partial",
+      "counts": {
+        "playable": 71,
+        "unsupported": 6
+      },
+      "reason_counts": {
+        "unsupported_mechanic": 6
+      },
+      "asset_count": 42,
+      "asset_status_counts": {},
+      "elapsed_s": 0.11
+    },
+    {
+      "file": "fp_5141.siq",
+      "source_url": "https://vk.com/doc90035919_475156785?hash=CWaHzaYufDGzkPEJ88Mdv6WIjHWWmuCeuGX5aAkWpj0&api=1&no_preview=1",
+      "page_url": "https://firepacks.net/pack/5141-ravzlekatelnyy-pak-2",
+      "title": "Равзлекательный пак #2",
+      "sha256": "47f554b2f2def22bada4d7b1e087b46f11e5e6b3787f1db031b49593f76ed5ea",
+      "size_bytes": 14703419,
+      "siq_version": 4,
+      "version_detect": "xml_attr",
+      "question_count": 82,
+      "import_status": "ok",
+      "import_error": "",
+      "compat_status": "partial",
+      "prepare_status": "not_tested",
+      "prepare_error": "",
+      "admission_status": "partial",
+      "counts": {
+        "playable": 70,
+        "unsupported": 6,
+        "invalid": 6
+      },
+      "reason_counts": {
+        "unsupported_mechanic": 6,
+        "empty_answer": 6
+      },
+      "asset_count": 57,
+      "asset_status_counts": {},
+      "elapsed_s": 0.16
+    },
+    {
+      "file": "fp_5614.siq",
+      "source_url": "https://vk.com/doc51245599_488013486?hash=Ii6d1s9lSuCRrw7SZVNbUggLzNFQT3P5hWtPrtK4KZX&api=1&no_preview=1",
+      "page_url": "https://firepacks.net/pack/5614-porno-trapy-i-prochaya-dich",
+      "title": "Порно, трапы и прочая дичь",
+      "sha256": "1136bc6b601cc3bff51dd1ff48177679f8917d04599d1100691ad23230cd0196",
+      "size_bytes": 30148688,
+      "siq_version": 4,
+      "version_detect": "xml_attr",
+      "question_count": 90,
+      "import_status": "ok",
+      "import_error": "",
+      "compat_status": "partial",
+      "prepare_status": "not_tested",
+      "prepare_error": "",
+      "admission_status": "partial",
+      "counts": {
+        "playable": 87,
+        "unsupported": 2,
+        "invalid": 1
+      },
+      "reason_counts": {
+        "unsupported_mechanic": 2,
+        "invalid_question": 1
+      },
+      "asset_count": 91,
+      "asset_status_counts": {},
+      "elapsed_s": 0.33
+    },
+    {
+      "file": "fp_5994.siq",
+      "source_url": "https://vk.com/doc326200711_496850215?hash=PLxNxF1lox6U3bEYoaYhhmzVYwrj2IgIDYyrb1kf6oH&api=1&no_preview=1",
+      "page_url": "https://firepacks.net/pack/5994-anime-pak-by-dezonian-2",
+      "title": "Аниме-пак by Dezonian #2",
+      "sha256": "0cf53a820861bb5adde94420eae2d96999fb39b12686389dcd3395330b7f9f2d",
+      "size_bytes": 14394924,
+      "siq_version": 4,
+      "version_detect": "xml_attr",
+      "question_count": 76,
+      "import_status": "ok",
+      "import_error": "",
+      "compat_status": "partial",
+      "prepare_status": "not_tested",
+      "prepare_error": "",
+      "admission_status": "partial",
+      "counts": {
+        "playable": 69,
+        "unsupported": 6,
+        "invalid": 1
+      },
+      "reason_counts": {
+        "unsupported_mechanic": 6,
+        "invalid_question": 1
+      },
+      "asset_count": 60,
+      "asset_status_counts": {},
+      "elapsed_s": 0.19
+    },
+    {
+      "file": "fp_6040.siq",
+      "source_url": "https://vk.com/doc286917955_497210839?hash=Ht3w4KpnZD5KOXzDZZozuyLSrCmFXjGRXWRnBAprkUT&api=1&no_preview=1",
+      "page_url": "https://firepacks.net/pack/6040-givis-pak-namba-1",
+      "title": "Givis пак намба 1",
+      "sha256": "4c04611439e551a5bdfc2939ddb76710f068973e058426dbbb40c66bbab28b43",
+      "size_bytes": 58510975,
+      "siq_version": 4,
+      "version_detect": "xml_attr",
+      "question_count": 101,
+      "import_status": "ok",
+      "import_error": "",
+      "compat_status": "partial",
+      "prepare_status": "not_tested",
+      "prepare_error": "",
+      "admission_status": "partial",
+      "counts": {
+        "playable": 96,
+        "invalid": 1,
+        "unsupported": 4
+      },
+      "reason_counts": {
+        "invalid_question": 1,
+        "unsupported_mechanic": 4
+      },
+      "asset_count": 161,
+      "asset_status_counts": {},
+      "elapsed_s": 0.5
+    },
+    {
+      "file": "fp_6194.siq",
+      "source_url": "https://vk.com/doc50680941_496420024?hash=lX8IhZF95WSWzEj3wldxgxKvyuUUFuQ5Wjc4OvezbB0&api=1&no_preview=1",
+      "page_url": "https://firepacks.net/pack/6194-porno-paket-1",
+      "title": "Порно пакет №1",
+      "sha256": "52611de754cfa01d9faefc74b3df8a65a58c8c049db47da76bb0b191b59a1d33",
+      "size_bytes": 7826658,
+      "siq_version": 4,
+      "version_detect": "xml_attr",
+      "question_count": 40,
+      "import_status": "ok",
+      "import_error": "",
+      "compat_status": "supported",
+      "prepare_status": "not_tested",
+      "prepare_error": "",
+      "admission_status": "playable",
+      "counts": {
+        "playable": 40
+      },
+      "reason_counts": {},
+      "asset_count": 37,
+      "asset_status_counts": {},
+      "elapsed_s": 0.09
+    },
+    {
+      "file": "fp_6195.siq",
+      "source_url": "https://vk.com/doc50680941_496420058?hash=n7qKBjuxcdE3vUaYw9u6QFrqnysZPvVTGJjZ5X9lqZs&api=1&no_preview=1",
+      "page_url": "https://firepacks.net/pack/6195-porno-paket-2",
+      "title": "Порно пакет №2",
+      "sha256": "32e88279dd7fff3e1343e0f5be18d16714c9fed66770a36c73b89abd55be0371",
+      "size_bytes": 17028420,
+      "siq_version": 4,
+      "version_detect": "xml_attr",
+      "question_count": 40,
+      "import_status": "ok",
+      "import_error": "",
+      "compat_status": "partial",
+      "prepare_status": "not_tested",
+      "prepare_error": "",
+      "admission_status": "partial",
+      "counts": {
+        "playable": 38,
+        "unsupported": 2
+      },
+      "reason_counts": {
+        "unsupported_mechanic": 2
+      },
+      "asset_count": 40,
+      "asset_status_counts": {},
+      "elapsed_s": 0.16
+    },
+    {
+      "file": "fp_6781.siq",
+      "source_url": "https://vk.com/doc239677690_513406894?hash=h0AKbS67x1rjKJSLZK77lzba9QV8NB7QYTjeIEjN87z&api=1&no_preview=1",
+      "page_url": "https://firepacks.net/pack/6781-detskiy-sbornik-voprosikov",
+      "title": "Детский сборник вопросиков",
+      "sha256": "a96ea2ebb1662a0d0d0c221381204218099182cb561ba5b9b560e45f2a72e970",
+      "size_bytes": 6144,
+      "siq_version": 4,
+      "version_detect": "xml_attr",
+      "question_count": 96,
+      "import_status": "ok",
+      "import_error": "",
+      "compat_status": "supported",
+      "prepare_status": "not_tested",
+      "prepare_error": "",
+      "admission_status": "playable",
+      "counts": {
+        "playable": 96
+      },
+      "reason_counts": {},
+      "asset_count": 0,
+      "asset_status_counts": {},
+      "elapsed_s": 0.03
+    },
+    {
+      "file": "fp_6909.siq",
+      "source_url": "https://vk.com/doc309798698_515417859?hash=mPyux68YhOhzMf6jMZKHsqMkHPcszrojCEU6vX1bX54&api=1&no_preview=1",
+      "page_url": "https://firepacks.net/pack/6909-turnirnyy-paket-1",
+      "title": "Турнирный пакет 1",
+      "sha256": "95ce8d5ed39d3196c559894ead762877e3acc1bf89147c7b91ffcb456171f022",
+      "size_bytes": 707774,
+      "siq_version": 4,
+      "version_detect": "xml_attr",
+      "question_count": 75,
+      "import_status": "ok",
+      "import_error": "",
+      "compat_status": "supported",
+      "prepare_status": "not_tested",
+      "prepare_error": "",
+      "admission_status": "playable",
+      "counts": {
+        "playable": 75
+      },
+      "reason_counts": {},
+      "asset_count": 7,
+      "asset_status_counts": {},
+      "elapsed_s": 0.05
+    },
+    {
+      "file": "fp_6911.siq",
+      "source_url": "https://vk.com/doc309798698_515418204?hash=T4UgywCtzH3Y1D0k8dSHNVGJDRhLK4cfSJjtzhrHxAX&api=1&no_preview=1",
+      "page_url": "https://firepacks.net/pack/6911-turnirnyy-paket-3",
+      "title": "Турнирный пакет 3",
+      "sha256": "41de651342a0bfafc8744d1df14e7f3a14f7eba4c3bb3d50618024a4700b77f5",
+      "size_bytes": 1241067,
+      "siq_version": 4,
+      "version_detect": "xml_attr",
+      "question_count": 75,
+      "import_status": "ok",
+      "import_error": "",
+      "compat_status": "supported",
+      "prepare_status": "not_tested",
+      "prepare_error": "",
+      "admission_status": "playable",
+      "counts": {
+        "playable": 75
+      },
+      "reason_counts": {},
+      "asset_count": 6,
+      "asset_status_counts": {},
+      "elapsed_s": 0.03
+    },
+    {
+      "file": "fp_6955.siq",
+      "source_url": "https://vk.com/doc201424418_517272656?hash=vAw5fZTZTIlXyjSX0gMwtgzLMi9U4kvlxyBl1nVscGP&api=1&no_preview=1",
+      "page_url": "https://firepacks.net/pack/6955-minecraft-pak-v1-2-2",
+      "title": "Minecraft Пак v1.2.2",
+      "sha256": "a8e570a9888f4bc53c5a55067bc8bb23c879e75c8a5e6cb53721fedfadb9716d",
+      "size_bytes": 58190744,
+      "siq_version": 4,
+      "version_detect": "xml_attr",
+      "question_count": 97,
+      "import_status": "ok",
+      "import_error": "",
+      "compat_status": "partial",
+      "prepare_status": "not_tested",
+      "prepare_error": "",
+      "admission_status": "partial",
+      "counts": {
+        "unsupported": 11,
+        "playable": 85,
+        "invalid": 1
+      },
+      "reason_counts": {
+        "unsupported_mechanic": 10,
+        "invalid_question": 1,
+        "window_exceeded": 1
+      },
+      "asset_count": 95,
+      "asset_status_counts": {},
+      "elapsed_s": 0.53
+    },
+    {
+      "file": "fp_7011.siq",
+      "source_url": "https://vk.com/doc63587924_520166351?hash=JBoXkceBPZYLqTLtD9IQcmaBzy5RiyVeRrZERrym4ow&api=1&no_preview=1",
+      "page_url": "https://firepacks.net/pack/7011-po-prosbam-ozabochennyh",
+      "title": "По просьбам озабоченных",
+      "sha256": "68b60c002c88d91e93d06357774a8ed5b6254c8baa4fb89934fdc57b1cf13d1f",
+      "size_bytes": 9308858,
+      "siq_version": 4,
+      "version_detect": "xml_attr",
+      "question_count": 30,
+      "import_status": "ok",
+      "import_error": "",
+      "compat_status": "partial",
+      "prepare_status": "not_tested",
+      "prepare_error": "",
+      "admission_status": "partial",
+      "counts": {
+        "playable": 29,
+        "unsupported": 1
+      },
+      "reason_counts": {
+        "unsupported_mechanic": 1
+      },
+      "asset_count": 30,
+      "asset_status_counts": {},
+      "elapsed_s": 0.12
+    },
+    {
+      "file": "fp_7098.siq",
+      "source_url": "https://vk.com/doc116680844_523687586?hash=hCbOlaBxKGAs6H2dhl3GIzzXIfxBFEGj35fZhcVY0fo&api=1&no_preview=1",
+      "page_url": "https://firepacks.net/pack/7098-pack-by-humplix-3-muzykalnyy-pak",
+      "title": "Pack By HUMPLIX #3(Музыкальный пак)",
+      "sha256": "a07f15abc47865ccba7f4dd65d2f117d47e7d5fa55aa18d4c4749c03ef1ab4f6",
+      "size_bytes": 44063814,
+      "siq_version": 4,
+      "version_detect": "xml_attr",
+      "question_count": 80,
+      "import_status": "ok",
+      "import_error": "",
+      "compat_status": "partial",
+      "prepare_status": "not_tested",
+      "prepare_error": "",
+      "admission_status": "partial",
+      "counts": {
+        "playable": 75,
+        "unsupported": 4,
+        "invalid": 1
+      },
+      "reason_counts": {
+        "unsupported_mechanic": 4,
+        "invalid_question": 1
+      },
+      "asset_count": 81,
+      "asset_status_counts": {},
+      "elapsed_s": 0.48
+    },
+    {
+      "file": "fp_7189.siq",
+      "source_url": "https://vk.com/doc145646446_529459231?hash=ZQ4Ll5xviupQhKIsDVWc5bSnRqsP0meTUNkJ16Keh3o&api=1&no_preview=1",
+      "page_url": "https://firepacks.net/pack/7189-muz-paket-ot-nepovtorimogo-evgeshi",
+      "title": "Муз.пакет от неповторимого Евгеши",
+      "sha256": "c04482deb3eb824d83eaac199f3343d54f7446f4208a693f3ea64e6608330d07",
+      "size_bytes": 35498544,
+      "siq_version": 4,
+      "version_detect": "xml_attr",
+      "question_count": 91,
+      "import_status": "ok",
+      "import_error": "",
+      "compat_status": "partial",
+      "prepare_status": "not_tested",
+      "prepare_error": "",
+      "admission_status": "partial",
+      "counts": {
+        "playable": 88,
+        "invalid": 3
+      },
+      "reason_counts": {
+        "invalid_question": 3
+      },
+      "asset_count": 81,
+      "asset_status_counts": {},
+      "elapsed_s": 0.37
+    },
+    {
+      "file": "fp_7240.siq",
+      "source_url": "https://vk.com/doc451250959_530616615?hash=73DCQG4I84HxKUTzxlHMLjTuxe6cQwCxyP2zNK8OY4T&api=1&no_preview=1",
+      "page_url": "https://firepacks.net/pack/7240-pak-po-dote-2",
+      "title": "Пак по доте 2",
+      "sha256": "9f3355fa5a53d601a812974739151e6fa8131436a21cf07f114e93c574c4a254",
+      "size_bytes": 17621545,
+      "siq_version": 4,
+      "version_detect": "xml_attr",
+      "question_count": 111,
+      "import_status": "ok",
+      "import_error": "",
+      "compat_status": "supported",
+      "prepare_status": "not_tested",
+      "prepare_error": "",
+      "admission_status": "playable",
+      "counts": {
+        "playable": 111
+      },
+      "reason_counts": {},
+      "asset_count": 40,
+      "asset_status_counts": {},
+      "elapsed_s": 0.22
+    },
+    {
+      "file": "fp_7364.siq",
+      "source_url": "https://vk.com/doc274307581_536494290?hash=qNtRpAXi69LNZLNCRZNnBUZaSjBqQ4ZQztiZ5Nupd5X&api=1&no_preview=1",
+      "page_url": "https://firepacks.net/pack/7364-counter-strike-go",
+      "title": "Counter-Strike:GO",
+      "sha256": "609a0f3d5b81c5a034b6579eb15967fb61d0a3225615a92122996fa0e24495ef",
+      "size_bytes": 18249928,
+      "siq_version": 4,
+      "version_detect": "xml_attr",
+      "question_count": 0,
+      "import_status": "import_error:SiqV2ImportError:('duplicate_entry', '')",
+      "import_error": "",
+      "compat_status": "",
+      "prepare_status": "not_tested",
+      "prepare_error": "",
+      "admission_status": "",
+      "counts": {},
+      "reason_counts": {},
+      "asset_count": 0,
+      "asset_status_counts": {},
+      "elapsed_s": 0.04
+    },
+    {
+      "file": "fp_7960.siq",
+      "source_url": "https://vk.com/doc433354560_547556885?hash=kdHZUqbAaYkIXtqTmyjrwHaS6aZ26FZ8RI8oqjcMYTD&api=1&no_preview=1",
+      "page_url": "https://firepacks.net/pack/7960-cs-go-2",
+      "title": "cs go 2",
+      "sha256": "107b3ef80f93f99879d826cb91c1190e085d90febfd178cfb7a5200213ac1fe2",
+      "size_bytes": 8243164,
+      "siq_version": 4,
+      "version_detect": "xml_attr",
+      "question_count": 97,
+      "import_status": "ok",
+      "import_error": "",
+      "compat_status": "partial",
+      "prepare_status": "not_tested",
+      "prepare_error": "",
+      "admission_status": "partial",
+      "counts": {
+        "playable": 93,
+        "invalid": 4
+      },
+      "reason_counts": {
+        "empty_answer": 3,
+        "invalid_question": 1
+      },
+      "asset_count": 46,
+      "asset_status_counts": {},
+      "elapsed_s": 0.15
+    },
+    {
+      "file": "fp_8017.siq",
+      "source_url": "https://vk.com/doc5770453_548771627?hash=zvsPCioJO5SX570ajr4JPPtCqwP5w5tdD1wkH14mRxz&api=1&no_preview=1",
+      "page_url": "https://firepacks.net/pack/8017-vas-ozhidaet-syurpriz-ot-doktora-tyngiza",
+      "title": "Вас Ожидает Сюрприз от Доктора Тынгиза",
+      "sha256": "d9971066b2940d9e04232efde0506096f232ebff7181f0f690f842679e6ac61d",
+      "size_bytes": 18835372,
+      "siq_version": 4,
+      "version_detect": "xml_attr",
+      "question_count": 204,
+      "import_status": "ok",
+      "import_error": "",
+      "compat_status": "partial",
+      "prepare_status": "not_tested",
+      "prepare_error": "",
+      "admission_status": "partial",
+      "counts": {
+        "playable": 194,
+        "unsupported": 10
+      },
+      "reason_counts": {
+        "unsupported_mechanic": 10
+      },
+      "asset_count": 78,
+      "asset_status_counts": {},
+      "elapsed_s": 0.27
+    },
+    {
+      "file": "fp_8076.siq",
+      "source_url": "https://vk.com/doc85125179_547332264?hash=rlWAttjNE3iqyvpSkAkZF8WQwizSzop4zHgQ0v397Sc&api=1&no_preview=1",
+      "page_url": "https://firepacks.net/pack/8076-paki-dlya-debilov-15",
+      "title": "паки для дэбилов №15",
+      "sha256": "e7239409ce9c76b2e97f9271459fd25c59ddc6c472bda5e31775ae69224db79b",
+      "size_bytes": 43387249,
+      "siq_version": 4,
+      "version_detect": "xml_attr",
+      "question_count": 92,
+      "import_status": "ok",
+      "import_error": "",
+      "compat_status": "partial",
+      "prepare_status": "not_tested",
+      "prepare_error": "",
+      "admission_status": "partial",
+      "counts": {
+        "playable": 82,
+        "unsupported": 10
+      },
+      "reason_counts": {
+        "unsupported_mechanic": 10
+      },
+      "asset_count": 118,
+      "asset_status_counts": {},
+      "elapsed_s": 0.45
+    },
+    {
+      "file": "fp_8365.siq",
+      "source_url": "https://vk.com/doc68564851_550402275?hash=80Q8K4gGAJdJkfNMOD9EYdgVAf00SF7R4ErNtn7KKiX&api=1&no_preview=1",
+      "page_url": "https://firepacks.net/pack/8365-shlakoblokun-i-druzya",
+      "title": "Шлакоблокунь и друзья",
+      "sha256": "66e56eebc0e79a3d9d31b0657546a527d4da18b0401a5c805e39526945f5b8c6",
+      "size_bytes": 20111054,
+      "siq_version": 4,
+      "version_detect": "xml_attr",
+      "question_count": 180,
+      "import_status": "ok",
+      "import_error": "",
+      "compat_status": "partial",
+      "prepare_status": "not_tested",
+      "prepare_error": "",
+      "admission_status": "partial",
+      "counts": {
+        "playable": 161,
+        "unsupported": 19
+      },
+      "reason_counts": {
+        "unsupported_mechanic": 19
+      },
+      "asset_count": 180,
+      "asset_status_counts": {},
+      "elapsed_s": 0.27
+    },
+    {
+      "file": "fp_8585.siq",
+      "source_url": "https://vk.com/doc173683390_551840121?hash=FlHvhkvrOZqDX2j5DSbVQKuUdTlBiEIUKPDy0LsFg0L&api=1&no_preview=1",
+      "page_url": "https://firepacks.net/pack/8585-18-hentay-anime-pak-s-memami-i-prikolami",
+      "title": "18+ хентай аниме пак с мемами и приколами",
+      "sha256": "568857aacaf620b5f6971c28a00a20df742ec6c75c26acfd0323eef96a53fb13",
+      "size_bytes": 70781832,
+      "siq_version": 4,
+      "version_detect": "xml_attr",
+      "question_count": 109,
+      "import_status": "ok",
+      "import_error": "",
+      "compat_status": "partial",
+      "prepare_status": "not_tested",
+      "prepare_error": "",
+      "admission_status": "partial",
+      "counts": {
+        "playable": 82,
+        "unsupported": 27
+      },
+      "reason_counts": {
+        "unsupported_mechanic": 27
+      },
+      "asset_count": 146,
+      "asset_status_counts": {},
+      "elapsed_s": 0.78
+    },
+    {
+      "file": "fp_8616.siq",
+      "source_url": "https://vk.com/doc85125179_552228132?hash=a8gow45YF7S0BYD3L07gtx6KxbZZXMfAR1cU56anecP&api=1&no_preview=1",
+      "page_url": "https://firepacks.net/pack/8616-paki-dlya-debilov-16",
+      "title": "паки для дэбилов №16",
+      "sha256": "738c3611d34f24556a2185295ce7c12f8c268f93a9c5ed99810e469cf0fc673b",
+      "size_bytes": 56507508,
+      "siq_version": 4,
+      "version_detect": "xml_attr",
+      "question_count": 99,
+      "import_status": "ok",
+      "import_error": "",
+      "compat_status": "partial",
+      "prepare_status": "not_tested",
+      "prepare_error": "",
+      "admission_status": "partial",
+      "counts": {
+        "playable": 85,
+        "unsupported": 14
+      },
+      "reason_counts": {
+        "unsupported_mechanic": 14
+      },
+      "asset_count": 123,
+      "asset_status_counts": {},
+      "elapsed_s": 0.53
+    },
+    {
+      "file": "fp_8645.siq",
+      "source_url": "https://vk.com/doc173683390_552570321?hash=0OrVZd7L40Bjb22jWKJcIG4Z2iPLowUGLSEKPr5bVLD&api=1&no_preview=1",
+      "page_url": "https://firepacks.net/pack/8645-18-hentay-pak-s-roflami-i-memami-vol-2",
+      "title": "18+ хентай пак с рофлами и мемами vol.2",
+      "sha256": "6d99df6e435c31144c9ed487f63be30fce112ee2e3f21f6902aa29d6787d3f07",
+      "size_bytes": 103572495,
+      "siq_version": 4,
+      "version_detect": "xml_attr",
+      "question_count": 145,
+      "import_status": "ok",
+      "import_error": "",
+      "compat_status": "partial",
+      "prepare_status": "not_tested",
+      "prepare_error": "",
+      "admission_status": "partial",
+      "counts": {
+        "playable": 96,
+        "unsupported": 49
+      },
+      "reason_counts": {
+        "unsupported_mechanic": 49
+      },
+      "asset_count": 195,
+      "asset_status_counts": {},
+      "elapsed_s": 1.2
+    },
+    {
+      "file": "fp_8776.siq",
+      "source_url": "https://vk.com/doc239677690_556580140?hash=f1NQAfJDgATqdI3DsWGETMrBczBdByGMNq37ftspyFk&api=1&no_preview=1",
+      "page_url": "https://firepacks.net/pack/8776-geografia-by-executer",
+      "title": "GEOgrafia (By Executer)",
+      "sha256": "70608e0821feb125941ad8ec7a44c436ebdedc84a4798e1884aed381a9958702",
+      "size_bytes": 5126459,
+      "siq_version": 4,
+      "version_detect": "xml_attr",
+      "question_count": 120,
+      "import_status": "ok",
+      "import_error": "",
+      "compat_status": "partial",
+      "prepare_status": "not_tested",
+      "prepare_error": "",
+      "admission_status": "partial",
+      "counts": {
+        "playable": 101,
+        "unsupported": 19
+      },
+      "reason_counts": {
+        "unsupported_mechanic": 19
+      },
+      "asset_count": 32,
+      "asset_status_counts": {},
+      "elapsed_s": 0.09
+    },
+    {
+      "file": "fp_8823.siq",
+      "source_url": "https://vk.com/doc69072931_557213584?hash=FXI7RmKflZp777QckAnMU2eHz3bF11c3R9g7L4a0XC0&api=1&no_preview=1",
+      "page_url": "https://firepacks.net/pack/8823-raznoe",
+      "title": "разное",
+      "sha256": "82dbad0d1232da28152aafc7aed19ff09d4ed396059a58f7db1272e1609a934c",
+      "size_bytes": 80071926,
+      "siq_version": 4,
+      "version_detect": "xml_attr",
+      "question_count": 127,
+      "import_status": "ok",
+      "import_error": "",
+      "compat_status": "partial",
+      "prepare_status": "not_tested",
+      "prepare_error": "",
+      "admission_status": "partial",
+      "counts": {
+        "playable": 109,
+        "unsupported": 18
+      },
+      "reason_counts": {
+        "unsupported_mechanic": 18
+      },
+      "asset_count": 43,
+      "asset_status_counts": {},
+      "elapsed_s": 0.78
+    },
+    {
+      "file": "fp_8900.siq",
+      "source_url": "https://vk.com/doc22909415_559933710?hash=tqftgsm5hGQAP29KGSHl509zJuALcaOz157jAsFhCR0&api=1&no_preview=1",
+      "page_url": "https://firepacks.net/pack/8900-kaksakery-vpered",
+      "title": "Каксакеры, вперед!",
+      "sha256": "3b3eeacbe3d365a5429265fe15cf4fe9485a65438360cc4e5d0a8e8fe52cd710",
+      "size_bytes": 38926763,
+      "siq_version": 4,
+      "version_detect": "xml_attr",
+      "question_count": 85,
+      "import_status": "ok",
+      "import_error": "",
+      "compat_status": "partial",
+      "prepare_status": "not_tested",
+      "prepare_error": "",
+      "admission_status": "partial",
+      "counts": {
+        "unsupported": 21,
+        "playable": 59,
+        "invalid": 5
+      },
+      "reason_counts": {
+        "unsupported_mechanic": 21,
+        "invalid_question": 1,
+        "empty_answer": 4
+      },
+      "asset_count": 97,
+      "asset_status_counts": {},
+      "elapsed_s": 0.34
+    },
+    {
+      "file": "fp_8957.siq",
+      "source_url": "https://vk.com/doc98009453_560012022?hash=cck1XreSd2zpuuZ4D6xUFYEFWqEoqZUivi7ZmcTSYRo&api=1&no_preview=1",
+      "page_url": "https://firepacks.net/pack/8957-voprosy-sigame",
+      "title": "Вопросы SIGame",
+      "sha256": "693277d8534bfedac8371945a313c2a550ac5a4721c157d9e2020922618fe1b1",
+      "size_bytes": 48404488,
+      "siq_version": 4,
+      "version_detect": "xml_attr",
+      "question_count": 98,
+      "import_status": "ok",
+      "import_error": "",
+      "compat_status": "partial",
+      "prepare_status": "not_tested",
+      "prepare_error": "",
+      "admission_status": "partial",
+      "counts": {
+        "playable": 89,
+        "unsupported": 8,
+        "invalid": 1
+      },
+      "reason_counts": {
+        "unsupported_mechanic": 8,
+        "empty_answer": 1
+      },
+      "asset_count": 40,
+      "asset_status_counts": {},
+      "elapsed_s": 0.49
+    },
+    {
+      "file": "fp_8999.siq",
+      "source_url": "https://vk.com/doc94543508_561924319?hash=Q8Alh5Rr7XzimNSTAVOEzHO7BBJACtxq20MKwR8Hpvo&api=1&no_preview=1",
+      "page_url": "https://firepacks.net/pack/8999-luchshiy-pak-dlya-podruzhek",
+      "title": "лучший пак для подружек",
+      "sha256": "2810907885e2ad747f08b33f4b14f1e41d696e37685c33fc60063c38a6f1efb5",
+      "size_bytes": 541336,
+      "siq_version": 4,
+      "version_detect": "xml_attr",
+      "question_count": 45,
+      "import_status": "ok",
+      "import_error": "",
+      "compat_status": "supported",
+      "prepare_status": "not_tested",
+      "prepare_error": "",
+      "admission_status": "playable",
+      "counts": {
+        "playable": 45
+      },
+      "reason_counts": {},
+      "asset_count": 8,
+      "asset_status_counts": {},
+      "elapsed_s": 0.04
+    },
+    {
+      "file": "fp_9345.siq",
+      "source_url": "https://vk.com/doc250546481_566970096?hash=UP9XpjDTZBzHoaUEr6CzWfGqfee1BatWUvDAirWoVts&api=1&no_preview=1",
+      "page_url": "https://firepacks.net/pack/9345-voprosy-sigame",
+      "title": "Вопросы SIGame",
+      "sha256": "9241b0d342093ccf349ccc5fae70d095ca7a8389a8699e3587fe98c84427f2a1",
+      "size_bytes": 23112693,
+      "siq_version": 4,
+      "version_detect": "xml_attr",
+      "question_count": 75,
+      "import_status": "ok",
+      "import_error": "",
+      "compat_status": "partial",
+      "prepare_status": "not_tested",
+      "prepare_error": "",
+      "admission_status": "partial",
+      "counts": {
+        "playable": 73,
+        "invalid": 1,
+        "unsupported": 1
+      },
+      "reason_counts": {
+        "invalid_question": 1,
+        "unsupported_mechanic": 1
+      },
+      "asset_count": 75,
+      "asset_status_counts": {},
+      "elapsed_s": 0.23
+    },
+    {
+      "file": "fp_9376.siq",
+      "source_url": "https://vk.com/doc7148559_566752173?hash=J0ZP9ZWSzCzZBMJVhAaPc3nGMyfkILq2EYaBo2A10pk&api=1&no_preview=1",
+      "page_url": "https://firepacks.net/pack/9376-voprosy-sigame",
+      "title": "Вопросы SIGame",
+      "sha256": "0ff768643735bf93789f9ff6a8e61e5022bc4463cd1b90b4d1878641da8ab77c",
+      "size_bytes": 29654783,
+      "siq_version": 4,
+      "version_detect": "xml_attr",
+      "question_count": 187,
+      "import_status": "ok",
+      "import_error": "",
+      "compat_status": "supported",
+      "prepare_status": "not_tested",
+      "prepare_error": "",
+      "admission_status": "playable",
+      "counts": {
+        "playable": 187
+      },
+      "reason_counts": {},
+      "asset_count": 110,
+      "asset_status_counts": {},
+      "elapsed_s": 0.29
+    },
+    {
+      "file": "fp_9514.siq",
+      "source_url": "https://vk.com/doc173683390_568914543?hash=I6ZXih7qyLz88Dy4C5RqtX71FR3Mt9EyrOYjw7iZo3o&api=1&no_preview=1",
+      "page_url": "https://firepacks.net/pack/9514-roflanhentaipack-vol-8",
+      "title": "RoflanHentaiPack vol.8",
+      "sha256": "0a449489d640f1e518c33ef22c2499bd888da338420492007a0a65690531973a",
+      "size_bytes": 96043967,
+      "siq_version": 4,
+      "version_detect": "xml_attr",
+      "question_count": 187,
+      "import_status": "ok",
+      "import_error": "",
+      "compat_status": "partial",
+      "prepare_status": "not_tested",
+      "prepare_error": "",
+      "admission_status": "partial",
+      "counts": {
+        "playable": 155,
+        "invalid": 2,
+        "unsupported": 30
+      },
+      "reason_counts": {
+        "invalid_question": 2,
+        "unsupported_mechanic": 30
+      },
+      "asset_count": 233,
+      "asset_status_counts": {},
+      "elapsed_s": 0.87
+    },
+    {
+      "file": "fp_9605.siq",
+      "source_url": "https://vk.com/doc153143575_574297791?hash=IatRVNWb6zHGZRVub6Zr1FzZMCQ2EE8CX5CKlcCuBBH&api=1&no_preview=1",
+      "page_url": "https://firepacks.net/pack/9605-halloween-pochti",
+      "title": "Halloween, почти",
+      "sha256": "ab5e22519b025c3fc265189ace10c549aed86196bae11bb653c74a9df4c1f972",
+      "size_bytes": 85493123,
+      "siq_version": 4,
+      "version_detect": "xml_attr",
+      "question_count": 178,
+      "import_status": "ok",
+      "import_error": "",
+      "compat_status": "supported",
+      "prepare_status": "not_tested",
+      "prepare_error": "",
+      "admission_status": "playable",
+      "counts": {
+        "playable": 178
+      },
+      "reason_counts": {},
+      "asset_count": 139,
+      "asset_status_counts": {},
+      "elapsed_s": 0.79
+    },
+    {
+      "file": "fp_9872.siq",
+      "source_url": "https://vk.com/doc284214456_583729410?hash=Gu5DVnJc9WXOB5zBAY7psFz8su73Swhc2YogKZOCCe0&api=1&no_preview=1",
+      "page_url": "https://firepacks.net/pack/9872-voprosy-sigame",
+      "title": "Вопросы SIGame",
+      "sha256": "bda061fed94c05048baf4baf9f46f76debdd7b9982014746c316d1428fe94fbd",
+      "size_bytes": 9254704,
+      "siq_version": 4,
+      "version_detect": "xml_attr",
+      "question_count": 97,
+      "import_status": "ok",
+      "import_error": "",
+      "compat_status": "partial",
+      "prepare_status": "not_tested",
+      "prepare_error": "",
+      "admission_status": "partial",
+      "counts": {
+        "playable": 89,
+        "unsupported": 7,
+        "invalid": 1
+      },
+      "reason_counts": {
+        "unsupported_mechanic": 7,
+        "invalid_question": 1
+      },
+      "asset_count": 33,
+      "asset_status_counts": {},
+      "elapsed_s": 0.16
+    },
+    {
+      "file": "fp_9887.siq",
+      "source_url": "https://vk.com/doc119292560_582300749?hash=ELT9s9z7g7m3HpZZQfZvkIlStpY20Y1oqhMc1REK1A8&api=1&no_preview=1",
+      "page_url": "https://firepacks.net/pack/9887-garri-potter",
+      "title": "Гарри Поттер",
+      "sha256": "33ef05ff2a2001e7b52d0d35834ddff1786befdfb2b4641f1f89d948e4422204",
+      "size_bytes": 34481453,
+      "siq_version": 4,
+      "version_detect": "xml_attr",
+      "question_count": 164,
+      "import_status": "ok",
+      "import_error": "",
+      "compat_status": "partial",
+      "prepare_status": "not_tested",
+      "prepare_error": "",
+      "admission_status": "partial",
+      "counts": {
+        "playable": 157,
+        "unsupported": 7
+      },
+      "reason_counts": {
+        "unsupported_mechanic": 7
+      },
+      "asset_count": 34,
+      "asset_status_counts": {},
+      "elapsed_s": 0.39
+    },
+    {
+      "file": "local_Khoroshy_Pak_Ne_Pizdi.siq",
+      "source_url": "local:Khoroshy_Pak_Ne_Pizdi.siq",
+      "page_url": "",
+      "title": "Khoroshy Pak Ne Pizdi",
+      "sha256": "a4ff494babbf6b8d3c9ff5fbff2767790f049bf109f3b1ba2fa217bcb0b98ba4",
+      "size_bytes": 34129333,
+      "siq_version": 4,
+      "version_detect": "xml_attr",
+      "question_count": 256,
+      "import_status": "ok",
+      "import_error": "",
+      "compat_status": "supported",
+      "prepare_status": "not_tested",
+      "prepare_error": "",
+      "admission_status": "playable",
+      "counts": {
+        "playable": 256
+      },
+      "reason_counts": {},
+      "asset_count": 302,
+      "asset_status_counts": {},
+      "elapsed_s": 0.3
+    },
+    {
+      "file": "sib_10220.siq",
+      "source_url": "https://www.sibrowser.ru/packages/10220/direct_download",
+      "page_url": "https://www.sibrowser.ru/packages/10220",
+      "title": "Anime9",
+      "sha256": "2954d77e9a9622e6b7797d2a8397e180da133cc23cca3a73e5eeadf6673b5b23",
+      "size_bytes": 8127446,
+      "siq_version": 4,
+      "version_detect": "xml_attr",
+      "question_count": 120,
+      "import_status": "ok",
+      "import_error": "",
+      "compat_status": "partial",
+      "prepare_status": "not_tested",
+      "prepare_error": "",
+      "admission_status": "partial",
+      "counts": {
+        "playable": 111,
+        "unsupported": 8,
+        "invalid": 1
+      },
+      "reason_counts": {
+        "unsupported_mechanic": 8,
+        "invalid_question": 1
+      },
+      "asset_count": 112,
+      "asset_status_counts": {},
+      "elapsed_s": 0.14
+    },
+    {
+      "file": "sib_10241.siq",
+      "source_url": "https://www.sibrowser.ru/packages/10241/direct_download",
+      "page_url": "https://www.sibrowser.ru/packages/10241",
+      "title": "Лига Легенд (август 2016)",
+      "sha256": "8672d78fa6a9aa9de7a43255024efe8cc5c64dbedc03f97d84b48357bbff77e3",
+      "size_bytes": 3700050,
+      "siq_version": 4,
+      "version_detect": "xml_attr",
+      "question_count": 82,
+      "import_status": "ok",
+      "import_error": "",
+      "compat_status": "partial",
+      "prepare_status": "not_tested",
+      "prepare_error": "",
+      "admission_status": "partial",
+      "counts": {
+        "playable": 75,
+        "unsupported": 7
+      },
+      "reason_counts": {
+        "unsupported_mechanic": 7
+      },
+      "asset_count": 15,
+      "asset_status_counts": {},
+      "elapsed_s": 0.06
+    },
+    {
+      "file": "sib_10253.siq",
+      "source_url": "https://www.sibrowser.ru/packages/10253/direct_download",
+      "page_url": "https://www.sibrowser.ru/packages/10253",
+      "title": "Аниме by Чакс #20",
+      "sha256": "8eac7e387451f895a82e69fb267bf74d07b9899e8a9436ff5731e353008d7dd5",
+      "size_bytes": 11900344,
+      "siq_version": 4,
+      "version_detect": "xml_attr",
+      "question_count": 93,
+      "import_status": "ok",
+      "import_error": "",
+      "compat_status": "partial",
+      "prepare_status": "not_tested",
+      "prepare_error": "",
+      "admission_status": "partial",
+      "counts": {
+        "playable": 76,
+        "unsupported": 16,
+        "invalid": 1
+      },
+      "reason_counts": {
+        "unsupported_mechanic": 16,
+        "invalid_question": 1
+      },
+      "asset_count": 66,
+      "asset_status_counts": {},
+      "elapsed_s": 0.17
+    },
+    {
+      "file": "sib_10256.siq",
+      "source_url": "https://www.sibrowser.ru/packages/10256/direct_download",
+      "page_url": "https://www.sibrowser.ru/packages/10256",
+      "title": "Магнопак",
+      "sha256": "0e0eddc7283c79d65d26b9122304ca323872d0a30e16e6af6e41ca4be07c2df1",
+      "size_bytes": 10433516,
+      "siq_version": 4,
+      "version_detect": "xml_attr",
+      "question_count": 91,
+      "import_status": "ok",
+      "import_error": "",
+      "compat_status": "partial",
+      "prepare_status": "not_tested",
+      "prepare_error": "",
+      "admission_status": "partial",
+      "counts": {
+        "playable": 90,
+        "unsupported": 1
+      },
+      "reason_counts": {
+        "unsupported_mechanic": 1
+      },
+      "asset_count": 72,
+      "asset_status_counts": {},
+      "elapsed_s": 0.17
+    },
+    {
+      "file": "sib_10260.siq",
+      "source_url": "https://www.sibrowser.ru/packages/10260/direct_download",
+      "page_url": "https://www.sibrowser.ru/packages/10260",
+      "title": "опять наебал",
+      "sha256": "45071ce2d2e2ec65b76dd8e8241e0dca997f8db4c24cd056ff18d8ddd8b3405b",
+      "size_bytes": 14848780,
+      "siq_version": 4,
+      "version_detect": "xml_attr",
+      "question_count": 92,
+      "import_status": "ok",
+      "import_error": "",
+      "compat_status": "partial",
+      "prepare_status": "not_tested",
+      "prepare_error": "",
+      "admission_status": "partial",
+      "counts": {
+        "playable": 90,
+        "unsupported": 2
+      },
+      "reason_counts": {
+        "unsupported_mechanic": 2
+      },
+      "asset_count": 84,
+      "asset_status_counts": {},
+      "elapsed_s": 0.2
+    },
+    {
+      "file": "sib_10269.siq",
+      "source_url": "https://www.sibrowser.ru/packages/10269/direct_download",
+      "page_url": "https://www.sibrowser.ru/packages/10269",
+      "title": "L2 by Чакс #1",
+      "sha256": "b63dce18988b7ed9702df4653fe11d01564736e8f9c577c32503d175ba268c3f",
+      "size_bytes": 9741034,
+      "siq_version": 4,
+      "version_detect": "xml_attr",
+      "question_count": 102,
+      "import_status": "ok",
+      "import_error": "",
+      "compat_status": "partial",
+      "prepare_status": "not_tested",
+      "prepare_error": "",
+      "admission_status": "partial",
+      "counts": {
+        "playable": 97,
+        "invalid": 1,
+        "unsupported": 4
+      },
+      "reason_counts": {
+        "invalid_question": 1,
+        "unsupported_mechanic": 4
+      },
+      "asset_count": 54,
+      "asset_status_counts": {},
+      "elapsed_s": 0.14
+    },
+    {
+      "file": "sib_10272.siq",
+      "source_url": "https://www.sibrowser.ru/packages/10272/direct_download",
+      "page_url": "https://www.sibrowser.ru/packages/10272",
+      "title": "Вся жизнь музыкальная жизнь Чакса в одном паксе",
+      "sha256": "75050a5bb131f8746f7f1bf30abab949c8a13f51dfcc6aed5b595fb84df697a3",
+      "size_bytes": 51672241,
+      "siq_version": 4,
+      "version_detect": "xml_attr",
+      "question_count": 95,
+      "import_status": "ok",
+      "import_error": "",
+      "compat_status": "supported",
+      "prepare_status": "not_tested",
+      "prepare_error": "",
+      "admission_status": "playable",
+      "counts": {
+        "playable": 95
+      },
+      "reason_counts": {},
+      "asset_count": 95,
+      "asset_status_counts": {},
+      "elapsed_s": 0.59
+    },
+    {
+      "file": "sib_10277.siq",
+      "source_url": "https://www.sibrowser.ru/packages/10277/direct_download",
+      "page_url": "https://www.sibrowser.ru/packages/10277",
+      "title": "Смешанный by Чакс #1",
+      "sha256": "a60e77d2b301f7071d9d07c5783b1145eef2cbbc59617097ecd31bfcbdb5f759",
+      "size_bytes": 13979259,
+      "siq_version": 4,
+      "version_detect": "xml_attr",
+      "question_count": 109,
+      "import_status": "ok",
+      "import_error": "",
+      "compat_status": "partial",
+      "prepare_status": "not_tested",
+      "prepare_error": "",
+      "admission_status": "partial",
+      "counts": {
+        "playable": 92,
+        "unsupported": 17
+      },
+      "reason_counts": {
+        "unsupported_mechanic": 17
+      },
+      "asset_count": 83,
+      "asset_status_counts": {},
+      "elapsed_s": 0.23
+    },
+    {
+      "file": "sib_10330.siq",
+      "source_url": "https://www.sibrowser.ru/packages/10330/direct_download",
+      "page_url": "https://www.sibrowser.ru/packages/10330",
+      "title": "1 пак",
+      "sha256": "6249e299bcf2353011f1c621fcdb6063896f96dacfb6e18a2644e3bdd9703303",
+      "size_bytes": 8310701,
+      "siq_version": 4,
+      "version_detect": "xml_attr",
+      "question_count": 54,
+      "import_status": "ok",
+      "import_error": "",
+      "compat_status": "partial",
+      "prepare_status": "not_tested",
+      "prepare_error": "",
+      "admission_status": "partial",
+      "counts": {
+        "playable": 39,
+        "unsupported": 15
+      },
+      "reason_counts": {
+        "unsupported_mechanic": 15
+      },
+      "asset_count": 32,
+      "asset_status_counts": {},
+      "elapsed_s": 0.1
+    },
+    {
+      "file": "sib_10333.siq",
+      "source_url": "https://www.sibrowser.ru/packages/10333/direct_download",
+      "page_url": "https://www.sibrowser.ru/packages/10333",
+      "title": "Тупой пак получился",
+      "sha256": "aafd2b7a56eace5164fcf03a3e4da84d151d86296e7dec7eca845b8c51117d1e",
+      "size_bytes": 10931119,
+      "siq_version": 4,
+      "version_detect": "xml_attr",
+      "question_count": 105,
+      "import_status": "ok",
+      "import_error": "",
+      "compat_status": "partial",
+      "prepare_status": "not_tested",
+      "prepare_error": "",
+      "admission_status": "partial",
+      "counts": {
+        "playable": 87,
+        "unsupported": 18
+      },
+      "reason_counts": {
+        "unsupported_mechanic": 15,
+        "unsupported_qtype": 3
+      },
+      "asset_count": 67,
+      "asset_status_counts": {},
+      "elapsed_s": 0.2
+    },
+    {
+      "file": "sib_10340.siq",
+      "source_url": "https://www.sibrowser.ru/packages/10340/direct_download",
+      "page_url": "https://www.sibrowser.ru/packages/10340",
+      "title": "Без аниме-",
+      "sha256": "22b6b2f2c62156703e47bfbc9725efdb4c6dae8b9a84fe1ca38434cedd87534c",
+      "size_bytes": 8167432,
+      "siq_version": 4,
+      "version_detect": "xml_attr",
+      "question_count": 99,
+      "import_status": "ok",
+      "import_error": "",
+      "compat_status": "partial",
+      "prepare_status": "not_tested",
+      "prepare_error": "",
+      "admission_status": "partial",
+      "counts": {
+        "playable": 83,
+        "unsupported": 16
+      },
+      "reason_counts": {
+        "unsupported_mechanic": 16
+      },
+      "asset_count": 36,
+      "asset_status_counts": {},
+      "elapsed_s": 0.14
+    },
+    {
+      "file": "sib_10350.siq",
+      "source_url": "https://www.sibrowser.ru/packages/10350/direct_download",
+      "page_url": "https://www.sibrowser.ru/packages/10350",
+      "title": "WoW6",
+      "sha256": "d4ac0b51dc9932afa535a1813c59b7c99305faa6dd7244f8c4a1678d1695fa8e",
+      "size_bytes": 964436,
+      "siq_version": 4,
+      "version_detect": "xml_attr",
+      "question_count": 96,
+      "import_status": "ok",
+      "import_error": "",
+      "compat_status": "partial",
+      "prepare_status": "not_tested",
+      "prepare_error": "",
+      "admission_status": "partial",
+      "counts": {
+        "invalid": 17,
+        "playable": 61,
+        "unsupported": 18
+      },
+      "reason_counts": {
+        "invalid_question": 17,
+        "unsupported_mechanic": 18
+      },
+      "asset_count": 20,
+      "asset_status_counts": {},
+      "elapsed_s": 0.05
+    },
+    {
+      "file": "sib_10353.siq",
+      "source_url": "https://www.sibrowser.ru/packages/10353/direct_download",
+      "page_url": "https://www.sibrowser.ru/packages/10353",
+      "title": "WoW7",
+      "sha256": "181e6cc5a14cdd403cd91e94d35c70d3bd3be5f86375ee935fa86b54031bb51b",
+      "size_bytes": 2443277,
+      "siq_version": 4,
+      "version_detect": "xml_attr",
+      "question_count": 97,
+      "import_status": "ok",
+      "import_error": "",
+      "compat_status": "partial",
+      "prepare_status": "not_tested",
+      "prepare_error": "",
+      "admission_status": "partial",
+      "counts": {
+        "playable": 64,
+        "unsupported": 21,
+        "invalid": 12
+      },
+      "reason_counts": {
+        "unsupported_mechanic": 21,
+        "invalid_question": 12
+      },
+      "asset_count": 33,
+      "asset_status_counts": {},
+      "elapsed_s": 0.06
+    },
+    {
+      "file": "sib_10354.siq",
+      "source_url": "https://www.sibrowser.ru/packages/10354/direct_download",
+      "page_url": "https://www.sibrowser.ru/packages/10354",
+      "title": "WoW8. Новая надежда",
+      "sha256": "338658e8ac3d361b214a8d82fa9627ff3f74036705505ca7b02e433592010378",
+      "size_bytes": 8977,
+      "siq_version": 4,
+      "version_detect": "xml_attr",
+      "question_count": 97,
+      "import_status": "ok",
+      "import_error": "",
+      "compat_status": "partial",
+      "prepare_status": "not_tested",
+      "prepare_error": "",
+      "admission_status": "partial",
+      "counts": {
+        "invalid": 38,
+        "unsupported": 22,
+        "playable": 37
+      },
+      "reason_counts": {
+        "invalid_question": 38,
+        "unsupported_mechanic": 22
+      },
+      "asset_count": 49,
+      "asset_status_counts": {},
+      "elapsed_s": 0.03
+    },
+    {
+      "file": "sib_10495.siq",
+      "source_url": "https://www.sibrowser.ru/packages/10495/direct_download",
+      "page_url": "https://www.sibrowser.ru/packages/10495",
+      "title": "Ламповые посиделки у дэнчика под около летальной дозой кансера",
+      "sha256": "9d5faa0366ed70d6835c4bd53ab67b4e8daa69babbc5cb44a2b8163e604efef5",
+      "size_bytes": 24143510,
+      "siq_version": 4,
+      "version_detect": "xml_attr",
+      "question_count": 113,
+      "import_status": "ok",
+      "import_error": "",
+      "compat_status": "partial",
+      "prepare_status": "not_tested",
+      "prepare_error": "",
+      "admission_status": "partial",
+      "counts": {
+        "unsupported": 25,
+        "playable": 87,
+        "invalid": 1
+      },
+      "reason_counts": {
+        "unsupported_mechanic": 25,
+        "empty_answer": 1
+      },
+      "asset_count": 89,
+      "asset_status_counts": {},
+      "elapsed_s": 0.3
+    },
+    {
+      "file": "sib_10496.siq",
+      "source_url": "https://www.sibrowser.ru/packages/10496/direct_download",
+      "page_url": "https://www.sibrowser.ru/packages/10496",
+      "title": "Киноцитатник by Рамоша #1",
+      "sha256": "0631e1ec39c462e453ac2acfb0577fa90bea74b39de3edddf40810419c0d83e7",
+      "size_bytes": 231288,
+      "siq_version": 4,
+      "version_detect": "xml_attr",
+      "question_count": 97,
+      "import_status": "ok",
+      "import_error": "",
+      "compat_status": "partial",
+      "prepare_status": "not_tested",
+      "prepare_error": "",
+      "admission_status": "partial",
+      "counts": {
+        "playable": 93,
+        "unsupported": 4
+      },
+      "reason_counts": {
+        "unsupported_mechanic": 4
+      },
+      "asset_count": 6,
+      "asset_status_counts": {},
+      "elapsed_s": 0.07
+    },
+    {
+      "file": "sib_10560.siq",
+      "source_url": "https://www.sibrowser.ru/packages/10560/direct_download",
+      "page_url": "https://www.sibrowser.ru/packages/10560",
+      "title": "Вопросы от Рамоши #2",
+      "sha256": "0060eed3b398a08622ca8df220dc137ed617752777c69d0282b30d6603dbb659",
+      "size_bytes": 31661,
+      "siq_version": 4,
+      "version_detect": "xml_attr",
+      "question_count": 94,
+      "import_status": "ok",
+      "import_error": "",
+      "compat_status": "partial",
+      "prepare_status": "not_tested",
+      "prepare_error": "",
+      "admission_status": "partial",
+      "counts": {
+        "playable": 88,
+        "unsupported": 6
+      },
+      "reason_counts": {
+        "unsupported_mechanic": 6
+      },
+      "asset_count": 1,
+      "asset_status_counts": {},
+      "elapsed_s": 0.04
+    },
+    {
+      "file": "sib_10612.siq",
+      "source_url": "https://www.sibrowser.ru/packages/10612/direct_download",
+      "page_url": "https://www.sibrowser.ru/packages/10612",
+      "title": "Игровой пак от Suicide Club",
+      "sha256": "da558ee6f6f6ed6b60c7e1bf95ce3f5e14c4cb4947c74c066cabcd5d074886ce",
+      "size_bytes": 3565139,
+      "siq_version": 4,
+      "version_detect": "xml_attr",
+      "question_count": 97,
+      "import_status": "ok",
+      "import_error": "",
+      "compat_status": "supported",
+      "prepare_status": "not_tested",
+      "prepare_error": "",
+      "admission_status": "playable",
+      "counts": {
+        "playable": 97
+      },
+      "reason_counts": {},
+      "asset_count": 22,
+      "asset_status_counts": {},
+      "elapsed_s": 0.08
+    },
+    {
+      "file": "sib_10646.siq",
+      "source_url": "https://www.sibrowser.ru/packages/10646/direct_download",
+      "page_url": "https://www.sibrowser.ru/packages/10646",
+      "title": "Общепознавательный пак by Molon Labe",
+      "sha256": "7a678795db2ae643188d49089e115de3690c0ed14983ce95874a2d1c3bd5ddb4",
+      "size_bytes": 3959040,
+      "siq_version": 4,
+      "version_detect": "xml_attr",
+      "question_count": 98,
+      "import_status": "ok",
+      "import_error": "",
+      "compat_status": "partial",
+      "prepare_status": "not_tested",
+      "prepare_error": "",
+      "admission_status": "partial",
+      "counts": {
+        "playable": 73,
+        "unsupported": 15,
+        "invalid": 10
+      },
+      "reason_counts": {
+        "unsupported_mechanic": 15,
+        "invalid_question": 10
+      },
+      "asset_count": 16,
+      "asset_status_counts": {},
+      "elapsed_s": 0.08
+    },
+    {
+      "file": "sib_10651.siq",
+      "source_url": "https://www.sibrowser.ru/packages/10651/direct_download",
+      "page_url": "https://www.sibrowser.ru/packages/10651",
+      "title": "Different_by_Sankir",
+      "sha256": "ebe58268d364cd49e671a4695aeca2ee1f891fbc783f9aa7872c3f7c11a255c8",
+      "size_bytes": 13434196,
+      "siq_version": 4,
+      "version_detect": "xml_attr",
+      "question_count": 97,
+      "import_status": "ok",
+      "import_error": "",
+      "compat_status": "partial",
+      "prepare_status": "not_tested",
+      "prepare_error": "",
+      "admission_status": "partial",
+      "counts": {
+        "playable": 81,
+        "unsupported": 16
+      },
+      "reason_counts": {
+        "unsupported_mechanic": 16
+      },
+      "asset_count": 102,
+      "asset_status_counts": {},
+      "elapsed_s": 0.19
+    },
+    {
+      "file": "sib_10669.siq",
+      "source_url": "https://www.sibrowser.ru/packages/10669/direct_download",
+      "page_url": "https://www.sibrowser.ru/packages/10669",
+      "title": "Спорт и не только",
+      "sha256": "bf1e551a4ed15074941f740dab10f1f6e6d54601af3d4747dd729a72d339990c",
+      "size_bytes": 6039445,
+      "siq_version": 4,
+      "version_detect": "xml_attr",
+      "question_count": 95,
+      "import_status": "ok",
+      "import_error": "",
+      "compat_status": "partial",
+      "prepare_status": "not_tested",
+      "prepare_error": "",
+      "admission_status": "partial",
+      "counts": {
+        "playable": 80,
+        "unsupported": 15
+      },
+      "reason_counts": {
+        "unsupported_mechanic": 15
+      },
+      "asset_count": 17,
+      "asset_status_counts": {},
+      "elapsed_s": 0.13
+    },
+    {
+      "file": "sib_10677.siq",
+      "source_url": "https://www.sibrowser.ru/packages/10677/direct_download",
+      "page_url": "https://www.sibrowser.ru/packages/10677",
+      "title": "One Piece",
+      "sha256": "2dd9dd9de13c337584e2bfb6f6531c6e2e7ddd08b7a6603d21a3902ed6e0d3cd",
+      "size_bytes": 12575620,
+      "siq_version": 4,
+      "version_detect": "xml_attr",
+      "question_count": 93,
+      "import_status": "ok",
+      "import_error": "",
+      "compat_status": "partial",
+      "prepare_status": "not_tested",
+      "prepare_error": "",
+      "admission_status": "partial",
+      "counts": {
+        "unsupported": 16,
+        "playable": 77
+      },
+      "reason_counts": {
+        "unsupported_mechanic": 16
+      },
+      "asset_count": 45,
+      "asset_status_counts": {},
+      "elapsed_s": 0.16
+    },
+    {
+      "file": "sib_10726.siq",
+      "source_url": "https://www.sibrowser.ru/packages/10726/direct_download",
+      "page_url": "https://www.sibrowser.ru/packages/10726",
+      "title": "Все Про Фефбольчик",
+      "sha256": "9bf1f79e8332b89a7358def7157294629d72bae8241c57728f810ad462ac6c12",
+      "size_bytes": 1582897,
+      "siq_version": 4,
+      "version_detect": "xml_attr",
+      "question_count": 97,
+      "import_status": "ok",
+      "import_error": "",
+      "compat_status": "partial",
+      "prepare_status": "not_tested",
+      "prepare_error": "",
+      "admission_status": "partial",
+      "counts": {
+        "playable": 88,
+        "unsupported": 9
+      },
+      "reason_counts": {
+        "unsupported_mechanic": 9
+      },
+      "asset_count": 23,
+      "asset_status_counts": {},
+      "elapsed_s": 0.07
+    },
+    {
+      "file": "sib_10762.siq",
+      "source_url": "https://www.sibrowser.ru/packages/10762/direct_download",
+      "page_url": "https://www.sibrowser.ru/packages/10762",
+      "title": "Аниме by Чакс #20",
+      "sha256": "c6b9df21d4ebf451039ac9dd5721e4ef01034a1e02c2c27866d736cd0e52bdc7",
+      "size_bytes": 11438784,
+      "siq_version": 4,
+      "version_detect": "xml_attr",
+      "question_count": 93,
+      "import_status": "ok",
+      "import_error": "",
+      "compat_status": "partial",
+      "prepare_status": "not_tested",
+      "prepare_error": "",
+      "admission_status": "partial",
+      "counts": {
+        "playable": 74,
+        "unsupported": 18,
+        "invalid": 1
+      },
+      "reason_counts": {
+        "unsupported_mechanic": 18,
+        "invalid_question": 1
+      },
+      "asset_count": 65,
+      "asset_status_counts": {},
+      "elapsed_s": 0.17
+    },
+    {
+      "file": "sib_10871.siq",
+      "source_url": "https://www.sibrowser.ru/packages/10871/direct_download",
+      "page_url": "https://www.sibrowser.ru/packages/10871",
+      "title": "Анимублядям от Крабовой Палочки №1",
+      "sha256": "cfe614ef6ab0e5329afdf36afdf95592f818c3afca90feee35f1027c016b52a3",
+      "size_bytes": 7244891,
+      "siq_version": 4,
+      "version_detect": "xml_attr",
+      "question_count": 82,
+      "import_status": "ok",
+      "import_error": "",
+      "compat_status": "partial",
+      "prepare_status": "not_tested",
+      "prepare_error": "",
+      "admission_status": "partial",
+      "counts": {
+        "playable": 77,
+        "unsupported": 5
+      },
+      "reason_counts": {
+        "unsupported_mechanic": 5
+      },
+      "asset_count": 45,
+      "asset_status_counts": {},
+      "elapsed_s": 0.12
+    },
+    {
+      "file": "sib_10875.siq",
+      "source_url": "https://www.sibrowser.ru/packages/10875/direct_download",
+      "page_url": "https://www.sibrowser.ru/packages/10875",
+      "title": "Анимублядям от Крабовой Палочки №3",
+      "sha256": "fe5795e077cb9cd5fa295a22aa379105e14682b4d4d8c089505a858ce4cfe2b6",
+      "size_bytes": 13859386,
+      "siq_version": 4,
+      "version_detect": "xml_attr",
+      "question_count": 95,
+      "import_status": "ok",
+      "import_error": "",
+      "compat_status": "partial",
+      "prepare_status": "not_tested",
+      "prepare_error": "",
+      "admission_status": "partial",
+      "counts": {
+        "playable": 90,
+        "unsupported": 4,
+        "invalid": 1
+      },
+      "reason_counts": {
+        "unsupported_mechanic": 4,
+        "invalid_question": 1
+      },
+      "asset_count": 66,
+      "asset_status_counts": {},
+      "elapsed_s": 0.19
+    },
+    {
+      "file": "sib_10876.siq",
+      "source_url": "https://www.sibrowser.ru/packages/10876/direct_download",
+      "page_url": "https://www.sibrowser.ru/packages/10876",
+      "title": "Анимублядям от Крабовой Палочки №4",
+      "sha256": "2aef807bdb76b921611395a02db7edb83db9c1db9572012fd95d398e4d54458b",
+      "size_bytes": 7621400,
+      "siq_version": 4,
+      "version_detect": "xml_attr",
+      "question_count": 95,
+      "import_status": "ok",
+      "import_error": "",
+      "compat_status": "partial",
+      "prepare_status": "not_tested",
+      "prepare_error": "",
+      "admission_status": "partial",
+      "counts": {
+        "playable": 84,
+        "unsupported": 11
+      },
+      "reason_counts": {
+        "unsupported_mechanic": 11
+      },
+      "asset_count": 57,
+      "asset_status_counts": {},
+      "elapsed_s": 0.13
+    },
+    {
+      "file": "sib_10888.siq",
+      "source_url": "https://www.sibrowser.ru/packages/10888/direct_download",
+      "page_url": "https://www.sibrowser.ru/packages/10888",
+      "title": "Анимублядям от Крабовой Палочки №9",
+      "sha256": "d3de44591a6f11f23b8de7e895cbc1907fa832f7197f324b652f5939f25fc54e",
+      "size_bytes": 9106429,
+      "siq_version": 4,
+      "version_detect": "xml_attr",
+      "question_count": 95,
+      "import_status": "ok",
+      "import_error": "",
+      "compat_status": "partial",
+      "prepare_status": "not_tested",
+      "prepare_error": "",
+      "admission_status": "partial",
+      "counts": {
+        "playable": 91,
+        "unsupported": 4
+      },
+      "reason_counts": {
+        "unsupported_mechanic": 4
+      },
+      "asset_count": 48,
+      "asset_status_counts": {},
+      "elapsed_s": 0.14
+    },
+    {
+      "file": "sib_10911.siq",
+      "source_url": "https://www.sibrowser.ru/packages/10911/direct_download",
+      "page_url": "https://www.sibrowser.ru/packages/10911",
+      "title": "Солянка сборная #2",
+      "sha256": "44651768d8032cb5b0c4d864239830158026af823c25ef1b1b3e9a31967d8190",
+      "size_bytes": 5286693,
+      "siq_version": 4,
+      "version_detect": "xml_attr",
+      "question_count": 85,
+      "import_status": "ok",
+      "import_error": "",
+      "compat_status": "supported",
+      "prepare_status": "not_tested",
+      "prepare_error": "",
+      "admission_status": "playable",
+      "counts": {
+        "playable": 85
+      },
+      "reason_counts": {},
+      "asset_count": 18,
+      "asset_status_counts": {},
+      "elapsed_s": 0.09
+    },
+    {
+      "file": "sib_10917.siq",
+      "source_url": "https://www.sibrowser.ru/packages/10917/direct_download",
+      "page_url": "https://www.sibrowser.ru/packages/10917",
+      "title": "Игры Под Пледиком #5",
+      "sha256": "2f0b13d2433c2ec72eb46c56091b214d1ea9d2bb0c041bdfd96da0a9d7035b5e",
+      "size_bytes": 14996609,
+      "siq_version": 4,
+      "version_detect": "xml_attr",
+      "question_count": 120,
+      "import_status": "ok",
+      "import_error": "",
+      "compat_status": "partial",
+      "prepare_status": "not_tested",
+      "prepare_error": "",
+      "admission_status": "partial",
+      "counts": {
+        "unsupported": 8,
+        "playable": 112
+      },
+      "reason_counts": {
+        "unsupported_mechanic": 8
+      },
+      "asset_count": 80,
+      "asset_status_counts": {},
+      "elapsed_s": 0.18
+    },
+    {
+      "file": "sib_23320.siq",
+      "source_url": "https://www.sibrowser.ru/packages/23320/direct_download",
+      "page_url": "https://www.sibrowser.ru/packages/23320",
+      "title": "Пак Илюшки",
+      "sha256": "a019888933b18a1a8247c22aea49362385280894fa27f3678272a1c52f08b83c",
+      "size_bytes": 59412012,
+      "siq_version": 5,
+      "version_detect": "xml_attr",
+      "question_count": 82,
+      "import_status": "ok",
+      "import_error": "",
+      "compat_status": "partial",
+      "prepare_status": "not_tested",
+      "prepare_error": "",
+      "admission_status": "partial",
+      "counts": {
+        "unsupported": 10,
+        "playable": 71,
+        "invalid": 1
+      },
+      "reason_counts": {
+        "unsupported_mechanic": 10,
+        "empty_answer": 1
+      },
+      "asset_count": 86,
+      "asset_status_counts": {},
+      "elapsed_s": 0.31
+    },
+    {
+      "file": "sib_23321.siq",
+      "source_url": "https://www.sibrowser.ru/packages/23321/direct_download",
+      "page_url": "https://www.sibrowser.ru/packages/23321",
+      "title": "Вопросы от русского географического общества",
+      "sha256": "d9741561802992444820246dec2c0271f4f23ed685baa6350684a15c0c619f2e",
+      "size_bytes": 18579661,
+      "siq_version": 5,
+      "version_detect": "xml_attr",
+      "question_count": 97,
+      "import_status": "ok",
+      "import_error": "",
+      "compat_status": "supported",
+      "prepare_status": "not_tested",
+      "prepare_error": "",
+      "admission_status": "playable",
+      "counts": {
+        "playable": 97
+      },
+      "reason_counts": {},
+      "asset_count": 111,
+      "asset_status_counts": {},
+      "elapsed_s": 0.18
+    },
+    {
+      "file": "sib_23322.siq",
+      "source_url": "https://www.sibrowser.ru/packages/23322/direct_download",
+      "page_url": "https://www.sibrowser.ru/packages/23322",
+      "title": "Компост трилогии Льва Толстого 2",
+      "sha256": "f12af1aa0c8a6df40286066a9c9771b0b03f09e6fde97b04baba84805fd88425",
+      "size_bytes": 67205348,
+      "siq_version": 5,
+      "version_detect": "xml_attr",
+      "question_count": 112,
+      "import_status": "ok",
+      "import_error": "",
+      "compat_status": "supported",
+      "prepare_status": "not_tested",
+      "prepare_error": "",
+      "admission_status": "playable",
+      "counts": {
+        "playable": 112
+      },
+      "reason_counts": {},
+      "asset_count": 142,
+      "asset_status_counts": {},
+      "elapsed_s": 0.36
+    },
+    {
+      "file": "sib_23323.siq",
+      "source_url": "https://www.sibrowser.ru/packages/23323/direct_download",
+      "page_url": "https://www.sibrowser.ru/packages/23323",
+      "title": "Amogus Mini ඞ",
+      "sha256": "4d26e9b67ab1faecb91fcd2426f6fce397cef31c4aed2491550f186ffe45fa31",
+      "size_bytes": 64928656,
+      "siq_version": 5,
+      "version_detect": "xml_attr",
+      "question_count": 123,
+      "import_status": "ok",
+      "import_error": "",
+      "compat_status": "partial",
+      "prepare_status": "not_tested",
+      "prepare_error": "",
+      "admission_status": "partial",
+      "counts": {
+        "playable": 118,
+        "unsupported": 5
+      },
+      "reason_counts": {
+        "answer_kind_not_playable": 5
+      },
+      "asset_count": 135,
+      "asset_status_counts": {},
+      "elapsed_s": 0.4
+    },
+    {
+      "file": "sib_23326.siq",
+      "source_url": "https://www.sibrowser.ru/packages/23326/direct_download",
+      "page_url": "https://www.sibrowser.ru/packages/23326",
+      "title": "Соляночная",
+      "sha256": "5b8e2008e2bbc6d3b6d27636c044ccecb5b3f319ecfdbc879c9b21e1103d02fb",
+      "size_bytes": 43220780,
+      "siq_version": 5,
+      "version_detect": "xml_attr",
+      "question_count": 83,
+      "import_status": "ok",
+      "import_error": "",
+      "compat_status": "partial",
+      "prepare_status": "not_tested",
+      "prepare_error": "",
+      "admission_status": "partial",
+      "counts": {
+        "playable": 68,
+        "unsupported": 14,
+        "invalid": 1
+      },
+      "reason_counts": {
+        "unsupported_mechanic": 14,
+        "empty_answer": 1
+      },
+      "asset_count": 19,
+      "asset_status_counts": {},
+      "elapsed_s": 0.19
+    },
+    {
+      "file": "sib_23328.siq",
+      "source_url": "https://www.sibrowser.ru/packages/23328/direct_download",
+      "page_url": "https://www.sibrowser.ru/packages/23328",
+      "title": "16 pack",
+      "sha256": "70248c725df4dcde4b8c5520a58dd1c1c93778104a856e0c7d98e9af0f5bc689",
+      "size_bytes": 65280464,
+      "siq_version": 5,
+      "version_detect": "xml_attr",
+      "question_count": 327,
+      "import_status": "ok",
+      "import_error": "",
+      "compat_status": "partial",
+      "prepare_status": "not_tested",
+      "prepare_error": "",
+      "admission_status": "partial",
+      "counts": {
+        "playable": 319,
+        "unsupported": 8
+      },
+      "reason_counts": {
+        "unsupported_mechanic": 8
+      },
+      "asset_count": 220,
+      "asset_status_counts": {},
+      "elapsed_s": 0.55
+    },
+    {
+      "file": "sib_23329.siq",
+      "source_url": "https://www.sibrowser.ru/packages/23329/direct_download",
+      "page_url": "https://www.sibrowser.ru/packages/23329",
+      "title": "Пошел по комнате Завод...",
+      "sha256": "8ec96072386e3e6625d34552cfaa0430bc5a2b8e47703406f4641b50cca9d155",
+      "size_bytes": 68515313,
+      "siq_version": 5,
+      "version_detect": "xml_attr",
+      "question_count": 82,
+      "import_status": "ok",
+      "import_error": "",
+      "compat_status": "partial",
+      "prepare_status": "not_tested",
+      "prepare_error": "",
+      "admission_status": "partial",
+      "counts": {
+        "playable": 62,
+        "unsupported": 18,
+        "invalid": 2
+      },
+      "reason_counts": {
+        "unsupported_mechanic": 18,
+        "empty_answer": 2
+      },
+      "asset_count": 101,
+      "asset_status_counts": {},
+      "elapsed_s": 0.32
+    },
+    {
+      "file": "sib_23330.siq",
+      "source_url": "https://www.sibrowser.ru/packages/23330/direct_download",
+      "page_url": "https://www.sibrowser.ru/packages/23330",
+      "title": "Музыкальная загадка от Дона Гандона №1",
+      "sha256": "3c8564bd0445bf1fbac375760b854523e2025d8f1ce719d36ee2eeb83bd8f656",
+      "size_bytes": 89875755,
+      "siq_version": 5,
+      "version_detect": "xml_attr",
+      "question_count": 104,
+      "import_status": "ok",
+      "import_error": "",
+      "compat_status": "partial",
+      "prepare_status": "not_tested",
+      "prepare_error": "",
+      "admission_status": "partial",
+      "counts": {
+        "playable": 100,
+        "unsupported": 3,
+        "invalid": 1
+      },
+      "reason_counts": {
+        "unsupported_mechanic": 3,
+        "invalid_question": 1
+      },
+      "asset_count": 107,
+      "asset_status_counts": {},
+      "elapsed_s": 0.47
+    },
+    {
+      "file": "sib_23333.siq",
+      "source_url": "https://www.sibrowser.ru/packages/23333/direct_download",
+      "page_url": "https://www.sibrowser.ru/packages/23333",
+      "title": "Пак_Илюшки2",
+      "sha256": "c7ff113a4c590a9f4e8d40399e38326ff875997cecbade558c6f85fda4f2d9a7",
+      "size_bytes": 59465834,
+      "siq_version": 5,
+      "version_detect": "xml_attr",
+      "question_count": 76,
+      "import_status": "ok",
+      "import_error": "",
+      "compat_status": "partial",
+      "prepare_status": "not_tested",
+      "prepare_error": "",
+      "admission_status": "partial",
+      "counts": {
+        "playable": 64,
+        "unsupported": 12
+      },
+      "reason_counts": {
+        "unsupported_mechanic": 12
+      },
+      "asset_count": 81,
+      "asset_status_counts": {},
+      "elapsed_s": 0.4
+    },
+    {
+      "file": "sib_23334.siq",
+      "source_url": "https://www.sibrowser.ru/packages/23334/direct_download",
+      "page_url": "https://www.sibrowser.ru/packages/23334",
+      "title": "Музыкальный пакчач №1 (в основе поп, но есть и другие жанры)",
+      "sha256": "b031841f90bb3e1ae7598c36d299073918821dedc223b4e20029cb41e677033c",
+      "size_bytes": 85234105,
+      "siq_version": 5,
+      "version_detect": "xml_attr",
+      "question_count": 160,
+      "import_status": "ok",
+      "import_error": "",
+      "compat_status": "supported",
+      "prepare_status": "not_tested",
+      "prepare_error": "",
+      "admission_status": "playable",
+      "counts": {
+        "playable": 160
+      },
+      "reason_counts": {},
+      "asset_count": 161,
+      "asset_status_counts": {},
+      "elapsed_s": 0.51
+    },
+    {
+      "file": "sib_23335.siq",
+      "source_url": "https://www.sibrowser.ru/packages/23335/direct_download",
+      "page_url": "https://www.sibrowser.ru/packages/23335",
+      "title": "Oprosnyk v2",
+      "sha256": "b649762d311b7c26acc8d4fcaf27801eb8a32f6fc57572ce30664d2abf494a51",
+      "size_bytes": 21823166,
+      "siq_version": 5,
+      "version_detect": "xml_attr",
+      "question_count": 146,
+      "import_status": "ok",
+      "import_error": "",
+      "compat_status": "partial",
+      "prepare_status": "not_tested",
+      "prepare_error": "",
+      "admission_status": "partial",
+      "counts": {
+        "playable": 139,
+        "unsupported": 7
+      },
+      "reason_counts": {
+        "answer_kind_not_playable": 7
+      },
+      "asset_count": 116,
+      "asset_status_counts": {},
+      "elapsed_s": 0.25
+    },
+    {
+      "file": "sib_23336.siq",
+      "source_url": "https://www.sibrowser.ru/packages/23336/direct_download",
+      "page_url": "https://www.sibrowser.ru/packages/23336",
+      "title": "Український пак",
+      "sha256": "a06c8e80e4a7af20bacfc19f0e5028d1e1a496d122ae57318bf3031c999384d9",
+      "size_bytes": 15422562,
+      "siq_version": 5,
+      "version_detect": "xml_attr",
+      "question_count": 111,
+      "import_status": "ok",
+      "import_error": "",
+      "compat_status": "supported",
+      "prepare_status": "not_tested",
+      "prepare_error": "",
+      "admission_status": "playable",
+      "counts": {
+        "playable": 111
+      },
+      "reason_counts": {},
+      "asset_count": 40,
+      "asset_status_counts": {},
+      "elapsed_s": 0.13
+    },
+    {
+      "file": "sib_23340.siq",
+      "source_url": "https://www.sibrowser.ru/packages/23340/direct_download",
+      "page_url": "https://www.sibrowser.ru/packages/23340",
+      "title": "Солянка от Роона №15 (Чсвшная в честь др)",
+      "sha256": "329c7cefdf27128789d35f6d032b41e604e0685f34615e43318991678389bead",
+      "size_bytes": 70617451,
+      "siq_version": 5,
+      "version_detect": "xml_attr",
+      "question_count": 128,
+      "import_status": "ok",
+      "import_error": "",
+      "compat_status": "partial",
+      "prepare_status": "not_tested",
+      "prepare_error": "",
+      "admission_status": "partial",
+      "counts": {
+        "playable": 116,
+        "unsupported": 12
+      },
+      "reason_counts": {
+        "unsupported_mechanic": 12
+      },
+      "asset_count": 119,
+      "asset_status_counts": {},
+      "elapsed_s": 0.4
+    },
+    {
+      "file": "sib_23342.siq",
+      "source_url": "https://www.sibrowser.ru/packages/23342/direct_download",
+      "page_url": "https://www.sibrowser.ru/packages/23342",
+      "title": "НемногоПроКино №9 от KeuNeeZy",
+      "sha256": "3b95fa5f65bd28872957ea2bd05a5b8193c278a4b93a1716c0878e42536854d1",
+      "size_bytes": 61522854,
+      "siq_version": 5,
+      "version_detect": "xml_attr",
+      "question_count": 86,
+      "import_status": "ok",
+      "import_error": "",
+      "compat_status": "partial",
+      "prepare_status": "not_tested",
+      "prepare_error": "",
+      "admission_status": "partial",
+      "counts": {
+        "playable": 80,
+        "invalid": 1,
+        "unsupported": 5
+      },
+      "reason_counts": {
+        "empty_answer": 1,
+        "unsupported_mechanic": 5
+      },
+      "asset_count": 240,
+      "asset_status_counts": {},
+      "elapsed_s": 0.44
+    },
+    {
+      "file": "sib_23343.siq",
+      "source_url": "https://www.sibrowser.ru/packages/23343/direct_download",
+      "page_url": "https://www.sibrowser.ru/packages/23343",
+      "title": "Ачача соля №16",
+      "sha256": "48308a044e8d0da5637aa492cf81bbb80365bea9ef8d90c4229b1fd47c5b9e24",
+      "size_bytes": 92337262,
+      "siq_version": 5,
+      "version_detect": "xml_attr",
+      "question_count": 0,
+      "import_status": "import_error:SiqV2ImportError:('duplicate_entry', '')",
+      "import_error": "",
+      "compat_status": "",
+      "prepare_status": "not_tested",
+      "prepare_error": "",
+      "admission_status": "",
+      "counts": {},
+      "reason_counts": {},
+      "asset_count": 0,
+      "asset_status_counts": {},
+      "elapsed_s": 0.24
+    },
+    {
+      "file": "sib_23344.siq",
+      "source_url": "https://www.sibrowser.ru/packages/23344/direct_download",
+      "page_url": "https://www.sibrowser.ru/packages/23344",
+      "title": "Соль на открытую рану №1",
+      "sha256": "fa39d7bf925d93fd83dbd4389c8bdb24c69a8dc68225a43d360e5953197819f0",
+      "size_bytes": 100154498,
+      "siq_version": 5,
+      "version_detect": "xml_attr",
+      "question_count": 329,
+      "import_status": "ok",
+      "import_error": "",
+      "compat_status": "partial",
+      "prepare_status": "not_tested",
+      "prepare_error": "",
+      "admission_status": "partial",
+      "counts": {
+        "playable": 303,
+        "unsupported": 25,
+        "invalid": 1
+      },
+      "reason_counts": {
+        "unsupported_mechanic": 24,
+        "invalid_question": 1,
+        "answer_kind_not_playable": 1
+      },
+      "asset_count": 372,
+      "asset_status_counts": {},
+      "elapsed_s": 0.78
+    },
+    {
+      "file": "sib_23346.siq",
+      "source_url": "https://www.sibrowser.ru/packages/23346/direct_download",
+      "page_url": "https://www.sibrowser.ru/packages/23346",
+      "title": "Проверь свои маленькие извилины",
+      "sha256": "333d95017abb70555dfdf7219a9be6f732ee94e4b0427de81a219d1235620589",
+      "size_bytes": 5661727,
+      "siq_version": 5,
+      "version_detect": "xml_attr",
+      "question_count": 106,
+      "import_status": "ok",
+      "import_error": "",
+      "compat_status": "partial",
+      "prepare_status": "not_tested",
+      "prepare_error": "",
+      "admission_status": "partial",
+      "counts": {
+        "playable": 97,
+        "invalid": 4,
+        "unsupported": 5
+      },
+      "reason_counts": {
+        "empty_answer": 4,
+        "unsupported_mechanic": 5
+      },
+      "asset_count": 32,
+      "asset_status_counts": {},
+      "elapsed_s": 0.12
+    },
+    {
+      "file": "sib_23347.siq",
+      "source_url": "https://www.sibrowser.ru/packages/23347/direct_download",
+      "page_url": "https://www.sibrowser.ru/packages/23347",
+      "title": "В мире ПК-игр",
+      "sha256": "348d6c0c3d12bfe1c829fdbbf0c39d1f421fe98da88eab33bc8241bfd732545c",
+      "size_bytes": 37391826,
+      "siq_version": 5,
+      "version_detect": "xml_attr",
+      "question_count": 80,
+      "import_status": "ok",
+      "import_error": "",
+      "compat_status": "partial",
+      "prepare_status": "not_tested",
+      "prepare_error": "",
+      "admission_status": "partial",
+      "counts": {
+        "playable": 79,
+        "unsupported": 1
+      },
+      "reason_counts": {
+        "answer_kind_not_playable": 1
+      },
+      "asset_count": 109,
+      "asset_status_counts": {},
+      "elapsed_s": 0.24
+    },
+    {
+      "file": "sib_23348.siq",
+      "source_url": "https://www.sibrowser.ru/packages/23348/direct_download",
+      "page_url": "https://www.sibrowser.ru/packages/23348",
+      "title": "Маскарадная туса 2.0",
+      "sha256": "ede3b456ce131588a94429b41fc87ec7b5e60f8cabfe90053d02ec80a3ff8511",
+      "size_bytes": 125849451,
+      "siq_version": 5,
+      "version_detect": "xml_attr",
+      "question_count": 226,
+      "import_status": "ok",
+      "import_error": "",
+      "compat_status": "partial",
+      "prepare_status": "not_tested",
+      "prepare_error": "",
+      "admission_status": "partial",
+      "counts": {
+        "playable": 206,
+        "unsupported": 9,
+        "invalid": 11
+      },
+      "reason_counts": {
+        "unsupported_mechanic": 9,
+        "empty_answer": 10,
+        "invalid_question": 1
+      },
+      "asset_count": 322,
+      "asset_status_counts": {},
+      "elapsed_s": 0.75
+    },
+    {
+      "file": "sib_23349.siq",
+      "source_url": "https://www.sibrowser.ru/packages/23349/direct_download",
+      "page_url": "https://www.sibrowser.ru/packages/23349",
+      "title": "Вопросы SIGame",
+      "sha256": "5e641ede1edcb9ee173016b8f263f93a7b9dd52188c4a97db8addd7a1dbd9358",
+      "size_bytes": 51290905,
+      "siq_version": 5,
+      "version_detect": "xml_attr",
+      "question_count": 83,
+      "import_status": "ok",
+      "import_error": "",
+      "compat_status": "partial",
+      "prepare_status": "not_tested",
+      "prepare_error": "",
+      "admission_status": "partial",
+      "counts": {
+        "playable": 68,
+        "unsupported": 14,
+        "invalid": 1
+      },
+      "reason_counts": {
+        "unsupported_mechanic": 14,
+        "empty_answer": 1
+      },
+      "asset_count": 32,
+      "asset_status_counts": {},
+      "elapsed_s": 0.27
+    },
+    {
+      "file": "sib_23351.siq",
+      "source_url": "https://www.sibrowser.ru/packages/23351/direct_download",
+      "page_url": "https://www.sibrowser.ru/packages/23351",
+      "title": "Вечерок 2",
+      "sha256": "66bfa93f4c254f5bb78f2158cdaeac243e07dee464200e04a333af8f02ea55b1",
+      "size_bytes": 41162063,
+      "siq_version": 5,
+      "version_detect": "xml_attr",
+      "question_count": 148,
+      "import_status": "ok",
+      "import_error": "",
+      "compat_status": "partial",
+      "prepare_status": "not_tested",
+      "prepare_error": "",
+      "admission_status": "partial",
+      "counts": {
+        "playable": 145,
+        "unsupported": 3
+      },
+      "reason_counts": {
+        "unsupported_mechanic": 3
+      },
+      "asset_count": 154,
+      "asset_status_counts": {},
+      "elapsed_s": 0.38
+    },
+    {
+      "file": "sib_23352.siq",
+      "source_url": "https://www.sibrowser.ru/packages/23352/direct_download",
+      "page_url": "https://www.sibrowser.ru/packages/23352",
+      "title": "Вечерок.1",
+      "sha256": "eff43d4922c7bb9c50c27175218bc74f3db4b997b4927e1efce0e8b3e892010b",
+      "size_bytes": 86207162,
+      "siq_version": 5,
+      "version_detect": "xml_attr",
+      "question_count": 115,
+      "import_status": "ok",
+      "import_error": "",
+      "compat_status": "partial",
+      "prepare_status": "not_tested",
+      "prepare_error": "",
+      "admission_status": "partial",
+      "counts": {
+        "playable": 104,
+        "unsupported": 11
+      },
+      "reason_counts": {
+        "unsupported_mechanic": 11
+      },
+      "asset_count": 133,
+      "asset_status_counts": {},
+      "elapsed_s": 0.5
+    },
+    {
+      "file": "sib_23353.siq",
+      "source_url": "https://www.sibrowser.ru/packages/23353/direct_download",
+      "page_url": "https://www.sibrowser.ru/packages/23353",
+      "title": "[IT.АйТи#10] МОРФ by Ideal",
+      "sha256": "a745cad731be56ea0723d750073984e5a5410a067ec117d7e8b4e330f65eb66d",
+      "size_bytes": 16432102,
+      "siq_version": 5,
+      "version_detect": "xml_attr",
+      "question_count": 152,
+      "import_status": "ok",
+      "import_error": "",
+      "compat_status": "partial",
+      "prepare_status": "not_tested",
+      "prepare_error": "",
+      "admission_status": "partial",
+      "counts": {
+        "playable": 148,
+        "unsupported": 3,
+        "invalid": 1
+      },
+      "reason_counts": {
+        "answer_kind_not_playable": 3,
+        "empty_answer": 1
+      },
+      "asset_count": 158,
+      "asset_status_counts": {},
+      "elapsed_s": 0.26
+    },
+    {
+      "file": "sib_23354.siq",
+      "source_url": "https://www.sibrowser.ru/packages/23354/direct_download",
+      "page_url": "https://www.sibrowser.ru/packages/23354",
+      "title": "Личности №1",
+      "sha256": "0028256fe547d12ae738fd6aaa65ff31b9f5c3a912f4185bca99c7ebb2093989",
+      "size_bytes": 4447582,
+      "siq_version": 5,
+      "version_detect": "xml_attr",
+      "question_count": 90,
+      "import_status": "ok",
+      "import_error": "",
+      "compat_status": "partial",
+      "prepare_status": "not_tested",
+      "prepare_error": "",
+      "admission_status": "partial",
+      "counts": {
+        "playable": 89,
+        "invalid": 1
+      },
+      "reason_counts": {
+        "empty_answer": 1
+      },
+      "asset_count": 90,
+      "asset_status_counts": {},
+      "elapsed_s": 0.13
+    },
+    {
+      "file": "sib_23356.siq",
+      "source_url": "https://www.sibrowser.ru/packages/23356/direct_download",
+      "page_url": "https://www.sibrowser.ru/packages/23356",
+      "title": "Экранизация кроссворда (сиквел)",
+      "sha256": "e014d3406dd8465621f3ad014ffd0cfdfd1bc08d9ea01d7f99f1e5365f02bcfa",
+      "size_bytes": 2300115,
+      "siq_version": 5,
+      "version_detect": "xml_attr",
+      "question_count": 87,
+      "import_status": "ok",
+      "import_error": "",
+      "compat_status": "supported",
+      "prepare_status": "not_tested",
+      "prepare_error": "",
+      "admission_status": "playable",
+      "counts": {
+        "playable": 87
+      },
+      "reason_counts": {},
+      "asset_count": 172,
+      "asset_status_counts": {},
+      "elapsed_s": 0.14
+    },
+    {
+      "file": "sib_23357.siq",
+      "source_url": "https://www.sibrowser.ru/packages/23357/direct_download",
+      "page_url": "https://www.sibrowser.ru/packages/23357",
+      "title": "Соляночка by MIXXXMIK",
+      "sha256": "7cdb5f6e457aa15828485fae3726625480b8b0e1c4992d20a32b15fa6637e25f",
+      "size_bytes": 37658833,
+      "siq_version": 5,
+      "version_detect": "xml_attr",
+      "question_count": 151,
+      "import_status": "ok",
+      "import_error": "",
+      "compat_status": "partial",
+      "prepare_status": "not_tested",
+      "prepare_error": "",
+      "admission_status": "partial",
+      "counts": {
+        "playable": 126,
+        "unsupported": 25
+      },
+      "reason_counts": {
+        "unsupported_mechanic": 19,
+        "answer_kind_not_playable": 6
+      },
+      "asset_count": 105,
+      "asset_status_counts": {},
+      "elapsed_s": 0.25
+    },
+    {
+      "file": "sib_23362.siq",
+      "source_url": "https://www.sibrowser.ru/packages/23362/direct_download",
+      "page_url": "https://www.sibrowser.ru/packages/23362",
+      "title": "Лунная ночь",
+      "sha256": "9307b4da7d20c721839764eda3da19074c1567a1fad386468c18f05c3e14053f",
+      "size_bytes": 6502647,
+      "siq_version": 4,
+      "version_detect": "xml_attr",
+      "question_count": 95,
+      "import_status": "ok",
+      "import_error": "",
+      "compat_status": "partial",
+      "prepare_status": "not_tested",
+      "prepare_error": "",
+      "admission_status": "partial",
+      "counts": {
+        "playable": 84,
+        "unsupported": 11
+      },
+      "reason_counts": {
+        "unsupported_mechanic": 11
+      },
+      "asset_count": 37,
+      "asset_status_counts": {},
+      "elapsed_s": 0.07
+    },
+    {
+      "file": "sib_23363.siq",
+      "source_url": "https://www.sibrowser.ru/packages/23363/direct_download",
+      "page_url": "https://www.sibrowser.ru/packages/23363",
+      "title": "THE GYM&#39;овская солянка #3 by 4eekibreeki",
+      "sha256": "baf44c28ad00fe24ce4cd074aab418acc622648a985f883f5d1e0728a77724f5",
+      "size_bytes": 101879602,
+      "siq_version": 5,
+      "version_detect": "xml_attr",
+      "question_count": 139,
+      "import_status": "ok",
+      "import_error": "",
+      "compat_status": "partial",
+      "prepare_status": "not_tested",
+      "prepare_error": "",
+      "admission_status": "partial",
+      "counts": {
+        "playable": 124,
+        "unsupported": 15
+      },
+      "reason_counts": {
+        "unsupported_mechanic": 15
+      },
+      "asset_count": 143,
+      "asset_status_counts": {},
+      "elapsed_s": 0.48
+    },
+    {
+      "file": "sib_23365.siq",
+      "source_url": "https://www.sibrowser.ru/packages/23365/direct_download",
+      "page_url": "https://www.sibrowser.ru/packages/23365",
+      "title": "Сегодня говновозно",
+      "sha256": "e084ccb11b42678a00187a261b4e052797bb213a505e5a4242775bcf93ff50a1",
+      "size_bytes": 103969782,
+      "siq_version": 5,
+      "version_detect": "xml_attr",
+      "question_count": 27,
+      "import_status": "ok",
+      "import_error": "",
+      "compat_status": "unsupported",
+      "prepare_status": "not_tested",
+      "prepare_error": "",
+      "admission_status": "blocked",
+      "counts": {
+        "unsupported": 27
+      },
+      "reason_counts": {
+        "unsupported_mechanic": 27
+      },
+      "asset_count": 27,
+      "asset_status_counts": {},
+      "elapsed_s": 0.41
+    },
+    {
+      "file": "sib_23366.siq",
+      "source_url": "https://www.sibrowser.ru/packages/23366/direct_download",
+      "page_url": "https://www.sibrowser.ru/packages/23366",
+      "title": "Ачача соля №17 (чилл пак)",
+      "sha256": "065c3a8c525d185af4dccaef00d91c751e598562e80bfde706c6f9be3cb4fd3f",
+      "size_bytes": 79812867,
+      "siq_version": 5,
+      "version_detect": "xml_attr",
+      "question_count": 0,
+      "import_status": "import_error:SiqV2ImportError:('duplicate_entry', '')",
+      "import_error": "",
+      "compat_status": "",
+      "prepare_status": "not_tested",
+      "prepare_error": "",
+      "admission_status": "",
+      "counts": {},
+      "reason_counts": {},
+      "asset_count": 0,
+      "asset_status_counts": {},
+      "elapsed_s": 0.13
+    },
+    {
+      "file": "sib_23367.siq",
+      "source_url": "https://www.sibrowser.ru/packages/23367/direct_download",
+      "page_url": "https://www.sibrowser.ru/packages/23367",
+      "title": "Ночные посиделки №67",
+      "sha256": "ae3e23ee01e945728516fdbb30561375f186d5ed752d85028db784b07c7f7baa",
+      "size_bytes": 19078491,
+      "siq_version": 5,
+      "version_detect": "xml_attr",
+      "question_count": 175,
+      "import_status": "ok",
+      "import_error": "",
+      "compat_status": "partial",
+      "prepare_status": "not_tested",
+      "prepare_error": "",
+      "admission_status": "partial",
+      "counts": {
+        "playable": 148,
+        "unsupported": 25,
+        "invalid": 2
+      },
+      "reason_counts": {
+        "unsupported_mechanic": 8,
+        "invalid_question": 2,
+        "answer_kind_not_playable": 17
+      },
+      "asset_count": 120,
+      "asset_status_counts": {},
+      "elapsed_s": 0.21
+    },
+    {
+      "file": "sib_23368.siq",
+      "source_url": "https://www.sibrowser.ru/packages/23368/direct_download",
+      "page_url": "https://www.sibrowser.ru/packages/23368",
+      "title": "Креветки с хреном",
+      "sha256": "27ecca3f858a622f6e0bcd95e2fbfe30a8dcfd91fb8695c1346ee2398c150d1c",
+      "size_bytes": 57274797,
+      "siq_version": 5,
+      "version_detect": "xml_attr",
+      "question_count": 150,
+      "import_status": "ok",
+      "import_error": "",
+      "compat_status": "partial",
+      "prepare_status": "not_tested",
+      "prepare_error": "",
+      "admission_status": "partial",
+      "counts": {
+        "playable": 134,
+        "unsupported": 15,
+        "invalid": 1
+      },
+      "reason_counts": {
+        "unsupported_mechanic": 15,
+        "invalid_question": 1
+      },
+      "asset_count": 160,
+      "asset_status_counts": {},
+      "elapsed_s": 0.4
+    },
+    {
+      "file": "sib_23371.siq",
+      "source_url": "https://www.sibrowser.ru/packages/23371/direct_download",
+      "page_url": "https://www.sibrowser.ru/packages/23371",
+      "title": "Опять пак для аутистов",
+      "sha256": "8016cf152c3cd7038ed50868e87bb3bb6e0a793a8843c2d76c3b05135903896f",
+      "size_bytes": 104005051,
+      "siq_version": 5,
+      "version_detect": "xml_attr",
+      "question_count": 176,
+      "import_status": "ok",
+      "import_error": "",
+      "compat_status": "partial",
+      "prepare_status": "not_tested",
+      "prepare_error": "",
+      "admission_status": "partial",
+      "counts": {
+        "playable": 172,
+        "unsupported": 4
+      },
+      "reason_counts": {
+        "unsupported_mechanic": 4
+      },
+      "asset_count": 184,
+      "asset_status_counts": {},
+      "elapsed_s": 0.56
+    },
+    {
+      "file": "sib_23372.siq",
+      "source_url": "https://www.sibrowser.ru/packages/23372/direct_download",
+      "page_url": "https://www.sibrowser.ru/packages/23372",
+      "title": "Солянка для пытливых",
+      "sha256": "d86badcb124fe8b1f13932b7721fb90b06dea9a6edc89186bc42482b83706916",
+      "size_bytes": 47687846,
+      "siq_version": 5,
+      "version_detect": "xml_attr",
+      "question_count": 82,
+      "import_status": "ok",
+      "import_error": "",
+      "compat_status": "partial",
+      "prepare_status": "not_tested",
+      "prepare_error": "",
+      "admission_status": "partial",
+      "counts": {
+        "playable": 67,
+        "unsupported": 15
+      },
+      "reason_counts": {
+        "unsupported_mechanic": 15
+      },
+      "asset_count": 70,
+      "asset_status_counts": {},
+      "elapsed_s": 0.28
+    },
+    {
+      "file": "sib_23373.siq",
+      "source_url": "https://www.sibrowser.ru/packages/23373/direct_download",
+      "page_url": "https://www.sibrowser.ru/packages/23373",
+      "title": "эта камбек",
+      "sha256": "06cb9a8e99721d067cdb204eae89d03a39af5fe1a02790f2003cbb95549a1d6e",
+      "size_bytes": 71941347,
+      "siq_version": 5,
+      "version_detect": "xml_attr",
+      "question_count": 225,
+      "import_status": "ok",
+      "import_error": "",
+      "compat_status": "partial",
+      "prepare_status": "not_tested",
+      "prepare_error": "",
+      "admission_status": "partial",
+      "counts": {
+        "playable": 224,
+        "unsupported": 1
+      },
+      "reason_counts": {
+        "unsupported_mechanic": 1
+      },
+      "asset_count": 201,
+      "asset_status_counts": {},
+      "elapsed_s": 0.49
+    },
+    {
+      "file": "sib_23374.siq",
+      "source_url": "https://www.sibrowser.ru/packages/23374/direct_download",
+      "page_url": "https://www.sibrowser.ru/packages/23374",
+      "title": "ТелеСИ от 16.11.2024",
+      "sha256": "4dedfb89ebb16ef51d76b1933c1b4d01f04bb0fa852e9fbf86a59f42bcd55bf0",
+      "size_bytes": 2376258,
+      "siq_version": 5,
+      "version_detect": "xml_attr",
+      "question_count": 88,
+      "import_status": "ok",
+      "import_error": "",
+      "compat_status": "partial",
+      "prepare_status": "not_tested",
+      "prepare_error": "",
+      "admission_status": "partial",
+      "counts": {
+        "playable": 78,
+        "unsupported": 10
+      },
+      "reason_counts": {
+        "unsupported_mechanic": 10
+      },
+      "asset_count": 33,
+      "asset_status_counts": {},
+      "elapsed_s": 0.13
+    },
+    {
+      "file": "sib_26046.siq",
+      "source_url": "https://www.sibrowser.ru/packages/26046/direct_download",
+      "page_url": "https://www.sibrowser.ru/packages/26046",
+      "title": "солянка xCTL №1",
+      "sha256": "107548f5ecdad9482bd7880a2ef98e8bc02b77a742569f988386a63183fe5387",
+      "size_bytes": 24376206,
+      "siq_version": 5,
+      "version_detect": "xml_attr",
+      "question_count": 114,
+      "import_status": "ok",
+      "import_error": "",
+      "compat_status": "partial",
+      "prepare_status": "not_tested",
+      "prepare_error": "",
+      "admission_status": "partial",
+      "counts": {
+        "playable": 104,
+        "unsupported": 10
+      },
+      "reason_counts": {
+        "unsupported_mechanic": 5,
+        "answer_kind_not_playable": 5
+      },
+      "asset_count": 143,
+      "asset_status_counts": {},
+      "elapsed_s": 0.26
+    },
+    {
+      "file": "sib_26047.siq",
+      "source_url": "https://www.sibrowser.ru/packages/26047/direct_download",
+      "page_url": "https://www.sibrowser.ru/packages/26047",
+      "title": "КУЧА МАЛА №3",
+      "sha256": "377c3458677d1102fe8920ba7c4ee02821428d4ef00911c34c52f7e0085eb747",
+      "size_bytes": 16725880,
+      "siq_version": 5,
+      "version_detect": "xml_attr",
+      "question_count": 98,
+      "import_status": "ok",
+      "import_error": "",
+      "compat_status": "partial",
+      "prepare_status": "not_tested",
+      "prepare_error": "",
+      "admission_status": "partial",
+      "counts": {
+        "playable": 75,
+        "unsupported": 23
+      },
+      "reason_counts": {
+        "unsupported_mechanic": 11,
+        "unsupported_answer_kind": 11,
+        "answer_kind_not_playable": 1
+      },
+      "asset_count": 82,
+      "asset_status_counts": {},
+      "elapsed_s": 0.14
+    },
+    {
+      "file": "sib_26049.siq",
+      "source_url": "https://www.sibrowser.ru/packages/26049/direct_download",
+      "page_url": "https://www.sibrowser.ru/packages/26049",
+      "title": "xCTL lite солянка №0",
+      "sha256": "c9d4cb244ee0f1096bef9ebabdee31484e6e298ceae91848f41fe2078deb982d",
+      "size_bytes": 129421491,
+      "siq_version": 5,
+      "version_detect": "xml_attr",
+      "question_count": 126,
+      "import_status": "ok",
+      "import_error": "",
+      "compat_status": "partial",
+      "prepare_status": "not_tested",
+      "prepare_error": "",
+      "admission_status": "partial",
+      "counts": {
+        "playable": 114,
+        "unsupported": 12
+      },
+      "reason_counts": {
+        "unsupported_mechanic": 7,
+        "answer_kind_not_playable": 5
+      },
+      "asset_count": 157,
+      "asset_status_counts": {},
+      "elapsed_s": 0.68
+    },
+    {
+      "file": "sib_26050.siq",
+      "source_url": "https://www.sibrowser.ru/packages/26050/direct_download",
+      "page_url": "https://www.sibrowser.ru/packages/26050",
+      "title": "Потужна солянОчка  №2",
+      "sha256": "3f77df8536293bb5a4f1a27928184856333a172319635fd03790af4211b226d9",
+      "size_bytes": 84961868,
+      "siq_version": 5,
+      "version_detect": "xml_attr",
+      "question_count": 192,
+      "import_status": "ok",
+      "import_error": "",
+      "compat_status": "partial",
+      "prepare_status": "not_tested",
+      "prepare_error": "",
+      "admission_status": "partial",
+      "counts": {
+        "playable": 174,
+        "invalid": 10,
+        "unsupported": 8
+      },
+      "reason_counts": {
+        "empty_answer": 8,
+        "answer_kind_not_playable": 8,
+        "invalid_question": 2
+      },
+      "asset_count": 235,
+      "asset_status_counts": {},
+      "elapsed_s": 0.6
+    },
+    {
+      "file": "sib_26052.siq",
+      "source_url": "https://www.sibrowser.ru/packages/26052/direct_download",
+      "page_url": "https://www.sibrowser.ru/packages/26052",
+      "title": "#66 Большая Солянка (Remastered)",
+      "sha256": "26434dff32b7ee81fe25b8d2d7f2f41b50b34e90fdbe408058b431c9fb42736b",
+      "size_bytes": 77766197,
+      "siq_version": 5,
+      "version_detect": "xml_attr",
+      "question_count": 186,
+      "import_status": "ok",
+      "import_error": "",
+      "compat_status": "partial",
+      "prepare_status": "not_tested",
+      "prepare_error": "",
+      "admission_status": "partial",
+      "counts": {
+        "playable": 177,
+        "unsupported": 9
+      },
+      "reason_counts": {
+        "unsupported_mechanic": 9
+      },
+      "asset_count": 318,
+      "asset_status_counts": {},
+      "elapsed_s": 1.03
+    },
+    {
+      "file": "sib_26053.siq",
+      "source_url": "https://www.sibrowser.ru/packages/26053/direct_download",
+      "page_url": "https://www.sibrowser.ru/packages/26053",
+      "title": "солянка xCTL №2",
+      "sha256": "728d44f024b034e12b38679c8db69f57dbc8f8c5074a64b6765d53d7698b7c69",
+      "size_bytes": 15903391,
+      "siq_version": 5,
+      "version_detect": "xml_attr",
+      "question_count": 94,
+      "import_status": "ok",
+      "import_error": "",
+      "compat_status": "partial",
+      "prepare_status": "not_tested",
+      "prepare_error": "",
+      "admission_status": "partial",
+      "counts": {
+        "playable": 89,
+        "unsupported": 5
+      },
+      "reason_counts": {
+        "unsupported_mechanic": 4,
+        "answer_kind_not_playable": 1
+      },
+      "asset_count": 124,
+      "asset_status_counts": {},
+      "elapsed_s": 0.21
+    },
+    {
+      "file": "sib_26054.siq",
+      "source_url": "https://www.sibrowser.ru/packages/26054/direct_download",
+      "page_url": "https://www.sibrowser.ru/packages/26054",
+      "title": "Ночные посиделки №88",
+      "sha256": "64192988f7d763695c527cf3cdfb754318a90daace571a2e13401386854888bd",
+      "size_bytes": 36642452,
+      "siq_version": 5,
+      "version_detect": "xml_attr",
+      "question_count": 175,
+      "import_status": "ok",
+      "import_error": "",
+      "compat_status": "partial",
+      "prepare_status": "not_tested",
+      "prepare_error": "",
+      "admission_status": "partial",
+      "counts": {
+        "playable": 162,
+        "invalid": 4,
+        "unsupported": 9
+      },
+      "reason_counts": {
+        "invalid_question": 4,
+        "answer_kind_not_playable": 4,
+        "unsupported_mechanic": 5
+      },
+      "asset_count": 224,
+      "asset_status_counts": {},
+      "elapsed_s": 0.42
+    },
+    {
+      "file": "sib_26055.siq",
+      "source_url": "https://www.sibrowser.ru/packages/26055/direct_download",
+      "page_url": "https://www.sibrowser.ru/packages/26055",
+      "title": "Айсберг by KKPP",
+      "sha256": "bc7fedb6c8412fb25284387fb91edc8dd809ab6819377e95efd5174c81081ffd",
+      "size_bytes": 47016875,
+      "siq_version": 5,
+      "version_detect": "xml_attr",
+      "question_count": 199,
+      "import_status": "ok",
+      "import_error": "",
+      "compat_status": "partial",
+      "prepare_status": "not_tested",
+      "prepare_error": "",
+      "admission_status": "partial",
+      "counts": {
+        "playable": 184,
+        "unsupported": 14,
+        "invalid": 1
+      },
+      "reason_counts": {
+        "unsupported_mechanic": 5,
+        "unsupported_media_kind": 7,
+        "answer_kind_not_playable": 2,
+        "invalid_question": 1
+      },
+      "asset_count": 193,
+      "asset_status_counts": {},
+      "elapsed_s": 0.41
+    },
+    {
+      "file": "sib_26060.siq",
+      "source_url": "https://www.sibrowser.ru/packages/26060/direct_download",
+      "page_url": "https://www.sibrowser.ru/packages/26060",
+      "title": "Уже (НЕ) Малая солянка",
+      "sha256": "84d4e1eae6f0ad45818a8e9685de04ef0af6cb8c8cc9b0547b26d652b3b574d5",
+      "size_bytes": 141711422,
+      "siq_version": 5,
+      "version_detect": "xml_attr",
+      "question_count": 168,
+      "import_status": "ok",
+      "import_error": "",
+      "compat_status": "partial",
+      "prepare_status": "not_tested",
+      "prepare_error": "",
+      "admission_status": "partial",
+      "counts": {
+        "unsupported": 33,
+        "playable": 133,
+        "invalid": 2
+      },
+      "reason_counts": {
+        "unsupported_mechanic": 31,
+        "unsupported_answer_kind": 1,
+        "answer_kind_not_playable": 1,
+        "invalid_question": 2
+      },
+      "asset_count": 291,
+      "asset_status_counts": {},
+      "elapsed_s": 0.76
+    },
+    {
+      "file": "sib_26062.siq",
+      "source_url": "https://www.sibrowser.ru/packages/26062/direct_download",
+      "page_url": "https://www.sibrowser.ru/packages/26062",
+      "title": "#48 Солянка (Remastered)",
+      "sha256": "a739e8d3d5711c0ef214897d36f3e0265094de78c245257f910195d3d1a4e68b",
+      "size_bytes": 21839026,
+      "siq_version": 5,
+      "version_detect": "xml_attr",
+      "question_count": 80,
+      "import_status": "ok",
+      "import_error": "",
+      "compat_status": "partial",
+      "prepare_status": "not_tested",
+      "prepare_error": "",
+      "admission_status": "partial",
+      "counts": {
+        "playable": 71,
+        "unsupported": 4,
+        "invalid": 5
+      },
+      "reason_counts": {
+        "unsupported_mechanic": 4,
+        "empty_answer": 5
+      },
+      "asset_count": 154,
+      "asset_status_counts": {},
+      "elapsed_s": 0.29
+    },
+    {
+      "file": "sib_26063.siq",
+      "source_url": "https://www.sibrowser.ru/packages/26063/direct_download",
+      "page_url": "https://www.sibrowser.ru/packages/26063",
+      "title": "солянка xCTL №3 (Lite)",
+      "sha256": "5af33b1992aaa8048c17757612dde9f916a38c99ec00ae0b7069a4240c6b9f72",
+      "size_bytes": 33421587,
+      "siq_version": 5,
+      "version_detect": "xml_attr",
+      "question_count": 98,
+      "import_status": "ok",
+      "import_error": "",
+      "compat_status": "partial",
+      "prepare_status": "not_tested",
+      "prepare_error": "",
+      "admission_status": "partial",
+      "counts": {
+        "playable": 91,
+        "unsupported": 7
+      },
+      "reason_counts": {
+        "unsupported_mechanic": 7
+      },
+      "asset_count": 172,
+      "asset_status_counts": {},
+      "elapsed_s": 0.29
+    },
+    {
+      "file": "sib_26064.siq",
+      "source_url": "https://www.sibrowser.ru/packages/26064/direct_download",
+      "page_url": "https://www.sibrowser.ru/packages/26064",
+      "title": "Isaac pack1_xCTL",
+      "sha256": "a649c3cc34ef320acec3ace94e2b82acdcdc2d4f6169c27f09590b5f09717399",
+      "size_bytes": 14854228,
+      "siq_version": 5,
+      "version_detect": "xml_attr",
+      "question_count": 90,
+      "import_status": "ok",
+      "import_error": "",
+      "compat_status": "partial",
+      "prepare_status": "not_tested",
+      "prepare_error": "",
+      "admission_status": "partial",
+      "counts": {
+        "playable": 86,
+        "unsupported": 4
+      },
+      "reason_counts": {
+        "unsupported_mechanic": 2,
+        "answer_kind_not_playable": 2
+      },
+      "asset_count": 66,
+      "asset_status_counts": {},
+      "elapsed_s": 0.16
+    },
+    {
+      "file": "sib_26066.siq",
+      "source_url": "https://www.sibrowser.ru/packages/26066/direct_download",
+      "page_url": "https://www.sibrowser.ru/packages/26066",
+      "title": "Банановая солянка №41",
+      "sha256": "f0df079d3b1fc82491f08baef6ee2a96485d59adaf1506ade954c01ea5f5eea8",
+      "size_bytes": 18822763,
+      "siq_version": 5,
+      "version_detect": "xml_attr",
+      "question_count": 97,
+      "import_status": "ok",
+      "import_error": "",
+      "compat_status": "partial",
+      "prepare_status": "not_tested",
+      "prepare_error": "",
+      "admission_status": "partial",
+      "counts": {
+        "playable": 89,
+        "unsupported": 8
+      },
+      "reason_counts": {
+        "answer_kind_not_playable": 6,
+        "unsupported_answer_kind": 2
+      },
+      "asset_count": 159,
+      "asset_status_counts": {},
+      "elapsed_s": 0.2
+    },
+    {
+      "file": "sib_26068.siq",
+      "source_url": "https://www.sibrowser.ru/packages/26068/direct_download",
+      "page_url": "https://www.sibrowser.ru/packages/26068",
+      "title": "Малая Солянка",
+      "sha256": "290fb1b120eb6691818b67967c4dce1107130c47d298f583cfcab34817c54b8d",
+      "size_bytes": 95254264,
+      "siq_version": 5,
+      "version_detect": "xml_attr",
+      "question_count": 120,
+      "import_status": "ok",
+      "import_error": "",
+      "compat_status": "partial",
+      "prepare_status": "not_tested",
+      "prepare_error": "",
+      "admission_status": "partial",
+      "counts": {
+        "playable": 84,
+        "unsupported": 36
+      },
+      "reason_counts": {
+        "unsupported_mechanic": 23,
+        "answer_kind_not_playable": 13
+      },
+      "asset_count": 162,
+      "asset_status_counts": {},
+      "elapsed_s": 0.59
+    },
+    {
+      "file": "sib_26069.siq",
+      "source_url": "https://www.sibrowser.ru/packages/26069/direct_download",
+      "page_url": "https://www.sibrowser.ru/packages/26069",
+      "title": "",
+      "sha256": "75e0982afc974f21c89aa71ec870eac302bc9f7cf3137d9d98f79f74cbd12acb",
+      "size_bytes": 25007268,
+      "siq_version": 5,
+      "version_detect": "xml_attr",
+      "question_count": 95,
+      "import_status": "ok",
+      "import_error": "",
+      "compat_status": "partial",
+      "prepare_status": "not_tested",
+      "prepare_error": "",
+      "admission_status": "partial",
+      "counts": {
+        "playable": 93,
+        "invalid": 1,
+        "unsupported": 1
+      },
+      "reason_counts": {
+        "invalid_question": 1,
+        "unsupported_mechanic": 1
+      },
+      "asset_count": 127,
+      "asset_status_counts": {},
+      "elapsed_s": 0.3
+    },
+    {
+      "file": "sib_26070.siq",
+      "source_url": "https://www.sibrowser.ru/packages/26070/direct_download",
+      "page_url": "https://www.sibrowser.ru/packages/26070",
+      "title": "Isaac pack2_xCTL",
+      "sha256": "ff486e9f409cb5b27e4b167d1d2624f0ab7b4cca1e18abd34202e4cfac1b93d4",
+      "size_bytes": 1401549,
+      "siq_version": 5,
+      "version_detect": "xml_attr",
+      "question_count": 90,
+      "import_status": "ok",
+      "import_error": "",
+      "compat_status": "partial",
+      "prepare_status": "not_tested",
+      "prepare_error": "",
+      "admission_status": "partial",
+      "counts": {
+        "playable": 84,
+        "unsupported": 6
+      },
+      "reason_counts": {
+        "unsupported_mechanic": 1,
+        "answer_kind_not_playable": 5
+      },
+      "asset_count": 106,
+      "asset_status_counts": {},
+      "elapsed_s": 0.11
+    },
+    {
+      "file": "sib_26072.siq",
+      "source_url": "https://www.sibrowser.ru/packages/26072/direct_download",
+      "page_url": "https://www.sibrowser.ru/packages/26072",
+      "title": "Чиловый новогодний пак №3",
+      "sha256": "a33908c95e7b3fa164289a4c6b66a24a06631d45e72476c0699d48acae323d68",
+      "size_bytes": 23306100,
+      "siq_version": 5,
+      "version_detect": "xml_attr",
+      "question_count": 133,
+      "import_status": "ok",
+      "import_error": "",
+      "compat_status": "partial",
+      "prepare_status": "not_tested",
+      "prepare_error": "",
+      "admission_status": "partial",
+      "counts": {
+        "playable": 104,
+        "unsupported": 28,
+        "invalid": 1
+      },
+      "reason_counts": {
+        "unsupported_mechanic": 28,
+        "invalid_question": 1
+      },
+      "asset_count": 76,
+      "asset_status_counts": {},
+      "elapsed_s": 0.27
+    },
+    {
+      "file": "sib_26073.siq",
+      "source_url": "https://www.sibrowser.ru/packages/26073/direct_download",
+      "page_url": "https://www.sibrowser.ru/packages/26073",
+      "title": "СМЕШАРИКИ",
+      "sha256": "e543255f167ea4bcc1ccb17b9e5f9ddad1fa78912dd3ed8c8e597f0bd5056d56",
+      "size_bytes": 148629457,
+      "siq_version": 5,
+      "version_detect": "xml_attr",
+      "question_count": 195,
+      "import_status": "ok",
+      "import_error": "",
+      "compat_status": "partial",
+      "prepare_status": "not_tested",
+      "prepare_error": "",
+      "admission_status": "partial",
+      "counts": {
+        "playable": 179,
+        "invalid": 2,
+        "unsupported": 14
+      },
+      "reason_counts": {
+        "empty_answer": 2,
+        "answer_kind_not_playable": 14
+      },
+      "asset_count": 285,
+      "asset_status_counts": {},
+      "elapsed_s": 1.03
+    },
+    {
+      "file": "sib_26074.siq",
+      "source_url": "https://www.sibrowser.ru/packages/26074/direct_download",
+      "page_url": "https://www.sibrowser.ru/packages/26074",
+      "title": "По одному кадру 7",
+      "sha256": "bfff47455e559449e2b90738c3511ae89b1981f35a2a4a79853828ecc0b9571e",
+      "size_bytes": 72730704,
+      "siq_version": 5,
+      "version_detect": "xml_attr",
+      "question_count": 275,
+      "import_status": "ok",
+      "import_error": "",
+      "compat_status": "supported",
+      "prepare_status": "not_tested",
+      "prepare_error": "",
+      "admission_status": "playable",
+      "counts": {
+        "playable": 275
+      },
+      "reason_counts": {},
+      "asset_count": 275,
+      "asset_status_counts": {},
+      "elapsed_s": 0.49
+    },
+    {
+      "file": "sib_26075.siq",
+      "source_url": "https://www.sibrowser.ru/packages/26075/direct_download",
+      "page_url": "https://www.sibrowser.ru/packages/26075",
+      "title": "Музпак 15",
+      "sha256": "84783171ca8f2b8e5020f8a727dbd1041bc1f2a22f5752dba8b0134274c4bcbc",
+      "size_bytes": 60580097,
+      "siq_version": 5,
+      "version_detect": "xml_attr",
+      "question_count": 120,
+      "import_status": "ok",
+      "import_error": "",
+      "compat_status": "supported",
+      "prepare_status": "not_tested",
+      "prepare_error": "",
+      "admission_status": "partial",
+      "counts": {
+        "playable": 115,
+        "unsupported": 5
+      },
+      "reason_counts": {
+        "unsupported_mechanic": 5
+      },
+      "asset_count": 138,
+      "asset_status_counts": {},
+      "elapsed_s": 0.43
+    },
+    {
+      "file": "sib_26079.siq",
+      "source_url": "https://www.sibrowser.ru/packages/26079/direct_download",
+      "page_url": "https://www.sibrowser.ru/packages/26079",
+      "title": "Банановая солянка №42",
+      "sha256": "6671fdecfce2bc600f6507a16a6a372bd4b3503c8c98ab63e845dc953ce94720",
+      "size_bytes": 27201590,
+      "siq_version": 5,
+      "version_detect": "xml_attr",
+      "question_count": 95,
+      "import_status": "ok",
+      "import_error": "",
+      "compat_status": "partial",
+      "prepare_status": "not_tested",
+      "prepare_error": "",
+      "admission_status": "partial",
+      "counts": {
+        "playable": 90,
+        "unsupported": 5
+      },
+      "reason_counts": {
+        "answer_kind_not_playable": 5
+      },
+      "asset_count": 186,
+      "asset_status_counts": {},
+      "elapsed_s": 0.28
+    },
+    {
+      "file": "sib_26080.siq",
+      "source_url": "https://www.sibrowser.ru/packages/26080/direct_download",
+      "page_url": "https://www.sibrowser.ru/packages/26080",
+      "title": "xCTL big солянка №1",
+      "sha256": "5ac751e76c39e54543bd25fe53a0e4654b452b27478efecda3c519786151d149",
+      "size_bytes": 98132956,
+      "siq_version": 5,
+      "version_detect": "xml_attr",
+      "question_count": 156,
+      "import_status": "ok",
+      "import_error": "",
+      "compat_status": "partial",
+      "prepare_status": "not_tested",
+      "prepare_error": "",
+      "admission_status": "partial",
+      "counts": {
+        "playable": 132,
+        "unsupported": 24
+      },
+      "reason_counts": {
+        "unsupported_mechanic": 9,
+        "answer_kind_not_playable": 15
+      },
+      "asset_count": 163,
+      "asset_status_counts": {},
+      "elapsed_s": 0.65
+    },
+    {
+      "file": "sib_26081.siq",
+      "source_url": "https://www.sibrowser.ru/packages/26081/direct_download",
+      "page_url": "https://www.sibrowser.ru/packages/26081",
+      "title": "anime xCTL №1",
+      "sha256": "291f8b7146c5e49d71682fbb6be70bfe6c6aceb50583bb7c5753c366fdcb7b82",
+      "size_bytes": 36361007,
+      "siq_version": 5,
+      "version_detect": "xml_attr",
+      "question_count": 97,
+      "import_status": "ok",
+      "import_error": "",
+      "compat_status": "partial",
+      "prepare_status": "not_tested",
+      "prepare_error": "",
+      "admission_status": "partial",
+      "counts": {
+        "playable": 89,
+        "unsupported": 8
+      },
+      "reason_counts": {
+        "unsupported_mechanic": 8
+      },
+      "asset_count": 161,
+      "asset_status_counts": {},
+      "elapsed_s": 0.31
+    },
+    {
+      "file": "sib_26082.siq",
+      "source_url": "https://www.sibrowser.ru/packages/26082/direct_download",
+      "page_url": "https://www.sibrowser.ru/packages/26082",
+      "title": "#79 МузПак (Плейлист: Сергей Старых/MagicalStarykh)",
+      "sha256": "5d7a5d8d73db03d8ac6b30e0b6776fec86371e77b4497a793d7bb3491703651f",
+      "size_bytes": 105117836,
+      "siq_version": 5,
+      "version_detect": "xml_attr",
+      "question_count": 110,
+      "import_status": "ok",
+      "import_error": "",
+      "compat_status": "supported",
+      "prepare_status": "not_tested",
+      "prepare_error": "",
+      "admission_status": "playable",
+      "counts": {
+        "playable": 110
+      },
+      "reason_counts": {},
+      "asset_count": 111,
+      "asset_status_counts": {},
+      "elapsed_s": 1.24
+    },
+    {
+      "file": "sib_26084.siq",
+      "source_url": "https://www.sibrowser.ru/packages/26084/direct_download",
+      "page_url": "https://www.sibrowser.ru/packages/26084",
+      "title": "Isaac pack4_xCTL",
+      "sha256": "18bfc77e7960379e48674c9c959a12a463082c794458a6fe11bd372d1c6ab6cf",
+      "size_bytes": 1114541,
+      "siq_version": 5,
+      "version_detect": "xml_attr",
+      "question_count": 96,
+      "import_status": "ok",
+      "import_error": "",
+      "compat_status": "partial",
+      "prepare_status": "not_tested",
+      "prepare_error": "",
+      "admission_status": "partial",
+      "counts": {
+        "playable": 85,
+        "unsupported": 11
+      },
+      "reason_counts": {
+        "answer_kind_not_playable": 11
+      },
+      "asset_count": 132,
+      "asset_status_counts": {},
+      "elapsed_s": 0.13
+    },
+    {
+      "file": "sib_26085.siq",
+      "source_url": "https://www.sibrowser.ru/packages/26085/direct_download",
+      "page_url": "https://www.sibrowser.ru/packages/26085",
+      "title": "Щастье пишутся Щ",
+      "sha256": "a871fda3ae4f594e987bf467a094c48a2433ec7d1e495ef5d925d9342cc37e5f",
+      "size_bytes": 101871239,
+      "siq_version": 5,
+      "version_detect": "xml_attr",
+      "question_count": 172,
+      "import_status": "ok",
+      "import_error": "",
+      "compat_status": "partial",
+      "prepare_status": "not_tested",
+      "prepare_error": "",
+      "admission_status": "partial",
+      "counts": {
+        "playable": 171,
+        "unsupported": 1
+      },
+      "reason_counts": {
+        "unsupported_qtype": 1
+      },
+      "asset_count": 208,
+      "asset_status_counts": {},
+      "elapsed_s": 0.67
+    },
+    {
+      "file": "sib_26086.siq",
+      "source_url": "https://www.sibrowser.ru/packages/26086/direct_download",
+      "page_url": "https://www.sibrowser.ru/packages/26086",
+      "title": "солянка xCTL №5",
+      "sha256": "33092d8113e2ac3556a6ab97e8f742ac8a868ec07ef9cd50f9d4bf81266b0da1",
+      "size_bytes": 27331618,
+      "siq_version": 5,
+      "version_detect": "xml_attr",
+      "question_count": 97,
+      "import_status": "ok",
+      "import_error": "",
+      "compat_status": "partial",
+      "prepare_status": "not_tested",
+      "prepare_error": "",
+      "admission_status": "partial",
+      "counts": {
+        "playable": 93,
+        "unsupported": 4
+      },
+      "reason_counts": {
+        "unsupported_mechanic": 4
+      },
+      "asset_count": 122,
+      "asset_status_counts": {},
+      "elapsed_s": 0.25
+    },
+    {
+      "file": "sib_26087.siq",
+      "source_url": "https://www.sibrowser.ru/packages/26087/direct_download",
+      "page_url": "https://www.sibrowser.ru/packages/26087",
+      "title": "Пак № 23",
+      "sha256": "1eb0630ee72605577bb57404ef588eca46a49c1b2d3c1875f786255f4b4f212a",
+      "size_bytes": 13040807,
+      "siq_version": 5,
+      "version_detect": "xml_attr",
+      "question_count": 126,
+      "import_status": "ok",
+      "import_error": "",
+      "compat_status": "partial",
+      "prepare_status": "not_tested",
+      "prepare_error": "",
+      "admission_status": "partial",
+      "counts": {
+        "playable": 94,
+        "unsupported": 32
+      },
+      "reason_counts": {
+        "unsupported_mechanic": 15,
+        "unsupported_answer_kind": 8,
+        "answer_kind_not_playable": 9
+      },
+      "asset_count": 139,
+      "asset_status_counts": {},
+      "elapsed_s": 0.24
+    },
+    {
+      "file": "sib_26090.siq",
+      "source_url": "https://www.sibrowser.ru/packages/26090/direct_download",
+      "page_url": "https://www.sibrowser.ru/packages/26090",
+      "title": "Банановая новогодняя солянка 2026-2027",
+      "sha256": "524f154ae0f6970935cbbae03757f2f3c11e4cfe291eef1bd3ebf0a6ae2fa94f",
+      "size_bytes": 62806994,
+      "siq_version": 5,
+      "version_detect": "xml_attr",
+      "question_count": 131,
+      "import_status": "ok",
+      "import_error": "",
+      "compat_status": "partial",
+      "prepare_status": "not_tested",
+      "prepare_error": "",
+      "admission_status": "partial",
+      "counts": {
+        "playable": 108,
+        "unsupported": 22,
+        "invalid": 1
+      },
+      "reason_counts": {
+        "answer_kind_not_playable": 17,
+        "unsupported_answer_kind": 5,
+        "empty_answer": 1
+      },
+      "asset_count": 281,
+      "asset_status_counts": {},
+      "elapsed_s": 0.53
+    },
+    {
+      "file": "sib_26091.siq",
+      "source_url": "https://www.sibrowser.ru/packages/26091/direct_download",
+      "page_url": "https://www.sibrowser.ru/packages/26091",
+      "title": "MINECRAFT",
+      "sha256": "e0b9f8a3d1cbb93b7de1b409f0e31727406593704f18f63cc0acdd2a38548290",
+      "size_bytes": 17253979,
+      "siq_version": 5,
+      "version_detect": "xml_attr",
+      "question_count": 152,
+      "import_status": "ok",
+      "import_error": "",
+      "compat_status": "partial",
+      "prepare_status": "not_tested",
+      "prepare_error": "",
+      "admission_status": "partial",
+      "counts": {
+        "playable": 135,
+        "unsupported": 17
+      },
+      "reason_counts": {
+        "answer_kind_not_playable": 15,
+        "unsupported_mechanic": 2
+      },
+      "asset_count": 94,
+      "asset_status_counts": {},
+      "elapsed_s": 0.28
+    },
+    {
+      "file": "sib_26092.siq",
+      "source_url": "https://www.sibrowser.ru/packages/26092/direct_download",
+      "page_url": "https://www.sibrowser.ru/packages/26092",
+      "title": "Детский дом имени Бабушки Балабанова",
+      "sha256": "86112365669ab4a9d863596de6d381c953188e0d8510108ec29e145e60a5a41e",
+      "size_bytes": 33188924,
+      "siq_version": 5,
+      "version_detect": "xml_attr",
+      "question_count": 156,
+      "import_status": "ok",
+      "import_error": "",
+      "compat_status": "supported",
+      "prepare_status": "not_tested",
+      "prepare_error": "",
+      "admission_status": "playable",
+      "counts": {
+        "playable": 156
+      },
+      "reason_counts": {},
+      "asset_count": 157,
+      "asset_status_counts": {},
+      "elapsed_s": 0.33
+    },
+    {
+      "file": "sib_26093.siq",
+      "source_url": "https://www.sibrowser.ru/packages/26093/direct_download",
+      "page_url": "https://www.sibrowser.ru/packages/26093",
+      "title": "Скинь ножки",
+      "sha256": "6fa9e4dcf4f50a240214b55d4e383b631e04b4c15b75f116840f02efc6c41d21",
+      "size_bytes": 40448373,
+      "siq_version": 5,
+      "version_detect": "xml_attr",
+      "question_count": 112,
+      "import_status": "ok",
+      "import_error": "",
+      "compat_status": "partial",
+      "prepare_status": "not_tested",
+      "prepare_error": "",
+      "admission_status": "partial",
+      "counts": {
+        "playable": 110,
+        "invalid": 2
+      },
+      "reason_counts": {
+        "invalid_question": 2
+      },
+      "asset_count": 208,
+      "asset_status_counts": {},
+      "elapsed_s": 0.3
+    }
+  ]
+}

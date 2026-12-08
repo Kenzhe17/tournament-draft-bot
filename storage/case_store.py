@@ -22,6 +22,54 @@ from storage.json_atomic import atomic_write_json
 CASES_FILE = DATA_DIR / "cases.json"
 CASE_HISTORY_FILE = DATA_DIR / "case_history.json"
 
+# I9.7 — вероятности падения четырёх стандартных кейсов.
+# Предметные пулы — коллекционные значки badge_* (и теги той же
+# редкости, как и раньше). Шансы перебалансированы: +5% к предмету
+# и chase-дроп следующей редкости в младших кейсах, «ничего»
+# 50% → 45%. Используется и сидингом, и миграцией
+# tools/badge_catalog_reset.py.
+DEFAULT_CASE_DROP_RATES = {
+    "basic": {
+        "item_basic": 0.12,
+        "item_premium": 0.03,
+        "coins_100": 0.12,
+        "coins_200": 0.10,
+        "coins_300": 0.08,
+        "coins_400": 0.06,
+        "coins_500": 0.04,
+        "nothing": 0.45,
+    },
+    "premium": {
+        "item_premium": 0.13,
+        "item_elite": 0.02,
+        "coins_250": 0.12,
+        "coins_500": 0.10,
+        "coins_750": 0.08,
+        "coins_1000": 0.06,
+        "coins_1250": 0.04,
+        "nothing": 0.45,
+    },
+    "elite": {
+        "item_elite": 0.13,
+        "item_special": 0.02,
+        "coins_500": 0.12,
+        "coins_1000": 0.10,
+        "coins_1500": 0.08,
+        "coins_2000": 0.06,
+        "coins_2500": 0.04,
+        "nothing": 0.45,
+    },
+    "special": {
+        "item_special": 0.15,
+        "coins_1000": 0.12,
+        "coins_2000": 0.10,
+        "coins_3000": 0.08,
+        "coins_4000": 0.06,
+        "coins_5000": 0.04,
+        "nothing": 0.45,
+    },
+}
+
 
 class CaseStore:
     """Хранилище кейсов."""
@@ -69,41 +117,33 @@ class CaseStore:
             self.save()
 
     def _update_drop_rates_if_needed(self) -> None:
-        """Обновить drop_rates если они старого формата."""
+        """Миграция старых кейсов: только ДОБАВЛЯЕМ недостающие ключи.
+
+        Ранее метод перезаписывал drop_rates всякий раз, когда
+        `nothing` отличался от 0.50 — это молча уничтожало
+        админские настройки вероятностей. Теперь кастомные
+        коэффициенты сохраняются; корректируем только кейсы,
+        у которых вообще нет распознаваемых ключей.
+        """
         updated = False
-        
-        for case_id, case in self._cases.items():
-            # Проверить если nothing не 0.50, обновить
-            current_nothing = case.drop_rates.get("nothing", 0.0)
-            if abs(current_nothing - 0.50) > 0.01:  # Если не 50%
-                # Пересчитать drop_rates
-                item_key = None
-                nothing_key = "nothing"
-                coin_keys = []
-                
-                for key in case.drop_rates.keys():
-                    if key.startswith("item_"):
-                        item_key = key
-                    elif key.startswith("coins_"):
-                        coin_keys.append(key)
-                
-                # Новые значения: Item 10%, Nothing 50%, Coins 40%
-                new_drop_rates = {}
-                if item_key:
-                    new_drop_rates[item_key] = 0.10
-                new_drop_rates[nothing_key] = 0.50
-                
-                # Распределить монеты по 5 уровням: 12% + 10% + 8% + 6% + 4% = 40%
-                if coin_keys:
-                    coin_keys.sort()
-                    coin_rates = [0.12, 0.10, 0.08, 0.06, 0.04]
-                    for i, coin_key in enumerate(coin_keys):
-                        if i < len(coin_rates):
-                            new_drop_rates[coin_key] = coin_rates[i]
-                
-                case.drop_rates = new_drop_rates
-                updated = True
-        
+        for case in self._cases.values():
+            keys = set(case.drop_rates.keys())
+            has_structure = any(
+                k.startswith(("item_", "coins_", "nothing")) for k in keys
+            )
+            if has_structure:
+                continue
+            # Пустой/нераспознанный формат — применяем стандарт
+            case.drop_rates = {
+                "item_basic": 0.10,
+                "coins_100": 0.12,
+                "coins_200": 0.10,
+                "coins_300": 0.08,
+                "coins_400": 0.06,
+                "coins_500": 0.04,
+                "nothing": 0.50,
+            }
+            updated = True
         if updated:
             self.save()
 
@@ -116,22 +156,20 @@ class CaseStore:
         atomic_write_json(CASES_FILE, data)
 
     def _initialize_default_cases(self) -> None:
-        """Инициализировать кейсы по умолчанию."""
+        """Инициализировать кейсы по умолчанию.
+
+        I9.7: предметные пулы — коллекционные значки badge_* (и теги
+        той же редкости, как и раньше). Шансы перебалансированы:
+        +5% к предмету и chase-дроп следующей редкости в младших
+        кейсах, «ничего» 50% → 45%.
+        """
         self._cases = {
             "basic": Case(
                 id="basic",
                 name="Basic",
                 description="Базовые предметы",
                 price=200,
-                drop_rates={
-                    "item_basic": 0.10,
-                    "coins_100": 0.12,
-                    "coins_200": 0.10,
-                    "coins_300": 0.08,
-                    "coins_400": 0.06,
-                    "coins_500": 0.04,
-                    "nothing": 0.50,
-                },
+                drop_rates=dict(DEFAULT_CASE_DROP_RATES["basic"]),
                 is_active=True
             ),
             "premium": Case(
@@ -139,15 +177,7 @@ class CaseStore:
                 name="Premium",
                 description="Редкие предметы",
                 price=500,
-                drop_rates={
-                    "item_premium": 0.10,
-                    "coins_250": 0.12,
-                    "coins_500": 0.10,
-                    "coins_750": 0.08,
-                    "coins_1000": 0.06,
-                    "coins_1250": 0.04,
-                    "nothing": 0.50,
-                },
+                drop_rates=dict(DEFAULT_CASE_DROP_RATES["premium"]),
                 is_active=True
             ),
             "elite": Case(
@@ -155,15 +185,7 @@ class CaseStore:
                 name="Elite",
                 description="Легендарные предметы",
                 price=1000,
-                drop_rates={
-                    "item_elite": 0.10,
-                    "coins_500": 0.12,
-                    "coins_1000": 0.10,
-                    "coins_1500": 0.08,
-                    "coins_2000": 0.06,
-                    "coins_2500": 0.04,
-                    "nothing": 0.50,
-                },
+                drop_rates=dict(DEFAULT_CASE_DROP_RATES["elite"]),
                 is_active=True
             ),
             "special": Case(
@@ -171,15 +193,7 @@ class CaseStore:
                 name="Special",
                 description="Эксклюзивные предметы",
                 price=2000,
-                drop_rates={
-                    "item_special": 0.10,
-                    "coins_1000": 0.12,
-                    "coins_2000": 0.10,
-                    "coins_3000": 0.08,
-                    "coins_4000": 0.06,
-                    "coins_5000": 0.04,
-                    "nothing": 0.50,
-                },
+                drop_rates=dict(DEFAULT_CASE_DROP_RATES["special"]),
                 is_active=True
             ),
         }
@@ -198,7 +212,9 @@ class CaseStore:
         self._cases[case.id] = case
         self.save()
 
-    async def open_case(self, guild_id: int, user_id: int, case_id: str, guild) -> dict[str, Any]:
+    async def open_case(self, guild_id: int, user_id: int, case_id: str, guild, precharged: bool = False,
+                        grant_key: str | None = None,
+                        on_pending_reward=None) -> dict[str, Any]:
         """Открыть кейс.
 
         Args:
@@ -206,6 +222,17 @@ class CaseStore:
             user_id: ID пользователя
             case_id: ID кейса
             guild: Discord guild object
+            precharged: True — списание уже выполнено durable-операцией
+                shop_operations (списание и статус charged атомарны);
+                проверка баланса и subtract_balance пропускаются.
+            grant_key: Ключ идемпотентного гранта монет
+                (add_balance_once) для durable-режима. None — обычное
+                add_balance (legacy).
+            on_pending_reward: async callback(desc) — вызывается
+                СРАЗУ после выбора конкретной награды, ДО её выдачи.
+                Durable-режим пишет desc в shop_operations.payload
+                (case_reward): recovery может довести выдачу до конца
+                или вернуть деньги, но не оба сразу.
 
         Returns:
             Словарь с результатом: {"type": "item"/"coins"/"nothing", "value": ..., "rarity": ...}
@@ -214,13 +241,14 @@ class CaseStore:
         if not case:
             return {"type": "error", "value": "Кейс не найден"}
 
-        # Проверить баланс
-        balance = await user_balance_store.get_balance(guild_id, user_id)
-        if balance < case.price:
-            return {"type": "error", "value": "Недостаточно монет"}
+        if not precharged:
+            # Проверить баланс
+            balance = await user_balance_store.get_balance(guild_id, user_id)
+            if balance < case.price:
+                return {"type": "error", "value": "Недостаточно монет"}
 
-        # Снять стоимость
-        await user_balance_store.subtract_balance(guild_id, user_id, case.price)
+            # Снять стоимость
+            await user_balance_store.subtract_balance(guild_id, user_id, case.price)
 
         # Выбрать результат по drop rates
         roll = random.random()
@@ -233,62 +261,37 @@ class CaseStore:
         else:
             drop_type = "nothing"
 
-        # Обработать результат
+        # Обработать результат. Бонусы питомцев выведены из активной
+        # механики (R1.3) — pet_bonus_info остаётся пустым для
+        # совместимости с отображением результата.
         pet_bonus_info = {"golden_fox_bonus": 0, "golden_fox_name": None, "mimic_bonus": 0, "mimic_name": None}
 
+        async def _persist_reward(desc: dict) -> None:
+            """Зафиксировать выбранную награду ДО её выдачи."""
+            if on_pending_reward is not None:
+                try:
+                    await on_pending_reward(desc)
+                except Exception as exc:
+                    logger.error(f"case reward persist failed: {exc}")
+                    raise
+
+        async def _grant_coins(amount: int, key_suffix: str = "") -> None:
+            if grant_key:
+                await user_balance_store.add_balance_once(
+                    guild_id, user_id, amount,
+                    f"{grant_key}{key_suffix}",
+                )
+            else:
+                await user_balance_store.add_balance(guild_id, user_id, amount)
+
         if drop_type == "nothing":
+            await _persist_reward({"kind": "nothing"})
             result = {"type": "nothing", "value": "Ничего", "rarity": "common"}
         elif drop_type.startswith("coins_"):
             coins_amount = int(drop_type.split("_")[1])
 
-            # Применить бонус питомца к монетам (Золотая лапа)
-            try:
-                from storage.pet_store import pet_store
-                pet = await pet_store.get_user_pet(guild_id, user_id)
-
-                if pet:
-                    # Списать энергию за использование способности
-                    energy_consumed = await pet_store.consume_energy_for_ability(guild_id, user_id, "case_open")
-
-                    if energy_consumed:
-                        from storage.pet_store import pet_catalog
-                        pet_def = pet_catalog.get_pet(pet.pet_type.value)
-
-                        if pet_def:  # Способности открыты с 1 возраста
-                            ability = pet_def["abilities"][1]
-                            if ability["name"] == "Золотая лапа":
-                                bonus_percent = ability.get("max_val", 0)
-                                bonus_coins = int(coins_amount * (bonus_percent / 100))
-                                coins_amount += bonus_coins
-                                pet_bonus_info["golden_fox_bonus"] = bonus_percent
-                                pet_bonus_info["golden_fox_name"] = pet.pet_name
-            except Exception as e:
-                logger.error(f"Error applying pet bonus to case: {e}")
-
-            # Применить Секретный тайник (Мимик-собиратель) - только к монетам
-            # Работает только если энергии достаточно
-            try:
-                from storage.pet_store import pet_store
-                pet = await pet_store.get_user_pet(guild_id, user_id)
-
-                if pet and pet.energy >= 30:
-                    from storage.pet_store import pet_catalog
-                    pet_def = pet_catalog.get_pet(pet.pet_type.value)
-
-                    if pet_def and pet_def["id"] == "mimic_collector":
-                        ability_mimic = pet_def["abilities"][1]
-                        if ability_mimic["name"] == "Секретный тайник":
-                            mimic_chance = ability_mimic.get("max_val", 0)
-                            if random.random() < (mimic_chance / 100):
-                                bonus_range = random.uniform(0.25, 0.5)
-                                extra_coins = int(coins_amount * bonus_range)
-                                coins_amount += extra_coins
-                                pet_bonus_info["mimic_bonus"] = extra_coins
-                                pet_bonus_info["mimic_name"] = pet.pet_name
-            except Exception as e:
-                logger.error(f"Error applying mimic bonus to case: {e}")
-
-            await user_balance_store.add_balance(guild_id, user_id, coins_amount)
+            await _persist_reward({"kind": "coins", "amount": coins_amount, "gkey": grant_key or ""})
+            await _grant_coins(coins_amount)
             result = {"type": "coins", "value": coins_amount, "rarity": "common", "pet_bonus": pet_bonus_info}
         elif drop_type.startswith("item_"):
             # Выбрать случайный предмет по редкости
@@ -310,7 +313,8 @@ class CaseStore:
                 # Fallback to coins if no items of this rarity
                 if not items:
                     fallback_coins = case.price // 2
-                    await user_balance_store.add_balance(guild_id, user_id, fallback_coins)
+                    await _persist_reward({"kind": "coins", "amount": fallback_coins, "key_suffix": ":fb", "gkey": (grant_key or "") + ":fb"})
+                    await _grant_coins(fallback_coins, ":fb")
                     result = {"type": "coins", "value": fallback_coins, "rarity": "common", "pet_bonus": pet_bonus_info}
                 else:
                     item = random.choice(items)
@@ -319,11 +323,15 @@ class CaseStore:
                     has_item = any(cosmetic.item_id == item.id for cosmetic in player_inventory)
 
                     if has_item:
-                        # Предмет уже есть - выдать полную стоимость
-                        await user_balance_store.add_balance(guild_id, user_id, item.price)
-                        result = {"type": "coins", "value": item.price, "rarity": "common", "pet_bonus": pet_bonus_info}
+                        # Дубликат: компенсация = цена продажи (SELL_RATE),
+                        # единый расчёт с /economy sell (I9.7 P0).
+                        dup_coins = item.sell_price
+                        await _persist_reward({"kind": "coins", "amount": dup_coins, "key_suffix": ":dup", "gkey": (grant_key or "") + ":dup"})
+                        await _grant_coins(dup_coins, ":dup")
+                        result = {"type": "coins", "value": dup_coins, "rarity": "common", "pet_bonus": pet_bonus_info}
                     else:
                         # Добавить в инвентарь
+                        await _persist_reward({"kind": "item", "item_id": item.id})
                         from models.shop_item import PlayerCosmetic
                         cosmetic = PlayerCosmetic(
                             guild_id=guild_id,
@@ -336,35 +344,11 @@ class CaseStore:
             else:
                 result = {"type": "nothing", "value": "Ничего", "rarity": "common", "pet_bonus": pet_bonus_info}
         else:
+            await _persist_reward({"kind": "nothing"})
             result = {"type": "nothing", "value": "Ничего", "rarity": "common", "pet_bonus": pet_bonus_info}
 
         # Записать в историю
         self._add_to_history(guild_id, user_id, case_id, result)
-
-        # Проверить дополнительную награду от питомца (Секретный тайник)
-        try:
-            from storage.pet_store import pet_store
-            pet = await pet_store.get_user_pet(guild_id, user_id)
-            
-            if pet and pet.fullness > 0:
-                from storage.pet_store import pet_catalog
-                pet_def = pet_catalog.get_pet(pet.pet_type.value)
-                
-                if pet_def:  # Способности открыты с 1 возраста
-                    ability = pet_def["abilities"][1]
-                    if ability["name"] == "Секретный тайник":
-                        bonus_chance = ability.get("max_val", 0)
-
-                        if random.random() < (bonus_chance / 100):
-                            # Дополнительная награда: 25-50% от базовой
-                            if result["type"] == "coins":
-                                base_value = result["value"]
-                                extra_percent = random.uniform(0.25, 0.50)
-                                extra_value = int(base_value * extra_percent)
-                                await user_balance_store.add_balance(guild_id, user_id, extra_value)
-                                result["extra_reward"] = extra_value
-        except Exception as e:
-            logger.error(f"Error applying pet extra reward: {e}")
 
         return result
 

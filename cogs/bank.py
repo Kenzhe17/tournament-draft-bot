@@ -72,61 +72,13 @@ class BankCog(commands.Cog):
             await self.withdraw(interaction, amount)
         else:
             await interaction.response.send_message(
-                f"{replace_emojis('❌')} Неверное действие! Используйте: status, deposit, withdraw",
+                f"Неверное действие! Используйте: status, deposit, withdraw",
                 ephemeral=True
             )
 
     async def show_status(self, interaction: discord.Interaction) -> None:
-        """Показать статус сейфа."""
-        async with get_user_lock(interaction.user.id):
-            user_id = interaction.user.id
-            guild_id = interaction.guild_id
-
-            # Получить статистику игрока для уровня
-            stats = await player_stats_store.get(guild_id, user_id)
-            if not stats:
-                await interaction.response.send_message(
-                    f"{replace_emojis('❌')} Профиль не найден!",
-                    ephemeral=True
-                )
-                return
-
-            level = stats.level
-            cash = await user_balance_store.get_balance(guild_id, user_id)
-            bank = await user_bank_store.get_bank_balance(guild_id, user_id)
-
-            # Рассчитать лимиты
-            bank_limit = get_bank_limit(level)
-            next_limit = get_next_bank_limit(level)
-            next_level_tier = ((level - 1) // 10 + 1) * 10 + 1
-
-            # Диапазон уровней
-            level_tier = ((level - 1) // 10) * 10 + 1
-            level_tier_end = level_tier + 9
-
-            # Процент заполнения
-            fill_percent = (bank / bank_limit * 100) if bank_limit > 0 else 0
-
-            # Build embed
-            embed = discord.Embed(
-                title=f" **БАНКОВСКИЙ СЕЙФ | /bank**",
-                color=3447003  # Синий
-            )
-            embed.set_thumbnail(url="https://cdn.discordapp.com/embed/avatars/0.png")
-
-            embed.add_field(
-                name=f"  Уровень и Сейф",
-                value=f"• Ваш ранг: **Уровень {level}** *(Диапазон {level_tier}–{level_tier_end} ур.)*\n• Лимит сейфа: **{bank_limit:,}** {get_emoji('money')}\n• Следующий уровень сейфа: **{next_limit:,}** {get_emoji('money')} *(на {next_level_tier} ур.)*",
-                inline=False
-            )
-
-            embed.add_field(
-                name=f"  Состояние счетов",
-                value=f"• Наличные: **{cash:,}** {get_emoji('money')} *(уязвимы для /rob)*\n• В сейфе: **{bank:,} / {bank_limit:,}** {get_emoji('money')} ({fill_percent:.0f}%)\n• Защита сейфа: **100% Абсолютная**",
-                inline=False
-            )
-
-            await interaction.response.send_message( view=compose(embed), ephemeral=True)
+        from views.bank_wallet_view import open_private
+        await open_private(interaction, bank=True)
 
     async def deposit(self, interaction: discord.Interaction, amount: str) -> None:
         """Пополнить сейф."""
@@ -138,7 +90,7 @@ class BankCog(commands.Cog):
             stats = await player_stats_store.get(guild_id, user_id)
             if not stats:
                 await interaction.response.send_message(
-                    f"{replace_emojis('❌')} Профиль не найден!",
+                    f"Профиль не найден!",
                     ephemeral=True
                 )
                 return
@@ -156,13 +108,22 @@ class BankCog(commands.Cog):
                     deposit_amount = int(amount)
                 except ValueError:
                     await interaction.response.send_message(
-                        f"{replace_emojis('❌')} Неверная сумма!",
+                        f"Неверная сумма!",
                         ephemeral=True
                     )
                     return
             else:
                 await interaction.response.send_message(
-                    f"{replace_emojis('❌')} Укажите сумму или 'all'!",
+                    f"Укажите сумму или 'all'!",
+                    ephemeral=True
+                )
+                return
+
+            # Валидация на уровне команды (storage проверяет повторно
+            # под блокировкой — это ранний UX-отказ).
+            if deposit_amount <= 0:
+                await interaction.response.send_message(
+                    f"**Неверная сумма:** сумма должна быть положительной!",
                     ephemeral=True
                 )
                 return
@@ -170,14 +131,14 @@ class BankCog(commands.Cog):
             # Проверка наличия средств
             if cash <= 0:
                 await interaction.response.send_message(
-                    f"{replace_emojis('⚠️')} **Недостаточно средств:** У вас на руках нет запрошенной суммы наличных!",
+                    f"**Недостаточно средств:** У вас на руках нет запрошенной суммы наличных!",
                     ephemeral=True
                 )
                 return
 
             if deposit_amount > cash:
                 await interaction.response.send_message(
-                    f"{replace_emojis('⚠️')} **Недостаточно средств:** У вас на руках нет запрошенной суммы наличных!",
+                    f"**Недостаточно средств:** У вас на руках нет запрошенной суммы наличных!",
                     ephemeral=True
                 )
                 return
@@ -188,28 +149,34 @@ class BankCog(commands.Cog):
                 next_limit = get_next_bank_limit(level)
                 next_level_tier = ((level - 1) // 10 + 1) * 10 + 1
                 await interaction.response.send_message(
-                    f"{replace_emojis('⚠️')} **Сейф переполнен:** На вашем ранге (**Уровень {level}**) максимальный лимит сейфа — **{bank_limit:,}** {get_emoji('money')}. Повышайте уровень персонажа, чтобы получить доступ к **{next_limit:,}** {get_emoji('money')} на {next_level_tier} уровне!",
+                    f"**Сейф переполнен:** На вашем ранге (**Уровень {level}**) максимальный лимит сейфа — **{bank_limit:,}** {get_emoji('money')}. Повышайте уровень персонажа, чтобы получить доступ к **{next_limit:,}** {get_emoji('money')} на {next_level_tier} уровне!",
                     ephemeral=True
                 )
                 return
 
-            # Фактический взнос
+            # Фактический взнос (перепроверяется под блокировкой)
             actual_deposit = min(deposit_amount, space_left)
 
-            # Комиссия 5%
-            fee = (actual_deposit * 5 + 99) // 100  # Округление вверх
-            net_amount = actual_deposit - fee
-
-            # Транзакция
-            await user_balance_store.subtract_balance(guild_id, user_id, actual_deposit)
-            await user_bank_store.add_to_bank(guild_id, user_id, net_amount)
+            # Атомарная транзакция wallet->bank (одна PG tx,
+            # идемпотентно по op_id взаимодействия).
+            try:
+                res = await user_bank_store.deposit_to_bank(
+                    guild_id, user_id, actual_deposit,
+                    bank_limit=bank_limit,
+                    op_id=f"bankdep:{interaction.id}")
+            except ValueError as e:
+                await interaction.response.send_message(
+                    f"**Операция отклонена:** {e}", ephemeral=True)
+                return
+            fee = res["fee"]
+            net_amount = res["net"]
 
             # Новые балансы
-            new_cash = await user_balance_store.get_balance(guild_id, user_id)
-            new_bank = await user_bank_store.get_bank_balance(guild_id, user_id)
+            new_cash = res["wallet_after"]
+            new_bank = res["bank_after"]
 
             await interaction.response.send_message(
-                f"{replace_emojis('✅')} **Сейф пополнен!** Вы внесли **{actual_deposit:,}** {get_emoji('money')}.\n• Комиссия банка (5%): **{fee:,}** {get_emoji('money')}\n• Зачислено в сейф: **{net_amount:,}** {get_emoji('money')}\n• Теперь в сейфе: **{new_bank:,} / {bank_limit:,}** {get_emoji('money')}.",
+                f"**Сейф пополнен!** Вы внесли **{actual_deposit:,}** {get_emoji('money')}.\n• Комиссия банка (5%): **{fee:,}** {get_emoji('money')}\n• Зачислено в сейф: **{net_amount:,}** {get_emoji('money')}\n• Теперь в сейфе: **{new_bank:,} / {bank_limit:,}** {get_emoji('money')}.",
                 ephemeral=True
             )
 
@@ -229,13 +196,22 @@ class BankCog(commands.Cog):
                     withdraw_amount = int(amount)
                 except ValueError:
                     await interaction.response.send_message(
-                        f"{replace_emojis('❌')} Неверная сумма!",
+                        f"Неверная сумма!",
                         ephemeral=True
                     )
                     return
             else:
                 await interaction.response.send_message(
-                    f"{replace_emojis('❌')} Укажите сумму или 'all'!",
+                    f"Укажите сумму или 'all'!",
+                    ephemeral=True
+                )
+                return
+
+            # Валидация: только положительные суммы (storage
+            # перепроверяет под блокировкой).
+            if withdraw_amount <= 0:
+                await interaction.response.send_message(
+                    f"**Неверная сумма:** сумма должна быть положительной!",
                     ephemeral=True
                 )
                 return
@@ -243,28 +219,36 @@ class BankCog(commands.Cog):
             # Проверка наличия в сейфе
             if bank <= 0:
                 await interaction.response.send_message(
-                    f"{replace_emojis('⚠️')} **Недостаточно средств:** В сейфе нет средств для вывода!",
+                    f"**Недостаточно средств:** В сейфе нет средств для вывода!",
                     ephemeral=True
                 )
                 return
 
             if withdraw_amount > bank:
                 await interaction.response.send_message(
-                    f"{replace_emojis('⚠️')} **Недостаточно средств:** В сейфе нет запрошенной суммы!",
+                    f"**Недостаточно средств:** В сейфе нет запрошенной суммы!",
                     ephemeral=True
                 )
                 return
 
-            # Транзакция (без комиссии)
-            await user_bank_store.subtract_from_bank(guild_id, user_id, withdraw_amount)
-            await user_balance_store.add_balance(guild_id, user_id, withdraw_amount)
+            # Атомарная транзакция bank->wallet (без комиссии;
+            # при MAX_BALANCE зачисляется фактическая сумма).
+            try:
+                res = await user_bank_store.withdraw_from_bank(
+                    guild_id, user_id, withdraw_amount,
+                    op_id=f"bankwd:{interaction.id}")
+            except ValueError as e:
+                await interaction.response.send_message(
+                    f"**Операция отклонена:** {e}", ephemeral=True)
+                return
+            credited = res.get("credited", withdraw_amount)
 
             # Новые балансы
-            new_cash = await user_balance_store.get_balance(guild_id, user_id)
-            new_bank = await user_bank_store.get_bank_balance(guild_id, user_id)
+            new_cash = res["wallet_after"]
+            new_bank = res["bank_after"]
 
             await interaction.response.send_message(
-                f"{replace_emojis('✅')} **Вывод выполнен!** Вы перевели **{withdraw_amount:,}** {get_emoji('money')} из сейфа в наличные.\n• На руках: **{new_cash:,}** {get_emoji('money')} *(уязвимы)*\n• В сейфе осталось: **{new_bank:,}** {get_emoji('money')}.",
+                f"**Вывод выполнен!** Вы перевели **{credited:,}** {get_emoji('money')} из сейфа в наличные.\n• На руках: **{new_cash:,}** {get_emoji('money')} *(уязвимы)*\n• В сейфе осталось: **{new_bank:,}** {get_emoji('money')}.",
                 ephemeral=True
             )
 
