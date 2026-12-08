@@ -118,8 +118,12 @@ class D8PanelsCog(commands.Cog):
     )
     @app_commands.describe(panel="Какая панель")
     @app_commands.choices(panel=[
-        app_commands.Choice(name=s, value=s)
-        for s in d8_panels.ALL_SLOTS
+        *[
+            app_commands.Choice(name=s, value=s)
+            for s in d8_panels.ALL_SLOTS
+        ],
+        app_commands.Choice(
+            name="боты · пересоздать три карточки", value="bots"),
     ])
     @app_commands.default_permissions(administrator=True)
     async def d8panel(
@@ -131,8 +135,12 @@ class D8PanelsCog(commands.Cog):
             return
         await interaction.response.defer(ephemeral=True, thinking=True)
         try:
-            status = await d8_panels.publish_panel(
-                self.bot, interaction.guild, panel)
+            if panel == "bots":
+                status = await d8_panels.publish_bots_bundle(
+                    self.bot, interaction.guild)
+            else:
+                status = await d8_panels.publish_panel(
+                    self.bot, interaction.guild, panel)
         except Exception:  # noqa: BLE001
             logger.exception("d8 panel publish failed slot=%s", panel)
             status = "error"
