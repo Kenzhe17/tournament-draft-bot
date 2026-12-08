@@ -1378,6 +1378,40 @@ async def read_bound_ui(bot, guild, slot):
     return binding, channel, message
 
 
+def component_art_names(components, channel_id, *, thumbnail_only=False):
+    """Discord may return uploaded CV2 media in components, not attachments.
+
+    Require a Discord attachment URL whose channel, attachment ID and filename
+    match the returned media metadata. Never accept an arbitrary external image.
+    """
+    from urllib.parse import urlsplit, unquote
+
+    names = set()
+    for c in components:
+        kind = getattr(c, "type", None)
+        if kind == discord.ComponentType.thumbnail:
+            media_items = [getattr(c, "media", None)]
+        elif not thumbnail_only and kind == discord.ComponentType.media_gallery:
+            media_items = [getattr(item, "media", None)
+                           for item in getattr(c, "items", ())]
+        else:
+            continue
+        for media in media_items:
+            aid = getattr(media, "attachment_id", None)
+            url = getattr(media, "url", None)
+            if not aid or not isinstance(url, str):
+                continue
+            parsed = urlsplit(url)
+            parts = parsed.path.split("/")
+            if (parsed.scheme == "https"
+                    and parsed.hostname in ("cdn.discordapp.com", "media.discordapp.net")
+                    and not parsed.username and not parsed.password
+                    and len(parts) == 5 and parts[1] == "attachments"
+                    and parts[2] == str(channel_id) and parts[3] == str(aid)):
+                names.add(unquote(parts[4]))
+    return names
+
+
 async def verify_ui_refresh(bot, guild, slot, receipt):
     from services import d8_panels
     binding, _, msg = await read_bound_ui(bot, guild, slot)
@@ -1400,10 +1434,12 @@ async def verify_ui_refresh(bot, guild, slot, receipt):
                     "info": ("info.webp",), "roles": ("roles_top.webp", "roles_bottom.webp"),
                     "social": ("social.jpg",)}
     names = {a.filename for a in msg.attachments}
-    if not set(expected_art.get(slot, ())) <= names:
+    names.update(component_art_names(components, binding.channel_id))
+    expected = set(expected_art.get(slot, ()))
+    if not expected <= names:
         raise InstallBlocked("Иллюстрация UI не подтверждена: " + slot)
-    if slot in ("profile_hub", "shop_hub") and not any(
-            getattr(c, "type", None) == discord.ComponentType.thumbnail for c in components):
+    if slot in ("profile_hub", "shop_hub") and not expected <= component_art_names(
+            components, binding.channel_id, thumbnail_only=True):
         raise InstallBlocked("Thumbnail UI не подтверждён: " + slot)
     if slot == "ticket_panel" and not any(
             e.description == d8_panels.ticket_panel_embed().description for e in msg.embeds):
