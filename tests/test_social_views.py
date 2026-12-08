@@ -81,11 +81,27 @@ def test_proposal_final_state_disables_buttons():
 
 
 def test_congrats_view():
-    view = build_congrats_view(_member(7, "Именинник"))
+    member = _member(7, "Именинник")
+    member.display_avatar = SimpleNamespace(
+        url="https://cdn.discordapp.com/avatars/7/avatar.png")
+    view = build_congrats_view(member)
     comps = _components(view)
-    texts = "\n".join(c.get("content", "") for c in comps if c["type"] == 10)
+    texts = "\\n".join(c.get("content", "") for c in comps if c["type"] == 10)
+    payload = str(comps)
     assert "С днём рождения, <@7>!" in texts
-    assert any("attachment://birthday_congrats.png" in str(c) for c in comps)
+    assert "https://cdn.discordapp.com/avatars/7/avatar.png" in payload
+    assert "attachment://birthday_congrats.png" in payload
+    assert "Открыть профиль" in payload
+    assert "https://discord.com/users/7" in payload
+
+
+def test_congrats_view_without_avatar_keeps_congrats_and_profile_link():
+    member = _member(8, "Участник")
+    view = build_congrats_view(member)
+    payload = str(_components(view))
+    assert "С днём рождения, <@8>!" in payload
+    assert "Открыть профиль" in payload
+    assert "https://discord.com/users/8" in payload
 
 
 def test_marriages_empty():
