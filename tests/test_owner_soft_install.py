@@ -193,3 +193,57 @@ def test_create_limit_smoke():
 def test_layout_name_normalization_preserves_acl_and_parent():
     from services.owner_soft_rate_limit_smoke import check_layout_verification
     check_layout_verification()
+
+
+def test_manual_channel_ids_fail_closed():
+    from services.owner_soft_install import validate_manual_channel_ids, STATIC_ROUTES
+    assert validate_manual_channel_ids(None, None) == {}
+    assert validate_manual_channel_ids(42, 43) == {"social_panel": 42, "bot_panel": 43}
+    for pair in [(42, None), (42, 42), (next(iter(STATIC_ROUTES.values())), 43), (-1, 43)]:
+        with pytest.raises(InstallBlocked):
+            validate_manual_channel_ids(*pair)
+
+
+def test_manual_adoption_only_supersedes_proven_no_dispatch():
+    class AdoptionConnection(FakeConnection):
+        async def fetchval(self, sql, *args):
+            key = args[:3]
+            if sql.startswith("UPDATE"):
+                row = self.rows[key]
+                if row["state"] != "intent" or row["result"] != json.loads(args[4]):
+                    return None
+            elif key in self.rows:
+                return None
+            self.rows[key] = {"state": "done", "result": json.loads(args[3])}
+            return args[2]
+
+    async def run():
+        from services.owner_soft_install import VERSION
+        conn = AdoptionConnection()
+        journal = Journal(conn, 1)
+        step = "channel:social_panel"
+        key = (1, VERSION, step)
+        new = {"id": 42, "adopted": True}
+
+        async def verify(value):
+            assert value == new
+
+        for old in (None, {"id": 99}, {"_not_sent_until": 9999999999, "unexpected": True}):
+            conn.rows[key] = {"state": "intent", "result": old}
+            with pytest.raises(InstallBlocked):
+                await journal.bind_existing_channel(step, new, verify)
+            assert conn.rows[key] == {"state": "intent", "result": old}
+        conn.rows[key] = {"state": "intent", "result": {"_not_sent_until": 9999999999}}
+        assert await journal.bind_existing_channel(step, new, verify) == new
+        assert conn.rows[key] == {"state": "done", "result": new}
+        assert await journal.bind_existing_channel(step, new, verify) == new
+        del conn.rows[key]
+        assert await journal.bind_existing_channel(step, new, verify) == new
+        async def invalid(value):
+            raise InstallBlocked("ACL")
+        del conn.rows[key]
+        with pytest.raises(InstallBlocked, match="ACL"):
+            await journal.bind_existing_channel(step, new, invalid)
+        assert key not in conn.rows
+
+    asyncio.run(run())
