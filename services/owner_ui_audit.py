@@ -96,6 +96,45 @@ async def panel_status(bot, guild, slot):
     return result
 
 
+async def organizer_status(bot, guild):
+    """Read-only verification of the legacy organizer panel and its artwork."""
+    from views import org_role_view
+    state = org_role_view.load_state()
+    result = {"message_id": state.message_id or None,
+              "channel_id": state.channel_id or None}
+    if state.guild_id != guild.id or not state.channel_id or not state.message_id:
+        result["status"] = "missing_binding"
+        return result
+    channel = await channel_routing.resolve_explicit(
+        guild, state.channel_id, send=False)
+    if channel is None:
+        result["status"] = "channel_unavailable"
+        return result
+    try:
+        msg = await channel.fetch_message(state.message_id)
+    except discord.NotFound:
+        result["status"] = "message_missing"
+        return result
+    if msg.author.id != bot.user.id:
+        result["status"] = "identity_unverified"
+        return result
+    ids = {getattr(c, "custom_id", None)
+           for c in core.panel_component_walk(msg)}
+    required = {"org_panel_role_0", "org_panel_role_1", "org_panel_role_2",
+                "org_panel_admin_release", "org_panel_reset"}
+    if not required <= ids:
+        result["status"] = "controls_mismatch"
+        result["missing_controls"] = sorted(required - ids)
+        return result
+    media = sorted(core.component_art_names(
+        list(core.panel_component_walk(msg)), state.channel_id))
+    result["media"] = media
+    result["status"] = ("controls_and_art_verified" if media
+                        else "approved_art_missing")
+    result["banner_source_available"] = bool(org_role_view.banner_available())
+    return result
+
+
 async def build_report(bot, guild):
     from services import game_rules, role_catalog, badge_catalog, voice_control
     from services.settings_service import settings_service
@@ -134,7 +173,7 @@ async def build_report(bot, guild):
     except Exception as exc:
         panels["voice_control"] = {"status": "unverified", "error": type(exc).__name__}
     report["panels"] = panels
-    report["active_paid_game_rules"] = {
+    try:\n        panels["organizer"] = await organizer_status(bot, guild)\n    except Exception as exc:\n        panels["organizer"] = {"status": "unverified", "error": type(exc).__name__}\n    report["active_paid_game_rules"] = {
         "games": list(game_rules.ACTIVE_GAMES), "min_bet": game_rules.MIN_BET,
         "max_net_profit": game_rules.MAX_NET_PROFIT, "rules_version": game_rules.RULES_VERSION}
     report["roles_source_counts"] = dict(Counter(a.group for a in role_catalog.load_catalog()))
