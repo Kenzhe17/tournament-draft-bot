@@ -379,6 +379,40 @@ class TournamentCog(commands.Cog):
             allowed_mentions=discord.AllowedMentions.none(),
         )
 
+    @tournament_group.command(name="organizer", description="Панель организатора")
+    async def tournament_organizer(self, interaction: discord.Interaction) -> None:
+        """Открыть компактную приватную панель организатора."""
+        guild = interaction.guild
+        if guild is None:
+            await interaction.response.send_message(
+                "Панель организатора доступна только на сервере.",
+                ephemeral=True,
+                allowed_mentions=discord.AllowedMentions.none(),
+            )
+            return
+        from utils.permissions import can_manage_channel_tournament
+        if not can_manage_channel_tournament(
+            interaction.user, guild, interaction.channel_id
+        ):
+            await interaction.response.send_message(
+                "У вас нет прав на управление турниром в этом канале.",
+                ephemeral=True,
+                allowed_mentions=discord.AllowedMentions.none(),
+            )
+            return
+        from views.organizer_entry_view import OrganizerEntryView
+        from views.organizer_view import organizer_art_file
+        await interaction.response.send_message(
+            view=OrganizerEntryView(
+                guild_id=guild.id,
+                channel_id=interaction.channel_id,
+                owner_id=interaction.user.id,
+            ),
+            file=organizer_art_file(),
+            ephemeral=True,
+            allowed_mentions=discord.AllowedMentions.none(),
+        )
+
     @tournament_group.command(name="create", description="Создать новый турнир")
     @app_commands.describe(size="Размер турнира: 8, 16 или 32 игрока", formation="Режим: draft (драфт капитанами), balanced-sr (балансировка по SR) или random (случайно)")
     @is_org()
