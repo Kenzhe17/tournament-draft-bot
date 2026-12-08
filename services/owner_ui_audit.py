@@ -109,7 +109,7 @@ async def build_report(bot, guild):
               "cogs": sorted(bot.cogs),
               "notes": [
                   "Registration is not callback E2E; no gameplay actions invoked.",
-                  "The approved organizer image was not recovered in the source preview.",
+                  "Approved organizer artwork was recovered from riz3_final_panels_preview.html (Gojo crop 636x219); repository asset integration and post-recreate verification remain pending.",
                   "Historical SR delta needs authoritative data, not an invented value.",
                   "Exact pixel widths are controlled by Discord client.",
               ]}
