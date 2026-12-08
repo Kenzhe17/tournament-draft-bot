@@ -34,25 +34,51 @@ def soft_welcome_config(guild_id):
 
 
 def soft_welcome_text(member_number, member, info_id, roles_id, commands_id):
+    """Точный текст утверждённой компактной welcome-карточки."""
     gid = member.guild.id
+    links = []
+    if info_id:
+        links.append(
+            f"[#начало](https://discord.com/channels/{gid}/{info_id})")
+    if roles_id:
+        links.append(
+            f"[#роли](https://discord.com/channels/{gid}/{roles_id})")
+    if commands_id:
+        links.append(
+            f"[#команды-бота](https://discord.com/channels/{gid}/{commands_id})")
     return (
-        "**welcome to r!z3, enjoy your stay!**",
-        f"{member.mention} ♡\nТы наш **{member_number}**-й участник.",
-        f"[#начало](https://discord.com/channels/{gid}/{info_id}) ・ "
-        f"[#роли](https://discord.com/channels/{gid}/{roles_id}) ・ "
-        f"[#команды-бота](https://discord.com/channels/{gid}/{commands_id})",
+        "welcome to r!z3, enjoy your stay!",
+        f"{member.mention} ♡\\nТы наш **{member_number}**-й участник.",
+        " ・ ".join(links),
     )
 
 
-def build_soft_welcome_view(member_number, member, info_id, roles_id, commands_id):
-    from services.social.common import BANNER_WELCOME, social_view
-    view = social_view(BANNER_WELCOME, timeout=None)
-    heading, greeting, links = soft_welcome_text(member_number, member, info_id, roles_id, commands_id)
-    view.text(heading)
-    view.text(greeting)
-    view.sep()
-    view.text(links)
+def build_soft_welcome_view(
+    member_number, member, info_id, roles_id, commands_id
+) -> discord.ui.LayoutView:
+    """Компактная карточка с thumbnail, без большого баннера."""
+    from utils.design.layouts import DesignView
+
+    heading, greeting, links = soft_welcome_text(
+        member_number, member, info_id, roles_id, commands_id)
+    view = DesignView(title=heading, timeout=None)
+
+    avatar = getattr(member, "display_avatar", None)
+    thumbnail = getattr(avatar, "url", None) if avatar else None
+    if not thumbnail:
+        guild_icon = getattr(member.guild, "icon", None)
+        thumbnail = getattr(guild_icon, "url", None) if guild_icon else None
+
+    if thumbnail:
+        view.section_text(greeting, thumbnail=thumbnail)
+    else:
+        view.text(greeting)
+
+    if links:
+        view.sep()
+        view.text(links)
     return view
+
 
 
 def build_welcome_view(
@@ -128,34 +154,34 @@ async def send_welcome_message(
         # welcome mention + real member count + small member thumbnail,
         # short rules/roles/invite lines, and same-guild Social/Chat links.
         # It deliberately has no oversized welcome banner.
-        async def verified_link(route: str, fallback: int | None = None):
-            candidate = channel_routing.configured_id(
-                gid, route, default=fallback or 0)
+        async def verified_welcome_channel(key: str):
+            candidate = soft.get(key)
             if not channel_routing.valid_id(candidate):
                 return None
             if await channel_routing.resolve_explicit(
                     member.guild, candidate) is None:
                 logger.warning(
-                    "Welcome link skipped: route=%s guild=%s channel=%s",
-                    route, gid, candidate)
+                    "Welcome link skipped: key=%s guild=%s channel=%s",
+                    key, gid, candidate)
                 return None
             return candidate
 
-        rules_id = await verified_link("rules", soft["info_id"])
-        roles_id = await verified_link("roles", soft["roles_id"])
-        social_id = await verified_link("social")
-        chat_id = await verified_link("chat")
+        info_id = await verified_welcome_channel("info_id")
+        roles_id = await verified_welcome_channel("roles_id")
+        commands_id = await verified_welcome_channel("commands_id")
         try:
-            from services.social_panel_style import build_welcome
-            payload = build_welcome(
-                member,
-                count=number,
-                rules_id=rules_id,
-                roles_id=roles_id,
-                social_id=social_id,
-                chat_id=chat_id,
+            view = build_soft_welcome_view(
+                number, member, info_id, roles_id, commands_id)
+            allowed_mentions = discord.AllowedMentions(
+                users=[member],
+                roles=False,
+                everyone=False,
+                replied_user=False,
             )
-            await channel.send(**payload)
+            await channel.send(
+                view=view,
+                allowed_mentions=allowed_mentions,
+            )
             logger.info(
                 "Approved welcome sent guild=%s channel=%s member=%s",
                 gid, channel.id, member.id)
