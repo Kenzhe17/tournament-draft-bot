@@ -236,9 +236,6 @@ async def publish_panel(bot: commands.Bot, guild: discord.Guild, *, existing_onl
 
     existing = await ui_bindings_store.get(gid, SLOT)
     expected = existing.generation if existing else 0
-    from services.owner_soft_install import GUILD_ID as SOFT_GUILD_ID
-    if gid == SOFT_GUILD_ID and existing and existing.active and not existing_only:
-        return "use_softinstall_ui"
 
     if existing and existing.active and existing.channel_id == channel_id:
         try:
@@ -347,7 +344,12 @@ class SocialPanelsCog(commands.Cog):
             return
         await interaction.response.defer(ephemeral=True, thinking=True)
         try:
-            status = await publish_panel(self.bot, interaction.guild)
+            from services.owner_soft_install import GUILD_ID
+            binding = await ui_bindings_store.get(interaction.guild.id, SLOT)
+            if interaction.guild.id == GUILD_ID and binding and binding.active:
+                status = "Используй /softinstall — Обновление дизайна карточек."
+            else:
+                status = await publish_panel(self.bot, interaction.guild)
         except Exception:  # noqa: BLE001
             logger.exception("social panel publish failed")
             status = "error"

@@ -1441,6 +1441,8 @@ async def verify_ui_message(guild, slot, msg, channel_id):
     texts = [getattr(c, "content", "") or "" for c in components]
     joined = "\n".join(texts)
     copy = " ".join(joined.replace("-# ", "").split())
+    if "powered by " in joined.lower():
+        raise InstallBlocked("Лишняя техническая подпись: " + slot)
     if any(f"{key}:{guild.id}" in joined for key in
            ("info", "roles", "social", "profile_hub", "shop_hub", "ticket_hub")):
         raise InstallBlocked("Видимая техническая подпись: " + slot)

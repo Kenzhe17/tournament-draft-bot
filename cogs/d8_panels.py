@@ -142,8 +142,14 @@ class D8PanelsCog(commands.Cog):
             return
         await interaction.response.defer(ephemeral=True, thinking=True)
         try:
-            status = await d8_panels.publish_panel(
-                self.bot, interaction.guild, panel)
+            from services.owner_soft_install import GUILD_ID
+            binding = await ui_bindings_store.get(interaction.guild.id, panel)
+            if (interaction.guild.id == GUILD_ID and binding and binding.active
+                    and panel in ("info", "roles", "profile_hub", "shop_hub", "ticket_panel")):
+                status = "Используй /softinstall — Обновление дизайна карточек."
+            else:
+                status = await d8_panels.publish_panel(
+                    self.bot, interaction.guild, panel)
         except Exception:  # noqa: BLE001
             logger.exception("d8 panel publish failed slot=%s", panel)
             status = "error"

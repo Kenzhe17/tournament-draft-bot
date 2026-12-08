@@ -96,6 +96,13 @@ async def stage_slot(bot, guild, journal, slot, channel, ticket_service):
         if (r["channel_id"] != cid or r["id"] <= old["old_id"]):
             raise core.InstallBlocked("Неверный новый ID: " + slot)
         msg = await exact(bot, guild, slot, channel, r["id"])
+        ids = {getattr(c, "custom_id", None) for c in core.panel_component_walk(msg)}
+        extras = {
+            "roles": {f"rz3:roles:{guild.id}:gender", f"rz3:roles:{guild.id}:boost"},
+            "social": {f"rz3:hub:v2:{guild.id}:social:status"},
+        }.get(slot, set())
+        if not extras <= ids:
+            raise core.InstallBlocked("Не все кнопки/меню карточки подтверждены: " + slot)
         await core.verify_ui_message(guild, slot, msg, cid)
 
     async def send():
@@ -197,6 +204,13 @@ async def recreate_all(bot, guild, journal):
     voice_channel = await core.channel_routing.resolve_explicit(guild, 1556605952944513075, send=True)
     if voice_cog is None or voice_channel is None:
         raise core.InstallBlocked("Voice Control недоступен.")
+    from services import role_catalog
+    self_assign = {a.id for a in role_catalog.load_catalog() if a.self_assign}
+    menu = await d8_panels.role_menu_emojis(guild)
+    expected = {("badge_" if a.group in role_catalog.COLOR_GROUPS else "role_menu_") + a.id
+                for a in role_catalog.load_catalog() if a.self_assign}
+    if not expected <= menu.keys() or not self_assign <= role_catalog.configured_keys(guild.id):
+        raise core.InstallBlocked("Не подтверждены все настроенные роли и значки.")
     # Preflight renders/attachments, close all temporary file handles.
     for slot in ORDER:
         _, files = await render(guild, slot, channels[slot].id)

@@ -462,10 +462,6 @@ async def publish_panel(
 
     existing = await ui_bindings_store.get(gid, slot)
     expected = existing.generation if existing else 0
-    from services.owner_soft_install import GUILD_ID as SOFT_GUILD_ID
-    if (gid == SOFT_GUILD_ID and existing and existing.active
-            and not existing_only):
-        return "use_softinstall_ui"
 
     if slot == ORG_SLOT:
         if existing_only:
