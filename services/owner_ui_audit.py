@@ -100,7 +100,7 @@ def rating_control_pages(ids, kind):
     import re
     if kind not in ("rep", "voice", "msgs"):
         return set()
-    pattern = re.compile(rf"rz3:rt:{kind}:(-?\\d+)")
+    pattern = re.compile(rf"rz3:rt:{kind}:(-?\d+)")
     return {int(match.group(1)) for value in ids if isinstance(value, str)
             for match in [pattern.fullmatch(value)] if match}
 
