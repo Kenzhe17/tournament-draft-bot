@@ -274,12 +274,16 @@ async def _perform_tournament_delete(
                 update_channel = guild.get_channel(ch_id)
                 if update_channel:
                     update_message = await update_channel.fetch_message(orgs.message_id)
-                    from views.organizer_view import build_multi_channel_embed, OrganizerManagementButton
+                    from views.organizer_view import build_multi_channel_embed, OrganizerManagementButton, organizer_art_edit_attachments
                     from discord.ui import View
                     new_embed = build_multi_channel_embed(guild)
                     new_view = View()
                     new_view.add_item(OrganizerManagementButton(guild.id, ch_id, guild))
-                    await update_message.edit( view=compose(new_embed, new_view))
+                    art_attachments = organizer_art_edit_attachments(update_message)
+                    edit_kwargs = {"view": compose(new_embed, new_view)}
+                    if art_attachments is not None:
+                        edit_kwargs["attachments"] = art_attachments
+                    await update_message.edit(**edit_kwargs)
             except Exception:
                 pass
 
@@ -574,12 +578,16 @@ class TournamentCog(commands.Cog):
                         update_channel = interaction.guild.get_channel(channel_id)
                         if update_channel:
                             update_message = await update_channel.fetch_message(orgs.message_id)
-                            from views.organizer_view import build_multi_channel_embed, OrganizerManagementButton
+                            from views.organizer_view import build_multi_channel_embed, OrganizerManagementButton, organizer_art_edit_attachments
                             from discord.ui import View
                             new_embed = build_multi_channel_embed(interaction.guild)
                             new_view = View()
                             new_view.add_item(OrganizerManagementButton(interaction.guild_id, channel_id, interaction.guild))
-                            await update_message.edit( view=compose(new_embed, new_view))
+                            art_attachments = organizer_art_edit_attachments(update_message)
+                            edit_kwargs = {"view": compose(new_embed, new_view)}
+                            if art_attachments is not None:
+                                edit_kwargs["attachments"] = art_attachments
+                            await update_message.edit(**edit_kwargs)
                     except Exception:
                         pass
 
