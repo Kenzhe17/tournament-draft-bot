@@ -388,7 +388,9 @@ def _register():
                 g.id, c),
         },
         "ticket_hub": {
-            "route": "tickets",
+            # The entry card lives below Profile and Shop in #боты.
+            # The private response opens the configured ticket workflow.
+            "route": "bots",
             "build": lambda g, c: _hub_view(
                 "ticket_hub", "tickets",
                 "tickets",
@@ -438,7 +440,8 @@ async def build_slot_view(
 
 
 async def publish_panel(
-    bot, guild: discord.Guild, slot: str, *, existing_only: bool = False
+    bot, guild: discord.Guild, slot: str, *,
+    existing_only: bool = False, recreate: bool = False,
 ) -> str:
     """Опубликовать/актуализировать каноническую карточку slot.
 
@@ -458,6 +461,35 @@ async def publish_panel(
 
     existing = await ui_bindings_store.get(gid, slot)
     expected = existing.generation if existing else 0
+
+    # Explicit rebuild mode is used only by /d8panel bots. Delete the
+    # verified bot-owned message first, including a previous channel
+    # binding after a route migration. Never delete an unverified message.
+    if existing and existing.active and recreate:
+        old_channel = await channel_routing.resolve_explicit(
+            guild, existing.channel_id, send=False)
+        if old_channel is None:
+            return "old_channel_unavailable"
+        try:
+            old_message = await old_channel.fetch_message(existing.message_id)
+        except discord.NotFound:
+            old_message = None
+        except Exception:  # noqa: BLE001
+            logger.warning(
+                "panel %s old message could not be verified", slot,
+                exc_info=True)
+            return "old_message_unverified"
+        if old_message is not None:
+            if getattr(getattr(old_message, "author", None), "id", None) != bot.user.id:
+                return "foreign_message"
+            try:
+                await old_message.delete()
+            except discord.NotFound:
+                pass
+            except Exception:  # noqa: BLE001
+                logger.warning("panel %s old message delete failed", slot,
+                               exc_info=True)
+                return "delete_failed"
 
     if slot == ORG_SLOT:
         if existing_only:
@@ -527,6 +559,32 @@ async def publish_panel(
             pass
         raise
     return "published"
+
+
+async def publish_bots_bundle(bot, guild: discord.Guild) -> str:
+    """Recreate the three permanent #боты cards in the approved order.
+
+    Each slot keeps its own CAS binding and persistent callbacks. A failed
+    slot stops the sequence; a retry is safe because the preceding slots
+    are already bound to their replacement messages.
+    """
+    channel_id = channel_routing.configured_id(guild.id, "bots")
+    if not channel_id:
+        return "no_channel"
+
+    results = []
+    for slot in ("profile_hub", "shop_hub", "ticket_hub"):
+        spec = PANEL_BUILDERS.get(slot)
+        if spec is None or spec.get("route") != "bots":
+            return f"invalid_route:{slot}"
+        status = await publish_panel(
+            bot, guild, slot, recreate=True)
+        results.append(f"{slot}:{status}")
+        if status != "published":
+            return "partial: " + " | ".join(results)
+
+    return "recreated: " + " → ".join(
+        ("Профиль", "Магазин", "Тикет"))
 
 
 async def _publish_org(bot, guild, channel, existing, expected) -> str:
