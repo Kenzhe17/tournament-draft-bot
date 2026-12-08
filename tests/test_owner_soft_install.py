@@ -346,25 +346,34 @@ def test_voice_move_send_ambiguity_does_not_repeat():
 
 def test_soft_welcome_text_links_and_count():
     from types import SimpleNamespace as NS
-    from services.welcome_card import (soft_welcome_text, SOFT_GUILD_ID, SOFT_INFO_ID,
-                                       SOFT_ROLES_ID, SOFT_COMMANDS_ID)
-    member = NS(mention="<@42>", guild=NS(id=SOFT_GUILD_ID))
-    heading, greeting, links = soft_welcome_text(1250, member, SOFT_INFO_ID, SOFT_ROLES_ID)
+    from services.welcome_card import soft_welcome_text
+    member = NS(mention="<@42>", guild=NS(id=1))
+    heading, greeting, links = soft_welcome_text(1250, member, 2, 3, 4)
     assert "welcome to r!z3, enjoy your stay!" in heading
     assert "<@42>" in greeting and "**1250**" in greeting
-    for cid in (SOFT_INFO_ID, SOFT_ROLES_ID, SOFT_COMMANDS_ID):
-        assert f"https://discord.com/channels/{SOFT_GUILD_ID}/{cid}" in links
+    for cid in (2, 3, 4):
+        assert f"https://discord.com/channels/1/{cid}" in links
 
 
 def test_soft_welcome_no_cross_guild_resolution(monkeypatch):
     from types import SimpleNamespace as NS
     from services import welcome_card
-    guild = NS(id=welcome_card.SOFT_GUILD_ID)
+    guild = NS(id=1)
     member = NS(guild=guild)
-    monkeypatch.setattr(welcome_card.channel_routing, "configured_id",
-                        lambda gid, route, default: default)
+    monkeypatch.setattr(welcome_card, "soft_welcome_config",
+                        lambda gid: {"welcome_id": 2})
     async def resolve(g, cid, *, send):
-        assert g is guild and cid == welcome_card.SOFT_WELCOME_ID and send
+        assert g is guild and cid == 2 and send
         return None
     monkeypatch.setattr(welcome_card.channel_routing, "resolve_explicit", resolve)
     assert asyncio.run(welcome_card._find_channel(NS(guilds=[NS(id=99)]), member)) == (None, None)
+
+
+def test_soft_welcome_config_is_guild_scoped(monkeypatch):
+    from services import welcome_card, settings_registry
+    from services.settings_service import settings_service
+    cfg = {"guild_id": 1, "welcome_id": 2, "info_id": 3, "roles_id": 4, "commands_id": 5}
+    monkeypatch.setattr(settings_service, "peek", lambda gid, key: cfg)
+    assert settings_registry.get(welcome_card.SOFT_WELCOME_SETTING).scope == "guild"
+    assert welcome_card.soft_welcome_config(1) == cfg
+    assert welcome_card.soft_welcome_config(99) is None

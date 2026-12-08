@@ -19,28 +19,34 @@ logger = logging.getLogger(__name__)
 from config import INFO_CHANNEL_ID, WELCOME_CHANNEL_ID
 from services import channel_routing
 
-SOFT_GUILD_ID = 1196165488565289012
-SOFT_WELCOME_ID = 1569098034325889144
-SOFT_INFO_ID = 1468250268041871525
-SOFT_ROLES_ID = 1563621362919276605
-SOFT_COMMANDS_ID = 1551167853741219880
+SOFT_WELCOME_SETTING = "discord.soft_welcome"
 
 
-def soft_welcome_text(member_number, member, info_id, roles_id):
+def soft_welcome_config(guild_id):
+    from services.settings_service import settings_service
+    value = settings_service.peek(guild_id, SOFT_WELCOME_SETTING)
+    if (isinstance(value, dict) and value.get("guild_id") == guild_id
+            and all(channel_routing.valid_id(value.get(k)) for k in
+                    ("welcome_id", "info_id", "roles_id", "commands_id"))):
+        return value
+    return None
+
+
+def soft_welcome_text(member_number, member, info_id, roles_id, commands_id):
     gid = member.guild.id
     return (
         "**welcome to r!z3, enjoy your stay!**",
         f"{member.mention} ♡\nТы наш **{member_number}**-й участник.",
         f"[#начало](https://discord.com/channels/{gid}/{info_id}) ・ "
         f"[#роли](https://discord.com/channels/{gid}/{roles_id}) ・ "
-        f"[#команды-бота](https://discord.com/channels/{gid}/{SOFT_COMMANDS_ID})",
+        f"[#команды-бота](https://discord.com/channels/{gid}/{commands_id})",
     )
 
 
-def build_soft_welcome_view(member_number, member, info_id, roles_id):
+def build_soft_welcome_view(member_number, member, info_id, roles_id, commands_id):
     from services.social.common import BANNER_WELCOME, social_view
     view = social_view(BANNER_WELCOME, timeout=None)
-    heading, greeting, links = soft_welcome_text(member_number, member, info_id, roles_id)
+    heading, greeting, links = soft_welcome_text(member_number, member, info_id, roles_id, commands_id)
     view.text(heading)
     view.text(greeting)
     view.sep()
@@ -78,8 +84,9 @@ async def _find_channel(
 ) -> tuple[discord.abc.Messageable | None, discord.Guild | None]:
     """Resolve only in the joining guild; never relay welcomes across servers."""
     guild = member.guild
-    fallback = SOFT_WELCOME_ID if guild.id == SOFT_GUILD_ID else WELCOME_CHANNEL_ID
-    cid = channel_routing.configured_id(guild.id, "welcome", default=fallback)
+    soft = soft_welcome_config(guild.id)
+    cid = soft["welcome_id"] if soft else channel_routing.configured_id(
+        guild.id, "welcome", default=WELCOME_CHANNEL_ID)
     channel = await channel_routing.resolve_explicit(guild, cid, send=True)
     return (channel, guild) if channel is not None else (None, None)
 
@@ -110,17 +117,20 @@ async def send_welcome_message(
     if number is None or number < 1:
         logger.warning("Welcome skipped: member_count unavailable guild=%s", member.guild.id)
         return False
-    if member.guild.id == SOFT_GUILD_ID:
+    soft = soft_welcome_config(member.guild.id)
+    if soft:
         from services.social.common import BANNER_WELCOME, banner_file
         gid = member.guild.id
-        info_id = channel_routing.configured_id(gid, "info", default=SOFT_INFO_ID)
-        roles_id = channel_routing.configured_id(gid, "roles", default=SOFT_ROLES_ID)
-        for cid in (info_id, roles_id, SOFT_COMMANDS_ID):
+        if channel.id != soft["welcome_id"]:
+            logger.warning("Soft welcome skipped: route changed guild=%s", gid)
+            return False
+        info_id, roles_id, commands_id = (soft[k] for k in ("info_id", "roles_id", "commands_id"))
+        for cid in (info_id, roles_id, commands_id):
             if await channel_routing.resolve_explicit(member.guild, cid) is None:
                 logger.warning("Soft welcome skipped: invalid link guild=%s channel=%s", gid, cid)
                 return False
         try:
-            view = build_soft_welcome_view(number, member, info_id, roles_id)
+            view = build_soft_welcome_view(number, member, info_id, roles_id, commands_id)
             await channel.send(view=view, file=banner_file(BANNER_WELCOME),
                                allowed_mentions=discord.AllowedMentions(
                                    users=[member], roles=False, everyone=False, replied_user=False))

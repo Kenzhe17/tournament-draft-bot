@@ -534,6 +534,9 @@ _reg(key="discord.rep_log_channel_id", type="int", default=0,
 _reg(key="discord.organizer_role_ids", type="json", default=[],
      module="discord", permission="discord.manage",
      description="Роли организаторов (JSON-массив ID) (runtime через discord_cfg)")
+_reg(key="discord.soft_welcome", type="json", default={}, scope="guild",
+     module="discord", permission="discord.manage",
+     description="Soft приветствие: подтверждённые ID каналов одного сервера")
 _reg(key="discord.welcome_channel_id", type="int", default=0,
      module="discord", min=0, permission="discord.manage",
      description="Канал приветствий (runtime через discord_cfg)")
