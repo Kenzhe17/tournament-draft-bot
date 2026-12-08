@@ -449,3 +449,17 @@ def test_shop_preview_file_uses_original_panel_art():
         assert file.filename == "shop.png"
     finally:
         file.close()
+
+
+@pytest.mark.asyncio
+async def test_main_view_shows_unknown_rep_as_unknown_not_zero(env, monkeypatch):
+    from views import shop2_view
+
+    async def unavailable(*args, **kwargs):
+        raise RuntimeError("REP store unavailable")
+
+    monkeypatch.setattr(
+        shop2_view.rep_balance_store, "get_balance", unavailable)
+    lines = await shop2_view._profile_lines(1, 42)
+    assert lines[0].startswith("кошелёк :")
+    assert lines[1] == "доступно : **— REP**"

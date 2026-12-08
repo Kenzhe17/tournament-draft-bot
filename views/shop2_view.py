@@ -184,16 +184,16 @@ async def _require_owner(interaction: discord.Interaction) -> bool:
 
 async def _profile_lines(guild_id: int, user_id: int) -> list[str]:
     balance = await user_balance_store.get_balance(guild_id, user_id)
-    rep_bal = 0
+    rep_text = "—"
     try:
-        rep_bal = await rep_balance_store.get_balance(guild_id, user_id)
-    except Exception:
-        rep_bal = 0
-    inv = inventory_store.get_player_inventory(guild_id, user_id)
-    equipped = sum(1 for c in inv if c.equipped)
+        rep_balance = await rep_balance_store.get_balance(guild_id, user_id)
+        rep_text = _money(rep_balance)
+    except Exception:  # noqa: BLE001
+        # An unavailable ledger is not a real zero balance.
+        pass
     return [
         f"кошелёк : **{_money(balance)}**",
-        f"доступно : **{rep_bal} REP**",
+        f"доступно : **{rep_text} REP**",
     ]
 
 
