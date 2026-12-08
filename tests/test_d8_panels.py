@@ -724,3 +724,60 @@ async def test_recreate_refuses_foreign_message(pg, monkeypatch):
     assert status == "foreign_message"
     assert not sent and not deleted
     assert binding.message_id == MID and binding.generation == 1
+
+
+async def test_profile_hub_matches_approved_profile_and_settings(monkeypatch):
+    from datetime import datetime, timezone
+    from services import panel_factories, profile_card
+    from views.profile_view import _personal_lines
+
+    guild = SimpleNamespace(id=GID)
+    user = SimpleNamespace(
+        id=UID,
+        display_name="lumi",
+        joined_at=datetime(2025, 8, 14, tzinfo=timezone.utc),
+        display_avatar=SimpleNamespace(
+            url="https://cdn.discordapp.com/avatars/1/profile.png"),
+    )
+    data = {
+        "name": "lumi",
+        "elo": 1842,
+        "last_elo_change": 24,
+        "skill_rating": 6.8,
+        "description": "люблю ночные разговоры",
+        "partner": "aster",
+        "birthday": "18.09.2008",
+        "level": 54,
+        "reputation": 128,
+    }
+
+    async def collect(_guild, _user):
+        return dict(data)
+
+    monkeypatch.setattr(profile_card, "collect_profile_data", collect)
+    main = await panel_factories._build_profile_hub(guild, user, tab="profile")
+    main_text = str(main["view"].to_components())
+    assert "1 842 ELO" in main_text
+    assert "SR 6.8" in main_text
+    assert "на нашем сервере с 14 августа 2025" in main_text
+    assert "люблю ночные разговоры" in main_text
+    assert "отношения ・ aster" in main_text
+    assert "день рождения ・ 18 сентября" in main_text
+    assert "уровень ・ 54" in main_text
+    assert "репутация ・ 128 REP" in main_text
+    assert "Настройки" in main_text
+    assert "18.09.2008" not in main_text
+
+    settings = await panel_factories._build_profile_hub(
+        guild, user, tab="settings")
+    settings_text = str(settings["view"].to_components())
+    assert "◜ настройки" in settings_text
+    assert "публично видны только день и месяц" in settings_text
+    assert "каждое поле можно менять раз в 7 дней" in settings_text
+    assert "Описание" in settings_text and "Дата рождения" in settings_text
+    assert "18.09.2008" not in settings_text
+
+    # The normal public profile renderer must also hide the birth year.
+    public_lines = _personal_lines(data)
+    assert "🎂 18 сентября" in public_lines
+    assert all("2008" not in line for line in public_lines)
