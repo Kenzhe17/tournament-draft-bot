@@ -144,8 +144,10 @@ class D8PanelsCog(commands.Cog):
         try:
             from services.owner_soft_install import GUILD_ID
             binding = await ui_bindings_store.get(interaction.guild.id, panel)
-            if (interaction.guild.id == GUILD_ID and binding and binding.active
-                    and panel in ("info", "roles", "profile_hub", "shop_hub", "ticket_panel")):
+            if interaction.guild.id == GUILD_ID and panel in ("ratings_voice", "ratings_msgs"):
+                status = "В утверждённом дизайне оставлен только рейтинг репутации."
+            elif (interaction.guild.id == GUILD_ID and binding and binding.active
+                    and panel in ("info", "roles", "profile_hub", "shop_hub", "ticket_panel", "ratings_rep")):
                 status = "Используй /softinstall — Обновление дизайна карточек."
             else:
                 status = await d8_panels.publish_panel(

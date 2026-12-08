@@ -107,3 +107,14 @@ def test_replacement_journal_and_exact_cleanup(monkeypatch, ambiguous):
             await finish()
             assert calls == ["send", "bind", ("delete", 20)]
     asyncio.run(run())
+
+
+def test_rep_replacement_rejects_other_rating_controls():
+    guild = NS(id=1)
+    bot = NS(user=NS(id=2))
+    msg = NS(id=3, author=NS(id=2), components=[
+        NS(custom_id="rz3:rt:rep:-1"), NS(custom_id="rz3:rt:rep:1")])
+    ui.verify_identity(bot, guild, "ratings_rep", msg, 3)
+    msg.components[1].custom_id = "rz3:rt:voice:1"
+    with pytest.raises(core.InstallBlocked):
+        ui.verify_identity(bot, guild, "ratings_rep", msg, 3)

@@ -31,8 +31,14 @@ def required_ids(guild_id, slot):
 
 def verify_identity(bot, guild, slot, msg, expected_id):
     ids = {getattr(c, "custom_id", None) for c in core.panel_component_walk(msg)}
+    if slot == "ratings_rep":
+        import re
+        controls_ok = len({v for v in ids if isinstance(v, str)
+                           and re.fullmatch(r"rz3:rt:rep:-?\d+", v)}) >= 2
+    else:
+        controls_ok = required_ids(guild.id, slot) <= ids
     if (msg.id != expected_id or msg.author.id != bot.user.id
-            or not required_ids(guild.id, slot) <= ids):
+            or not controls_ok):
         raise core.InstallBlocked("Не подтверждена исходная карточка: " + slot)
 
 
@@ -231,5 +237,24 @@ async def recreate_all(bot, guild, journal):
     results["voice_control"] = voice["id"]
     if await core.verify_all_cards(bot, guild, journal) != results:
         raise core.InstallBlocked("Итоговые привязки изменились.")
+
+    # Optional configured surface: never infer a channel or create a second
+    # leaderboard from a missing binding. Report the exact blocker separately.
+    slot = "ratings_rep"
+    binding = await ui_bindings_store.get(guild.id, slot)
+    cid = core.channel_routing.configured_id(guild.id, "ratings")
+    if not cid or not binding or not binding.active or binding.channel_id != cid:
+        results[slot] = "BLOCKED: нет подтверждённого канала или привязки"
+    else:
+        channel = await core.channel_routing.resolve_explicit(guild, cid, send=True)
+        if channel is None:
+            results[slot] = "BLOCKED: канал недоступен"
+        else:
+            try:
+                receipt, finish = await stage_slot(bot, guild, journal, slot, channel, service)
+                await finish()
+                results[slot] = receipt["id"]
+            except core.InstallBlocked as exc:
+                results[slot] = "BLOCKED: " + str(exc)
     log.info("Soft UI recreated: %s", results)
     return results

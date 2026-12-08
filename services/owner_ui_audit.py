@@ -83,8 +83,10 @@ async def panel_status(bot, guild, slot):
     result["status"] = "exists_only"
     result["media"] = sorted(core.component_art_names(
         list(core.panel_component_walk(msg)), cid))
-    if slot in core.SLOTS:
+    if slot in (*core.SLOTS, "ratings_rep"):
         try:
+            from services.owner_ui_recreate import verify_identity
+            verify_identity(bot, guild, slot, msg, b.message_id)
             await core.verify_ui_message(guild, slot, msg, cid)
         except core.InstallBlocked as exc:
             result["status"] = "visual_mismatch"
