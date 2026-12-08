@@ -49,6 +49,7 @@ class D8PanelsCog(commands.Cog):
             self.bot.add_dynamic_items(
                 ratings_board.RatingPageButton,
                 ratings_board.RatingInfoButton,
+                ratings_board.RatingHubButton,
             )
         except Exception:  # noqa: BLE001
             logger.warning("rating dynamic items registration failed",
@@ -140,6 +141,9 @@ class D8PanelsCog(commands.Cog):
         try:
             if panel == "bots":
                 status = await d8_panels.publish_bots_bundle(
+                    self.bot, interaction.guild)
+            elif panel == "ratings":
+                status = await d8_panels.publish_ratings_hub(
                     self.bot, interaction.guild)
             else:
                 status = await d8_panels.publish_panel(

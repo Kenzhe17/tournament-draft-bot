@@ -386,3 +386,250 @@ async def _on_page(
         if not interaction.response.is_done():
             await interaction.response.send_message(
                 "Не удалось обновить рейтинг.", ephemeral=True)
+
+
+# ---------------------------------------------------------------- unified ratings hub (HTML preview D6 rev2)
+
+HUB_FILTERS = ("all", *KINDS)
+HUB_FILTER_LABELS = {
+    "all": "Все",
+    "rep": "REP",
+    "voice": "Войс",
+    "msgs": "Сообщения",
+}
+HUB_SLOT = "ratings"
+_HUB_RE = (
+    r"rz3:rh:(?P<action>f|p|i):"
+    r"(?P<filter>all|rep|voice|msgs)"
+    r"(?::(?P<kind>rep|voice|msgs))?"
+    r"(?::(?P<page>[0-9]+))?"
+    r":(?P<state>(?:[0-9]+,){5}[0-9]+)"
+)
+
+
+def _hub_state(raw: str | None = None) -> list[int]:
+    if not raw:
+        return [0, 0, 0, 0, 0, 0]
+    try:
+        values = [int(v) for v in raw.split(",")]
+    except (TypeError, ValueError):
+        return [0, 0, 0, 0, 0, 0]
+    if len(values) != 6 or any(v < 0 for v in values):
+        return [0, 0, 0, 0, 0, 0]
+    return values
+
+
+def _hub_state_id(state: list[int]) -> str:
+    return ",".join(str(max(0, int(v))) for v in state)
+
+
+def _hub_custom_id(
+    action: str,
+    selected: str,
+    state: list[int],
+    *,
+    kind: str | None = None,
+    page: int | None = None,
+) -> str:
+    parts = ["rz3", "rh", action, selected]
+    if kind is not None:
+        parts.append(kind)
+    if page is not None:
+        parts.append(str(max(0, page)))
+    parts.append(_hub_state_id(state))
+    value = ":".join(parts)
+    if len(value) > 100:
+        raise ValueError("rating hub custom_id exceeds Discord limit")
+    return value
+
+
+def _hub_card_buttons(
+    kind: str,
+    selected: str,
+    state: list[int],
+    pages: int,
+) -> discord.ui.ActionRow:
+    index = KINDS.index(kind)
+    page_value = state[index * 2]
+    row = discord.ui.ActionRow()
+    row.add_item(discord.ui.Button(
+        label="◁",
+        style=discord.ButtonStyle.secondary,
+        custom_id=_hub_custom_id(
+            "p", selected, state, kind=kind,
+            page=max(0, page_value - 1)),
+        disabled=page_value <= 0,
+    ))
+    row.add_item(discord.ui.Button(
+        label="▷",
+        style=discord.ButtonStyle.secondary,
+        custom_id=_hub_custom_id(
+            "p", selected, state, kind=kind,
+            page=min(max(0, pages - 1), page_value + 1)),
+        disabled=page_value >= pages - 1,
+    ))
+    row.add_item(discord.ui.Button(
+        label="ⓘ",
+        style=discord.ButtonStyle.secondary,
+        custom_id=_hub_custom_id("i", selected, state, kind=kind),
+    ))
+    return row
+
+
+async def render_hub_card(
+    guild: discord.Guild,
+    selected: str = "all",
+    state: list[int] | None = None,
+) -> discord.ui.LayoutView:
+    """Single D6 ratings panel with HTML-style filters and per-card controls."""
+    if selected not in HUB_FILTERS:
+        selected = "all"
+    state = list(state or [0, 0, 0, 0, 0, 0])
+    if len(state) != 6:
+        state = [0, 0, 0, 0, 0, 0]
+    start = week_start_almaty()
+    visible = KINDS if selected == "all" else (selected,)
+    cards = {}
+
+    # Clamp each visible card state before rendering the shared filter controls.
+    for kind in visible:
+        index = KINDS.index(kind)
+        page = max(0, state[index * 2])
+        rows, total = await _rows(
+            kind, guild.id, start, PAGE_SIZE, page * PAGE_SIZE)
+        pages = max(1, (total + PAGE_SIZE - 1) // PAGE_SIZE)
+        page = min(page, pages - 1)
+        state[index * 2] = page
+        cards[kind] = (rows, total, pages, page)
+
+    view = discord.ui.LayoutView(timeout=None)
+    nav_card = discord.ui.Container()
+    nav_card.add_item(discord.ui.TextDisplay(
+        content="◜ рейтинги\nеженедельная активность"))
+    filter_row = discord.ui.ActionRow()
+    for key in HUB_FILTERS:
+        filter_row.add_item(discord.ui.Button(
+            label=HUB_FILTER_LABELS[key],
+            style=discord.ButtonStyle.secondary,
+            disabled=(selected == key),
+            custom_id=_hub_custom_id("f", key, state),
+        ))
+    nav_card.add_item(filter_row)
+    view.add_item(nav_card)
+
+    for kind in visible:
+        rows, total, pages, page = cards[kind]
+        index = KINDS.index(kind)
+        show_info = bool(state[index * 2 + 1])
+        body_lines = []
+        if rows:
+            for place, (uid, score) in enumerate(
+                    rows, start=page * PAGE_SIZE + 1):
+                name = _display_name(guild, uid)
+                body_lines.append(
+                    f"{place}. {_esc(name)} — "
+                    f"**{_VALUE_FMT[kind](score)}**")
+        else:
+            body_lines.append("пока нет данных за неделю")
+        if show_info:
+            body_lines.extend(["", INFO_BY_KIND[kind]])
+
+        card = discord.ui.Container()
+        heading = discord.ui.TextDisplay(content=(
+            f"{TITLE_BY_KIND[kind]}\n"
+            f"{SUBTITLE_BY_KIND[kind]}\n"
+            "сброс : по недельному периоду"
+        ))
+        card.add_item(discord.ui.Section(
+            heading,
+            accessory=discord.ui.Thumbnail(
+                media=f"attachment://{ART_FILE_BY_KIND[kind]}"),
+        ))
+        card.add_item(discord.ui.TextDisplay(
+            content="\n".join(body_lines)[:1900]))
+        card.add_item(discord.ui.Separator())
+        card.add_item(discord.ui.TextDisplay(
+            content=f"страница {page + 1}/{pages} ・ r!z3"))
+        card.add_item(_hub_card_buttons(
+            kind, selected, state, pages))
+        view.add_item(card)
+
+    return view
+
+
+async def _hub_interaction_allowed(
+    interaction: discord.Interaction,
+) -> bool:
+    if interaction.guild is None:
+        return False
+    try:
+        return await panel_binding_guard.is_current(interaction, HUB_SLOT)
+    except Exception:
+        return False
+
+
+def _hub_attachments(interaction: discord.Interaction):
+    """Retain all three exact D6 thumbnails during view edits."""
+    message = getattr(interaction, "message", None)
+    attachments = list(getattr(message, "attachments", None) or [])
+    existing = {getattr(item, "filename", None) for item in attachments}
+    from pathlib import Path
+    asset_dir = Path(__file__).resolve().parent.parent / "assets" / "panels"
+    for filename in ART_FILE_BY_KIND.values():
+        if filename in existing:
+            continue
+        path = asset_dir / filename
+        if path.exists():
+            attachments.append(discord.File(str(path), filename=filename))
+    return attachments
+
+
+class RatingHubButton(
+    discord.ui.DynamicItem[discord.ui.Button], template=_HUB_RE
+):
+    """Persistent category, pagination and info controls for one ratings hub."""
+
+    @classmethod
+    async def from_custom_id(cls, interaction, item, match):
+        action = match.group("action")
+        selected = match.group("filter")
+        kind = match.group("kind")
+        page = int(match.group("page")) if match.group("page") else None
+        state = _hub_state(match.group("state"))
+        button = discord.ui.Button(
+            label=item.label or "•",
+            style=item.style or discord.ButtonStyle.secondary,
+            custom_id=item.custom_id,
+            disabled=item.disabled,
+        )
+
+        async def callback(inter: discord.Interaction) -> None:
+            if not await _hub_interaction_allowed(inter):
+                await inter.response.send_message(
+                    "Недоступно.", ephemeral=True,
+                    allowed_mentions=discord.AllowedMentions.none())
+                return
+            if action == "p" and kind in KINDS and page is not None:
+                state[KINDS.index(kind) * 2] = max(0, page)
+            elif action == "i" and kind in KINDS:
+                pos = KINDS.index(kind) * 2 + 1
+                state[pos] = 0 if state[pos] else 1
+            try:
+                await inter.response.defer()
+                view = await render_hub_card(
+                    inter.guild, selected=selected, state=state)
+                await inter.edit_original_response(
+                    view=view,
+                    attachments=_hub_attachments(inter),
+                    allowed_mentions=discord.AllowedMentions.none(),
+                )
+            except Exception:
+                logger.exception(
+                    "ratings hub interaction failed action=%s kind=%s",
+                    action, kind)
+                if not inter.response.is_done():
+                    await inter.response.send_message(
+                        "Не удалось обновить рейтинги.", ephemeral=True)
+
+        button.callback = callback
+        return cls(button)
