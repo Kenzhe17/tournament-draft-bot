@@ -242,3 +242,15 @@ async def test_marriages_foreign_user_cannot_page():
     interaction.response.send_message.assert_awaited_once()
     assert interaction.response.send_message.await_args.kwargs.get("ephemeral") is True
     interaction.response.edit_message.assert_not_awaited()
+
+
+def test_relationships_hub_matches_approved_weddings_screen():
+    from views.relationships_hub_view import RelationshipsHubView
+    view = RelationshipsHubView(guild_id=123, invoker_id=456)
+    payload = str(view.to_components())
+    assert "отношения ・ свадьбы" in payload
+    assert "Предложение" in payload
+    assert "Подтверждение" in payload
+    assert "Пара в профиле" in payload
+    assert "Посмотреть пары" in payload
+    assert "Выбрать участника" in payload

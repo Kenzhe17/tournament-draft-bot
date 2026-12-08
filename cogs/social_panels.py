@@ -134,21 +134,13 @@ async def _factory_birthdays(interaction: discord.Interaction) -> dict[str, Any]
 
 
 async def _factory_relationships(interaction: discord.Interaction) -> dict[str, Any]:
-    """Действующие браки — тот же render, что /браки."""
-    from services.social.marriages import (
-        build_marriages_view,
-        marriages_file,
-    )
-    from storage.marriage_store import marriage_store
-
-    entries = await marriage_store.list_active(interaction.guild_id)
+    """Relationship chooser: proposal + active pairs, matching weddings preview."""
+    from views.relationships_hub_view import RelationshipsHubView
     return {
-        "view": build_marriages_view(
-            entries,
-            invoker_id=interaction.user.id,
+        "view": RelationshipsHubView(
             guild_id=interaction.guild_id,
-        ),
-        "file": marriages_file(),
+            invoker_id=interaction.user.id,
+        )
     }
 
 
