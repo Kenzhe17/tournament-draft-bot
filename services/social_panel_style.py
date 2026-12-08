@@ -87,7 +87,6 @@ def _panel(text, *, thumb=None, rows=(), art_top=None, art_bottom=None, nonce=No
     for row in rows:
         c.add_item(row)
     if art_bottom: c.add_item(_gallery(art_bottom))
-    if nonce: c.add_item(discord.ui.TextDisplay(content=f'-# {nonce}'))
     v=discord.ui.LayoutView(timeout=None); v.add_item(c); return v
 
 
@@ -159,7 +158,6 @@ def build_roles(color_select, notification_select, *, booster_select=None, guild
         c.add_item(discord.ui.Section(hint, accessory=discord.ui.Button(label='Чат',url=channel_url(guild_id,chat_id))))
     else:
         c.add_item(hint)
-    if nonce: c.add_item(discord.ui.TextDisplay(content=f'-# {nonce}'))
     v=discord.ui.LayoutView(timeout=None);v.add_item(c);return v
 
 
@@ -196,15 +194,14 @@ def build_social_guide(buttons, *,art=None,nonce=None,status_button=None):
         c.add_item(discord.ui.Separator())
         c.add_item(discord.ui.TextDisplay(content=f'◜ {label}\n-# {desc}'))
         c.add_item(_button_row([btn],[label]))
-    if nonce: c.add_item(discord.ui.TextDisplay(content=f'-# {nonce}'))
     v=discord.ui.LayoutView(timeout=None);v.add_item(c);return v
 
 
 def build_hub(kind, buttons, *,thumb=None,nonce=None,status_button=None):
     if kind=='social':
         return build_social_guide(buttons,art=thumb,nonce=nonce,status_button=status_button)
-    data={'profile':('◜ профиль\n-# твоя личная карточка',['Мой профиль','Статистика']),
-          'shop':('◜ магазин\n-# коллекция, четыре вида кейсов и кошелёк',['Магазин','Кошелёк','Инвентарь']),
+    data={'profile':('◜ профиль\n-# твоя карточка и статистика',['Мой профиль','Статистика']),
+          'shop':('◜ магазин\n-# маленькие вещи для твоего профиля ・ предметы, коллекция и четыре кейса',['Магазин','Кошелёк','Инвентарь']),
           'tickets':('◜ нужна помощь?\nСоздай тикет, если хочешь обратиться к администрации.',['Создать тикет'])}
     text,labels=data[kind]
     return _panel(text,thumb=thumb,rows=[_button_row(buttons,labels)],nonce=nonce)

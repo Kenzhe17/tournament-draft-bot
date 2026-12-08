@@ -580,6 +580,10 @@ _reg(key="discord.ticket_staff_role_ids", type="json", default=[],
      module="discord", permission="discord.manage",
      description="Роли поддержки тикетов D8 — JSON-список role ID")
 
+_reg(key="discord.soft_info_copy", type="str", default="", scope="guild",
+     module="discord", permission="discord.manage",
+     description="Восстановленный текст карточки начала Soft")
+
 _reg(key="discord.info_panel_text", type="str", default="",
      module="discord", permission="discord.manage",
      description="Описание сообщества для инфо-панели D8 (пусто = guild.description)")
