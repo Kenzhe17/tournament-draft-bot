@@ -388,7 +388,7 @@ async def test_ratings_stale_page_clamps_and_refetches_last_page(monkeypatch):
 
     async def fake_rows(kind, guild_id, start, limit, offset):
         calls.append(offset)
-        all_rows = [(100 + i, 1000 - i) for i in range(7)]
+        all_rows = [(100 + i, 1000 - i)\n                      for i in range(ratings_board.PAGE_SIZE + 2)]
         return all_rows[offset:offset + limit], len(all_rows)
 
     monkeypatch.setattr(ratings_board, "_rows", fake_rows)
@@ -400,7 +400,7 @@ async def test_ratings_stale_page_clamps_and_refetches_last_page(monkeypatch):
                      ratings_board.PAGE_SIZE]
     assert f"страница 2/2" in payload
     assert "1000" not in payload
-    assert "995" in payload
+    assert "990" in payload
 
 
 async def test_ratings_pagination_bounds(pg):
