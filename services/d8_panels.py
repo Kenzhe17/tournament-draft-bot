@@ -137,20 +137,21 @@ async def build_info_view(guild: discord.Guild, channel_id: int):
     from services.settings_service import settings_service
     try:
         custom = settings_service.peek(gid, "discord.info_panel_text")
+        soft = settings_service.peek(gid, "discord.soft_info_copy")
     except Exception:  # noqa: BLE001
         custom = None
-    soft = settings_service.peek(gid, "discord.soft_info_copy")
-    if soft:
-        from utils.design.social_style import icon
-        description = soft + " " + icon("heart", guild=guild)
-    else:
-        description = (custom or "").strip() or (guild.description or "").strip()
-        if not description:
-            return None, "no_description"
-        description += (
-            "\n\n⋅ За нарушения правил применяется VAC — "
-            "временный запрет на участие в турнирах."
-        )
+        soft = None
+
+    # The approved copy is the default. Explicit owner overrides are kept,
+    # but the old guild-description/VAC paragraph is not silently appended.
+    candidates = (soft, custom, SOFT_INFO_COPY)
+    description = next(
+        (value.strip() for value in candidates
+         if isinstance(value, str) and value.strip()),
+        SOFT_INFO_COPY,
+    )
+    from utils.design.social_style import icon
+    description += " " + icon("heart", guild=guild)
 
     faq_btn = social_private_hub.private_button(
         "FAQ", "faq",
@@ -162,12 +163,12 @@ async def build_info_view(guild: discord.Guild, channel_id: int):
     rules_btn = discord.ui.Button(
         label="Правила", url=channel_url(gid, rules_id))
 
-    # «Тикет» — только реальная ссылка на опубликованную карточку
-    # тикетов (ui_panel_bindings), без выдуманных message id.
+    # «Тикет» ведёт к карточке Ticket в #боты — только по
+    # подтверждённой привязке ticket_hub, без выдуманных message ID.
     ticket_ids = None
     try:
-        tb = await ui_bindings_store.get(gid, "ticket_panel")
-        if tb and tb.active and tb.channel_id == channel_routing.configured_id(gid, "tickets"):
+        tb = await ui_bindings_store.get(gid, "ticket_hub")
+        if tb and tb.active and tb.channel_id == channel_routing.configured_id(gid, "bots"):
             ticket_ids = (tb.channel_id, tb.message_id)
     except Exception:  # noqa: BLE001
         ticket_ids = None
