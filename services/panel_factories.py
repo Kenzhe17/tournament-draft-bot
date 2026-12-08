@@ -314,11 +314,14 @@ async def factory_stats(interaction: discord.Interaction) -> dict[str, Any]:
 
 
 async def factory_shop(interaction: discord.Interaction) -> dict[str, Any]:
-    """Магазин — существующий SHOP 2.0 (каталог/кейсы/инвентарь)."""
-    from views.shop2_view import build_main_view
+    """Магазин — экран little things из утверждённого HTML."""
+    from views.shop2_view import build_main_view, shop_preview_file
 
-    return {"view": await build_main_view(
-        interaction.guild_id, interaction.user.id)}
+    return {
+        "view": await build_main_view(
+            interaction.guild_id, interaction.user.id),
+        "file": shop_preview_file(),
+    }
 
 
 async def factory_wallet(interaction: discord.Interaction) -> dict[str, Any]:

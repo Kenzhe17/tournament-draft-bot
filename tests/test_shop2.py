@@ -354,7 +354,11 @@ async def test_main_view_builds(env):
     for child in view.children:
         _walk(child)
     joined = "\n".join(texts)
-    assert "МАГАЗИН" in joined
+    assert "little things ♡" in joined
+    assert "кошелёк :" in joined
+    assert "доступно :" in joined
+    assert "каталог, коллекция и четыре вида кейсов" in joined
+    assert "attachment://shop.png" in str(view.to_components())
 
 
 @pytest.mark.asyncio
@@ -433,3 +437,15 @@ async def test_collection_view_pagination_rows(env):
         if isinstance(c, _d.ui.ActionRow)
     ]
     assert all(1 <= len(r.children) <= 5 for r in rows)
+
+
+def test_shop_preview_file_uses_original_panel_art():
+    from views.shop2_view import SHOP_PREVIEW_ART, shop_preview_file
+
+    assert SHOP_PREVIEW_ART.name == "shop.png"
+    assert SHOP_PREVIEW_ART.is_file()
+    file = shop_preview_file()
+    try:
+        assert file.filename == "shop.png"
+    finally:
+        file.close()
