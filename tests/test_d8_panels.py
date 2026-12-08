@@ -85,7 +85,7 @@ async def pg(pg_uri, monkeypatch):
 async def test_all_slots_registered():
     expected = {
         "info", "roles", "profile_hub", "shop_hub", "ticket_hub",
-        "ratings", "ratings_rep", "ratings_voice", "ratings_msgs", "org",
+        "ratings_rep", "ratings_voice", "ratings_msgs", "org",
     }
     assert expected <= set(d8_panels.ALL_SLOTS)
     for slot in ("ratings_rep", "ratings_voice", "ratings_msgs"):
@@ -808,52 +808,3 @@ async def test_bots_shop_hub_matches_preview_button_count():
     assert "Магазин" in payload
     assert "Кошелёк" in payload
     assert "Инвентарь" not in payload
-
-
-async def test_ratings_hub_matches_preview_filters_and_three_thumbnails(monkeypatch):
-    fake_rows = {
-        "rep": ([(UID, 124), (UID + 1, 98)], 2),
-        "voice": ([(UID + 2, 5400)], 1),
-        "msgs": ([(UID + 3, 7)], 1),
-    }
-
-    async def rows(kind, guild_id, start, limit, offset):
-        values, total = fake_rows[kind]
-        return values[offset:offset + limit], total
-
-    monkeypatch.setattr(ratings_board, "_rows", rows)
-    view = await ratings_board.render_hub_card(_guild(), selected="all")
-    payload = str(view.to_components())
-    for label in ("Все", "REP", "Войс", "Сообщения"):
-        assert label in payload
-    for title in ("◜ топ репутации", "◜ топ голосовых", "◜ топ сообщений"):
-        assert title in payload
-    for filename in ("rank_rep.webp", "rank_voice.webp", "rank_msg.webp"):
-        assert f"attachment://{filename}" in payload
-    assert "124" in payload and "1ч 30м" in payload and "7 сообщ." in payload
-    assert "rz3:rh:f:rep:" in payload
-    assert "rz3:rh:p:all:rep:1:" in payload
-    assert "rz3:rh:i:all:rep:" in payload
-
-    one = await ratings_board.render_hub_card(_guild(), selected="voice")
-    one_payload = str(one.to_components())
-    assert "◜ топ голосовых" in one_payload
-    assert "◜ топ репутации" not in one_payload
-    assert "◜ топ сообщений" not in one_payload
-
-
-async def test_publish_ratings_hub_binds_single_message_and_three_assets(
-        pg, monkeypatch):
-    sent = {}
-    _patch_channel(monkeypatch, sent)
-    async def fake_rows(kind, guild_id, start, limit, offset):
-        return [], 0
-    monkeypatch.setattr(ratings_board, "_rows", fake_rows)
-    status = await d8_panels.publish_panel(_bot(), _guild(), "ratings")
-    assert status == "published"
-    binding = await bindings.get(GID, "ratings")
-    assert binding.active and binding.channel_id == CID
-    assert binding.message_id == MID
-    files = sent.get("files") or ([sent["file"]] if "file" in sent else [])
-    assert [getattr(f, "filename", "") for f in files] == [
-        "rank_rep.webp", "rank_voice.webp", "rank_msg.webp"]

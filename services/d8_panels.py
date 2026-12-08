@@ -52,7 +52,6 @@ PANEL_ART: dict[str, tuple[str, ...]] = {
     "roles": ("roles_top.webp", "roles_bottom.webp"),
     "profile_hub": ("profile.jpg",),
     "shop_hub": ("shop.png",),
-    "ratings": tuple(ratings_board.ART_FILE_BY_KIND[k] for k in ratings_board.KINDS),
     "ratings_rep": (ratings_board.ART_FILE_BY_KIND["rep"],),
     "ratings_voice": (ratings_board.ART_FILE_BY_KIND["voice"],),
     "ratings_msgs": (ratings_board.ART_FILE_BY_KIND["msgs"],),
@@ -371,10 +370,6 @@ async def _build_ticket_panel(guild: discord.Guild, channel_id: int):
 PANEL_BUILDERS: dict[str, dict[str, Any]] = {}
 
 
-async def _build_ratings_hub(guild: discord.Guild, channel_id: int):
-    return await ratings_board.render_hub_card(guild)
-
-
 def _register():
     PANEL_BUILDERS.update({
         "info": {"route": "info", "build": build_info_view},
@@ -408,10 +403,6 @@ def _register():
         # Функциональная карточка тикетов (cogs/social_tickets):
         # публикуется только при полностью настроенном TicketService —
         # иначе build вернет reason, publish fail-closed.
-        "ratings": {
-            "route": "ratings",
-            "build": _build_ratings_hub,
-        },
         "ticket_panel": {
             "route": "tickets",
             "build": _build_ticket_panel,
@@ -619,75 +610,6 @@ async def publish_bots_bundle(bot, guild: discord.Guild) -> str:
         ("Профиль", "Магазин", "Тикет"))
 
 
-
-
-async def _cleanup_legacy_rating_panels(
-    bot, guild: discord.Guild
-) -> str | None:
-    """Remove old per-type rating messages only after the unified hub exists.
-
-    Every old message must be fetched and verified as bot-authored first.
-    Unknown, foreign or unreachable messages remain untouched and bound.
-    """
-    bot_id = getattr(getattr(bot, "user", None), "id", None)
-    if not bot_id:
-        return "legacy_cleanup_skipped:no_bot_identity"
-
-    for slot in ("ratings_rep", "ratings_voice", "ratings_msgs"):
-        binding = await ui_bindings_store.get(guild.id, slot)
-        if not (binding and binding.active):
-            continue
-        channel = await channel_routing.resolve_explicit(
-            guild, binding.channel_id, send=False)
-        if channel is None:
-            return f"legacy_cleanup_blocked:{slot}:channel_unavailable"
-        try:
-            message = await channel.fetch_message(binding.message_id)
-        except discord.NotFound:
-            message = None
-        except Exception:  # noqa: BLE001
-            logger.warning(
-                "legacy rating message could not be verified slot=%s",
-                slot, exc_info=True)
-            return f"legacy_cleanup_blocked:{slot}:message_unverified"
-
-        if message is not None:
-            if getattr(getattr(message, "author", None), "id", None) != bot_id:
-                return f"legacy_cleanup_blocked:{slot}:foreign_message"
-            try:
-                await message.delete()
-            except discord.NotFound:
-                pass
-            except Exception:  # noqa: BLE001
-                logger.warning(
-                    "legacy rating message delete failed slot=%s",
-                    slot, exc_info=True)
-                return f"legacy_cleanup_blocked:{slot}:delete_failed"
-
-        try:
-            await ui_bindings_store.deactivate(
-                guild.id, slot,
-                expected_generation=binding.generation)
-        except ui_bindings_store.BindingConflict:
-            return f"legacy_cleanup_blocked:{slot}:binding_changed"
-        except Exception:  # noqa: BLE001
-            logger.warning(
-                "legacy rating binding deactivate failed slot=%s",
-                slot, exc_info=True)
-            return f"legacy_cleanup_blocked:{slot}:deactivate_failed"
-
-    return None
-
-
-async def publish_ratings_hub(bot, guild: discord.Guild) -> str:
-    """Publish unified D6 ratings first, then safely retire old three-card set."""
-    status = await publish_panel(bot, guild, "ratings")
-    if status not in ("published", "updated"):
-        return status
-    cleanup = await _cleanup_legacy_rating_panels(bot, guild)
-    if cleanup:
-        return f"{status}; {cleanup}"
-    return status
 
 
 async def _publish_org(bot, guild, channel, existing, expected) -> str:
