@@ -536,7 +536,7 @@ async def test_ticket_hub_is_part_of_bots_bundle():
     assert d8_panels.PANEL_BUILDERS["ticket_hub"]["route"] == "bots"
 
 
-async def test_publish_bots_bundle_uses_approved_order(monkeypatch):
+async def test_publish_bots_bundle_uses_approved_order(pg, monkeypatch):
     calls = []
 
     async def fake_publish(bot, guild, slot, *, recreate=False,
