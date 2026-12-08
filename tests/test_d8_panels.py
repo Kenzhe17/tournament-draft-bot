@@ -439,3 +439,40 @@ async def test_role_menu_uses_verified_approved_custom_emoji(monkeypatch):
                                 animated=False, available=True, roles=[])]
     guild.fetch_emojis = wrong
     assert await d8_panels.role_menu_emojis(guild) == {}
+
+
+async def test_hub_copy_original_art_and_no_visible_ids():
+    for slot, filename, copy in (
+        ("profile_hub", "profile.jpg", "твоя карточка и статистика"),
+        ("shop_hub", "shop.png", "маленькие вещи для твоего профиля ・ предметы, коллекция и четыре кейса"),
+    ):
+        view, reason = await d8_panels.build_slot_view(slot, _guild(), CID)
+        assert reason is None
+        payload = str(view.to_components())
+        assert copy in payload
+        assert f"attachment://{filename}" in payload
+        assert f"{slot}:{GID}" not in payload
+        assert d8_panels._art_paths(slot)[0].name == filename
+
+
+async def test_soft_info_copy_without_legacy_description(monkeypatch):
+    from services.settings_service import settings_service
+    from utils.design import social_style
+    monkeypatch.setattr(d8_panels.channel_routing, "configured_id", _route_map)
+    monkeypatch.setattr(settings_service, "peek",
+                        lambda gid, key: d8_panels.SOFT_INFO_COPY if key == "discord.soft_info_copy" else None)
+    monkeypatch.setattr(social_style, "icon", lambda *args, **kwargs: "♡")
+    view, reason = await d8_panels.build_slot_view("info", _guild(), CID)
+    assert reason is None
+    payload = str(view.to_components())
+    assert "добро пожаловать на наш сервер!" in payload
+    assert "Сообщество тестовое" not in payload
+    assert "временный запрет" not in payload
+    assert f"info:{GID}" not in payload
+
+
+async def test_existing_only_never_sends(monkeypatch):
+    sent = {}
+    _patch_channel(monkeypatch, sent)
+    assert await d8_panels.publish_panel(_bot(), _guild(), "profile_hub", existing_only=True) == "missing_existing_message"
+    assert not sent

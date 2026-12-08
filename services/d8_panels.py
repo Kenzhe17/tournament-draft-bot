@@ -50,6 +50,8 @@ PANEL_ART_DIR = (
 PANEL_ART: dict[str, tuple[str, ...]] = {
     "info": ("info.webp",),
     "roles": ("roles_top.webp", "roles_bottom.webp"),
+    "profile_hub": ("profile.jpg",),
+    "shop_hub": ("shop.png",),
 }
 
 
@@ -137,14 +139,18 @@ async def build_info_view(guild: discord.Guild, channel_id: int):
         custom = settings_service.peek(gid, "discord.info_panel_text")
     except Exception:  # noqa: BLE001
         custom = None
-    description = (custom or "").strip() or (guild.description or "").strip()
-    if not description:
-        return None, "no_description"
-    # VAC — только факт системы бана, без лестницы наказаний.
-    description += (
-        "\n\n⋅ За нарушения правил применяется VAC — "
-        "временный запрет на участие в турнирах."
-    )
+    soft = settings_service.peek(gid, "discord.soft_info_copy")
+    if soft:
+        from utils.design.social_style import icon
+        description = soft + " " + icon("heart", guild=guild)
+    else:
+        description = (custom or "").strip() or (guild.description or "").strip()
+        if not description:
+            return None, "no_description"
+        description += (
+            "\n\n⋅ За нарушения правил применяется VAC — "
+            "временный запрет на участие в турнирах."
+        )
 
     faq_btn = social_private_hub.private_button(
         "FAQ", "faq",
@@ -326,14 +332,23 @@ def _hub_view(slot: str, surface: str, kind: str, pairs,
             status_button=status_button)
     if kind == "profile":
         return social_panel_style.build_hub(
-            "profile", buttons, nonce=f"{slot}:{guild_id}")
+            "profile", buttons, thumb=_art_ref("profile.jpg"), nonce=f"{slot}:{guild_id}")
     if kind == "shop":
         return social_panel_style.build_hub(
-            "shop", buttons, nonce=f"{slot}:{guild_id}")
+            "shop", buttons, thumb=_art_ref("shop.png"), nonce=f"{slot}:{guild_id}")
     if kind == "tickets":
         return social_panel_style.build_hub(
             "tickets", buttons, nonce=f"{slot}:{guild_id}")
     raise ValueError(f"unknown hub kind: {kind}")
+
+
+SOFT_INFO_COPY = ("добро пожаловать на наш сервер!\n"
+                  "место, где можно найти своих людей, общаться и проводить время вместе.")
+
+
+def ticket_panel_embed():
+    return discord.Embed(description="◜ нужна помощь?\nСоздай тикет, если хочешь обратиться к администрации.",
+                         color=0x454545)
 
 
 async def _build_ticket_panel(guild: discord.Guild, channel_id: int):
@@ -423,7 +438,7 @@ async def build_slot_view(
 
 
 async def publish_panel(
-    bot, guild: discord.Guild, slot: str
+    bot, guild: discord.Guild, slot: str, *, existing_only: bool = False
 ) -> str:
     """Опубликовать/актуализировать каноническую карточку slot.
 
@@ -445,6 +460,8 @@ async def publish_panel(
     expected = existing.generation if existing else 0
 
     if slot == ORG_SLOT:
+        if existing_only:
+            return "unsupported_existing_only"
         return await _publish_org(bot, guild, channel, existing,
                                   expected)
 
@@ -461,6 +478,8 @@ async def publish_panel(
             msg = await channel.fetch_message(existing.message_id)
             if msg.author.id == bot.user.id:
                 edit_kwargs: dict[str, Any] = {}
+                if slot == "ticket_panel":
+                    edit_kwargs["embed"] = ticket_panel_embed()
                 missing = [
                     p for p in art_paths if not _has_art(msg, p.name)]
                 if missing:
@@ -479,7 +498,11 @@ async def publish_panel(
             logger.info("panel %s message %s deleted; republishing",
                         slot, existing.message_id)
 
+    if existing_only:
+        return "missing_existing_message"
     send_kwargs: dict[str, Any] = {}
+    if slot == "ticket_panel":
+        send_kwargs["embed"] = ticket_panel_embed()
     if art_paths:
         files = [
             discord.File(str(p), filename=p.name) for p in art_paths]
