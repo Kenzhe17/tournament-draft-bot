@@ -471,6 +471,58 @@ async def test_soft_info_copy_without_legacy_description(monkeypatch):
     assert f"info:{GID}" not in payload
 
 
+async def test_info_defaults_to_approved_copy_without_vac(monkeypatch):
+    from services.settings_service import settings_service
+    from utils.design import social_style
+
+    async def no_binding(gid, slot):
+        return None
+
+    monkeypatch.setattr(d8_panels.channel_routing, "configured_id", _route_map)
+    monkeypatch.setattr(settings_service, "peek", lambda gid, key: None)
+    monkeypatch.setattr(social_style, "icon", lambda *args, **kwargs: "♡")
+    monkeypatch.setattr(d8_panels.ui_bindings_store, "get", no_binding)
+
+    view, reason = await d8_panels.build_slot_view("info", _guild(), CID)
+
+    assert reason is None and view is not None
+    payload = str(view.to_components())
+    assert "добро пожаловать на наш сервер!" in payload
+    assert "место, где можно найти своих людей" in payload
+    assert "Сообщество тестовое" not in payload
+    assert "временный запрет" not in payload
+
+
+async def test_info_ticket_link_targets_ticket_card_in_bots(monkeypatch):
+    from services.settings_service import settings_service
+    from utils.design import social_style
+
+    bots_channel_id = CID + 50
+
+    def routes(gid, route, **kw):
+        if route == "bots":
+            return bots_channel_id
+        return _route_map(gid, route, **kw)
+
+    async def binding(gid, slot):
+        if slot == "ticket_hub":
+            return SimpleNamespace(
+                active=True, channel_id=bots_channel_id, message_id=MID)
+        return None
+
+    monkeypatch.setattr(d8_panels.channel_routing, "configured_id", routes)
+    monkeypatch.setattr(settings_service, "peek", lambda gid, key: None)
+    monkeypatch.setattr(social_style, "icon", lambda *args, **kwargs: "♡")
+    monkeypatch.setattr(d8_panels.ui_bindings_store, "get", binding)
+
+    view, reason = await d8_panels.build_slot_view("info", _guild(), CID)
+
+    assert reason is None and view is not None
+    payload = str(view.to_components())
+    assert f"https://discord.com/channels/{GID}/{bots_channel_id}/{MID}" in payload
+    assert "ticket_panel" not in payload
+
+
 async def test_existing_only_never_sends(monkeypatch):
     sent = {}
     _patch_channel(monkeypatch, sent)
