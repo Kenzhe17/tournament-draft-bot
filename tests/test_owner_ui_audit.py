@@ -23,3 +23,22 @@ def test_remote_tree_ignores_parameter_names():
             NS(name="bio", type=discord.AppCommandOptionType.subcommand, options=[
                 NS(name="text", type=discord.AppCommandOptionType.string, options=[])])])])
     assert remote_paths([command]) == {"/player set bio"}
+
+
+
+def test_organizer_audit_reports_missing_binding_without_mutation(monkeypatch):
+    from views import org_role_view
+    from services.owner_ui_audit import organizer_status
+
+    state = NS(guild_id=0, channel_id=0, message_id=0)
+    monkeypatch.setattr(org_role_view, "load_state", lambda: state)
+
+    class Bot:
+        user = NS(id=10)
+
+    class Guild:
+        id = 20
+
+    result = __import__("asyncio").run(organizer_status(Bot(), Guild()))
+    assert result["status"] == "missing_binding"
+    assert state.message_id == 0
