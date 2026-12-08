@@ -460,3 +460,23 @@ def test_component_art_verifies_uploaded_media_without_top_level_attachments():
     media.url = "https://cdn.discordapp.com/attachments/11/22/profile.jpg"
     media.attachment_id = None
     assert component_art_names([thumb], 11) == set()
+
+
+def test_ticket_services_restore_when_gateway_becomes_ready(monkeypatch):
+    from types import SimpleNamespace as NS
+    from cogs import social_tickets
+    async def run():
+        bot = NS(guilds=[])
+        cog = social_tickets.SocialTicketsCog(bot)
+        calls = []
+        async def ensure(b, guild):
+            assert b is bot
+            calls.append(guild.id)
+            return "enabled"
+        monkeypatch.setattr(social_tickets, "ensure_service", ensure)
+        await cog.cog_load()
+        assert calls == []
+        bot.guilds = [NS(id=42)]
+        await cog.on_ready()
+        assert calls == [42]
+    asyncio.run(run())
