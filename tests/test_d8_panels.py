@@ -534,9 +534,14 @@ async def test_ticket_private_reply_uses_ticket_panel_binding(monkeypatch):
         assert route != "ticket"  # no legacy channel-only shortcut
         return ticket_channel_id if route == "tickets" else 0
 
+    async def fetch_panel(message_id):
+        assert message_id == MID
+        return SimpleNamespace(
+            id=MID, author=SimpleNamespace(id=42))
+
     async def resolve(guild, cid, *, send=False):
         channel_calls.append((guild.id, cid, send))
-        return SimpleNamespace(id=cid)
+        return SimpleNamespace(id=cid, fetch_message=fetch_panel)
 
     async def binding(gid, slot):
         assert slot == "ticket_panel"
@@ -547,7 +552,9 @@ async def test_ticket_private_reply_uses_ticket_panel_binding(monkeypatch):
     monkeypatch.setattr(channel_routing, "resolve_explicit", resolve)
     monkeypatch.setattr(ui_bindings_store, "get", binding)
 
-    interaction = SimpleNamespace(guild_id=GID, guild=_guild())
+    interaction = SimpleNamespace(
+        guild_id=GID, guild=_guild(),
+        client=SimpleNamespace(user=SimpleNamespace(id=42)))
     result = await panel_factories.factory_ticket_open(interaction)
 
     payload = str(result["view"].to_components())
