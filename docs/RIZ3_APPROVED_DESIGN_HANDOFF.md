@@ -287,3 +287,15 @@ At this checkpoint, only GitHub repository metadata and source files were read. 
 - CI run `48254124513` was still running at the time of this entry: docker-build, panel-build and docker-smoke succeeded; full Python/PostgreSQL suite remained in progress. This run predates commit `15a1e336` and therefore does not validate the new test.
 - A new CI run for `15a1e336` is required. Do not claim this regression test passes until that run completes.
 - No production code was changed in this slice. No Production, Railway, Discord, PR #129, roles, channels, balances or match state were touched.
+
+
+
+## 16. Latest CI checkpoint — 2026-12-09
+
+- Current branch HEAD: `487feda237a2ce882f07567915ed5955946e97e3`.
+- Latest code/test commit: `15a1e336c2b99bea9ccc9bf8f5f8c3c5123e16ad`; the subsequent commit updates this handoff.
+- Fresh workflow run for the Profile/Shop regression test commit: [48255651285](https://github.com/Kenzhe17/tournament-draft-bot/actions/runs/48255651285), workflow `r!z3 reconstruction checks`, run #526.
+- At the latest poll all four jobs had started; the Python/PostgreSQL suite had not yet reached its test step. No conclusions are available yet.
+- Earlier run [48254124513](https://github.com/Kenzhe17/tournament-draft-bot/actions/runs/48254124513) was still running at the last poll and predates the latest test commit; do not use it as validation for the new regression test.
+- PR #130 remains Draft and open. No merge or deployment.
+- Safety: no Production, Railway or Discord operations; PR #129 remains untouched.
