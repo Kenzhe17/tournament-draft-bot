@@ -825,3 +825,48 @@ At this checkpoint, only GitHub repository metadata and source files were read. 
 - If the soft config is absent, the legacy welcome renderer remains as fallback. Do not rewrite legacy configuration keys without a migration.
 - Existing `tests/test_welcome_layout.py` cover approved copy, member count, thumbnail fallback, same-guild links, and active soft-welcome send path.
 - Read-only audit; no member joined/tested and no welcome message or configuration changed.
+
+
+## 43. Access rotation panel lifecycle cross-check — 2026-12-09
+
+- Read cogs/access.py, views/access_panel.py, services/access_rotation.py, and tests/test_access_panel_banner.py.
+- Existing publisher uses a per-guild in-process lock plus PostgreSQL advisory mutex when available.
+- It resolves only the configured/pinned channel; it does not create channels or choose a channel by name.
+- If a saved message is confirmed missing, it searches the pinned channel for an existing panel before sending. An incomplete search fails closed and does not send a possible duplicate.
+- Fetch/edit permission and HTTP errors stop the publish attempt; 429 retry waits for the full retry-after interval.
+- Existing tests cover initial publish, edit without duplicate, missing banner restoration, deleted-message recovery, and persistent button custom IDs.
+- No source change required from this review. Visual question remains: the Access panel currently includes access_rotation_banner.png in a MediaGallery; exact approved HTML must decide whether this large banner is intended or should be compacted. Do not change it based on assumptions.
+- Read-only review; no access role, queue, exemption, panel message, or Discord configuration was changed.
+
+## 44. Ratings and leaderboard restart/interaction cross-check — 2026-12-09
+
+- Read services/ratings_board.py, cogs/d8_panels.py, views/leaderboard_view.py, views/rating_history_view.py, and tests/test_leaderboard_view.py.
+- Weekly ratings use three distinct real sources: positive REP transactions, voice daily seconds, and batched message activity. Pagination/help controls use stateless DynamicItem custom IDs and are registered during D8 cog startup.
+- Each rating interaction verifies the current panel binding through panel_binding_guard; invalid/stale bindings fail closed. The exact rating thumbnail attachment is retained across message edits or restored from the matching asset.
+- Legacy personal leaderboard is an owner-bound interaction; category switching and page controls reject other users. ELO/SR history is delivered ephemerally and uses saved match history plus the current player aggregates.
+- Existing tests cover page interactions, owner rejection, category switching, rank consistency/tie-breaks, ELO/SR reconstruction, and approved ELO action labels.
+- No source change required from this cross-check. The info copy for voice and message ratings still says AFK/spam/technical-channel exclusion rules need approval; confirm these rules against the exact design/owner policy before presenting them as final.
+- Read-only review; no rating data, leaderboard messages, or panel bindings were changed.
+
+## 45. Ticket persistent-view recovery after gateway READY — 2026-12-09
+
+### Finding
+- bot.py setup_hook loads extensions before the first Discord gateway READY event.
+- SocialTicketsCog.cog_load previously iterated bot.guilds only. At that lifecycle point the guild cache may still be empty, so the active ticket_panel binding could exist in PostgreSQL while the TicketService persistent views were never registered after a process restart.
+- This was a restart-recovery gap: no message publication was needed, but ticket buttons could be undispatchable until /d8panel ticket_panel was manually run again.
+
+### Change
+- Added SocialTicketsCog.on_ready, which iterates the now-populated guild cache and calls the existing idempotent ensure_service for each guild.
+- Kept the existing cog_load path for extensions loaded after READY; ensure_service remains the single gate and returns exists for already registered services.
+- The READY listener only restores the in-memory service and persistent views from verified runtime configuration and the active ticket_panel binding. It does not publish messages, create channels, alter roles, or migrate tickets.
+- Added tests/test_social_tickets_lifecycle.py to simulate empty guild cache during cog_load, then a populated cache on READY and repeated READY/reconnect calls.
+
+### Commits and verification
+- Source commit: d43e681d1d3661f6e983549ac4130c986ce45cbc.
+- Regression test commit / current code HEAD at this entry: 3178be31cb6f81f8da85408dfa8ebeb8879a2e39.
+- New workflow run for this exact test commit had not yet appeared when checked. CI status is pending/not available; do not claim the new lifecycle test passed until a workflow for this commit completes.
+- Earlier workflow #621 https://github.com/Kenzhe17/tournament-draft-bot/actions/runs/48358880375 remains in progress on its Python/PostgreSQL full-suite job; the three other jobs are successful.
+
+### Safety confirmation
+- No TicketService was activated against a live guild in this tool flow; no ticket, channel, message, role, or transcript was created/changed.
+- No Production deployment, Railway operation, Discord server mutation, merge, PR #129 change, economy/game/match change, or item-gifting activation.
