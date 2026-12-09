@@ -164,13 +164,13 @@ def build_roles(color_select, notification_select, *, booster_select=None, guild
 def build_info(rules_button, faq_button, *,guild_id,roles_id,description,art=None,nonce=None, ticket_channel_id=None,ticket_message_id=None):
     import discord
     if not description.strip(): raise ValueError('provide approved description before publication')
-    roles=discord.ui.Button(label='Роли',url=channel_url(guild_id,roles_id))
+    roles=discord.ui.Button(label='Роли ↗',url=channel_url(guild_id,roles_id))
     buttons=[rules_button,roles,faq_button]
-    labels=['Правила','Роли','FAQ']
+    labels=['Правила','Роли ↗','FAQ']
     if ticket_channel_id is not None or ticket_message_id is not None:
         # Never substitute a channel-only link or invent a message ID.
         url=message_url(guild_id,ticket_channel_id,ticket_message_id)
-        buttons.append(discord.ui.Button(label='Тикет',url=url));labels.append('Тикет')
+        buttons.append(discord.ui.Button(label='Тикет ↗',url=url));labels.append('Тикет ↗')
     row=_button_row(buttons,labels)
     v=_panel(description,art_top=art,nonce=nonce);v.add_item(row);return v
 
