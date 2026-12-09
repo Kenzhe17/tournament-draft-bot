@@ -369,3 +369,16 @@ At this checkpoint, only GitHub repository metadata and source files were read. 
 - No runtime behavior changed. The separate inventory service/view was not enabled, exposed, or modified.
 - The current #боты card builder still registers only the two approved Shop actions.
 
+
+
+## 23. CI and configuration audit — 2026-12-09 14:56 (Almaty)
+
+- Branch before this handoff update: `feat/riz3-approved-design-integration`, HEAD `cda8bcb9fdc910edf61207deccc59258d0794e7c`.
+- Draft PR #130 remains open against `feat/classic-riz3-cv2`; PR #129 remains separate and untouched.
+- CI run [48273343331](https://github.com/Kenzhe17/tournament-draft-bot/actions/runs/48273343331), triggered by the Info Ticket test fixture correction `5a5ce90...`: **all four jobs SUCCESS**, including the full Python/PostgreSQL suite. This is the first complete green full-suite result for the corrected fixture.
+- CI run [48274900674](https://github.com/Kenzhe17/tournament-draft-bot/actions/runs/48274900674), triggered by the subsequent comment-only Shop documentation commit `2ae09f3...`: Docker build, panel build, and Docker smoke are SUCCESS; Python/PostgreSQL remains IN_PROGRESS at the full-suite step at the time of this update. Do not claim run #554 fully green until that job completes.
+- Welcome config follow-up: `discord.soft_welcome` is registered as a guild-scoped JSON setting in `services/settings_registry.py`. There is no dedicated welcome-specific writer in `cogs/bot_settings.py`; however, the generic Control Center Settings page (`panel/src/pages/Settings.tsx`) has a JSON editor, and `control_center/routers/settings_api.py` exposes the generic validated settings write endpoint. Therefore the configuration is writable through the generic settings UI/API; the actual live guild JSON value and channel IDs remain unverified.
+- The generic JSON editor serializes/parses the value, while `services/welcome_card.py::soft_welcome_config()` requires a dict containing matching `guild_id` and valid `welcome_id`, `info_id`, `roles_id`, and `commands_id`. Keep this schema compatibility check; do not invent or migrate live IDs without reading the real guild-scoped value with authorization.
+- Role catalog audit: `assets/roles/catalog.json` and `tests/test_role_catalog.py` confirm 15 regular colors, 5 booster colors, 3 notification roles, and 6 functional roles. Role assignment is fail-closed on missing `discord.role_map` IDs, and booster colors require the configured booster role at interaction time. No role IDs or role assignments were changed.
+- No source/runtime behavior changed in this audit entry. No Production deployment, Railway operation, Discord server mutation, merge, or PR #129 modification.
+- Next: re-poll run #554; continue screen-by-screen comparison of the remaining active preview entries; record any real gaps before changing runtime behavior.
