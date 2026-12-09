@@ -33,34 +33,32 @@ def soft_welcome_config(guild_id):
     return None
 
 
-def soft_welcome_text(member_number, member, info_id, roles_id, commands_id):
-    """Точный текст утверждённой компактной welcome-карточки."""
+def soft_welcome_text(member_number, member, rules_id, roles_id):
+    """Текст утверждённой welcome-карточки; ссылки ведут в каналы этого сервера."""
     gid = member.guild.id
-    links = []
-    if info_id:
-        links.append(
-            f"[#начало](https://discord.com/channels/{gid}/{info_id})")
+    lines = [f"нас уже **{member_number:,}**!".replace(",", " ")]
+    if rules_id:
+        lines.append(
+            f"・ прочитай [правила](https://discord.com/channels/{gid}/{rules_id})")
     if roles_id:
-        links.append(
-            f"[#роли](https://discord.com/channels/{gid}/{roles_id})")
-    if commands_id:
-        links.append(
-            f"[#команды-бота](https://discord.com/channels/{gid}/{commands_id})")
+        lines.append(
+            f"・ выбери [роли](https://discord.com/channels/{gid}/{roles_id})")
+    lines.extend(("・ пригласи друзей!", "рады видеть тебя здесь ♡"))
     return (
         "welcome to r!z3, enjoy your stay!",
-        f"{member.mention} ♡\\nТы наш **{member_number}**-й участник.",
-        " ・ ".join(links),
+        f"welcome {member.mention} !",
+        "\\n".join(lines),
     )
 
 
 def build_soft_welcome_view(
-    member_number, member, info_id, roles_id, commands_id
+    member_number, member, rules_id, roles_id, social_id=None, chat_id=None
 ) -> discord.ui.LayoutView:
-    """Компактная карточка с thumbnail, без большого баннера."""
+    """Компактная карточка по утверждённому макету: участник, счётчик и переходы."""
     from utils.design.layouts import DesignView
 
-    heading, greeting, links = soft_welcome_text(
-        member_number, member, info_id, roles_id, commands_id)
+    heading, greeting, details = soft_welcome_text(
+        member_number, member, rules_id, roles_id)
     view = DesignView(title=heading, timeout=None)
 
     avatar = getattr(member, "display_avatar", None)
@@ -74,11 +72,21 @@ def build_soft_welcome_view(
     else:
         view.text(greeting)
 
-    if links:
-        view.sep()
-        view.text(links)
+    view.sep()
+    view.text(details)
+    buttons = []
+    gid = member.guild.id
+    if social_id:
+        buttons.append(discord.ui.Button(
+            label="социальное ↗", style=discord.ButtonStyle.link,
+            url=f"https://discord.com/channels/{gid}/{social_id}"))
+    if chat_id:
+        buttons.append(discord.ui.Button(
+            label="чат ↗", style=discord.ButtonStyle.link,
+            url=f"https://discord.com/channels/{gid}/{chat_id}"))
+    if buttons:
+        view.row(*buttons)
     return view
-
 
 
 def build_welcome_view(
@@ -166,12 +174,31 @@ async def send_welcome_message(
                 return None
             return candidate
 
-        info_id = await verified_welcome_channel("info_id")
+        # Dedicated routes take priority; legacy IDs remain safe fallbacks.
+        rules_id = await verified_welcome_channel("rules_id")
+        if rules_id is None:
+            rules_id = await verified_welcome_channel("info_id")
         roles_id = await verified_welcome_channel("roles_id")
-        commands_id = await verified_welcome_channel("commands_id")
+        if roles_id is None:
+            roles_id = channel_routing.configured_id(gid, "roles")
+            if roles_id and await channel_routing.resolve_explicit(
+                    member.guild, roles_id) is None:
+                roles_id = None
+        social_id = channel_routing.configured_id(gid, "social")
+        chat_id = channel_routing.configured_id(gid, "chat")
+        for key, candidate in (("social", social_id), ("chat", chat_id)):
+            if candidate and await channel_routing.resolve_explicit(
+                    member.guild, candidate) is None:
+                logger.warning(
+                    "Welcome link skipped: key=%s guild=%s channel=%s",
+                    key, gid, candidate)
+                if key == "social":
+                    social_id = None
+                else:
+                    chat_id = None
         try:
             view = build_soft_welcome_view(
-                number, member, info_id, roles_id, commands_id)
+                number, member, rules_id, roles_id, social_id, chat_id)
             allowed_mentions = discord.AllowedMentions(
                 users=[member],
                 roles=False,
