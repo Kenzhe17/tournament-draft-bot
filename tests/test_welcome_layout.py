@@ -4,10 +4,7 @@ from types import SimpleNamespace
 
 import pytest
 
-from services.welcome_card import (
-    build_soft_welcome_view,
-    soft_welcome_text,
-)
+from services.welcome_card import build_soft_welcome_view, soft_welcome_text
 
 
 def _member():
@@ -27,44 +24,46 @@ def _member():
 
 def test_approved_welcome_copy_and_channel_links():
     member = _member()
-    heading, greeting, links = soft_welcome_text(
-        1894, member, 111, 222, 333)
+    heading, greeting, details = soft_welcome_text(1894, member, 111, 222)
 
     assert heading == "welcome to r!z3, enjoy your stay!"
-    assert greeting == "<@987654321> ♡\\nТы наш **1894**-й участник."
-    assert links == (
-        "[#начало](https://discord.com/channels/123456789/111) ・ "
-        "[#роли](https://discord.com/channels/123456789/222) ・ "
-        "[#команды-бота](https://discord.com/channels/123456789/333)"
-    )
+    assert greeting == "welcome <@987654321> !"
+    assert "нас уже **1 894**!" in details
+    assert "[правила](https://discord.com/channels/123456789/111)" in details
+    assert "[роли](https://discord.com/channels/123456789/222)" in details
+    assert "пригласи друзей!" in details
+    assert "рады видеть тебя здесь ♡" in details
+    assert "\\\\n" not in details
 
 
-def test_approved_welcome_view_uses_member_thumbnail_not_banner():
+def test_approved_welcome_view_uses_member_thumbnail_and_social_chat_links():
     member = _member()
-    view = build_soft_welcome_view(1894, member, 111, 222, 333)
+    view = build_soft_welcome_view(
+        1894, member, 111, 222, social_id=444, chat_id=555)
     payload = str(view.to_components())
 
     assert "welcome to r!z3, enjoy your stay!" in payload
-    assert "<@987654321>" in payload
-    assert "Ты наш **1894**-й участник." in payload
-    assert "attachment://welcome.png" not in payload
+    assert "welcome <@987654321> !" in payload
+    assert "нас уже **1 894**!" in payload
     assert member.display_avatar.url in payload
-    assert "[#начало]" in payload
-    assert "[#роли]" in payload
-    assert "[#команды-бота]" in payload
+    assert "социальное ↗" in payload
+    assert "чат ↗" in payload
+    assert "https://discord.com/channels/123456789/444" in payload
+    assert "https://discord.com/channels/123456789/555" in payload
+    assert "attachment://welcome.png" not in payload
 
 
 def test_approved_welcome_view_falls_back_to_guild_icon():
     member = _member()
     member.display_avatar = None
-    view = build_soft_welcome_view(42, member, 111, None, None)
+    view = build_soft_welcome_view(42, member, 111, None)
     payload = str(view.to_components())
 
     assert "welcome to r!z3, enjoy your stay!" in payload
     assert "https://cdn.discordapp.com/icons/123456789/server.png" in payload
-    assert "[#начало]" in payload
-    assert "[#роли]" not in payload
-    assert "[#команды-бота]" not in payload
+    assert "нас уже **42**!" in payload
+    assert "[правила]" in payload
+    assert "[роли]" not in payload
 
 
 @pytest.mark.asyncio
@@ -105,7 +104,7 @@ async def test_soft_welcome_uses_approved_card_and_live_member_count(monkeypatch
 
     async def resolve_explicit(target_guild, channel_id, *, send=False):
         assert target_guild is guild
-        assert channel_id in {222, 333, 444}
+        assert channel_id in {222, 333, 444, 555}
         return SimpleNamespace(id=channel_id)
 
     monkeypatch.setattr(
@@ -116,6 +115,9 @@ async def test_soft_welcome_uses_approved_card_and_live_member_count(monkeypatch
         lambda gid, key: key == "feature.welcome_enabled")
     monkeypatch.setattr(
         channel_routing, "resolve_explicit", resolve_explicit)
+    monkeypatch.setattr(
+        channel_routing, "configured_id",
+        lambda gid, route, default=0: {"social": 444, "chat": 555}.get(route, 0))
 
     sent_ok = await welcome_card.send_welcome_message(
         SimpleNamespace(), member)
@@ -127,8 +129,9 @@ async def test_soft_welcome_uses_approved_card_and_live_member_count(monkeypatch
     assert "view" in sent
     payload = str(sent["view"].to_components())
     assert "welcome to r!z3, enjoy your stay!" in payload
-    assert "Ты наш **1894**-й участник." in payload
+    assert "нас уже **1 894**!" in payload
     assert member.display_avatar.url in payload
-    assert "[#начало]" in payload and "[#роли]" in payload
-    assert "[#команды-бота]" in payload
+    assert "социальное ↗" in payload and "чат ↗" in payload
+    assert "https://discord.com/channels/123456789/444" in payload
+    assert "https://discord.com/channels/123456789/555" in payload
     assert sent["allowed_mentions"].users == [member]
