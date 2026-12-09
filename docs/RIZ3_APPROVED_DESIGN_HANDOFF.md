@@ -6,7 +6,7 @@
 
 - Working repository: `Kenzhe17/tournament-draft-bot`
 - Working branch: `feat/riz3-approved-design-integration`
-- Latest integration commit at this handoff: `1e62828a01b081e97cb582774066b0ede6c8b708`
+- Latest integration commit at this handoff: `4dc72bfee13e4ba98d6a522d4ffb7264ea3d9966`
 - Previous integration checkpoint: `8ff0a92cfad21a56d0d6b2794749f89c8699a4d6`
 - Production base: `feat/classic-riz3-cv2`
 - No production deployment, Railway operation, or Discord server mutation was performed as part of this work.
@@ -157,3 +157,9 @@ Append a dated entry with:
 - CI for PR #130 latest head was queried; workflow runs and combined status were both empty at query time. **CI status: pending / not yet available, not green.**
 - Discord visual/interaction E2E remains untested. Stored welcome settings writer and actual route values still need inspection before any live rollout.
 - Production, Railway, and Discord were not touched.
+
+
+### Follow-up regression assertion
+- Commit: `4dc72bfee13e4ba98d6a522d4ffb7264ea3d9966`.
+- Corrected the test to assert a real newline character, not the two-character literal backslash-n sequence.
+- No tests have been executed locally in this tool flow; wait for CI and report its exact result.
