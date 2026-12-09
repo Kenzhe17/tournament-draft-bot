@@ -1,0 +1,145 @@
+# r!z3 — Approved Design Integration Handoff
+
+> **Purpose:** durable continuation log for a new ChatGPT conversation or another contributor. Read this file before making changes. Update it after each implementation stage.
+
+## 1. Current state
+
+- Working repository: `Kenzhe17/tournament-draft-bot`
+- Working branch: `feat/riz3-approved-design-integration`
+- Latest integration commit at this handoff: `97580ebdca06c40d1e7654ab45d08eb828d17f51`
+- Previous integration checkpoint: `8ff0a92cfad21a56d0d6b2794749f89c8699a4d6`
+- Production base: `feat/classic-riz3-cv2`
+- No production deployment, Railway operation, or Discord server mutation was performed as part of this work.
+- Existing PR **#129** (`feat/soft-ui-recreate-v2`) remains open and untouched. Do not overwrite, close, merge, or deploy it as part of this integration.
+
+## 2. Source of truth
+
+The current approved design reference is the user-provided file:
+
+- `riz3_full_approved_design_preview.html`
+- 39 total screens/sections: **34 active** and **5 explicitly archived**.
+- Archived keys: `coindrop`, `tournaments`, `control`, `system`, `games-old`.
+- Do not reintroduce archived screens as current features.
+- Older recovered previews are not substitutes for this exact file.
+
+The active reference is grouped into server panels, user-facing profile/economy, games, management panels, social features, tournament/team features, Presence, and technical operations. Preserve the existing approved decisions listed below.
+
+## 3. Latest completed implementation slice
+
+### Welcome card alignment
+
+Files changed:
+- `services/welcome_card.py`
+- `tests/test_welcome_layout.py`
+
+Changes committed:
+- `0de4d756a9b5077470f9085fce3c2f185fa0efd0` — align welcome renderer with the approved preview.
+- `97580ebdca06c40d1e7654ab45d08eb828d17f51` — update welcome renderer contract tests.
+
+Implementation intent:
+- Replace the old `#начало / #роли / #команды-бота` copy with the approved compact welcome copy.
+- Show the live guild member count (never use the demo count from the HTML).
+- Use the joining member avatar, with guild icon fallback.
+- Use the configured same-guild rules/roles routes and add link buttons for configured social/chat routes.
+- Keep the compact Components V2 card; do not attach the large legacy welcome banner.
+- Resolve configured routes against the joining guild and skip invalid/unavailable links.
+
+Important current configuration caveat:
+- `soft_welcome_config()` still validates the legacy stored settings shape (`welcome_id`, `info_id`, `roles_id`, `commands_id`). Do not silently remove or rename this persisted schema without checking its settings writer/migration.
+- Rules route currently prefers optional `rules_id`, then falls back to the legacy `info_id`.
+- Social and chat links use existing `channel_routing` routes (`social`, `chat`); roles can fall back to the configured `roles` route.
+- Verify the actual stored settings shape and route IDs before treating this screen as fully production-ready.
+
+### Verification state
+
+- The updated test file was committed, but CI has **not yet reported a run** for `97580ebdca06c40d1e7654ab45d08eb828d17f51` at the time this handoff was written: the workflow-run query and combined-status query both returned empty results.
+- Do not describe this commit as CI-green until a real workflow result is available.
+- Discord visual/interaction E2E has not been performed.
+- Next step: trigger/check CI for this branch and fix any test failures before moving on.
+
+## 4. PR #129 — preserve and reconcile, do not overwrite
+
+PR #129:
+- URL: https://github.com/Kenzhe17/tournament-draft-bot/pull/129
+- Title: `Soft UI v2: permanent card replacement, ticket art, restart recovery and command audit`
+- Head branch: `feat/soft-ui-recreate-v2`
+- Head SHA when last inspected: `63cc92a6299f999992ebea9305190c7abb6921e5`
+- Base: `feat/classic-riz3-cv2`
+- State: open, not merged.
+
+PR #129 reports work on:
+- Recreating six verified canonical D8/social cards plus Voice Control with new message IDs.
+- Strict Profile → Shop → Ticket ordering.
+- Persisted snapshot/send/bind/cleanup and restart recovery.
+- Ticket artwork and compact hub layout.
+- Persistent views, command metadata suppression, private help, owner audit and rating pagination.
+- Organizer artwork repository integration and visual refresh still pending in that PR description.
+- Actual Discord visual/interaction E2E still required.
+- No user balances, gameplay mechanics, active matches, channels or roles are changed by that PR description.
+
+There are eight shared/overlapping files between the two branches. Reconcile per-file diffs; never replace a shared file wholesale from one branch. Keep the current integration branch independent until a deliberate merge/rebase plan is approved.
+
+## 5. Non-negotiable user decisions
+
+### Visual and language
+- Compact Discord-like cards, monochrome/social aesthetic, manga accents where approved.
+- Russian interface; avoid oversized banners, clutter, excess panels/select menus, technical route/debug text.
+- Keep consistent card widths and spacing.
+- Use spaces around colons in user-facing copy (example: `Status : ...`).
+- Generic Info copy says “в наш сервер”, not the bot name.
+- Welcome card should be compact, use real member count and a member thumbnail/fallback.
+
+### Cards and panels
+- In `#боты`: Profile → Shop → Ticket, with Ticket at the bottom.
+- Cards same width; profile/shop thumbnails and ticket illustration.
+- User-facing buttons should open private/ephemeral responses in the same channel.
+- For permanent panel replacement, user requested delete-and-recreate behavior rather than edit-in-place where that is the approved canonical panel workflow.
+- Remove visible internal strings such as `profile_hub:` and `shop_hub:`.
+- Info sections: profile, social, economy, FAQ, rules, about the community; FAQ at the end. Use label “Тикет”.
+
+### Roles
+- Do not alter role catalog counts: **15 ordinary colors + 5 booster colors** (latest explicit correction).
+- No newcomer/regular/veteran/owner roles.
+- Do not invent role IDs or mutate roles.
+- Booster role ID recorded by user: `1207709399016013887`.
+- No custom-role perk.
+
+### Features
+- Keep Squad Hub 2.0, Tournament Hub, Control Center, economy/shop/game management, diagnostics/backups and infrastructure diagnostics.
+- No Player Hub.
+- No pets, Free Fire wardrobe, old moderation, old shops, frames or item sets.
+- No compensation items.
+- Item gifting only after transaction protection.
+- Mini-games to keep: Blackjack, coin flip, High-Low, Guess Number.
+- Coin Drop is archived/not a mini-game. Whoami and Quiz Time are separate visual experiences; do not change their mechanics.
+- Economy game constraints: RTP 80%, max net profit 10,000, invite reward +3 REP.
+- Presence: 15 templates, per-template install counts, first install free, switching costs 3 REP; public wording “Оформления активности в профиле”. Do not create a public website/catalog/editor/admin dashboard.
+
+## 6. Safety boundaries
+
+- Do not deploy to Production.
+- Do not access or mutate Railway production resources.
+- Do not perform Discord server mutations or publish panel messages without explicit authorization.
+- Do not use Devin; user wants direct implementation.
+- Do not use the removed staging bot/environment.
+- Do not merge PR #129 or change its branch.
+- Preserve production branch and existing user data, balances, roles, channels, active matches and game mechanics.
+
+## 7. Next work queue
+
+1. Check CI for latest integration commit `97580ebdca06c40d1e7654ab45d08eb828d17f51`; if no workflow is triggered, create/use a draft PR only after checking for an existing PR for this branch.
+2. Fix welcome tests or renderer issues based on actual CI output. Check newline rendering and Components V2 link buttons in the supported discord.py version.
+3. Inspect the stored `discord.soft_welcome` settings writer and configuration data shape; document a safe migration if new `rules_id` is to be persisted. Do not guess channel IDs.
+4. Compare the welcome result to the uploaded HTML at full size; then continue through the 34 active screens.
+5. Reconcile PR #129 overlapping files by reviewing exact patches and preserving both branches' independent changes.
+6. Update this file with every commit SHA, changed files, test/CI result, remaining risk and next exact task.
+
+## 8. Reporting format for future updates
+
+Append a dated entry with:
+- Commit SHA and branch.
+- Files changed and behavior implemented.
+- Tests run and exact result.
+- CI run URL/status (or explicitly “not yet available”).
+- What remains incomplete.
+- Explicit confirmation that Production/Railway/Discord were not touched.
