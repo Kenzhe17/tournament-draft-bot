@@ -350,13 +350,21 @@ async def open_shop(interaction: discord.Interaction) -> None:
 
 
 def _item_source(category: str, sub: str | None) -> list[ShopItem]:
-    """Товары категории с учётом подкатегории."""
+    """Товары только из категорий, опубликованных в главном меню."""
+    allowed = {key for key, _, _ in MAIN_CATEGORIES}
+    if category not in allowed:
+        return []
     if category == "personal":
-        cats = [sub] if sub else [s[2] for s in _SUBCATS]
+        allowed_subcats = {key for key, _, _ in _SUBCATS}
+        if sub is not None and sub not in allowed_subcats:
+            return []
+        cats = [sub] if sub else [entry[2] for entry in _SUBCATS]
         items = []
-        for c in cats:
-            items.extend(shop_store.get_items_by_category(c))
+        for cat in cats:
+            items.extend(shop_store.get_items_by_category(cat))
         return items
+    if sub is not None:
+        return []
     if category == "services":
         return shop_store.get_items_by_category("services")
     return shop_store.get_items_by_category(category)
