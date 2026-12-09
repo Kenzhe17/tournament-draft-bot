@@ -167,7 +167,7 @@ def build_info(rules_button, faq_button, *,guild_id,roles_id,description,art=Non
     roles=discord.ui.Button(label='Роли ↗',url=channel_url(guild_id,roles_id))
     buttons=[rules_button,roles,faq_button]
     labels=['Правила','Роли ↗','FAQ']
-    if ticket_channel_id is not None or ticket_message_id is not None:
+    if ticket_channel_id is not None and ticket_message_id is not None:
         # Never substitute a channel-only link or invent a message ID.
         url=message_url(guild_id,ticket_channel_id,ticket_message_id)
         buttons.append(discord.ui.Button(label='Тикет ↗',url=url));labels.append('Тикет ↗')
