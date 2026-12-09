@@ -336,3 +336,18 @@ At this checkpoint, only GitHub repository metadata and source files were read. 
 - Added a test for no binding, channel-only partial binding, and a complete binding with exact message deep link.
 - Latest CI run previously queued for `ec85ec68...` predates these latest commits. Fresh CI for `5869a571...` is required.
 - No Production/Discord/Railway actions; PR #129 remains untouched.
+
+## 20. Info Ticket regression test fixture correction — 2026-12-09
+
+- Test fix commit: `5a5ce90cf9c467a0e669c733fa8eeb8bce44ddfe`.
+- CI run `48257045189` for prior test commit `5869a571...` completed:
+  - `docker-build`: SUCCESS.
+  - `panel-build`: SUCCESS.
+  - `docker-smoke`: SUCCESS.
+  - `python-and-postgres`: FAILURE — 1 failed, 4,375 passed.
+- Exact failure: `tests/test_d8_panels.py::test_info_ticket_button_requires_confirmed_ticket_message`. The test reused Discord UI Button instances across multiple `build_info()` renders; the first render binds them into a LayoutView, so the second render correctly rejects them as non-fresh controls.
+- Fixed the test fixture to create fresh Rules/FAQ controls for each render. This preserves the renderer's production safety behavior and the assertions for absent, partial, and complete Ticket bindings.
+- A new workflow run for `5a5ce90...` is required; do not report the suite green until it completes.
+- Current branch HEAD after this commit: `5a5ce90cf9c467a0e669c733fa8eeb8bce44ddfe`.
+- No Production deployment, Railway operation, Discord server mutation, or PR #129 change. PR #130 remains Draft; PR #129 remains separate and untouched.
+
