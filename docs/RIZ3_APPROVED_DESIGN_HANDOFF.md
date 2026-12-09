@@ -508,3 +508,5 @@ At this checkpoint, only GitHub repository metadata and source files were read. 
 - PR #130 remains Draft/open against `feat/classic-riz3-cv2`; PR #129 remains separate and untouched.
 - Safety: no Production deployment, Railway operation, Discord message publication/deletion, role/channel mutation, balance change, gameplay change, merge, or PR #129 modification.
 - Next: continue a read-only trace of the remaining active entry points and user-visible labels. Make source/test changes only for mismatches grounded in the approved HTML or explicit recorded decisions. Obtain the exact source preview before final screen-by-screen sign-off.
+
+- Handoff update commit: `44bc1a9161f7706a9feafa255cbdce90fec6fe94`. Its Actions run [48312189750](https://github.com/Kenzhe17/tournament-draft-bot/actions/runs/48312189750) was QUEUED at the last poll; do not claim this documentation-head run is green.
