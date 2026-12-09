@@ -6,7 +6,7 @@
 
 - Working repository: `Kenzhe17/tournament-draft-bot`
 - Working branch: `feat/riz3-approved-design-integration`
-- Latest integration branch HEAD before this handoff refresh: `0b03f90de4d967a718d6e952f21db56951878df2` (the journal refresh commit is recorded at the end of this file).
+- Latest integration branch HEAD before section 34 journal update: `e2294aa76711222baa4e80e90ec89feec4295e67`.
 - Previous integration checkpoint: `8ff0a92cfad21a56d0d6b2794749f89c8699a4d6`
 - Production base: `feat/classic-riz3-cv2`
 - No production deployment, Railway operation, or Discord server mutation was performed as part of this work.
@@ -587,3 +587,52 @@ At this checkpoint, only GitHub repository metadata and source files were read. 
 - No Production deployment, Railway operation, Discord server mutation, message publication/deletion, role/channel change, balance/inventory/ticket/relationship change, active-match change, gameplay-mechanics change, merge, or PR #129 modification was performed during this refresh.
 - Item gifting remains disabled behind `RIZ3_ITEM_GIFTS_SINGLE_WRITER=1`; do not enable it.
 - Do not deploy, merge PR #130, or make Discord/Railway changes without explicit owner authorization.
+
+
+## 34. Profile / Squad Hub / Draft / Leaderboard callback audit — 2026-12-09
+
+### Repository and CI checkpoint
+- Audited branch: `feat/riz3-approved-design-integration`.
+- HEAD before this journal update: `e2294aa76711222baa4e80e90ec89feec4295e67`; PR #130 currently points to this SHA, base `feat/classic-riz3-cv2`, open and Draft. PR metadata was checked directly; no merge or deployment.
+- Journal-only commit `e2294aa...` has push workflow run [48341818528](https://github.com/Kenzhe17/tournament-draft-bot/actions/runs/48341818528), run #597. At the last poll: `docker-build`, `docker-smoke`, `panel-build` SUCCESS; `python-and-postgres` IN_PROGRESS. Do not report this journal HEAD fully green until the full suite finishes.
+- The earlier code checkpoint `0b03f90...` remains fully green under run [48326580297](https://github.com/Kenzhe17/tournament-draft-bot/actions/runs/48326580297), all four jobs SUCCESS. This is not a substitute for CI on later commits.
+
+### Profile rendering and detailed stats
+- Read `views/profile_view.py` and `services/profile_card.py`.
+- `build_profile_layout()` gathers profile data and renders a compact CV2 card: name/header, avatar thumbnail, ELO/XP and the existing profile blocks; the detailed-stats button uses `profstats:<guild_id>:<user_id>`.
+- `ProfileStatsButton` is a DynamicItem and can be restored after restart. Its handler verifies the expected guild, ACKs ephemerally before network fetches, resolves the original profile subject (not the clicking user), and sends the detailed stats privately. It does not edit the original profile card.
+- `services/profile_card.collect_profile_data()` has one important read-path side effect: when the subject is still a guild member and their stored stats name differs from their current Discord display name, it updates `player_stats_store` during profile rendering. It deliberately does not sync a departed user's global Discord name into the guild record. This behavior was observed, not changed; confirm whether it is intended to remain before attempting to make profile reads strictly read-only.
+- Profile values are assembled from existing player stats, match history, REP, balance and inventory stores. No profile data or player record was changed during this audit.
+- Exact visual comparison to the approved Profile screens is still blocked by the missing authoritative HTML preview. Do not infer missing profile controls/settings from the current renderer alone.
+
+### Squad Hub and team flows
+- Read `views/squad_hub_view.py`, `views/squad_panels.py`, `views/team_create_view.py`, and relevant `services/squad_service.py` paths.
+- Public Squad Hub exposes exactly three buttons: `Моя команда`, `Найти команду`, `Создать команду`. LFG and Invitations remain in the private expanded menu, not on the public hub card.
+- The public actions open private flows. Team catalog, team details, invites, LFG, applications and create flow send ephemeral views; the catalog stores filters/page state by (guild_id, user_id). Invite acceptance checks the invited user; application/join handlers recheck current team state.
+- Team joining is centralized through `team_store.join_team(...)`, which is documented as the transactional authority. Post-commit panel synchronization/publication occurs after the join transaction. No team, invitation, application or roster was changed.
+- `services.squad_service.restore_hub_views()` restores the persistent public Squad Hub view for a saved message binding after restart and checks saved recruitment messages. It does not auto-publish a new hub card during restoration.
+- No confirmed mismatch against the explicit approved Squad Hub decisions was established. Exact copy/layout verification remains pending the original HTML.
+
+### Draft callback safety and lifecycle
+- Read `views/draft_view.py` callback and select construction.
+- Draft pick flow verifies the tournament exists and is in DRAFT phase, validates the current picker by Discord user ID where available (legacy nickname fallback remains), rejects already-selected players, ACKs before slower Discord API work, then rechecks state after acquiring a per-(guild, channel) lock.
+- A valid pick is persisted with `store.set(tournament)` before Discord message updates and ping housekeeping. The code records an audit event after persistence. If the draft is complete it sends a private completion response.
+- No pick, tournament, captain assignment, match state or draft mechanics were changed. Existing legacy fallback behavior was not altered.
+
+### Leaderboard callbacks
+- Read `views/leaderboard_view.py`.
+- The current `UniversalLeaderboardView` stores the opener's user ID and binds category switching, pagination, profile and history actions to that user. Attempts by another user are rejected ephemerally. History/profile open ephemeral views for the original opener and validate guild/member availability.
+- The public leaderboard path is ELO/SR; legacy category selector remains only for non-ELO views/legacy commands. Do not add legacy categories to the approved public menu without the source preview.
+- No leaderboard records or player stats were changed.
+
+### Follow-up observations / unresolved
+1. Profile rendering currently syncs a member's changed Discord display name into player stats. This is a deliberate-looking behavior but it means profile rendering is not completely read-only. Decide only with explicit owner/design confirmation; do not silently remove it.
+2. The canonical Social panel publisher in `cogs/social_panels.py::publish_panel` edits an existing bound message in place when it still exists. The #боты bundle separately uses its confirmed recreate flow. The user's delete-and-recreate preference is confirmed for the #боты cards; do not broaden it to every independent panel without confirmation. No Social panel was edited or published.
+3. The role catalog and fail-closed assignment policy were audited earlier (sections 25/32), but the exact role-selection UI entry/callback file was not located in this pass. Continue locating the active role UI and trace its caller before claiming full role-screen sign-off.
+4. The authoritative `riz3_full_approved_design_preview.html` remains unavailable in the current conversation/Library search. Exact 39-screen reconciliation, especially Info/FAQ and profile settings copy, is still blocked.
+5. Next recommended pass: locate and trace the active role-selection UI and profile settings entry points, then inspect remaining active panel publish/recovery paths. Read-only first; no Discord live checks or publishing without explicit authorization.
+
+### Safety
+- This stage was a source/metadata audit only. No source runtime files, tests, user data, teams, drafts, leaderboards, roles, channels, Discord messages, balances, tickets, or inventories were changed.
+- No Production deployment, Railway operation, merge, PR #129 modification, or gifting activation. Keep `RIZ3_ITEM_GIFTS_SINGLE_WRITER=1` gate closed.
+- Do not merge PR #130 or deploy until the authoritative preview is available, exact screen review is complete, and the final code-head CI is fully green.
