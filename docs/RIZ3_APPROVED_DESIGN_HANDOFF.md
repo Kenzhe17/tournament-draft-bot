@@ -451,3 +451,11 @@ At this checkpoint, only GitHub repository metadata and source files were read. 
 - CI recheck: run [48305735425](https://github.com/Kenzhe17/tournament-draft-bot/actions/runs/48305735425) (#569; shop allowlist source/test head) has Docker build, panel build, and Docker smoke SUCCESS; full Python/PostgreSQL suite remains IN_PROGRESS. Run [48305787038](https://github.com/Kenzhe17/tournament-draft-bot/actions/runs/48305787038) (#570; documentation commit) has the same three jobs SUCCESS and full Python/PostgreSQL suite IN_PROGRESS. Neither run is fully green yet.
 - Safety: no Production deployment, Railway operation, Discord server mutation, role/channel change, balance change, merge, or PR #129 modification.
 - Next: continue the approved active-screen audit on the economy entry and daily reward path. Before changing any visible action, verify the exact approved preview wording/controls; do not infer from opt-in style helpers or migration metadata.
+
+
+### CI completion update — 2026-12-09
+
+- Run [48305735425](https://github.com/Kenzhe17/tournament-draft-bot/actions/runs/48305735425), workflow run #569, completed with overall conclusion **SUCCESS** for source/test HEAD `f2128b9cba30cfb1938e03bbe2880ca1e0ab7b7d`. All four jobs passed: Docker build, panel build, Docker smoke, and Python/PostgreSQL full suite.
+- This validates the Shop category allowlist source/test commit. It does not by itself validate later documentation-only commits.
+- Run #570 ([48305787038](https://github.com/Kenzhe17/tournament-draft-bot/actions/runs/48305787038)) for the subsequent handoff update still has the Python/PostgreSQL job IN_PROGRESS; its other three jobs are SUCCESS. Recheck before reporting the latest PR head fully green.
+- No runtime changes were made after the source/test commit as part of the wallet/social audit; only this handoff documentation was updated.
