@@ -810,3 +810,18 @@ At this checkpoint, only GitHub repository metadata and source files were read. 
 - Startup only registers the view for an active saved binding; it does not auto-publish.
 - The current Social panel's update-in-place behavior remains unchanged. The confirmed delete-and-recreate requirement remains scoped to the #боты bundle.
 - Read-only review only; no Discord message or binding was accessed/changed.
+
+
+## 42. Welcome-card active route cross-check — 2026-12-09
+
+- Traced `bot.py::on_member_join` → `services.welcome_card.send_welcome_message`.
+- For guilds with valid guild-scoped `discord.soft_welcome` config, the active renderer is `build_soft_welcome_view`:
+  - approved copy `welcome to r!z3, enjoy your stay!`;
+  - member mention and live `guild.member_count` (no extra +1);
+  - member avatar thumbnail with guild-icon fallback;
+  - compact rules/roles lines and optional same-guild Social/Chat links;
+  - no large welcome banner.
+- Channel IDs are validated/resolved within the joining guild; route mismatch causes a fail-closed skip. The feature flag `feature.welcome_enabled` remains required.
+- If the soft config is absent, the legacy welcome renderer remains as fallback. Do not rewrite legacy configuration keys without a migration.
+- Existing `tests/test_welcome_layout.py` cover approved copy, member count, thumbnail fallback, same-guild links, and active soft-welcome send path.
+- Read-only audit; no member joined/tested and no welcome message or configuration changed.
