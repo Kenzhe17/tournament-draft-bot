@@ -767,3 +767,31 @@ At this checkpoint, only GitHub repository metadata and source files were read. 
 
 ### Safety confirmation
 - No Info messages were read from Discord, edited, deleted, or published. No channel/role/config changes, profile/economy/game/ticket data changes, Production deploy, Railway operation, merge, PR #129 changes, or gifting activation.
+
+
+## 40. Organizer panel duplicate-prevention hardening — 2026-12-09
+
+### Finding
+- Continued panel lifecycle review at `services/d8_panels.py::_publish_org`.
+- When an active `org` binding pointed to the current channel, fetch/edit exceptions were caught together and the function proceeded to send a replacement. A transient fetch or edit failure could therefore create a duplicate while the original card remained.
+- The publisher already compared author ID before editing when fetch succeeded, but a foreign message did not produce an explicit refusal status.
+
+### Change
+- Existing message fetch:
+  - `discord.NotFound` permits recovery by sending a replacement.
+  - Any other fetch error returns `old_message_unverified` and does not send.
+- Existing message author must match the current bot user; missing bot identity or foreign author returns `foreign_message` without edit/send.
+- Edit:
+  - success returns `updated`;
+  - `discord.NotFound` between fetch and edit permits safe replacement;
+  - other errors return `update_failed` and do not send a duplicate.
+- No changes to ORG role assignment, eligibility, state format, panel layout, or route migration behavior.
+
+### Regression coverage
+- Added parameterized coverage for foreign message, fetch error, and edit error; all assert that no replacement send occurs.
+- Source commit: `6286c200ce1aecee3f8abe860071d37b589fb0fa`.
+- Test commit: `ec8360edcff5cae25269f5655cd96bce3f0373da`.
+- CI run #621 [48358880375](https://github.com/Kenzhe17/tournament-draft-bot/actions/runs/48358880375) was in progress when this entry was written. Do not claim the new ORG tests passed until the exact commit's full suite completes.
+
+### Safety confirmation
+- No ORG slots/roles were assigned or removed; no panel was published, edited, or deleted in Discord. No channel/config/profile/economy/team/ticket/game changes, Production deployment, Railway operation, merge, PR #129 change, or gifting activation.
