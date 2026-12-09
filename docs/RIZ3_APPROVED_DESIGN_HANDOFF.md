@@ -6,7 +6,7 @@
 
 - Working repository: `Kenzhe17/tournament-draft-bot`
 - Working branch: `feat/riz3-approved-design-integration`
-- Latest integration commit at this handoff: `97580ebdca06c40d1e7654ab45d08eb828d17f51`
+- Latest integration commit at this handoff: `1e62828a01b081e97cb582774066b0ede6c8b708`
 - Previous integration checkpoint: `8ff0a92cfad21a56d0d6b2794749f89c8699a4d6`
 - Production base: `feat/classic-riz3-cv2`
 - No production deployment, Railway operation, or Discord server mutation was performed as part of this work.
@@ -52,7 +52,7 @@ Important current configuration caveat:
 
 ### Verification state
 
-- The updated test file was committed, but CI has **not yet reported a run** for `97580ebdca06c40d1e7654ab45d08eb828d17f51` at the time this handoff was written: the workflow-run query and combined-status query both returned empty results.
+- The updated test file was committed. CI has **not yet reported a run** for the latest head `1e62828a01b081e97cb582774066b0ede6c8b708`: workflow-run and combined-status queries returned empty results after opening the draft PR.
 - Do not describe this commit as CI-green until a real workflow result is available.
 - Discord visual/interaction E2E has not been performed.
 - Next step: trigger/check CI for this branch and fix any test failures before moving on.
@@ -143,3 +143,17 @@ Append a dated entry with:
 - CI run URL/status (or explicitly “not yet available”).
 - What remains incomplete.
 - Explicit confirmation that Production/Railway/Discord were not touched.
+
+
+## 9. Work log — 2026-12-09
+
+### Welcome implementation follow-through
+- Commits: `0de4d756a9b5077470f9085fce3c2f185fa0efd0`, `97580ebdca06c40d1e7654ab45d08eb828d17f51`, `e74579357ebea8af5ed238d9e84a3e966e6e9f97`, `1e62828a01b081e97cb582774066b0ede6c8b708`.
+- Fixed a second escaped-newline issue found during source review: details now join with actual line breaks; test asserts actual newline behavior.
+- Welcome links now use the explicit same-guild configured rules/roles/social/chat channel routes. Rules uses legacy `info_id` fallback; roles can use configured roles route. Invalid links are omitted.
+- Tests updated to check the approved copy, live member count, avatar fallback, and Social/Chat URL buttons.
+- Added this durable handoff document.
+- Opened **draft PR #130**: https://github.com/Kenzhe17/tournament-draft-bot/pull/130 (base `feat/classic-riz3-cv2`). PR #129 remains separate and untouched.
+- CI for PR #130 latest head was queried; workflow runs and combined status were both empty at query time. **CI status: pending / not yet available, not green.**
+- Discord visual/interaction E2E remains untested. Stored welcome settings writer and actual route values still need inspection before any live rollout.
+- Production, Railway, and Discord were not touched.
