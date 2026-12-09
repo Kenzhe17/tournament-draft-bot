@@ -264,3 +264,11 @@ At this checkpoint, only GitHub repository metadata and source files were read. 
 ### Current safety status
 - No deployment, Railway operation or Discord server mutation. No production settings, channels, roles, economy, matches or game mechanics changed.
 - PR #129 remains separate and untouched; the ticket.webp binary asset was copied into the working branch only.
+## 14. PR #129 reconciliation notes — 2026-12-09
+
+- Reviewed the actual PR #129 patches for cogs/d8_panels.py, cogs/social_panels.py, services/d8_panels.py, services/social_panel_style.py, utils/embeds.py, tests/test_d8_panels.py and tests/test_owner_native_design.py.
+- PR #129 adds persistent-view restoration keyed to message ID/generation and guards some owner panel commands behind /softinstall. These changes require careful per-file reconciliation; do not replace whole files.
+- PR #129 maps ticket.webp to ticket_panel (functional ticket service). This integration branch maps the same asset to ticket_hub (the approved card in #боты). When reconciling, retain both mappings if the functional ticket panel still needs its own art: ticket_panel and ticket_hub must not be conflated.
+- PR #129 changes Shop hub to add an Inventory button. The exact approved HTML has only Магазин and Кошелёк; do not import the extra Inventory button unless the owner explicitly changes the approved source.
+- PR #129 changes the copy formatting for Profile/Shop/Ticket cards. The approved preview remains source of truth; reconcile only if text matches the approved wording and layout.
+- PR #129 changes Info and social panel internals? Check each patch independently before applying; PR #129 remains separate and untouched.
