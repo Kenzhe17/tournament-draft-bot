@@ -459,3 +459,17 @@ At this checkpoint, only GitHub repository metadata and source files were read. 
 - This validates the Shop category allowlist source/test commit. It does not by itself validate later documentation-only commits.
 - Run #570 ([48305787038](https://github.com/Kenzhe17/tournament-draft-bot/actions/runs/48305787038)) for the subsequent handoff update still has the Python/PostgreSQL job IN_PROGRESS; its other three jobs are SUCCESS. Recheck before reporting the latest PR head fully green.
 - No runtime changes were made after the source/test commit as part of the wallet/social audit; only this handoff documentation was updated.
+
+
+## 28. Daily-reward path and REP entry audit — 2026-12-09
+
+- Reviewed `cogs/reputation.py`, `services/reputation.py`, `storage/reputation_store.py`, `storage/rep_store.py`, `cogs/tournament.py` (/rep), and `services/event_rewards.py`.
+- No standalone daily-login / daily-claim reward command or service was found in the active branch tree. Search for daily reward/claim identifiers and review of the reputation command registration did not identify an active daily reward path. Do not add a new daily reward feature based only on the phrase “daily reward” in this audit; it is not established as an approved screen/feature in the currently recorded design decisions.
+- Important distinction: `/rep` is a social reputation-giving action, not a daily reward claim. It grants +1 REP through `services.reputation.give_manual_rep()`, uses PostgreSQL-backed `reputation_store.try_give_manual_rep()`, enforces a 24-hour cooldown and a permanent one-time giver→recipient pair. The legacy `rep_given.json` lookup preserves blocks for pairs recorded before Reputation 2.0; the new PG store enforces the active rules.
+- Other REP acquisition paths currently visible in the code are invitation verification (+3 REP after 72 hours), boost verification (+10 REP after 7 days), and server-tag claim (+5 REP once). The reputation cog's periodic worker processes due invite/boost rewards; it is not a daily login grant.
+- `services/event_rewards.py` is a separate spontaneous-event prize system (coins/XP/REP/item), with durable grant stores and idempotency; it is not a daily claim mechanism. Event rewards should not be surfaced as a daily bonus.
+- No code or tests changed in this audit. No balances, reward records, settings, or Discord state were touched.
+- Latest PR #130 head at this checkpoint: `647ee948dc4b82b603422d3859b0a0f8ce4d0d38`; PR remains Draft/open against `feat/classic-riz3-cv2`.
+- CI run [48308384656](https://github.com/Kenzhe17/tournament-draft-bot/actions/runs/48308384656), run #575 for this latest head: Docker build, panel build, and Docker smoke SUCCESS; full Python/PostgreSQL suite still IN_PROGRESS at last poll. Recheck before claiming latest-head CI green.
+- Safety: no Production deploy, Railway operation, Discord mutation, role/channel change, merge, or PR #129 modification.
+- Next: inspect the remaining economy-entry renderers and their actual callers, then compare only against confirmed approved screen copy/actions. If the approved preview does not contain a daily claim, leave it out.
