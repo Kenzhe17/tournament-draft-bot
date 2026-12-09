@@ -33,7 +33,7 @@ def test_approved_welcome_copy_and_channel_links():
     assert "[роли](https://discord.com/channels/123456789/222)" in details
     assert "пригласи друзей!" in details
     assert "рады видеть тебя здесь ♡" in details
-    assert "\\n" in details
+    assert "\n" in details
 
 
 def test_approved_welcome_view_uses_member_thumbnail_and_social_chat_links():
