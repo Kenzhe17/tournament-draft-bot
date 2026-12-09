@@ -841,3 +841,25 @@ def test_ratings_voice_format_converts_database_seconds_to_hours():
     assert ratings_board._fmt_preview_voice(3128) == "0ч 52м"
     assert ratings_board._fmt_preview_voice(5400) == "1ч 30м"
     assert ratings_board._fmt_preview_voice(0) == "0ч 00м"
+
+
+async def test_ticket_hub_uses_approved_ticket_thumbnail(monkeypatch):
+    captured = {}
+
+    def fake_build_hub(kind, buttons, **kwargs):
+        captured.update(kind=kind, buttons=buttons, **kwargs)
+        return object()
+
+    monkeypatch.setattr(
+        d8_panels, "_buttons_for",
+        lambda *args, **kwargs: ("ticket-button",))
+    monkeypatch.setattr(
+        d8_panels.social_panel_style, "build_hub", fake_build_hub)
+
+    result = d8_panels._hub_view(
+        "ticket_hub", "tickets", "tickets",
+        (("open", "Создать тикет"),), 123, 456)
+
+    assert result is not None
+    assert captured["kind"] == "tickets"
+    assert captured["thumb"] == "attachment://ticket.webp"
