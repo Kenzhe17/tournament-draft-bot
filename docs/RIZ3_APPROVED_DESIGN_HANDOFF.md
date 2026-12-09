@@ -170,3 +170,28 @@ Append a dated entry with:
 - Dedicated runtime `rules` and `roles` routes now take priority over legacy welcome settings; invalid routes are ignored and legacy values are only fallbacks.
 - GitHub Actions run for this commit: [48242169839](https://github.com/Kenzhe17/tournament-draft-bot/actions/runs/48242169839) — queued at last check, no result yet.
 - Still no local test execution or Discord E2E.
+
+
+## 10. PR #129 overlap review — 2026-12-09
+
+Reviewed the exact PR #129 file patches for the eight known overlapping files:
+- `cogs/d8_panels.py`
+- `cogs/social_panels.py`
+- `cogs/tournament.py`
+- `services/d8_panels.py`
+- `services/social_panel_style.py`
+- `tests/test_d8_panels.py`
+- `tests/test_owner_native_design.py`
+- `utils/embeds.py`
+
+Relevant findings from the PR #129 patches:
+- D8 and Social panel persistent views are restored with explicit `message_id` and duplicate-restoration guards.
+- Owner-targeted canonical panel publication is directed through `/softinstall` when an active binding exists.
+- The PR adds `assets/panels/ticket.webp`, but the shown patch maps it to `ticket_panel` (functional ticket service), while the approved Profile → Shop → Ticket bundle uses the separate `ticket_hub` slot in `#боты`.
+- On the current integration branch, `ticket_hub` is built by `_hub_view(... kind="tickets" ...)` with no thumbnail, and the branch's `assets/panels/` directory does not yet contain `ticket.webp`.
+- Therefore the ticket illustration requirement is **not yet satisfied** by simply taking the PR #129 mapping. When reconciling, preserve the PR asset and explicitly wire it to the `ticket_hub` card (and keep functional `ticket_panel` behavior separate).
+- PR #129 also removes the old ticket embed from the functional `ticket_panel` send/edit path; verify compatibility with the actual Components V2 ticket workflow before adopting.
+- `cogs/tournament.py` makes `/help` ephemeral. Preserve this if it matches the approved private-help behavior.
+- PR #129 changes social hub copy formatting and adds a wallet test confirming item gifts remain disabled until transaction protection is ready.
+
+No PR #129 files or branch refs were modified by this review. PR #129 remains open and separate.
