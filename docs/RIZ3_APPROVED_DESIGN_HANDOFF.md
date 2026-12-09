@@ -6,7 +6,7 @@
 
 - Working repository: `Kenzhe17/tournament-draft-bot`
 - Working branch: `feat/riz3-approved-design-integration`
-- Latest integration commit at this handoff: `178a77558e51ee2798f578fdfc3bc16e4`
+- Latest integration branch HEAD at this handoff: `5f5e7efa52364cd63b6e8fc8f902c8f88c990bab`
 - Previous integration checkpoint: `8ff0a92cfad21a56d0d6b2794749f89c8699a4d6`
 - Production base: `feat/classic-riz3-cv2`
 - No production deployment, Railway operation, or Discord server mutation was performed as part of this work.
@@ -539,3 +539,6 @@ At this checkpoint, only GitHub repository metadata and source files were read. 
 - Ticket audit: `services/social_ticket_policy.py` allows claim/unclaim only for staff in valid states, close only for owner/staff, and reopen only for staff on closed tickets. `cogs/social_tickets.py` defers private interactions, validates panel binding, checks archive channel ACLs and staff configuration, and writes an escaped HTML transcript without remote scripts/images/links (attachments are metadata only). No confirmed policy mismatch; no ticket state changed.
 - CI before this source/test change: documentation audit run [48312482227](https://github.com/Kenzhe17/tournament-draft-bot/actions/runs/48312482227) completed SUCCESS. New source/test commits require their own full CI result; do not infer from the previous run.
 - No live Discord state, tickets, birthday data, shop catalog, balances, or inventory records were read or changed. No Production deployment, Railway operation, merge, or PR #129 modification.
+
+- The exact source preview `riz3_full_approved_design_preview.html` was searched by exact title and content in both the Library and conversation file surfaces on 2026-12-09; no matching file was returned. Do not claim screen-by-screen approval or invent missing Info screen content. Ask for the file only when proceeding to exact visual/copy reconciliation.
+- Presence copy source/test commits: `3d5e3f2baa76a16a3783e85203e04a9098850176` and `f036a46e5a2cc3f91533a431f799051fe61b58e1`. CI run [48326297170](https://github.com/Kenzhe17/tournament-draft-bot/actions/runs/48326297170): panel build and Docker build SUCCESS; Docker smoke and Python/PostgreSQL were still IN_PROGRESS at last poll. Handoff run [48326388785](https://github.com/Kenzhe17/tournament-draft-bot/actions/runs/48326388785) was also still in progress at last poll.
