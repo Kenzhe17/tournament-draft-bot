@@ -47,7 +47,7 @@ def soft_welcome_text(member_number, member, rules_id, roles_id):
     return (
         "welcome to r!z3, enjoy your stay!",
         f"welcome {member.mention} !",
-        "\\n".join(lines),
+        "\n".join(lines),
     )
 
 
