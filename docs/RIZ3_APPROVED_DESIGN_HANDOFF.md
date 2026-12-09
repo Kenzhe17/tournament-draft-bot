@@ -795,3 +795,18 @@ At this checkpoint, only GitHub repository metadata and source files were read. 
 
 ### Safety confirmation
 - No ORG slots/roles were assigned or removed; no panel was published, edited, or deleted in Discord. No channel/config/profile/economy/team/ticket/game changes, Production deployment, Railway operation, merge, PR #129 change, or gifting activation.
+
+
+## 41. Social panel publisher cross-check — 2026-12-09
+
+- Read `cogs/social_panels.py::publish_panel` after the Info/ORG hardening.
+- The Social publisher already follows the safer pattern:
+  - verifies the saved message author against the bot user before editing;
+  - returns `foreign_message` for a foreign author;
+  - only republishes after `discord.NotFound`;
+  - lets other fetch/edit failures propagate instead of silently sending a duplicate;
+  - binds replacements with expected-generation CAS and deletes its own orphan on binding conflict.
+- No source change required for this publisher.
+- Startup only registers the view for an active saved binding; it does not auto-publish.
+- The current Social panel's update-in-place behavior remains unchanged. The confirmed delete-and-recreate requirement remains scoped to the #боты bundle.
+- Read-only review only; no Discord message or binding was accessed/changed.
