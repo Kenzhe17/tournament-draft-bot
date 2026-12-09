@@ -936,3 +936,70 @@ async def test_ticket_hub_uses_approved_ticket_thumbnail(monkeypatch):
     assert result is not None
     assert captured["kind"] == "tickets"
     assert captured["thumb"] == "attachment://ticket.webp"
+
+
+async def test_recreate_recovers_after_old_card_deleted_but_send_fails(
+        pg, monkeypatch):
+    """Retry can recover a recreate interrupted between delete and send."""
+    import discord
+
+    await bindings.bind(GID, "profile_hub", CID, MID,
+                        expected_generation=0)
+    state = {"old_deleted": False, "send_attempts": 0}
+    sent_ids = []
+
+    async def _delete_old():
+        state["old_deleted"] = True
+
+    old_message = SimpleNamespace(
+        id=MID, author=SimpleNamespace(id=42), delete=_delete_old)
+
+    async def _fetch_message(message_id):
+        assert message_id == MID
+        if state["old_deleted"]:
+            raise discord.NotFound(
+                SimpleNamespace(status=404, reason="Not Found"),
+                "old card was deleted by previous attempt",
+            )
+        return old_message
+
+    async def _send(**kwargs):
+        state["send_attempts"] += 1
+        if state["send_attempts"] == 1:
+            raise RuntimeError("simulated send failure after delete")
+        new_id = MID + 2
+        sent_ids.append(new_id)
+        return SimpleNamespace(
+            id=new_id, author=SimpleNamespace(id=42),
+            delete=lambda: None,
+        )
+
+    channel = SimpleNamespace(
+        id=CID, fetch_message=_fetch_message, send=_send)
+
+    async def _resolve(guild, channel_id, *, send=False):
+        assert channel_id == CID
+        return channel
+
+    monkeypatch.setattr(d8_panels.channel_routing, "configured_id",
+                        _route_map)
+    monkeypatch.setattr(d8_panels.channel_routing, "resolve_explicit",
+                        _resolve)
+
+    with pytest.raises(RuntimeError, match="simulated send failure"):
+        await d8_panels.publish_panel(
+            _bot(), _guild(), "profile_hub", recreate=True)
+
+    unchanged = await bindings.get(GID, "profile_hub")
+    assert unchanged.active and unchanged.message_id == MID
+    assert unchanged.generation == 1
+
+    status = await d8_panels.publish_panel(
+        _bot(), _guild(), "profile_hub", recreate=True)
+
+    recovered = await bindings.get(GID, "profile_hub")
+    assert status == "published"
+    assert state["send_attempts"] == 2
+    assert sent_ids == [MID + 2]
+    assert recovered.active and recovered.message_id == MID + 2
+    assert recovered.generation == 2
