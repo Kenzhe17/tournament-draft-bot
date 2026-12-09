@@ -633,16 +633,40 @@ async def _publish_org(bot, guild, channel, existing, expected) -> str:
             and existing.channel_id == channel.id):
         try:
             msg = await channel.fetch_message(existing.message_id)
-            if msg.author.id == bot.user.id:
+        except discord.NotFound:
+            msg = None
+        except Exception:  # noqa: BLE001
+            logger.warning(
+                "org panel message %s could not be verified; "
+                "refusing replacement send",
+                existing.message_id, exc_info=True)
+            return "old_message_unverified"
+
+        if msg is not None:
+            bot_user_id = getattr(getattr(bot, "user", None), "id", None)
+            author_id = getattr(getattr(msg, "author", None), "id", None)
+            if bot_user_id is None or author_id != bot_user_id:
+                logger.warning(
+                    "org panel: refusing to edit foreign message %s",
+                    existing.message_id)
+                return "foreign_message"
+            try:
                 await msg.edit(
                     view=view,
                     allowed_mentions=discord.AllowedMentions.none(),
                 )
+            except discord.NotFound:
+                # Deleted between fetch and edit — a replacement is safe.
+                msg = None
+            except Exception:  # noqa: BLE001
+                logger.warning(
+                    "org panel message %s edit failed; "
+                    "refusing replacement send",
+                    existing.message_id, exc_info=True)
+                return "update_failed"
+            else:
                 bot.add_view(view)
                 return "updated"
-        except Exception:  # noqa: BLE001
-            logger.info("org panel message %s unavailable; republishing",
-                        existing.message_id)
 
     msg = await channel.send(
         view=view, file=banner_file(),
