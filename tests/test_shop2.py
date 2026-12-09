@@ -463,3 +463,31 @@ async def test_main_view_shows_unknown_rep_as_unknown_not_zero(env, monkeypatch)
     lines = await shop2_view._profile_lines(1, 42)
     assert lines[0].startswith("кошелёк :")
     assert lines[1] == "доступно : **— REP**"
+
+
+@pytest.mark.parametrize("category", ["frames", "bundles", "pets", "wardrobe", "eggs"])
+def test_retired_shop_categories_are_not_browsable(env, monkeypatch, category):
+    """Hidden legacy categories cannot be opened through a stale/internal route."""
+    import views.shop2_view as shop2
+
+    calls = []
+    monkeypatch.setattr(
+        shop2.shop_store, "get_items_by_category",
+        lambda value: calls.append(value) or [],
+    )
+
+    assert shop2._item_source(category, None) == []
+    assert calls == []
+
+
+def test_personal_shop_rejects_non_catalog_subcategory(env, monkeypatch):
+    import views.shop2_view as shop2
+
+    calls = []
+    monkeypatch.setattr(
+        shop2.shop_store, "get_items_by_category",
+        lambda value: calls.append(value) or [],
+    )
+
+    assert shop2._item_source("personal", "frames") == []
+    assert calls == []
