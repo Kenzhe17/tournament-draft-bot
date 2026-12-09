@@ -228,6 +228,32 @@ async def test_info_view_builds_links(monkeypatch):
     assert f"/channels/{GID}/{ROLES_CID}" in text  # роли — реальная ссылка
 
 
+def test_info_ticket_button_requires_confirmed_ticket_message():
+    import discord
+
+    rules = discord.ui.Button(
+        label="Правила", url=f"https://discord.com/channels/{GID}/{RID}")
+    faq = discord.ui.Button(label="FAQ", custom_id="rz3:test:faq")
+
+    without_ticket = d8_panels.social_panel_style.build_info(
+        rules, faq, guild_id=GID, roles_id=ROLES_CID,
+        description="добро пожаловать на наш сервер!",
+        ticket_channel_id=None, ticket_message_id=None)
+    without_text = str(without_ticket.to_components())
+    assert "Правила" in without_text
+    assert "Роли" in without_text
+    assert "FAQ" in without_text
+    assert "Тикет" not in without_text
+
+    with_ticket = d8_panels.social_panel_style.build_info(
+        rules, faq, guild_id=GID, roles_id=ROLES_CID,
+        description="добро пожаловать на наш сервер!",
+        ticket_channel_id=CID, ticket_message_id=MID)
+    with_text = str(with_ticket.to_components())
+    assert "Тикет" in with_text
+    assert f"/channels/{GID}/{CID}/{MID}" in with_text
+
+
 # ---------------------------------------------------------------- publish
 
 
