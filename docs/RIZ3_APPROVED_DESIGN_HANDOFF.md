@@ -884,3 +884,37 @@ At this checkpoint, only GitHub repository metadata and source files were read. 
 - This closes the pending CI check described in section 40. It does not validate later commits d43e681 / 3178be3 or the journal-only update; their own workflows must complete before claiming CI green for the current branch head.
 - New runs for the ticket lifecycle fix are active: #629/#630 for source commit d43e681 and #631/#632 for test commit 3178be3. At this entry, #632 is in progress; no final result yet.
 - Current PR #130 remains open and Draft; base remains feat/classic-riz3-cv2. No merge or deploy.
+
+
+## 47. D8 and Social persistent panel recovery after gateway READY — 2026-12-09
+
+### Finding
+- Reviewed bot.py setup_hook and the lifecycle methods in cogs/d8_panels.py and cogs/social_panels.py.
+- Both extensions are loaded from setup_hook before the first gateway READY event.
+- Their previous cog_load methods iterated bot.guilds only. Because the guild cache can be empty before READY, persistent views for active D8 slots (Info, Roles, Profile Hub, Shop Hub, Ticket Hub, Organizer) and the Social panel could remain unregistered after process restart.
+- TicketService had the same lifecycle gap; its separate READY restoration was added in section 45.
+
+### Changes
+- cogs/d8_panels.py now runs _register_guild_views for cached guilds from on_ready as well as cog_load.
+- D8 registration tracks (guild_id, slot, binding generation, message_id), so repeated READY/reconnect events do not add the same view twice. A new binding generation/message gets a fresh registration. Failed or unavailable view builds are not marked as registered, allowing retry.
+- cogs/social_panels.py now centralizes active-binding restoration in _restore_bound_views, called from both cog_load and on_ready.
+- Social restoration tracks guild/channel/message/generation and skips duplicate add_view calls on reconnect. Failed registrations remain retryable.
+- These listeners only restore in-memory dispatchers from active saved bindings. They do not publish, edit, delete, or migrate Discord messages.
+
+### Regression tests
+- Added tests/test_panel_view_lifecycle.py:
+  1. D8 cog_load with an empty guild cache, followed by READY restoration;
+  2. repeated READY does not duplicate the same D8 view;
+  3. Social cog_load with an empty guild cache, followed by READY restoration;
+  4. repeated READY does not duplicate the same Social view;
+  5. a new Social binding generation/message is registered.
+- Source commits:
+  - D8: 6185f2cc4481f44bfb65fa87fd80bbc48c972031.
+  - Social: 9b401c895e4da721cf3f3e498bcd72bac47c8563.
+- Test commit / code HEAD at this entry: d4117a9f8af4e9fc2b14816bffe47519969333b7.
+- CI for these changes is pending: push run #641 https://github.com/Kenzhe17/tournament-draft-bot/actions/runs/48362404211 is queued at this entry; earlier runs #637/#638 are validating the D8 source commit. Do not claim the new lifecycle tests passed until the exact test-head workflow completes.
+- Ticket lifecycle runs #631/#632 remain in progress; see section 45. The earlier #621 run for ec8360e completed successfully as recorded in section 46.
+
+### Safety confirmation
+- No Discord persistent messages were fetched, edited, deleted, or published. No roles, channels, settings, bindings, ticket rows, economy, matches, or game data were changed.
+- No Production deployment, Railway operation, merge, PR #129 change, or item-gifting activation.
