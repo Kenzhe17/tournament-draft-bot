@@ -251,3 +251,16 @@ At this checkpoint, only GitHub repository metadata and source files were read. 
   - Commit: aa797a2651d5d60b9077b7889b376e1a3bb68ed3
 - CI query for current head aa797a2651d5d60b9077b7889b376e1a3bb68ed3 returned no workflow runs at the time of the query. The test has NOT yet been executed. Do not claim it passes until CI reports it.
 - No Discord messages were published and no server state was changed. PR #129 remains open and untouched; only its existing ticket image asset was copied into this branch.
+## 13. Full-suite failure diagnosis and fix — 2026-12-09
+
+- CI run 48249998044: docker-build SUCCESS, panel-build SUCCESS, docker-smoke SUCCESS, python-and-postgres FAILURE.
+- Full test result: 1 failed, 4373 passed. Failure: tests/test_owner_soft_install.py::test_soft_welcome_text_links_and_count.
+- Root cause: stale test called soft_welcome_text(1250, member, 2, 3, 4) with five positional arguments. Current approved renderer intentionally accepts four args (member count, member, rules channel ID, roles channel ID); social/chat are separate buttons rendered by build_soft_welcome_view(..., social_id=..., chat_id=...). The stale test also expected the participant count in the greeting and a third commands-channel text link, which no longer matches the approved renderer.
+- Fixed only the obsolete test contract: now calls four arguments, checks the formatted member count in details and verifies only the rules/roles text links. Existing tests/test_welcome_layout.py already separately checks Social/Chat buttons.
+- Fix commit: c4416ba622e9525eebdb5b8a0a40d476c187e2b5.
+- No production code change was needed for this failure. Await a fresh full CI run before marking fixed.
+- Previous run URL: https://github.com/Kenzhe17/tournament-draft-bot/actions/runs/48249998044
+
+### Current safety status
+- No deployment, Railway operation or Discord server mutation. No production settings, channels, roles, economy, matches or game mechanics changed.
+- PR #129 remains separate and untouched; the ticket.webp binary asset was copied into the working branch only.
