@@ -325,3 +325,14 @@ At this checkpoint, only GitHub repository metadata and source files were read. 
 - Strengthened `tests/test_d8_panels.py` to assert the arrow labels and exact deep-link URL.
 - Earlier CI run `48256835203` was started for commit `bf252f784...` and predates these renderer/test commits. A fresh run is required for the current code.
 - No live Discord/Production deployment, Railway operation or PR #129 changes.
+
+
+
+## 19. Info Ticket destination now rejects partial bindings — 2026-12-09
+
+- Renderer fix: `aaedbccd0c848660f37153412b0e5bb0487fcfca`.
+- Regression test: `5869a5712b3952cf050046bd4fceb66c458e2498`.
+- Tightened the Info renderer condition: the external Ticket button is rendered only when both channel ID and message ID are present. A partial binding now fails closed instead of attempting to build an incomplete URL.
+- Added a test for no binding, channel-only partial binding, and a complete binding with exact message deep link.
+- Latest CI run previously queued for `ec85ec68...` predates these latest commits. Fresh CI for `5869a571...` is required.
+- No Production/Discord/Railway actions; PR #129 remains untouched.
