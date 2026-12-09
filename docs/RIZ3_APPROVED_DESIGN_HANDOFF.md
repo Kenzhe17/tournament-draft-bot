@@ -918,3 +918,27 @@ At this checkpoint, only GitHub repository metadata and source files were read. 
 ### Safety confirmation
 - No Discord persistent messages were fetched, edited, deleted, or published. No roles, channels, settings, bindings, ticket rows, economy, matches, or game data were changed.
 - No Production deployment, Railway operation, merge, PR #129 change, or item-gifting activation.
+
+
+## 48. Access panel readiness retry after transient publisher failure — 2026-12-09
+
+### Finding
+- Reviewed AccessCog.rotation_loop and its before_loop restart catch-up path.
+- Both paths previously called ensure_panel(guild) and then unconditionally added guild.id to _panel_ready, even when ensure_panel returned False.
+- ensure_panel returns False for unresolved channel, failed fetch/edit/send, permission/API errors, or lock contention. Marking the guild ready after False suppressed subsequent scheduler retries for the lifetime of the process.
+
+### Change
+- Added AccessCog._ensure_panel_ready(guild), which memoizes readiness only after ensure_panel returns True.
+- Both normal scheduler ticks and restart catch-up now use the same helper. Failed attempts remain retryable on the next tick/restart; successful attempts are memoized.
+- Added tests/test_access_panel_retry.py covering False -> retry -> True -> memoized success.
+- No panel layout, channel routing, access role, rotation decision, queue, exemption, or panel message behavior changed.
+
+### Commits and CI
+- Source commit: 299b00a983d9af36225e52833f202ed7cbc5dc92.
+- Regression test / code checkpoint: 4213fd651ec48081314bf0076e8b9a3e211e549a.
+- CI for this checkpoint has not yet been checked at this entry; do not claim the test passed until the exact workflow completes.
+- The D8/Social lifecycle checkpoint d4117a9f8af4e9fc2b14816bffe47519969333b7 and its workflow runs #641/#642 were still in progress/queued at the time of the previous check.
+
+### Safety confirmation
+- No live guild panel, role, queue, exemption, message, or configuration was touched.
+- No Production deployment, Railway operation, merge, PR #129 change, economy/game/match change, or item-gifting activation.
