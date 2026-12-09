@@ -473,3 +473,16 @@ At this checkpoint, only GitHub repository metadata and source files were read. 
 - CI run [48308384656](https://github.com/Kenzhe17/tournament-draft-bot/actions/runs/48308384656), run #575 for this latest head: Docker build, panel build, and Docker smoke SUCCESS; full Python/PostgreSQL suite still IN_PROGRESS at last poll. Recheck before claiming latest-head CI green.
 - Safety: no Production deploy, Railway operation, Discord mutation, role/channel change, merge, or PR #129 modification.
 - Next: inspect the remaining economy-entry renderers and their actual callers, then compare only against confirmed approved screen copy/actions. If the approved preview does not contain a daily claim, leave it out.
+
+## 29. Economy entry and wallet/bank renderer audit — 2026-12-09
+
+- Reviewed `views/bank_wallet_view.py`, `services/bank_card.py`, `cogs/bank.py`, and the existing panel-factory entry architecture.
+- Confirmed wallet/bank card path is a private interaction flow: wallet and bank views are rebuilt on navigation; interaction guards bind actions to the initiating guild/user. The wallet shows wallet + safe balances, history, transfer information, and bank navigation. The bank view shows level-based safe capacity, current fill, 5% deposit fee, 0% withdrawal fee, and disables deposit/withdraw when PostgreSQL prerequisites or balance/capacity conditions are not met.
+- Card transactions use a quote → explicit confirmation → apply flow. The quote validates positive integer or `all`, available funds, safe capacity and deposit fee; apply rechecks quote against fresh balances, requires PG mode, uses the existing transaction methods and an operation ID, validates the committed receipt, and reports uncertain outcomes without claiming success. No financial logic was changed.
+- `cogs/bank.py` legacy `/economy bank` command remains a separate interface: `status` routes to the private bank card, while `deposit` / `withdraw` retain the existing direct command handlers and storage transaction methods. Do not assume all legacy command actions have been migrated to the card.
+- The wallet's visible Gift button remains feature-gated by `RIZ3_ITEM_GIFTS_SINGLE_WRITER=1`; it is disabled while the gate is off. This audit did not enable it or alter its callback.
+- No runtime source or tests changed. This was a read-only renderer/transaction-path audit.
+- PR #130 remains Draft/open; latest recorded head after this journal commit is `f7a2fdb4a02dee7affa89a3557feff086ed35e28`, base `feat/classic-riz3-cv2`.
+- CI run [48308384656](https://github.com/Kenzhe17/tournament-draft-bot/actions/runs/48308384656) (#575) still has Docker build, panel build, and Docker smoke SUCCESS; Python/PostgreSQL suite remains IN_PROGRESS. New documentation-head run [48309864587](https://github.com/Kenzhe17/tournament-draft-bot/actions/runs/48309864587) (#577) has started; all jobs are IN_PROGRESS at the last poll.
+- No Production deploy, Railway operation, Discord mutation, role/channel change, balance change, merge, or PR #129 modification.
+- Next: continue tracing the active Shop/Wallet/Social panel callbacks into their private view factories, and verify the exact visible copy/action set before making any UI changes. Keep the wallet and bank transaction code unchanged absent a concrete approved-design mismatch.
