@@ -195,3 +195,42 @@ Relevant findings from the PR #129 patches:
 - PR #129 changes social hub copy formatting and adds a wallet test confirming item gifts remain disabled until transaction protection is ready.
 
 No PR #129 files or branch refs were modified by this review. PR #129 remains open and separate.
+
+
+## 11. Latest verified checkpoint — 2026-12-09 12:10 (Almaty)
+
+This section supersedes any earlier "latest head" or CI statements above.
+
+- Draft PR: [#130](https://github.com/Kenzhe17/tournament-draft-bot/pull/130)
+- Working branch: `feat/riz3-approved-design-integration`
+- PR head at checkpoint: `9a8b40fa977a6024614ea7b56a4ffec0d3573491`
+- PR base: `feat/classic-riz3-cv2`
+- PR #130 remains open and draft. PR #129 remains open, separate, and unchanged.
+- CI run: [48242393930](https://github.com/Kenzhe17/tournament-draft-bot/actions/runs/48242393930), workflow `r!z3 reconstruction checks`, run #509.
+  - `docker-build`: success.
+  - `panel-build`: success.
+  - `docker-smoke`: success (feature flag OFF and ON).
+  - `python-and-postgres`: **cancelled** at the full-suite step. This is not a passing test result. Combined commit status returned no statuses.
+- No local test suite was run in this tool session. Discord visual/interaction E2E is still outstanding.
+
+### Welcome configuration inspection
+
+Confirmed on this branch:
+- `services/channel_routing.py` has explicit guild-scoped routes for `welcome`, `social`, `rules`, `roles`, and `chat`. Route lookup reads the corresponding `discord.*_channel_id` setting via `services/discord_cfg.py`; no channel names or guessed IDs are used.
+- `services/settings_registry.py` registers `discord.soft_welcome` as a guild-scoped JSON setting and separately registers the runtime channel-ID settings.
+- `services/discord_cfg.py` resolves runtime channel IDs through `settings_service.peek`.
+- `cogs/bot_settings.py` only toggles `feature.welcome_enabled`; it is not the writer for `discord.soft_welcome`. A writer for the JSON soft-welcome config was not located in the inspected cog. Do not infer the stored JSON's actual live value or assume its writer has been validated.
+- `soft_welcome_config()` still requires the legacy JSON keys `welcome_id`, `info_id`, `roles_id`, and `commands_id`. Keep this compatibility check until the actual writer and migration behavior are found. The current renderer uses dedicated `rules`, `roles`, `social`, and `chat` routes first and uses legacy JSON IDs only as documented fallbacks.
+- The repository has not been connected to a live server for reading actual guild setting values. No channel IDs were inspected in production.
+
+### Next exact actions
+
+1. Re-trigger CI with a new branch commit (the prior full-suite job was cancelled) and capture the complete Python/PostgreSQL result; do not mark tests green based on the three successful build/smoke jobs.
+2. Locate the actual writer/UI/API for `discord.soft_welcome` and verify its schema against the compatibility validator. If no writer exists, record that as an implementation gap; do not invent a schema or live values.
+3. Inspect current integration-branch implementations of the Profile → Shop → Ticket hub and the ticket art path, then reconcile PR #129 patches per file without modifying PR #129.
+4. Continue the 34 active preview sections only; preserve the five archived sections and all user constraints.
+5. Every subsequent handoff update must set the current PR head SHA and list exact CI run URLs/conclusions.
+
+### Safety confirmation
+
+At this checkpoint, only GitHub repository metadata and source files were read. No Production deployment, Railway operation, Discord server mutation, channel/role change, balance change, or active-match mutation was performed.
