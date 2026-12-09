@@ -703,7 +703,7 @@ At this checkpoint, only GitHub repository metadata and source files were read. 
   - `info`, `roles`, `profile_hub`, `shop_hub`, and `ticket_hub` rebuild their current views and register them; this does not send messages.
   - ORG uses its dedicated persistent view restoration; `ticket_panel` is registered by TicketService; ratings use their DynamicItem dispatcher.
 - Explicit `/d8panel` is the publication entry point. Ordinary slots update the existing bot-owned message in place when the saved binding still points to the configured channel. Missing messages are republished. Foreign messages are not edited.
-- The special `/d8panel bots` path invokes `publish_bots_bundle` in the required Profile → Shop → Ticket order and sets `recreate=True` for each slot. Each replacement view is built before the old message is deleted; deletion is restricted to a verified bot-owned message. The new message is sent and bound with compare-and-swap generation control. A failed slot stops the sequence and returns a partial status; retry can continue from the saved per-slot bindings.
+- The special `/d8panel bots` path invokes `publish_bots_bundle` in the required Profile → Shop → Ticket order and sets `recreate=True` for each slot. Each replacement view is built before the old message is deleted; deletion is restricted to a verified bot-owned message. The new message is sent and bound with compare-and-swap generation control. A non-published status stops the sequence and returns a partial status. An exception (for example, a send failure) propagates to the command handler, which reports an error; retry can continue from the saved per-slot bindings.
 - After all three cards are rebound, an already-existing Info panel is refreshed with the newly verified Ticket deep link; a missing Info panel is not created as a side effect.
 - The explicit #боты recreate workflow therefore matches the user's delete-and-recreate requirement. Do not apply it to unrelated panels by default.
 
@@ -728,3 +728,15 @@ At this checkpoint, only GitHub repository metadata and source files were read. 
 
 ### Safety confirmation
 - Read-only source review plus this journal update only. No Production deployment, Railway operation, Discord message publication/deletion/edit, role/channel mutation, balance/profile/team/draft/leaderboard/ticket/inventory change, merge, PR #129 modification, or gifting activation.
+
+
+## 38. Recreate retry regression coverage — 2026-12-09
+
+- Added `test_recreate_recovers_after_old_card_deleted_but_send_fails` to `tests/test_d8_panels.py`.
+- The test simulates the exact #боты recreate failure window: a verified old bot-owned message is deleted, the replacement send fails, the old CAS binding remains at generation 1, and a subsequent retry sees the old message as missing, sends a replacement, and advances the binding to generation 2.
+- Test commit: `2529fa271ae2c176d69de6bd64018bfd9f8e7157`.
+- No production/runtime source changed; no panel was published or deleted. This is regression coverage for the existing recovery behavior.
+- CI for `2529fa2...`: no push or pull_request workflow run was returned at the time of this entry. Do not claim the new test passed until a run for this exact commit completes successfully.
+- Clarified section 37: a returned non-published status yields a partial bundle result; an exception is caught by the slash-command handler and reported as an error. Both cases can be retried from per-slot bindings.
+- Current branch HEAD at this entry: `2529fa271ae2c176d69de6bd64018bfd9f8e7157`; fetch PR #130 metadata before any further update.
+- Safety: no Production deployment, Railway operation, Discord mutation/publication, role/channel change, user data/economy/match/ticket/inventory change, merge, PR #129 change, or gifting activation.
