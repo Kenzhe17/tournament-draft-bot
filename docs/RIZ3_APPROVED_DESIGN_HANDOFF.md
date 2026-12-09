@@ -692,3 +692,39 @@ At this checkpoint, only GitHub repository metadata and source files were read. 
 
 ### Safety confirmation
 - This stage was read-only source/metadata review plus this handoff update. No Production deployment, Railway operation, Discord mutation/publication, role/channel change, balance/inventory/ticket/team/draft/leaderboard/profile-data change, merge, PR #129 change, or gifting activation occurred.
+
+
+## 37. Persistent panel publication and restart-recovery audit — 2026-12-09
+
+### D8 panel lifecycle
+- Read `cogs/d8_panels.py`, `services/d8_panels.py`, and `storage/ui_bindings_store.py`.
+- Startup behavior is restore-only:
+  - D8 cog installs the binding schema and registers persistent views for active saved bindings.
+  - `info`, `roles`, `profile_hub`, `shop_hub`, and `ticket_hub` rebuild their current views and register them; this does not send messages.
+  - ORG uses its dedicated persistent view restoration; `ticket_panel` is registered by TicketService; ratings use their DynamicItem dispatcher.
+- Explicit `/d8panel` is the publication entry point. Ordinary slots update the existing bot-owned message in place when the saved binding still points to the configured channel. Missing messages are republished. Foreign messages are not edited.
+- The special `/d8panel bots` path invokes `publish_bots_bundle` in the required Profile → Shop → Ticket order and sets `recreate=True` for each slot. Each replacement view is built before the old message is deleted; deletion is restricted to a verified bot-owned message. The new message is sent and bound with compare-and-swap generation control. A failed slot stops the sequence and returns a partial status; retry can continue from the saved per-slot bindings.
+- After all three cards are rebound, an already-existing Info panel is refreshed with the newly verified Ticket deep link; a missing Info panel is not created as a side effect.
+- The explicit #боты recreate workflow therefore matches the user's delete-and-recreate requirement. Do not apply it to unrelated panels by default.
+
+### Social panel lifecycle
+- Read `cogs/social_panels.py`.
+- Startup registers the persistent view for an active binding only; no automatic publication.
+- Explicit `/socialpanel` updates the existing bot-owned message in place when the active binding and configured channel match. If the saved message was deleted, it publishes a replacement and CAS-binds it. A foreign message is not edited.
+- Social publisher has no recreate flag. This remains unchanged because the confirmed delete-and-recreate requirement is scoped to the #боты bundle; no Social panel was published or edited.
+- Route migration to a different channel can leave the old message behind when a new message is bound; this is a cleanup consideration, not authorization to delete an old message without a defined migration policy.
+
+### Binding registry and recovery guarantees
+- `ui_bindings_store` uses one authoritative PostgreSQL row per (guild, slot), with a monotonically increasing generation and active flag.
+- `bind` uses expected-generation compare-and-swap; stale concurrent publishers receive `BindingConflict`. Publishers delete their newly sent orphan message on binding conflict/error.
+- `deactivate` retains a tombstone and increments generation, preventing a stale publisher from rebinding with generation zero.
+- Recovery uses the saved message/channel/generation; it does not infer channel IDs from names or publish replacement messages during startup.
+- No live binding rows, guild messages, channel routes, or Discord server state were read. All conclusions above are from source code.
+
+### Risks / next checks
+1. D8 #боты replacement intentionally deletes the old verified card before sending/binding the replacement. If the send fails, the saved binding may temporarily point to the deleted message; a retry should republish, but the channel can be missing that card until retry. Preserve the user's recreate preference; consider a recovery test for this failure window rather than silently switching to edit-in-place.
+2. Route migration for non-bundle D8/Social panels may leave an old message orphaned. Define an explicit cleanup policy before changing this behavior.
+3. Exact visual/copy validation still requires the authoritative `riz3_full_approved_design_preview.html`. No production/Discord E2E was run.
+
+### Safety confirmation
+- Read-only source review plus this journal update only. No Production deployment, Railway operation, Discord message publication/deletion/edit, role/channel mutation, balance/profile/team/draft/leaderboard/ticket/inventory change, merge, PR #129 modification, or gifting activation.
