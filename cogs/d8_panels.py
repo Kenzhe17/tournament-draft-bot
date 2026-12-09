@@ -31,6 +31,9 @@ _FLUSH_SECONDS = 60
 class D8PanelsCog(commands.Cog):
     def __init__(self, bot: commands.Bot) -> None:
         self.bot = bot
+        # Prevent duplicate persistent-view registrations on repeated READY.
+        # A new binding generation/message gets a distinct registration key.
+        self._registered_view_bindings: set[tuple[int, str, int, int]] = set()
         # (guild_id, day) -> {user_id: count} — накопитель до flush
         self._pending: dict[tuple[int, object], dict[int, int]] = defaultdict(
             lambda: defaultdict(int))
@@ -66,6 +69,17 @@ class D8PanelsCog(commands.Cog):
         if DB_ENABLED:
             self._msg_flush_loop.start()
 
+    @commands.Cog.listener()
+    async def on_ready(self) -> None:
+        """Restore bound D8 views after the gateway has populated guilds.
+
+        cog_load runs from setup_hook before the first READY event, when
+        bot.guilds may be empty. Repeating this on reconnect is safe because
+        each active binding generation/message is registered at most once.
+        """
+        for guild in self.bot.guilds:
+            await self._register_guild_views(guild)
+
     async def cog_unload(self) -> None:
         self._msg_flush_loop.cancel()
         # Не терять накопленное за последнюю минуту при остановке.
@@ -91,11 +105,20 @@ class D8PanelsCog(commands.Cog):
                 continue
             if not (binding and binding.active):
                 continue
+            key = (
+                int(guild.id), str(slot),
+                int(getattr(binding, "generation", 0) or 0),
+                int(getattr(binding, "message_id", 0) or 0),
+            )
+            if key in self._registered_view_bindings:
+                continue
             try:
+                registered = False
                 if slot == d8_panels.ORG_SLOT:
                     view = await d8_panels.org_panel_view_for_binding(
                         guild, binding.channel_id)
                     self.bot.add_view(view)
+                    registered = True
                 elif slot in (
                     "info", "roles", "profile_hub", "shop_hub",
                     "ticket_hub",
@@ -104,10 +127,13 @@ class D8PanelsCog(commands.Cog):
                         slot, guild, binding.channel_id)
                     if view is not None:
                         self.bot.add_view(view)
+                        registered = True
                 # ticket_panel — dispatcher регистрирует
                 # cogs.social_tickets.ensure_service (service.register()),
                 # отдельный add_view не нужен.
                 # ratings_* — диспетчер через RatingPageButton
+                if registered:
+                    self._registered_view_bindings.add(key)
             except Exception:  # noqa: BLE001
                 logger.warning("panel view registration failed "
                                "guild=%s slot=%s", guild.id, slot,
