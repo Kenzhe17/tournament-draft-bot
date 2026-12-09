@@ -420,3 +420,18 @@ At this checkpoint, only GitHub repository metadata and source files were read. 
 - CI for the new source/test commits: not yet verified at time of writing. Do not claim green until a run for the resulting branch head completes.
 - No Production deployment, Railway operation, Discord server mutation, role/channel mutation, or PR #129 change.
 - Next: continue the approved-screen audit through the economy and social entry screens; verify exact copy/layout against the full approved HTML when it is available. Avoid importing legacy menu designs or changing gameplay mechanics.
+
+## 26. Shop category allowlist — 2026-12-09
+
+- Branch: `feat/riz3-approved-design-integration`.
+- Source commit: `3f03e8c179325dd7d14e39a156d1129fecf8f492`.
+- Regression test commit: `f2128b9cba30cfb1938e03bbe2880ca1e0ab7b7d`.
+- Files changed:
+  - `views/shop2_view.py`: `_item_source()` now fails closed for categories not present in `MAIN_CATEGORIES`; the Personalization route accepts only the two declared subcategories (icons/tags), and non-personal categories reject unexpected subcategory arguments.
+  - `tests/test_shop2.py`: parameterized regression coverage for frames, bundles, pets, wardrobe, eggs, plus an invalid Personalization subcategory.
+- Why: the visible Shop 2.0 menu already omits retired sections, and `services/shop_purchase_service.py::retired_item()` blocks purchases of legacy items. This closes a second path: stale/internal browse calls can no longer enumerate those categories.
+- Data preservation: no catalog rows, inventory, ownership, case data, or purchase history were deleted or migrated. Existing ownership/recovery paths are untouched. No purchase/REP/balance logic changed.
+- CI for this new source/test head: pending; do not claim green until the run completes.
+- Read-only adjacent audit: Shop 2.0 remains the compact main route with Personalization, Color Roles, Discord Roles, Cases, Services; legacy pet/wardrobe screens remain in source as unreachable compatibility code and were not deleted in this slice.
+- No Production deployment, Railway operation, Discord server mutation, role/channel mutation, or PR #129 change.
+- Next: continue with wallet/bank and social navigation presentation; inspect for stale legacy entry routes before changing anything.
