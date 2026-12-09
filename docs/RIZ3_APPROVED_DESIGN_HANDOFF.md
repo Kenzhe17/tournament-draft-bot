@@ -740,3 +740,30 @@ At this checkpoint, only GitHub repository metadata and source files were read. 
 - Clarified section 37: a returned non-published status yields a partial bundle result; an exception is caught by the slash-command handler and reported as an error. Both cases can be retried from per-slot bindings.
 - Current branch HEAD at this entry: `2529fa271ae2c176d69de6bd64018bfd9f8e7157`; fetch PR #130 metadata before any further update.
 - Safety: no Production deployment, Railway operation, Discord mutation/publication, role/channel change, user data/economy/match/ticket/inventory change, merge, PR #129 change, or gifting activation.
+
+
+## 39. Info-center safe update and duplicate prevention — 2026-12-09
+
+### Finding
+- Read `cogs/info.py::InfoCog._sync_section`.
+- Previous behavior attempted `msg.edit()` on any message ID in the Info store without checking message author. If edit failed for a reason other than `NotFound` (e.g. missing permissions/transient API error), code fell through and sent a replacement, potentially leaving the original message in place and creating a duplicate.
+- This conflicted with the function's own no-duplicate expectation and lacked the bot-ownership guard used by the D8 publisher.
+
+### Change
+- `cogs/info.py` now verifies the fetched message author matches the current bot user before editing. If bot identity is unavailable or author differs, it fails closed and does not send a replacement.
+- A replacement is sent only when the stored message is confirmed missing via `discord.NotFound`.
+- Fetch errors and edit errors now return an explicit failure status and do not send a second message.
+- If the edit succeeds but updating the stored version fails, it reports that metadata was not saved and does not send another message.
+- This is safety hardening of the existing Info publisher; no layout, content, channel routing, or update-in-place policy was changed.
+
+### Regression tests
+- Added three async tests in `tests/test_info_center.py`:
+  1. foreign saved message is neither edited nor replaced;
+  2. edit error does not create a duplicate;
+  3. confirmed `NotFound` permits republishing and storing the new message ID.
+- Source commit: `61e7fdd8d822588fbec00f4739ec0c711cc2d7f7`.
+- Test commit: `adba56d64fc60ec4255e12489832e05195b2011c`.
+- CI for exact test HEAD `adba56d...`: no workflow run returned at the time of this journal update. Tests are added but not yet verified by CI; do not claim they passed.
+
+### Safety confirmation
+- No Info messages were read from Discord, edited, deleted, or published. No channel/role/config changes, profile/economy/game/ticket data changes, Production deploy, Railway operation, merge, PR #129 changes, or gifting activation.
