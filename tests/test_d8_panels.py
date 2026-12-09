@@ -245,6 +245,12 @@ def test_info_ticket_button_requires_confirmed_ticket_message():
     assert "FAQ" in without_text
     assert "Тикет" not in without_text
 
+    partial_ticket = d8_panels.social_panel_style.build_info(
+        rules, faq, guild_id=GID, roles_id=ROLES_CID,
+        description="добро пожаловать на наш сервер!",
+        ticket_channel_id=CID, ticket_message_id=None)
+    assert "Тикет" not in str(partial_ticket.to_components())
+
     with_ticket = d8_panels.social_panel_style.build_info(
         rules, faq, guild_id=GID, roles_id=ROLES_CID,
         description="добро пожаловать на наш сервер!",
