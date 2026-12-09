@@ -1003,3 +1003,64 @@ async def test_recreate_recovers_after_old_card_deleted_but_send_fails(
     assert sent_ids == [MID + 2]
     assert recovered.active and recovered.message_id == MID + 2
     assert recovered.generation == 2
+
+
+@pytest.mark.parametrize(
+    ("failure", "expected"),
+    [
+        ("foreign", "foreign_message"),
+        ("fetch_error", "old_message_unverified"),
+        ("edit_error", "update_failed"),
+    ],
+)
+async def test_org_publisher_fails_closed_instead_of_sending_duplicate(
+        pg, monkeypatch, failure, expected):
+    from types import SimpleNamespace
+    from services import d8_panels
+    from views import org_role_view
+
+    state = SimpleNamespace(channel_id=CID, message_id=MID)
+    monkeypatch.setattr(org_role_view, "load_state", lambda: state)
+    monkeypatch.setattr(org_role_view, "OrgPanelView",
+                        lambda **_kwargs: object())
+    monkeypatch.setattr(org_role_view, "save_state", lambda _state: None)
+    monkeypatch.setattr("utils.banner.banner_file", lambda: object())
+
+    calls = {"edit": 0, "send": 0, "add_view": 0}
+
+    async def edit(**_kwargs):
+        calls["edit"] += 1
+        if failure == "edit_error":
+            raise RuntimeError("simulated Forbidden")
+
+    message = SimpleNamespace(
+        author=SimpleNamespace(id=999 if failure == "foreign" else 42),
+        edit=edit,
+    )
+
+    async def fetch_message(_mid):
+        if failure == "fetch_error":
+            raise RuntimeError("simulated fetch failure")
+        return message
+
+    async def send(**_kwargs):
+        calls["send"] += 1
+        return SimpleNamespace(id=MID + 1)
+
+    channel = SimpleNamespace(
+        id=CID, fetch_message=fetch_message, send=send)
+    bot = SimpleNamespace(
+        user=SimpleNamespace(id=42),
+        add_view=lambda _view: calls.__setitem__(
+            "add_view", calls["add_view"] + 1))
+
+    result = await d8_panels._publish_org(
+        bot, _guild(), channel,
+        SimpleNamespace(active=True, channel_id=CID, message_id=MID),
+        expected=1,
+    )
+
+    assert result == expected
+    assert calls["send"] == 0
+    assert calls["add_view"] == 0
+    assert calls["edit"] == (1 if failure == "edit_error" else 0)
