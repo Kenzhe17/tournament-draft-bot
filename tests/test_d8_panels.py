@@ -843,6 +843,41 @@ def test_ratings_voice_format_converts_database_seconds_to_hours():
     assert ratings_board._fmt_preview_voice(0) == "0ч 00м"
 
 
+async def test_profile_and_shop_hubs_use_approved_thumbnails_and_actions(monkeypatch):
+    captured = {}
+
+    def fake_build_hub(kind, buttons, **kwargs):
+        captured.update(kind=kind, buttons=buttons, **kwargs)
+        return object()
+
+    monkeypatch.setattr(
+        d8_panels, "_buttons_for",
+        lambda slot, surface, pairs, **kwargs: tuple(pairs))
+    monkeypatch.setattr(
+        d8_panels.social_panel_style, "build_hub", fake_build_hub)
+
+    profile = d8_panels._hub_view(
+        "profile_hub", "bots", "profile",
+        (("profile", "Мой профиль"), ("stats", "Статистика")),
+        123, 456)
+    assert profile is not None
+    assert captured["kind"] == "profile"
+    assert captured["thumb"] == "attachment://profile.jpg"
+    assert captured["buttons"] == (
+        ("profile", "Мой профиль"), ("stats", "Статистика"))
+
+    captured.clear()
+    shop = d8_panels._hub_view(
+        "shop_hub", "bots", "shop",
+        (("shop", "Магазин"), ("wallet", "Кошелёк")),
+        123, 456)
+    assert shop is not None
+    assert captured["kind"] == "shop"
+    assert captured["thumb"] == "attachment://shop.png"
+    assert captured["buttons"] == (
+        ("shop", "Магазин"), ("wallet", "Кошелёк"))
+
+
 async def test_ticket_hub_uses_approved_ticket_thumbnail(monkeypatch):
     captured = {}
 
