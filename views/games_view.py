@@ -97,7 +97,6 @@ class GameCategorySelect(Select):
             description=f" {category_info['description']}\n\n **Информация о категории:**\nСтраница: {page} из {total_pages}\n Игр в категории: {len(games)}\n\n**Игры на странице:**\n{games_text}\n\nВыберите игру в меню ниже или используйте кнопки пагинации",
             color=discord.Color.from_rgb(69, 69, 69)
         )
-        embed.set_thumbnail(url=interaction.user.display_avatar.url)
 
         view = GamesCategoryView(self.user_id, self.guild_id, category, page)
         view.add_item(GameSelect(page_games, self.user_id, self.guild_id, category, page))
@@ -203,7 +202,6 @@ class GameSelect(Select):
             description=f" {game.short_description}\n\n**Информация об игре:**\n{game_details} Статус: {status_text}\n\n**Правила и особенности:**\n {game.how_to_play}\n\nНажмите кнопку ниже для запуска игры или вернитесь в меню",
             color=discord.Color.from_rgb(69, 69, 69)
         )
-        embed.set_thumbnail(url=interaction.user.display_avatar.url)
 
         view = GameCardView(self.user_id, self.guild_id, game, game.category, self.page)
         await interaction.response.edit_message( view=compose(embed, view))
@@ -333,7 +331,6 @@ class BackToCategoryButton(Button):
             description=f" {category_info['description']}\n\n **Информация о категории:**\nСтраница: {page} из {total_pages}\nИгр в категории: {len(games)}\n\n **Игры на странице:**\n{games_text}\n\nВыберите игру в меню ниже или используйте кнопки пагинации",
             color=discord.Color.from_rgb(69, 69, 69)
         )
-        embed.set_thumbnail(url=interaction.user.display_avatar.url)
 
         view = GamesCategoryView(self.user_id, self.guild_id, self.category, page)
         view.add_item(GameSelect(page_games, self.user_id, self.guild_id, self.category, page))
@@ -374,7 +371,6 @@ class BackToMainMenuButton(Button):
             description=f" {interaction.user.mention}\n\n **Информация:**\nВаш баланс: {balance:,} {get_emoji('money')}\n\n **Статус игр:**\nРеализовано: **{len(ready_games)}** игр\nВ разработке: **{len(dev_games)}** игр\n\n **Категории:**\n**Игры на удачу**\nМонетка и угадай число.\n**Казино и ставки**\nБлэкджек и High-Low.\n\nВыберите категорию в меню ниже для просмотра списка игр",
             color=discord.Color.from_rgb(69, 69, 69)
         )
-        embed.set_thumbnail(url=interaction.user.display_avatar.url)
 
         view = GamesMainView(self.user_id, self.guild_id)
         await interaction.response.edit_message( view=compose(embed, view))
@@ -423,7 +419,6 @@ class BackButton(Button):
                 description=f" {category_info['description']}\n\n **Информация о категории:**\nСтраница: {new_page} из {self.total_pages}\n Игр в категории: {len(games)}\n\n**Игры на странице:**\n{games_text}\n\nВыберите игру в меню ниже или используйте кнопки пагинации",
                 color=discord.Color.from_rgb(69, 69, 69)
             )
-            embed.set_thumbnail(url=interaction.user.display_avatar.url)
 
             view = GamesCategoryView(self.user_id, self.guild_id, self.category, new_page)
             view.add_item(GameSelect(page_games, self.user_id, self.guild_id, self.category, new_page))
@@ -479,7 +474,6 @@ class ForwardButton(Button):
                 description=f" {category_info['description']}\n\n **Информация о категории:**\nСтраница: {new_page} из {self.total_pages}\n Игр в категории: {len(games)}\n\n**Игры на странице:**\n{games_text}\n\nВыберите игру в меню ниже или используйте кнопки пагинации",
                 color=discord.Color.from_rgb(69, 69, 69)
             )
-            embed.set_thumbnail(url=interaction.user.display_avatar.url)
 
             view = GamesCategoryView(self.user_id, self.guild_id, self.category, new_page)
             view.add_item(GameSelect(page_games, self.user_id, self.guild_id, self.category, new_page))
