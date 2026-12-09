@@ -646,3 +646,49 @@ At this checkpoint, only GitHub repository metadata and source files were read. 
 - A commit-specific push-run lookup for `fb343c8...` returned no run at the time of checking. The latest journal commit therefore has no verified CI result yet. Recheck Actions for the current PR head before reporting it green.
 - The next continuation should begin by fetching current PR #130 metadata and polling any run for its exact head SHA, then continue the role-selection/profile-settings audit from section 34. Do not use the stale head SHA embedded in the PR description; the PR metadata is authoritative.
 - No runtime source/test changes, Discord actions, Railway operations, Production deployment, merge, or PR #129 changes occurred in this journal checkpoint.
+
+
+## 36. Role-selection UI and profile-settings entry audit — 2026-12-09
+
+### Verified branch and CI
+- Working branch: `feat/riz3-approved-design-integration`; PR #130 remains open/Draft with base `feat/classic-riz3-cv2`.
+- Audited source HEAD: `5541813d1a284f0de2abcd43bbe8b0bcbde61f8c`.
+- Both workflows are now confirmed successful for this exact HEAD:
+  - Push run [48343183684](https://github.com/Kenzhe17/tournament-draft-bot/actions/runs/48343183684): all four jobs SUCCESS, including `python-and-postgres` full suite.
+  - PR run [48343199349](https://github.com/Kenzhe17/tournament-draft-bot/actions/runs/48343199349): all four jobs SUCCESS, including `python-and-postgres` full suite.
+- This verifies the current source/test checkpoint at `5541813...`; a subsequent journal-only commit still needs its own CI check.
+
+### Role-selection entry and callbacks
+- Located the active role UI path:
+  - `services/d8_panels.py::build_roles_view` builds the persistent role panel for the canonical `roles` slot.
+  - `cogs/d8_panels.py::D8PanelsCog.cog_load` registers `services.role_selects.RoleSelectItem` as a DynamicItem; role controls survive restart through stateless custom IDs `rz3:roles:<guild_id>:<kind>`.
+  - The four kinds are regular color, booster color, notification multi-select, and gender.
+- The builder uses only catalog entries marked `self_assign` and only when a role ID is configured in guild-scoped `discord.role_map` (with the documented environment fallback). No IDs are guessed.
+- Catalog regression test confirms 29 entries: 15 regular colors, 5 booster colors, 3 notification roles, 6 functional roles. Functional admin-assigned roles are excluded from self-service selectors; gender roles are the only self-assign functional entries included by the builder.
+- Fail-closed behavior observed:
+  - With no configured regular color options, the panel remains frozen/disabled.
+  - Booster selector appears only when the configured booster role exists in the guild and booster options have mapped IDs.
+  - Each interaction validates guild ID, current canonical `roles` panel binding, current member, catalog key/group, and selection cardinality.
+  - Assignment services re-read the role map and check self-assign policy, booster membership, bot Manage Roles permission, role existence and hierarchy before assignment. Responses are ephemeral.
+- No live `discord.role_map`, emoji map, guild role state, or panel binding was read. No roles were assigned/removed and no panel was published.
+
+### Profile settings entry and mutation path
+- Active entry is `services.panel_factories.factory_profile` → `_build_profile_hub`; the private hub dispatcher checks guild/channel binding and route authorization before building the ephemeral response.
+- The profile card's navigation selector opens a private Settings tab. The tab exposes Description and Birthday controls; both callbacks check that the interacting user is the profile owner before opening their modal.
+- Modal submissions call `services.profile_settings.set_description` / `set_birthday`:
+  - Description is required and capped at 256 characters.
+  - Birthday accepts `ДД.ММ.ГГГГ` or ISO `YYYY-MM-DD`; `-`, em dash, `none`, or `нет` clears it.
+  - Each field has a seven-day cooldown (bot owner exempt); public profile date formatting omits the birth year.
+  - Writes update the existing player-stats store and then mark the JSON cooldown store.
+- `services.social_profile_settings.py` is a separate opt-in adapter with stricter scope/submit contracts; no active call from the canonical profile factory was identified in this audit. Do not assume it is the live path or wire it in without a deliberate migration.
+- Hardening observation, not changed: the active `profile_settings` cooldown check, stats write, and `mark_changed` are separate operations without a per-field atomic reservation. Concurrent submissions could race the seven-day check. Assess whether this warrants a single-writer/transaction change before modifying it; preserve the existing profile store and command compatibility.
+- No profile data, descriptions, birthdays, cooldown timestamps, or player records were changed.
+
+### Remaining work
+1. Continue auditing remaining active panel publication/recovery paths, keeping the confirmed delete-and-recreate rule scoped to the `#боты` bundle unless the approved design explicitly extends it.
+2. Exact screen/copy reconciliation remains blocked by the missing authoritative `riz3_full_approved_design_preview.html`; do not invent Info/FAQ or profile-setting visual details.
+3. Before any live rollout, validate the actual guild role map and panel bindings only with explicit authorization, then perform Discord visual/interaction E2E separately.
+4. After this journal commit, fetch PR #130 metadata again and check CI against its resulting exact HEAD.
+
+### Safety confirmation
+- This stage was read-only source/metadata review plus this handoff update. No Production deployment, Railway operation, Discord mutation/publication, role/channel change, balance/inventory/ticket/team/draft/leaderboard/profile-data change, merge, PR #129 change, or gifting activation occurred.
