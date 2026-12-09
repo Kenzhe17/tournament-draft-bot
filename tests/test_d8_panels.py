@@ -241,7 +241,7 @@ def test_info_ticket_button_requires_confirmed_ticket_message():
         ticket_channel_id=None, ticket_message_id=None)
     without_text = str(without_ticket.to_components())
     assert "Правила" in without_text
-    assert "Роли" in without_text
+    assert "Роли ↗" in without_text
     assert "FAQ" in without_text
     assert "Тикет" not in without_text
 
@@ -250,7 +250,7 @@ def test_info_ticket_button_requires_confirmed_ticket_message():
         description="добро пожаловать на наш сервер!",
         ticket_channel_id=CID, ticket_message_id=MID)
     with_text = str(with_ticket.to_components())
-    assert "Тикет" in with_text
+    assert "Тикет ↗" in with_text
     assert f"/channels/{GID}/{CID}/{MID}" in with_text
 
 
