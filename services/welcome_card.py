@@ -174,16 +174,22 @@ async def send_welcome_message(
                 return None
             return candidate
 
-        # Dedicated routes take priority; legacy IDs remain safe fallbacks.
-        rules_id = await verified_welcome_channel("rules_id")
+        # Prefer dedicated runtime routes; legacy stored IDs remain fallbacks.
+        rules_id = channel_routing.configured_id(gid, "rules")
+        if rules_id and await channel_routing.resolve_explicit(
+                member.guild, rules_id) is None:
+            rules_id = None
+        if not rules_id:
+            rules_id = await verified_welcome_channel("rules_id")
         if rules_id is None:
             rules_id = await verified_welcome_channel("info_id")
-        roles_id = await verified_welcome_channel("roles_id")
-        if roles_id is None:
-            roles_id = channel_routing.configured_id(gid, "roles")
-            if roles_id and await channel_routing.resolve_explicit(
-                    member.guild, roles_id) is None:
-                roles_id = None
+
+        roles_id = channel_routing.configured_id(gid, "roles")
+        if roles_id and await channel_routing.resolve_explicit(
+                member.guild, roles_id) is None:
+            roles_id = None
+        if not roles_id:
+            roles_id = await verified_welcome_channel("roles_id")
         social_id = channel_routing.configured_id(gid, "social")
         chat_id = channel_routing.configured_id(gid, "chat")
         for key, candidate in (("social", social_id), ("chat", chat_id)):
