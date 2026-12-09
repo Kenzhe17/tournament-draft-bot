@@ -6,7 +6,7 @@
 
 - Working repository: `Kenzhe17/tournament-draft-bot`
 - Working branch: `feat/riz3-approved-design-integration`
-- Latest integration branch HEAD at this handoff: `5f5e7efa52364cd63b6e8fc8f902c8f88c990bab`
+- Latest integration branch HEAD before this handoff refresh: `0b03f90de4d967a718d6e952f21db56951878df2` (the journal refresh commit is recorded at the end of this file).
 - Previous integration checkpoint: `8ff0a92cfad21a56d0d6b2794749f89c8699a4d6`
 - Production base: `feat/classic-riz3-cv2`
 - No production deployment, Railway operation, or Discord server mutation was performed as part of this work.
@@ -542,3 +542,48 @@ At this checkpoint, only GitHub repository metadata and source files were read. 
 
 - The exact source preview `riz3_full_approved_design_preview.html` was searched by exact title and content in both the Library and conversation file surfaces on 2026-12-09; no matching file was returned. Do not claim screen-by-screen approval or invent missing Info screen content. Ask for the file only when proceeding to exact visual/copy reconciliation.
 - Presence copy source/test commits: `3d5e3f2baa76a16a3783e85203e04a9098850176` and `f036a46e5a2cc3f91533a431f799051fe61b58e1`. CI run [48326297170](https://github.com/Kenzhe17/tournament-draft-bot/actions/runs/48326297170): panel build and Docker build SUCCESS; Docker smoke and Python/PostgreSQL were still IN_PROGRESS at last poll. Handoff run [48326388785](https://github.com/Kenzhe17/tournament-draft-bot/actions/runs/48326388785) was also still in progress at last poll.
+
+
+## 33. Handoff refresh and CI completion — 2026-12-09 20:51 (Almaty)
+
+### Verified repository state
+- Repository: `Kenzhe17/tournament-draft-bot`.
+- Working branch: `feat/riz3-approved-design-integration`.
+- Code/test checkpoint supplied by the preceding session: `0b03f90de4d967a718d6e952f21db56951878df2`.
+- Draft PR: [#130](https://github.com/Kenzhe17/tournament-draft-bot/pull/130), base `feat/classic-riz3-cv2`; still open and draft in the latest PR search result. No merge requested or performed.
+- PR #129 remains a separate branch/PR; do not overwrite, close, merge, or deploy it.
+- The branch handoff file previously had stale top-level HEAD metadata; this entry corrects it and records the latest verified CI evidence. The GitHub journal-refresh commit becomes the new branch HEAD; use that commit SHA from the next tool result, not the pre-refresh code SHA, when continuing.
+
+### CI result — latest code checkpoint
+- Commit `0b03f90de4d967a718d6e952f21db56951878df2` has workflow run [48326580297](https://github.com/Kenzhe17/tournament-draft-bot/actions/runs/48326580297), run #596, workflow `r!z3 reconstruction checks`.
+- Verified overall conclusion: **SUCCESS**.
+- All four jobs completed successfully:
+  - `docker-build` — SUCCESS; includes runtime import/DynamicItem/PNG smoke and FFmpeg audio/video conversion smoke.
+  - `docker-smoke` — SUCCESS; feature flag OFF and ON.
+  - `panel-build` — SUCCESS; Control Center build.
+  - `python-and-postgres` — SUCCESS; full suite including real PostgreSQL tests.
+- The earlier run [48326562510](https://github.com/Kenzhe17/tournament-draft-bot/actions/runs/48326562510) was also polled and all four jobs subsequently completed SUCCESS. The commit-specific workflow lookup for `0b03f90...` returned run #596 above; use #596 as the canonical CI record for this code checkpoint.
+- This CI result validates the code at `0b03f90...`; it does not validate any future code changes. The journal-only commit will receive its own workflow run if the PR workflow triggers; check it separately and do not assume it is green.
+
+### Work completed by the preceding session (source/test commits)
+- Presence public-copy correction:
+  - Source: `3d5e3f2baa76a16a3783e85203e04a9098850176`.
+  - Regression test: `f036a46e5a2cc3f91533a431f799051fe61b58e1`.
+  - Header corrected to the approved neutral wording `Оформления активности в профиле`; removed misleading claim that the whole feature is free. First install / 3 REP subsequent switch behavior was not changed.
+- Read-only audits completed and recorded in sections 27–32: wallet/bank and social navigation, REP/daily reward path, economy entry and bank renderer, active panel callback trace, Info/FAQ legacy content, Presence/birthdays/shop/inventory/ticket.
+- Shop category allowlist and regression tests are already recorded in section 26 and earlier entries; retired catalog/history data was preserved.
+- No new runtime source/test changes were made in the latest audit pass; only the journal was refreshed here.
+
+### Known blockers and exact next actions
+1. **Exact design reference missing:** `riz3_full_approved_design_preview.html` (about 21 MB; 39 sections, 34 active and 5 archived) was searched in both conversation and Library file surfaces on 2026-12-09 without a match. Exact screen-by-screen visual/copy verification cannot be signed off until the user reattaches this exact file. Do not substitute an older preview or invent the missing Info/FAQ copy.
+2. **Info/FAQ source is stale:** `content/info/` still contains legacy Free Fire/pet/daily-reward/Ranked-first copy; the FAQ registry has eight legacy sections and no dedicated FAQ section. Do not rewrite or republish these texts until the exact preview confirms destinations, order, wording and actions. Live `info_store` message bindings were not inspected.
+3. **Welcome settings:** `discord.soft_welcome` is a guild-scoped JSON setting, and the generic Control Center Settings JSON editor/API can write it. Actual live guild values and the complete intended stored schema remain unverified; retain legacy compatibility keys and do not guess IDs.
+4. **Live E2E:** Discord visual/interaction E2E and live message binding checks remain outstanding. No panel publication/deletion was performed.
+5. **PR #129 reconciliation:** keep its branch independent. Reconcile only exact file patches when needed; do not import the Inventory button. Keep `ticket_panel` (functional ticket service) separate from `ticket_hub` (the approved #боты card).
+6. **Continue audit:** next inspect the remaining active profile/settings and Squad/Draft/Leaderboard/role entry callbacks. Read-only first; only change a renderer when the mismatch is supported by the exact HTML or a recorded explicit user decision. Add focused regression tests for any source change.
+7. **After this journal commit:** record its resulting commit SHA as current branch HEAD, then check its own Actions run. CI green for `0b03f90...` must not be generalized to later commits.
+
+### Safety confirmation
+- No Production deployment, Railway operation, Discord server mutation, message publication/deletion, role/channel change, balance/inventory/ticket/relationship change, active-match change, gameplay-mechanics change, merge, or PR #129 modification was performed during this refresh.
+- Item gifting remains disabled behind `RIZ3_ITEM_GIFTS_SINGLE_WRITER=1`; do not enable it.
+- Do not deploy, merge PR #130, or make Discord/Railway changes without explicit owner authorization.
