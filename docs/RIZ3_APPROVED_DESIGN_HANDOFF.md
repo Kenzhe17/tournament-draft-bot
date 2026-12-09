@@ -6,7 +6,7 @@
 
 - Working repository: `Kenzhe17/tournament-draft-bot`
 - Working branch: `feat/riz3-approved-design-integration`
-- Latest integration commit at this handoff: `4dc72bfee13e4ba98d6a522d4ffb7264ea3d9966`
+- Latest integration commit at this handoff: `a6f661e3fc1fb9688343d95f4fe19f669e179cb5`
 - Previous integration checkpoint: `8ff0a92cfad21a56d0d6b2794749f89c8699a4d6`
 - Production base: `feat/classic-riz3-cv2`
 - No production deployment, Railway operation, or Discord server mutation was performed as part of this work.
@@ -163,3 +163,10 @@ Append a dated entry with:
 - Commit: `4dc72bfee13e4ba98d6a522d4ffb7264ea3d9966`.
 - Corrected the test to assert a real newline character, not the two-character literal backslash-n sequence.
 - No tests have been executed locally in this tool flow; wait for CI and report its exact result.
+
+
+### Route precedence hardening
+- Commit: `a6f661e3fc1fb9688343d95f4fe19f669e179cb5`.
+- Dedicated runtime `rules` and `roles` routes now take priority over legacy welcome settings; invalid routes are ignored and legacy values are only fallbacks.
+- GitHub Actions run for this commit: [48242169839](https://github.com/Kenzhe17/tournament-draft-bot/actions/runs/48242169839) — queued at last check, no result yet.
+- Still no local test execution or Discord E2E.
