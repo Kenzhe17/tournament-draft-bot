@@ -870,3 +870,17 @@ At this checkpoint, only GitHub repository metadata and source files were read. 
 ### Safety confirmation
 - No TicketService was activated against a live guild in this tool flow; no ticket, channel, message, role, or transcript was created/changed.
 - No Production deployment, Railway operation, Discord server mutation, merge, PR #129 change, economy/game/match change, or item-gifting activation.
+
+
+## 46. CI result for source/test checkpoint ec8360e — 2026-12-09
+
+- Workflow run #621: https://github.com/Kenzhe17/tournament-draft-bot/actions/runs/48358880375
+- Exact source/test checkpoint: ec8360edcff5cae25269f5655cd96bce3f0373da.
+- Final result: all four jobs SUCCESS:
+  - python-and-postgres — SUCCESS; full suite: 4,391 passed, 39 warnings, 0 failures.
+  - panel-build — SUCCESS.
+  - docker-smoke — SUCCESS (feature flag OFF and ON).
+  - docker-build — SUCCESS (runtime/import/render and FFmpeg smoke).
+- This closes the pending CI check described in section 40. It does not validate later commits d43e681 / 3178be3 or the journal-only update; their own workflows must complete before claiming CI green for the current branch head.
+- New runs for the ticket lifecycle fix are active: #629/#630 for source commit d43e681 and #631/#632 for test commit 3178be3. At this entry, #632 is in progress; no final result yet.
+- Current PR #130 remains open and Draft; base remains feat/classic-riz3-cv2. No merge or deploy.
