@@ -90,24 +90,51 @@ class InfoCog(commands.Cog):
 
         view = build_info_view(section)
 
-        # 1) Есть сохранённый message_id — пробуем отредактировать
+        # 1) Есть сохранённый message_id — проверяем и редактируем
         if mid and (force or rec.get("version") != version):
             try:
                 msg = await channel.fetch_message(int(mid))
-                await msg.edit(view=view)
-                await info_store.set_message(
-                    guild.id, section.key, int(mid), version
-                )
-                return f"{section.key}: обновлено (#{mid})"
             except discord.NotFound:
                 logger.info("info %s: message %s deleted, resending",
                             section.key, mid)
+                msg = None
             except Exception as exc:
-                logger.warning("info %s edit failed: %s", section.key, exc)
+                logger.warning("info %s fetch failed: %s", section.key, exc)
+                return f"{section.key}: ошибка проверки старого сообщения"
+
+            if msg is not None:
+                # Never edit a message that is not owned by this bot.
+                bot_user_id = getattr(getattr(self.bot, "user", None),
+                                      "id", None)
+                author_id = getattr(getattr(msg, "author", None), "id", None)
+                if bot_user_id is None or author_id != bot_user_id:
+                    logger.warning(
+                        "info %s: refusing to edit foreign message %s",
+                        section.key, mid)
+                    return f"{section.key}: сохранённое сообщение не принадлежит боту"
+
+                try:
+                    await msg.edit(view=view)
+                except Exception as exc:
+                    # Do not send a replacement on Forbidden/transient errors:
+                    # the old card may still exist, so sending would duplicate it.
+                    logger.warning("info %s edit failed: %s", section.key, exc)
+                    return f"{section.key}: ошибка обновления старого сообщения"
+
+                try:
+                    await info_store.set_message(
+                        guild.id, section.key, int(mid), version
+                    )
+                except Exception:
+                    logger.exception(
+                        "info %s edited but metadata update failed",
+                        section.key)
+                    return f"{section.key}: обновлено, но статус не сохранён"
+                return f"{section.key}: обновлено (#{mid})"
         elif mid and not force:
             return f"{section.key}: актуально (#{mid})"
 
-        # 2) Нет сообщения или edit не удался — отправляем новое
+        # 2) Нет сообщения или сохранённое сообщение удалено — публикуем новое.
         file = discord.File(banner_path, filename=section.banner)
         msg = await channel.send(
             view=view,
