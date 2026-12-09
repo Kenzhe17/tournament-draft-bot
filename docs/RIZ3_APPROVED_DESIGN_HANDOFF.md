@@ -382,3 +382,23 @@ At this checkpoint, only GitHub repository metadata and source files were read. 
 - Role catalog audit: `assets/roles/catalog.json` and `tests/test_role_catalog.py` confirm 15 regular colors, 5 booster colors, 3 notification roles, and 6 functional roles. Role assignment is fail-closed on missing `discord.role_map` IDs, and booster colors require the configured booster role at interaction time. No role IDs or role assignments were changed.
 - No source/runtime behavior changed in this audit entry. No Production deployment, Railway operation, Discord server mutation, merge, or PR #129 modification.
 - Next: re-poll run #554; continue screen-by-screen comparison of the remaining active preview entries; record any real gaps before changing runtime behavior.
+
+
+## 24. Current-head CI green + role lifecycle audit — 2026-12-09
+
+- Current branch HEAD before this journal update: `3f8f51041f92f407ec046fb1eec06182c2cbcae3`.
+- Workflow [48276238850](https://github.com/Kenzhe17/tournament-draft-bot/actions/runs/48276238850), run #559, completed with all four jobs SUCCESS:
+  - Docker build + runtime import/DynamicItem/PNG render + FFmpeg smoke: SUCCESS.
+  - Control Center panel build: SUCCESS.
+  - Docker smoke with feature flag OFF and ON: SUCCESS.
+  - Full Python/PostgreSQL suite: **4,376 passed, 39 warnings, 0 failures** (pytest output from job 148206647838).
+- This is the first full-suite green result on the exact current source/test head before this documentation-only commit.
+- Additional role lifecycle audit:
+  - `assets/roles/catalog.json` contains 29 entries: 15 regular color roles, 5 booster color roles, 3 notification roles, and 6 functional roles (boy/girl plus organizer/admin/bot/member).
+  - `services/role_catalog.py` validates catalog entries, resolves role IDs only from guild-scoped `discord.role_map` or explicit env fallback, and fails closed for missing role IDs/roles/permissions. Booster colors are gated against `BOOSTER_ROLE_ID` on each assignment.
+  - `cogs/booster_roles.py` removes managed booster color roles after booster loss only when `RIZ3_BOOSTER_STRIP_ENABLED` is enabled. Startup does not auto-mutate roles; explicit `/boosterstrip dry|apply` is required for a guild sweep. Do not enable or run APPLY without separate owner approval.
+  - No live guild role map was read and no roles were assigned, removed, created, or edited.
+- This is a read-only source audit plus documentation. No runtime code changed.
+- PR #130 remains Draft/open, based on `feat/classic-riz3-cv2`. PR #129 remains separate and untouched.
+- No merge, Production deploy, Railway operation, or Discord server mutation.
+- Next: continue the approved active-screen comparison. The exact 21 MB source file named `riz3_full_approved_design_preview.html` is not currently mounted in this session; do not substitute older `riz3_approved_preview.html` / I8.3 artifacts as the authoritative source. Reuse the exact full approved file from the prior conversation/Library if it becomes accessible; otherwise continue only audits that can be grounded in current repo code and previously recorded approved decisions.
