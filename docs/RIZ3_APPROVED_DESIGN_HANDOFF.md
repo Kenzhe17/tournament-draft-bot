@@ -272,3 +272,18 @@ At this checkpoint, only GitHub repository metadata and source files were read. 
 - PR #129 changes Shop hub to add an Inventory button. The exact approved HTML has only Магазин and Кошелёк; do not import the extra Inventory button unless the owner explicitly changes the approved source.
 - PR #129 changes the copy formatting for Profile/Shop/Ticket cards. The approved preview remains source of truth; reconcile only if text matches the approved wording and layout.
 - PR #129 changes Info and social panel internals? Check each patch independently before applying; PR #129 remains separate and untouched.
+
+
+## 15. Profile / Shop hub regression coverage — 2026-12-09
+
+- Branch: `feat/riz3-approved-design-integration`.
+- Test commit: `15a1e336c2b99bea9ccc9bf8f5f8c3c5123e16ad`.
+- File changed: `tests/test_d8_panels.py`.
+- Added `test_profile_and_shop_hubs_use_approved_thumbnails_and_actions`:
+  - Profile hub must use `profile.jpg` and exactly the approved actions `Мой профиль` / `Статистика`.
+  - Shop hub must use `shop.png` and exactly `Магазин` / `Кошелёк`; no Inventory action is introduced.
+  - Existing Ticket thumbnail regression remains separate.
+- Source comparison: current `services/d8_panels.py` and `services/social_panel_style.py` render the approved Profile, Shop and Ticket copy and button labels. Profile and Shop use their own thumbnail assets; Ticket uses `ticket.webp`. The social guide's three section labels/descriptions are present in the approved HTML.
+- CI run `48254124513` was still running at the time of this entry: docker-build, panel-build and docker-smoke succeeded; full Python/PostgreSQL suite remained in progress. This run predates commit `15a1e336` and therefore does not validate the new test.
+- A new CI run for `15a1e336` is required. Do not claim this regression test passes until that run completes.
+- No production code was changed in this slice. No Production, Railway, Discord, PR #129, roles, channels, balances or match state were touched.
