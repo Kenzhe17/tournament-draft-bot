@@ -299,3 +299,17 @@ At this checkpoint, only GitHub repository metadata and source files were read. 
 - Earlier run [48254124513](https://github.com/Kenzhe17/tournament-draft-bot/actions/runs/48254124513) was still running at the last poll and predates the latest test commit; do not use it as validation for the new regression test.
 - PR #130 remains Draft and open. No merge or deployment.
 - Safety: no Production, Railway or Discord operations; PR #129 remains untouched.
+
+
+
+## 17. Info panel Ticket deep-link safety test — 2026-12-09
+
+- Code/test commit: `bf252f78497c4035909b4cd192c0bfcd5cd250b1`.
+- File changed: `tests/test_d8_panels.py`.
+- Compared the Info renderer with the approved preview: its action row is Правила → Роли → FAQ → Тикет. The Ticket destination is a deep link to the actual Ticket card in `#боты`, not a guessed channel-only URL.
+- Added a regression test proving:
+  - without a confirmed Ticket channel + message binding, no Ticket button is rendered (no dangling link);
+  - with the confirmed pair, Ticket is rendered and points to the exact `/channels/{guild}/{channel}/{message}` destination.
+- The production implementation was not changed; this locks the existing fail-closed behavior and the approved action order.
+- CI run `48255651285` is still running for the previous test commit `15a1e336...`; it cannot validate this new test. A fresh CI run for `bf252f784...` is required.
+- No Production, Railway, Discord or PR #129 operations.
