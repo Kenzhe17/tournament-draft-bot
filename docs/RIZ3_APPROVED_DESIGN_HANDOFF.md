@@ -363,3 +363,9 @@ At this checkpoint, only GitHub repository metadata and source files were read. 
 - CI run `48273343331`: `docker-build`, `panel-build`, and `docker-smoke` are SUCCESS; `python-and-postgres` is still running at the time of this checkpoint. Recheck before reporting overall CI status.
 - No Production deployment, Railway operation, live Discord mutation, merge, or PR #129 modification.
 
+## 22. Shop slot documentation aligned — 2026-12-09
+
+- Commit `2ae09f329fb8cf69d19260fc85d881391de95ec9` updates only the module header comment in `services/d8_panels.py`: the approved Shop hub actions are `Магазин` / `Кошелёк`; the stale comment suggesting an Inventory action was removed.
+- No runtime behavior changed. The separate inventory service/view was not enabled, exposed, or modified.
+- The current #боты card builder still registers only the two approved Shop actions.
+
