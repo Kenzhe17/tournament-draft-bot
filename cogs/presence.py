@@ -117,7 +117,7 @@ class StatusView(discord.ui.LayoutView):
     def _render(self):
         c=discord.ui.Container(accent_color=0x74747D)
         def text(value): c.add_item(discord.ui.TextDisplay(content=value))
-        text('◜ статус\n-# бесплатное оформление активности в Discord')
+        text('◜ статус\n-# Оформления активности в профиле')
         if self.notice: text(f'-# {self.notice}')
         text('-# '+state_text(self.user,self.catalog))
         tpl=template_by_id(self.catalog,self.selected)
