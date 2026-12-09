@@ -231,10 +231,14 @@ async def test_info_view_builds_links(monkeypatch):
 def test_info_ticket_button_requires_confirmed_ticket_message():
     import discord
 
-    rules = discord.ui.Button(
-        label="Правила", url=f"https://discord.com/channels/{GID}/{RID}")
-    faq = discord.ui.Button(label="FAQ", custom_id="rz3:test:faq")
+    def fresh_controls():
+        # build_info binds controls into a LayoutView; each render needs new items.
+        rules = discord.ui.Button(
+            label="Правила", url=f"https://discord.com/channels/{GID}/{RID}")
+        faq = discord.ui.Button(label="FAQ", custom_id="rz3:test:faq")
+        return rules, faq
 
+    rules, faq = fresh_controls()
     without_ticket = d8_panels.social_panel_style.build_info(
         rules, faq, guild_id=GID, roles_id=ROLES_CID,
         description="добро пожаловать на наш сервер!",
@@ -245,12 +249,14 @@ def test_info_ticket_button_requires_confirmed_ticket_message():
     assert "FAQ" in without_text
     assert "Тикет" not in without_text
 
+    rules, faq = fresh_controls()
     partial_ticket = d8_panels.social_panel_style.build_info(
         rules, faq, guild_id=GID, roles_id=ROLES_CID,
         description="добро пожаловать на наш сервер!",
         ticket_channel_id=CID, ticket_message_id=None)
     assert "Тикет" not in str(partial_ticket.to_components())
 
+    rules, faq = fresh_controls()
     with_ticket = d8_panels.social_panel_style.build_info(
         rules, faq, guild_id=GID, roles_id=ROLES_CID,
         description="добро пожаловать на наш сервер!",
