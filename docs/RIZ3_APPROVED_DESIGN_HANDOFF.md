@@ -6,7 +6,7 @@
 
 - Working repository: `Kenzhe17/tournament-draft-bot`
 - Working branch: `feat/riz3-approved-design-integration`
-- Latest integration commit at this handoff: `a6f661e3fc1fb9688343d95f4fe19f669e179cb5`
+- Latest integration commit at this handoff: `178a77558e51ee2798f578fdfc3bc16e4`
 - Previous integration checkpoint: `8ff0a92cfad21a56d0d6b2794749f89c8699a4d6`
 - Production base: `feat/classic-riz3-cv2`
 - No production deployment, Railway operation, or Discord server mutation was performed as part of this work.
@@ -486,3 +486,25 @@ At this checkpoint, only GitHub repository metadata and source files were read. 
 - CI run [48308384656](https://github.com/Kenzhe17/tournament-draft-bot/actions/runs/48308384656) (#575) still has Docker build, panel build, and Docker smoke SUCCESS; Python/PostgreSQL suite remains IN_PROGRESS. New documentation-head run [48309864587](https://github.com/Kenzhe17/tournament-draft-bot/actions/runs/48309864587) (#577) has started; all jobs are IN_PROGRESS at the last poll.
 - No Production deploy, Railway operation, Discord mutation, role/channel change, balance change, merge, or PR #129 modification.
 - Next: continue tracing the active Shop/Wallet/Social panel callbacks into their private view factories, and verify the exact visible copy/action set before making any UI changes. Keep the wallet and bank transaction code unchanged absent a concrete approved-design mismatch.
+
+## 30. Active panel callback trace — 2026-12-09
+
+- Audited the active integration branch at source HEAD `178a77558e51ee2798f578fdfc3bc16e4b7016c4`.
+- Traced the actual D8 `#боты` callbacks from `services/d8_panels.py` through `services/social_private_hub.py` into `services/panel_factories.py`:
+  - Profile → `factory_profile` → `_build_profile_hub` → `services.profile_card.collect_profile_data`.
+  - Stats → `factory_stats` → `views.profile_view.build_profile_stats_layout`.
+  - Shop → `factory_shop` → `views.shop2_view.build_main_view` and the existing shop preview attachment.
+  - Wallet → `factory_wallet` → `views.bank_wallet_view.build_wallet_view`; on renderer failure it uses a static balance fallback, not a public response.
+  - Ticket → `factory_ticket_open` checks the configured ticket channel and current ticket-panel binding before exposing the workflow.
+- `services/social_private_hub.open_private` defers ephemerally, checks invoking guild/channel plus the active panel binding and route authorization, then sends only an ephemeral factory result. It rejects unexpected kwargs and has no public-channel fallback.
+- Traced the Social panel in `cogs/social_panels.py`: routes are reputation, birthdays, relationships, and Presence status. The same private dispatcher is used; relationship chooser and its active-pairs response remain owner-bound/ephemeral.
+- Confirmed `services/social_panel_style.py` is used by the active D8/Social panel builders. The previously audited `services/social_economy_style.py` remains an optional style layer; no evidence in this trace establishes that its renderers replace the active wallet/shop factories.
+- Confirmed the `#боты` recreation command path: `cogs/d8_panels.py` calls `publish_bots_bundle`; that iterates `profile_hub`, `shop_hub`, `ticket_hub` in order and invokes `publish_panel(..., recreate=True)`. Recreate mode verifies bot ownership before deleting the old bound message, then sends and CAS-binds a replacement. A failed slot stops the sequence and reports a partial result; the bundle does not silently reorder cards.
+- Confirmed the ticket-hub artwork remains mapped to `ticket.webp`; this is separate from the functional `ticket_panel` service.
+- Wallet renderer review reconfirmed that the visible `Подарок` control is disabled unless `RIZ3_ITEM_GIFTS_SINGLE_WRITER=1`. Do not enable it. Existing bank transaction and confirmation code was not changed.
+- No implementation mismatch was established from the currently available approved decisions. Exact screen copy/layout still requires the authoritative 21 MB HTML preview; do not substitute an older preview or guess.
+- No source code or tests changed in this stage. This is a read-only source trace plus this handoff update.
+- CI for source HEAD `178a77558e51ee2798f578fdfc3bc16e4b7016c4`: run [48310027267](https://github.com/Kenzhe17/tournament-draft-bot/actions/runs/48310027267) — Docker build SUCCESS, panel build SUCCESS, Docker smoke SUCCESS; Python/PostgreSQL full suite was still IN_PROGRESS at the last poll. Not fully green.
+- PR #130 remains Draft/open against `feat/classic-riz3-cv2`; PR #129 remains separate and untouched.
+- Safety: no Production deployment, Railway operation, Discord message publication/deletion, role/channel mutation, balance change, gameplay change, merge, or PR #129 modification.
+- Next: continue a read-only trace of the remaining active entry points and user-visible labels. Make source/test changes only for mismatches grounded in the approved HTML or explicit recorded decisions. Obtain the exact source preview before final screen-by-screen sign-off.
