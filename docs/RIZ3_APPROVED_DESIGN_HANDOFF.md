@@ -6,7 +6,7 @@
 
 - Working repository: `Kenzhe17/tournament-draft-bot`
 - Working branch: `feat/riz3-approved-design-integration`
-- Latest integration branch HEAD after section 34 audit: `58c22b25457f9c3cd0b3335bcd28c73ee1ddec2b` (documentation-only commit; see section 34).
+- Latest verified source/test checkpoint: `0b03f90de4d967a718d6e952f21db56951878df2`. For the live branch HEAD, fetch PR #130 metadata; latest journal-only commits are recorded in sections 33–35.
 - Previous integration checkpoint: `8ff0a92cfad21a56d0d6b2794749f89c8699a4d6`
 - Production base: `feat/classic-riz3-cv2`
 - No production deployment, Railway operation, or Discord server mutation was performed as part of this work.
@@ -636,3 +636,13 @@ At this checkpoint, only GitHub repository metadata and source files were read. 
 - This stage was a source/metadata audit only. No source runtime files, tests, user data, teams, drafts, leaderboards, roles, channels, Discord messages, balances, tickets, or inventories were changed.
 - No Production deployment, Railway operation, merge, PR #129 modification, or gifting activation. Keep `RIZ3_ITEM_GIFTS_SINGLE_WRITER=1` gate closed.
 - Do not merge PR #130 or deploy until the authoritative preview is available, exact screen review is complete, and the final code-head CI is fully green.
+
+
+## 35. Journal checkpoint and outstanding CI — 2026-12-09
+
+- This handoff metadata refresh was committed as `fb343c8c2aff47776df6a8992841144d220846f1`; PR #130 was verified open, Draft, base `feat/classic-riz3-cv2`, with its head pointing to this journal commit at the time of the check.
+- The preceding audit commit is `58c22b25457f9c3cd0b3335bcd28c73ee1ddec2b`; section 34 records the audit scope and findings.
+- Push workflow run [48341818528](https://github.com/Kenzhe17/tournament-draft-bot/actions/runs/48341818528) (#597), associated with the earlier journal commit `e2294aa...`, was re-polled: Docker build, Docker smoke, and panel build SUCCESS; Python/PostgreSQL full suite remained IN_PROGRESS. This run is not for the latest `fb343c8...` commit and must not be represented as its validation.
+- A commit-specific push-run lookup for `fb343c8...` returned no run at the time of checking. The latest journal commit therefore has no verified CI result yet. Recheck Actions for the current PR head before reporting it green.
+- The next continuation should begin by fetching current PR #130 metadata and polling any run for its exact head SHA, then continue the role-selection/profile-settings audit from section 34. Do not use the stale head SHA embedded in the PR description; the PR metadata is authoritative.
+- No runtime source/test changes, Discord actions, Railway operations, Production deployment, merge, or PR #129 changes occurred in this journal checkpoint.
