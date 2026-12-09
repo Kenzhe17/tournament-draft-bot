@@ -234,3 +234,20 @@ Confirmed on this branch:
 ### Safety confirmation
 
 At this checkpoint, only GitHub repository metadata and source files were read. No Production deployment, Railway operation, Discord server mutation, channel/role change, balance change, or active-match mutation was performed.
+
+## 12. Ticket hub artwork follow-through — 2026-12-09
+
+- Confirmed the approved #боты card order is implemented by publish_bots_bundle() as profile_hub → shop_hub → ticket_hub.
+- Confirmed the integration branch had no assets/panels/ticket.webp, and ticket_hub called build_hub("tickets", ...) without a thumbnail.
+- Reused the existing assets/panels/ticket.webp asset from PR #129 without modifying PR #129 or its branch. Added the binary asset to the integration branch as a Git blob/tree commit:
+  - Asset source blob SHA: 3ac7fb074fe618dff29f70aa9a0df1953096df1e
+  - Commit: ef63c048a93cc29f995e98d40a1213eee4b43a55
+- Updated services/d8_panels.py:
+  - PANEL_ART["ticket_hub"] = ("ticket.webp",)
+  - Ticket hub renderer now passes thumb=_art_ref("ticket.webp").
+  - The functional ticket_panel slot remains separate; the new artwork is mapped to the approved ticket_hub card only.
+  - Commit: c9f91e2cae88253ed9c38234d81989a7fe18bb75
+- Added test_ticket_hub_uses_approved_ticket_thumbnail to tests/test_d8_panels.py.
+  - Commit: aa797a2651d5d60b9077b7889b376e1a3bb68ed3
+- CI query for current head aa797a2651d5d60b9077b7889b376e1a3bb68ed3 returned no workflow runs at the time of the query. The test has NOT yet been executed. Do not claim it passes until CI reports it.
+- No Discord messages were published and no server state was changed. PR #129 remains open and untouched; only its existing ticket image asset was copied into this branch.
