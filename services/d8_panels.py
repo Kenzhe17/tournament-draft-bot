@@ -52,6 +52,7 @@ PANEL_ART: dict[str, tuple[str, ...]] = {
     "roles": ("roles_top.webp", "roles_bottom.webp"),
     "profile_hub": ("profile.jpg",),
     "shop_hub": ("shop.png",),
+    "ticket_hub": ("ticket.webp",),
     "ratings_rep": (ratings_board.ART_FILE_BY_KIND["rep"],),
     "ratings_voice": (ratings_board.ART_FILE_BY_KIND["voice"],),
     "ratings_msgs": (ratings_board.ART_FILE_BY_KIND["msgs"],),
@@ -342,7 +343,8 @@ def _hub_view(slot: str, surface: str, kind: str, pairs,
             "shop", buttons, thumb=_art_ref("shop.png"), nonce=f"{slot}:{guild_id}")
     if kind == "tickets":
         return social_panel_style.build_hub(
-            "tickets", buttons, nonce=f"{slot}:{guild_id}")
+            "tickets", buttons, thumb=_art_ref("ticket.webp"),
+            nonce=f"{slot}:{guild_id}")
     raise ValueError(f"unknown hub kind: {kind}")
 
 
