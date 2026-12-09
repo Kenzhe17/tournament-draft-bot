@@ -402,3 +402,21 @@ At this checkpoint, only GitHub repository metadata and source files were read. 
 - PR #130 remains Draft/open, based on `feat/classic-riz3-cv2`. PR #129 remains separate and untouched.
 - No merge, Production deploy, Railway operation, or Discord server mutation.
 - Next: continue the approved active-screen comparison. The exact 21 MB source file named `riz3_full_approved_design_preview.html` is not currently mounted in this session; do not substitute older `riz3_approved_preview.html` / I8.3 artifacts as the authoritative source. Reuse the exact full approved file from the prior conversation/Library if it becomes accessible; otherwise continue only audits that can be grounded in current repo code and previously recorded approved decisions.
+
+## 25. Games Experience G2.3 — compact menu cleanup — 2026-12-09
+
+- Branch: `feat/riz3-approved-design-integration`.
+- Source fix commit: `fd14014b833a9b4ef433a68dd2402772e48a70ef`.
+- Regression test commit: `3595e9e196fef66efc00252baa013d2cb60d0af3`.
+- Files changed:
+  - `views/games_view.py`: removed all six user-avatar thumbnail calls from the games menu/category/game-card navigation. This aligns the game UI with the approved compact G2.3 direction (no profile thumbnails).
+  - `tests/test_games_view_style.py`: added a regression assertion that the games menu renderer does not reintroduce thumbnail calls.
+- Read-only audit confirmed:
+  - `storage/games_config.py` exposes exactly four active paid games: Blackjack, Coin Flip, Guess Number, High-Low.
+  - Retired games `dice_roll`, `roulette`, and `math_quiz` are excluded from the active game catalogue; historic rows are retained/deactivated.
+  - `services/game_rules.py` remains the read-only G3 source: MIN_BET=100, MAX_NET_PROFIT=10,000, invite reward +3 REP, RTP targets around 80%.
+  - Blackjack uses its separate durable engine/store path; `services/game_sessions.SESSION_GAMES` covers the other three durable session games. Do not add Blackjack to that set without redesigning its separate settlement path.
+- This slice changes presentation only; no game mechanics, payout rules, RTP, balances, sessions, or catalogue entries changed.
+- CI for the new source/test commits: not yet verified at time of writing. Do not claim green until a run for the resulting branch head completes.
+- No Production deployment, Railway operation, Discord server mutation, role/channel mutation, or PR #129 change.
+- Next: continue the approved-screen audit through the economy and social entry screens; verify exact copy/layout against the full approved HTML when it is available. Avoid importing legacy menu designs or changing gameplay mechanics.
