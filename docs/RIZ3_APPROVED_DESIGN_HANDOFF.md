@@ -313,3 +313,15 @@ At this checkpoint, only GitHub repository metadata and source files were read. 
 - The production implementation was not changed; this locks the existing fail-closed behavior and the approved action order.
 - CI run `48255651285` is still running for the previous test commit `15a1e336...`; it cannot validate this new test. A fresh CI run for `bf252f784...` is required.
 - No Production, Railway, Discord or PR #129 operations.
+
+
+
+## 18. Info external-link labels aligned to approved preview — 2026-12-09
+
+- Production renderer fix commit: `83252848bd97be00bc088f68ac48a977facbd773`.
+- Regression assertion commit: `ec85ec68dc3e4eb88978f18f320b4d13722955f4`.
+- Compared the exact Info HTML controls: external links are visibly labelled `Роли ↗` and `Тикет ↗`; Правила and FAQ remain unchanged.
+- Updated `services/social_panel_style.py` to match those two exact visible labels. Ticket remains conditional on a confirmed channel + message binding; it does not invent a target.
+- Strengthened `tests/test_d8_panels.py` to assert the arrow labels and exact deep-link URL.
+- Earlier CI run `48256835203` was started for commit `bf252f784...` and predates these renderer/test commits. A fresh run is required for the current code.
+- No live Discord/Production deployment, Railway operation or PR #129 changes.
