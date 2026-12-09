@@ -351,3 +351,15 @@ At this checkpoint, only GitHub repository metadata and source files were read. 
 - Current branch HEAD after this commit: `5a5ce90cf9c467a0e669c733fa8eeb8bce44ddfe`.
 - No Production deployment, Railway operation, Discord server mutation, or PR #129 change. PR #130 remains Draft; PR #129 remains separate and untouched.
 
+## 21. Approved-screen code audit — 2026-12-09
+
+- Reopened the exact owner preview file `riz3_full_approved_design_preview.html` (39 entries: 34 active, 5 archived). Archived `coindrop`, `tournaments`, `control`, `system`, and `games-old` remain excluded.
+- Profile screen audit: `services/panel_factories.py` already renders the approved ELO/SR, personal section, birthday (public day/month only), level, REP and joined date. The private settings tab is owner-gated; description and birthday edits use the existing 7-day setting policy. No profile behavior was rewritten.
+- Social/relationship audit: `views/relationships_hub_view.py`, `services/social/marriages.py`, and `services/social/birthdays.py` provide the native relationship and birthday views. Regression coverage exists in `tests/test_social_views.py`.
+- Squad/draft/rating audit: `views/squad_hub_view.py`, `views/draft_view.py`, and `views/leaderboard_view.py` are present. Tests cover the approved three-button public Squad Hub, private extended actions, PostgreSQL lifecycle/concurrency, draft pick locking, and leaderboard history/actions.
+- Ticket audit: PostgreSQL ticket lifecycle and claim-CAS tests exist in `tests/test_social_tickets_pg.py`. Keep `ticket_hub` (the approved #боты card) separate from `ticket_panel` (the actual ticket workflow).
+- Item-gifting safety: `services/item_gifts.py` is explicitly single-writer JSON and disabled unless `RIZ3_ITEM_GIFTS_SINGLE_WRITER=1`; its module warns not to enable with concurrent external inventory writers. Do not enable or expose item gifting as part of this design integration. The legacy `services/gift_service.py` is a separate flow and must not be treated as proof that the single-writer safety gate is satisfied.
+- No changes were made to these feature modules during this audit. The current implementation work remains scoped to approved rendering, exact routes/assets, regression tests, and handoff. Do not introduce archived screens or alter role counts/IDs, balances, match state, or gameplay mechanics.
+- CI run `48273343331`: `docker-build`, `panel-build`, and `docker-smoke` are SUCCESS; `python-and-postgres` is still running at the time of this checkpoint. Recheck before reporting overall CI status.
+- No Production deployment, Railway operation, live Discord mutation, merge, or PR #129 modification.
+
