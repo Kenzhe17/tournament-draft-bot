@@ -510,3 +510,19 @@ At this checkpoint, only GitHub repository metadata and source files were read. 
 - Next: continue a read-only trace of the remaining active entry points and user-visible labels. Make source/test changes only for mismatches grounded in the approved HTML or explicit recorded decisions. Obtain the exact source preview before final screen-by-screen sign-off.
 
 - Handoff update commit: `44bc1a9161f7706a9feafa255cbdce90fec6fe94`. Its Actions run [48312189750](https://github.com/Kenzhe17/tournament-draft-bot/actions/runs/48312189750) was QUEUED at the last poll; do not claim this documentation-head run is green.
+
+
+## 31. Info / FAQ legacy-content audit — 2026-12-09
+
+- Read-only trace of `services/info_content.py`, `services/panel_factories.py::factory_faq`, and all eight files under `content/info/`.
+- The current FAQ factory enumerates the `SECTIONS` registry and links any section whose message ID exists in `info_store`. The registry currently exposes eight legacy sections in this order: Информация, Основное, Ranked Matchmaking, Турниры, Механики, Репутация, Награды, Правила. There is no dedicated FAQ section in the registry.
+- Several source texts are visibly stale against the currently recorded approved decisions and active-feature audit:
+  - `content/info/info.md` still positions the server as Free Fire CS 4×4 and advertises pets.
+  - `content/info/mekhaniki.md` describes pets, feeding, robbery/crime and legacy mechanics.
+  - `content/info/osnovnoe.md` and `content/info/nagrady.md` advertise `/daily` as a daily bonus, while the current branch audit did not find a standalone daily-login/daily-claim implementation.
+  - `content/info/turniry.md` and `content/info/ranked.md` retain tournament/Ranked-first positioning, which should not be assumed to match the new social-gaming direction.
+- This is a confirmed source-content mismatch, but not yet safe to rewrite: the exact approved HTML source is required to confirm the six desired Info destinations, their order, and the copy/actions. No new Profile/Social/Economy/About content should be invented from feature names alone.
+- Do not assume these legacy pages are currently published: live `info_store` message IDs were not read. No Discord messages were edited or deleted.
+- No source content, runtime code, tests, or live state changed in this audit. The finding is documented as a blocker for Info/FAQ sign-off.
+- Next: obtain the exact `riz3_full_approved_design_preview.html`, map its Info/FAQ destinations to real active feature paths, then replace only confirmed stale public copy and add renderer/content tests. Until then, do not republish legacy content as approved.
+- Safety: no Production deployment, Railway operation, Discord mutation, role/channel change, balance change, merge, or PR #129 modification.
