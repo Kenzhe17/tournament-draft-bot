@@ -1,0 +1,52 @@
+{
+  "components": [
+    {
+      "type": 17,
+      "accent_color": null,
+      "spoiler": false,
+      "components": [
+        {
+          "type": 12,
+          "items": [
+            {
+              "media": {
+                "url": "attachment://info.webp"
+              },
+              "spoiler": false
+            }
+          ]
+        },
+        {
+          "type": 10,
+          "content": "Тестовое сообщество для превью панелей.\n\n⋅ За нарушения правил применяется VAC — временный запрет на участие в турнирах."
+        }
+      ]
+    },
+    {
+      "type": 1,
+      "components": [
+        {
+          "type": 2,
+          "style": 5,
+          "disabled": false,
+          "label": "Правила",
+          "url": "https://discord.com/channels/1196165488565289012/555000111222333450"
+        },
+        {
+          "type": 2,
+          "style": 5,
+          "disabled": false,
+          "label": "Роли",
+          "url": "https://discord.com/channels/1196165488565289012/555000111222333445"
+        },
+        {
+          "type": 2,
+          "style": 2,
+          "disabled": false,
+          "label": "FAQ",
+          "custom_id": "rz3:hub:v2:1196165488565289012:info:faq"
+        }
+      ]
+    }
+  ]
+}

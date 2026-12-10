@@ -1,0 +1,4 @@
+{
+  "error": "RuntimeError: DATABASE_URL is not configured",
+  "note": "PG/Discord-dependent — expected in preview"
+}

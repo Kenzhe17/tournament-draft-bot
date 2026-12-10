@@ -1,0 +1,78 @@
+{
+  "components": [
+    {
+      "type": 17,
+      "accent_color": null,
+      "spoiler": false,
+      "components": [
+        {
+          "type": 10,
+          "content": "> ### ◜ инвентарь"
+        },
+        {
+          "type": 14,
+          "divider": true,
+          "spacing": 1
+        },
+        {
+          "type": 10,
+          "content": "Предметов : **0** ・ Экипировано : **0**\nАрхив : **0**"
+        },
+        {
+          "type": 14,
+          "divider": true,
+          "spacing": 1
+        },
+        {
+          "type": 10,
+          "content": "**◜ экипировано**\nНичего не экипировано"
+        },
+        {
+          "type": 1,
+          "components": [
+            {
+              "type": 2,
+              "style": 2,
+              "disabled": false,
+              "label": "Коллекция",
+              "custom_id": "639b0b7de330303f314ea9b199e2882a"
+            },
+            {
+              "type": 2,
+              "style": 2,
+              "disabled": false,
+              "label": "Архив",
+              "custom_id": "2097bea99214dc46da17e93c0e978ec3"
+            },
+            {
+              "type": 2,
+              "style": 2,
+              "disabled": false,
+              "label": "Избранное",
+              "custom_id": "17ce1610fb42a1911cb484a1fe655119"
+            }
+          ]
+        },
+        {
+          "type": 1,
+          "components": [
+            {
+              "type": 2,
+              "style": 2,
+              "disabled": false,
+              "label": "В магазин",
+              "custom_id": "883defd8bb6d0ddb3cd26953f1221c0e"
+            },
+            {
+              "type": 2,
+              "style": 2,
+              "disabled": false,
+              "label": "История",
+              "custom_id": "7711a743fe691eaef07c490c99a07fa3"
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}
