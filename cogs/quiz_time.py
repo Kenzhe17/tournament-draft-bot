@@ -3460,6 +3460,10 @@ class QuizTimeCog(commands.GroupCog, group_name="quiz",
         return stats
 
     async def _watchdog_loop(self) -> None:
+        # This watchdog may release Discord channel restrictions and delete
+        # orphaned AutoMod rules. cog_load runs before gateway READY, so wait
+        # for guild/channel caches before the first reconciliation pass.
+        await self.bot.wait_until_ready()
         while True:
             try:
                 await asyncio.sleep(60)
