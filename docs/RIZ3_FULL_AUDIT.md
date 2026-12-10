@@ -185,6 +185,72 @@ Total static command definitions: 138
 | Native payload previews | PASS(tooling) | `tools/native_payload_preview.py` dumps real `to_components()` JSON for all 10 permanent panels + org + ephemeral factories → `docs/native_payloads/`; HTML preview renderer fixed for discord.py 2.7 (`docs/d8_panels_preview.html` regenerated, all slots render) |
 | Full local test suite | PASS | `pytest tests/` → **4333 passed, 7 skipped** (918s). One env-portability defect found+fixed: `test_cgroup_v2_and_disk_stats` failed on Windows (`os.statvfs` absent) → `utils/perf_metrics.py` now falls back to `shutil.disk_usage` (commit b60366de); test passes 4/4 locally, CI Linux unaffected |
 
+
+## I9.9 — Reissue failure-recovery audit (2026-12-10)
+
+Scope: `/softinstall reissue` per-slot pipeline — snapshot → journal
+intent → send → receipt → payload verify → CAS bind → TicketService
+sync → exact-ID delete → cleanup journal. Commit `5a41534c`.
+
+### Defect found and fixed
+
+| Defect | Before | After |
+|---|---|---|
+| Uncertain send (Discord accepted, client timeout/HTTP error) left journal `intent`/`NULL` → every re-run `InstallBlocked("Неопределённый результат")` forever; delivered card orphaned, manual journal surgery required | Permanent manual block | `recover=send_or_adopt`: resume scans channel history (≤50 pages × 100, newest→oldest to snapshot snowflake boundary) for a bot-authored message passing static panel-shape checks (`check_ticket_link=False`). Exactly 1 → adopt receipt; 0 in proven window → one resend; >1 → `InstallBlocked("Неоднозначная")`; history `HTTPException` → `InstallBlocked` (never proves absence) |
+| `_reissue_preflight` did not verify bindings for all 9 slots → missing `ratings_*` binding discovered only mid-loop after earlier slots already reissued | Late partial failure | Preflight now requires active binding matching route channel for every `REISSUE_SLOT` before the first send |
+| CAS `BindingConflict` raced between check and `bind()` propagated raw | Generic error, unclear diagnostics | Wrapped as `InstallBlocked("Привязка изменилась при переключении")` |
+
+### Scenario results (all verified by executed tests)
+
+| Scenario | Result | Test |
+|---|---|---|
+| Discord accepted, client timeout → resume | PASS — adopts msg 101, CAS gen 3→4, old 50 deleted, idempotent re-run | `test_reissue_panel_adopts_proven_uncertain_delivery` |
+| Send never delivered (persistent error) | PASS — history proves absence → exactly one resend attempt per resume; never blind-retries, binding/old untouched | `test_reissue_panel_uncertain_send_never_retried` |
+| Receipt saved, payload verify fails transiently | PASS — journal keeps receipt, resume verifies + completes, no resend | `test_reissue_transient_verify_failure_keeps_receipt` |
+| Crash after CAS, before journal fix | PASS — `recover=bind` sees `binding_matches(new)`, skips CAS, completes cleanup | `test_reissue_resume_after_cas_before_journal_fix` |
+| CAS rejected (generation drift) | PASS — `InstallBlocked`, old card kept, new card left unbound (safer than touching live binding) | `test_reissue_cas_conflict_is_blocked_not_retried` |
+| Two parallel reissue of one slot | PASS — command-level `pg_try_advisory_lock(GUILD_ID)` + journal PK `(guild,version,step)`; concurrent `once()` → single action | `test_journal_send_step_single_dispatch_under_race` |
+| New bound, old delete failed | PASS — `recover=cleanup` retries delete of exact snapshotted ID only | `test_reissue_cleanup_delete_failure_resumes` |
+| Old message already deleted pre-resume | PASS — `fetch_old(missing=True)`→None, absence proven, completes | `test_reissue_old_message_already_deleted` |
+| Discord fetch temporarily unavailable | PASS — `HTTPException` propagates (never mapped to absence); intent/receipt rows preserved; resume retries verify | covered by transient-verify + history-failure tests |
+| Two exact-match candidates in channel | PASS — `InstallBlocked("Неоднозначная отправка")`, no guess | `test_reissue_panel_ambiguous_delivery_blocks` |
+| History fetch fails on resume | PASS — `InstallBlocked("История канала недоступна")`, no resend | `test_reissue_panel_history_failure_never_proves_absence` |
+| TicketService after restart | PASS — `ensure_service` builds from live `ui_panel_bindings` (new id); in-run `bind()` repoints `panel_message_id`/`panel_channel_id` when config matches; stale-config service → `verify_bound` blocks (fail-closed), self-heals on restart | `test_reissue_ticket_panel_updates_service` + `test_ticket_services_restore_when_gateway_becomes_ready` |
+| Re-run creates no duplicates / never deletes live card | PASS — completed cleanup → early return; partial states resume per-step; cleanup deletes only `old["id"]` after `verify_old_message` + `verify_bound` | `test_reissue_panel_new_message_id_and_cleanup` + all resume tests |
+
+### TicketService consistency notes
+
+- `bind()` updates `service.panel_channel_id/panel_message_id` only when
+  `service.config == _resolve_config(guild.id)`; `verify_bound` raises
+  `InstallBlocked` if a live service still points at the old card —
+  binding can never be ahead of the service silently.
+- After bot restart, `restore_services()` → `ensure_service` reads the
+  current binding → service always converges to the canonical card.
+- Old card buttons go inert at CAS time (`is_current` requires
+  `message_id == binding`), before physical deletion — overlap window
+  is safe.
+- Legacy bindings: service created with `panel_message_id=None`
+  (migration bootstrap) is updated by `publish_for_migration`, not by
+  reissue — reissue requires an existing active binding (preflight).
+
+### Test runs
+
+- `pytest tests/test_owner_soft_install.py` — **42 passed** (12
+  reissue/journal cases incl. 8 new I9.9 tests)
+- `pytest tests/test_owner_soft_install.py tests/test_social_tickets_pg.py
+  tests/test_d8_panels.py` — **74 passed**
+- `pytest tests/test_owner_native_design.py tests/test_owner_layout_plan.py
+  tests/test_owner_soft_live.py tests/test_owner_only_admin_cmds.py` —
+  **39 passed**
+- Full `pytest tests/` — pending re-run after `5a41534c`
+
+### Remaining blockers (unchanged)
+
+- `ticket.png` artwork approval; Gojo/org art; 64 Discord
+  role/emoji IDs; case/badge pricing — owner decisions pending.
+- `ticket_hub` slot owner decision (outside REISSUE set).
+- Live Discord verification only after authorized deploy.
+
 ### Remaining verification (release gate — not yet done)
 
 - ~~Native payload previews~~ DONE: `docs/native_payloads/` real to_components() JSON for all permanent panels
