@@ -181,7 +181,7 @@ Total static command definitions: 138
 | `/admin delete_thread` | OBSERVED | no admin gate, but scoped to own thread + own game state cleanup — likely intended QoL |
 | Admin/owner gating | PASS(code) | quiztest/d8panel/socialpanel/boosterstrip admin; isolate/card_repair/bot_settings owner; access/banner_admin owner; cashcup+casshcup_test env-gated OFF |
 
-| `ticket_hub` slot | GAP(owner decision) | second ticket-ish card builder (`/d8panel ticket_hub` → link to ticket channel, custom_id factory_ticket_open) is publishable via admin cmd but NOT in REISSUE_SLOTS, NOT in verify SLOTS(6), NOT in ALL bindings lifecycle — if a prod binding exists it keeps the old message_id and coexists with ticket_panel. Needs owner decision: keep both cards or retire ticket_hub |
+| `ticket_hub` slot | RESOLVED(owner) | Owner decision 2026-12-10: retired from new publication — `PUBLISHABLE_SLOTS` excludes it from `/d8panel` choices; `ALL_SLOTS` keeps it for legacy binding recovery. See "Owner decision — legacy ticket_hub" below |
 | Native payload previews | PASS(tooling) | `tools/native_payload_preview.py` dumps real `to_components()` JSON for all 10 permanent panels + org + ephemeral factories → `docs/native_payloads/`; HTML preview renderer fixed for discord.py 2.7 (`docs/d8_panels_preview.html` regenerated, all slots render) |
 | Full local test suite | PASS | `pytest tests/` → **4333 passed, 7 skipped** (918s). One env-portability defect found+fixed: `test_cgroup_v2_and_disk_stats` failed on Windows (`os.statvfs` absent) → `utils/perf_metrics.py` now falls back to `shutil.disk_usage` (commit b60366de); test passes 4/4 locally, CI Linux unaffected |
 
@@ -198,7 +198,7 @@ sync → exact-ID delete → cleanup journal. Commit `5a41534c`.
 |---|---|---|
 | Uncertain send (Discord accepted, client timeout/HTTP error) left journal `intent`/`NULL` → every re-run `InstallBlocked("Неопределённый результат")` forever; delivered card orphaned, manual journal surgery required | Permanent manual block | `recover=send_or_adopt`: resume scans channel history (≤50 pages × 100, newest→oldest to snapshot snowflake boundary) for a bot-authored message passing static panel-shape checks (`check_ticket_link=False`). Exactly 1 → adopt receipt; 0 in proven window → one resend; >1 → `InstallBlocked("Неоднозначная")`; history `HTTPException` → `InstallBlocked` (never proves absence) |
 | `_reissue_preflight` did not verify bindings for all 9 slots → missing `ratings_*` binding discovered only mid-loop after earlier slots already reissued | Late partial failure | Preflight now requires active binding matching route channel for every `REISSUE_SLOT` before the first send |
-| CAS `BindingConflict` raced between check and `bind()` propagated raw | Generic error, unclear diagnostics | Wrapped as `InstallBlocked("Привязка изменилась при переключении")` |
+| CAS `BindingConflict` raced between check and `bind()` propagated raw | Generic error, unclear diagnostics | Kept as `BindingConflict` (owner's concurrent test `test_reissue_cas_conflict_never_deletes_old_message` pins this contract; conflict still blocks before any delete, send receipt stays durable) |
 
 ### Scenario results (all verified by executed tests)
 
@@ -235,8 +235,10 @@ sync → exact-ID delete → cleanup journal. Commit `5a41534c`.
 
 ### Test runs
 
-- `pytest tests/test_owner_soft_install.py` — **42 passed** (12
-  reissue/journal cases incl. 8 new I9.9 tests)
+- `pytest tests/test_owner_soft_install.py` — **43 passed** (16
+  reissue/journal cases: 8 added here + owner's concurrent
+  `cas_succeeded_but_journal_finish_failed` and
+  `cas_conflict_never_deletes_old_message` from e4c9e39f)
 - `pytest tests/test_owner_soft_install.py tests/test_social_tickets_pg.py
   tests/test_d8_panels.py` — **74 passed**
 - `pytest tests/test_owner_native_design.py tests/test_owner_layout_plan.py
@@ -248,7 +250,7 @@ sync → exact-ID delete → cleanup journal. Commit `5a41534c`.
 
 - `ticket.png` artwork approval; Gojo/org art; 64 Discord
   role/emoji IDs; case/badge pricing — owner decisions pending.
-- `ticket_hub` slot owner decision (outside REISSUE set).
+- ~~`ticket_hub` owner decision~~ RESOLVED by owner (retired from publication, legacy recovery kept)
 - Live Discord verification only after authorized deploy.
 
 ### Remaining verification (release gate — not yet done)
