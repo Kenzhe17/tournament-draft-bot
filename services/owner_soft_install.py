@@ -1639,8 +1639,14 @@ REISSUE_SLOTS = ("profile_hub", "shop_hub", "ticket_panel", "info",
                  "ratings_msgs")
 
 
-async def _panel_content_ok(bot, guild, slot, msg):
-    """Post-send payload verification shared by refresh and reissue."""
+async def _panel_content_ok(bot, guild, slot, msg, *, check_ticket_link=True):
+    """Post-send payload verification shared by refresh and reissue.
+
+    ``check_ticket_link=False`` skips only the live-binding-dependent
+    info→ticket URL check; used when proving that an already-delivered
+    message is the card this slot's send produced (historical shape),
+    not when validating the canonical binding.
+    """
     from services import d8_panels
     if msg.author.id != bot.user.id or not msg.components:
         raise InstallBlocked("Карточка не подтверждена: " + slot)
@@ -1675,7 +1681,7 @@ async def _panel_content_ok(bot, guild, slot, msg):
             raise InstallBlocked("Кнопка тикета не подтверждена.")
         if d8_panels.TICKET_CARD_TEXT not in joined:
             raise InstallBlocked("Оформление тикета не подтверждено.")
-    if slot == "info":
+    if check_ticket_link and slot == "info":
         ticket = await ui_bindings_store.get(guild.id, "ticket_panel")
         if not ticket or not ticket.active:
             raise InstallBlocked("Привязка тикета недоступна.")
@@ -1726,6 +1732,10 @@ async def _reissue_preflight(bot, guild):
     for slot in REISSUE_SLOTS:
         route = "social" if slot == "social" else d8_panels.PANEL_BUILDERS[slot]["route"]
         cid = channel_routing.configured_id(guild.id, route)
+        binding = await ui_bindings_store.get(guild.id, slot)
+        if (not binding or not binding.active
+                or (cid and binding.channel_id != cid)):
+            raise InstallBlocked("Нет активной привязки для переиздания: " + slot)
         channel = await channel_routing.resolve_explicit(guild, cid, send=True)
         if channel is None:
             raise InstallBlocked("Канал панели недоступен: " + slot)
@@ -1817,9 +1827,67 @@ async def reissue_panel(bot, guild, journal, slot):
         msg = await channel.send(**kwargs)
         return {"id": msg.id, "channel_id": channel.id}
 
+    async def _find_reissue_candidate():
+        """Exact proof that an uncertain send was delivered.
+
+        Scan channel history newest→oldest down to the snapshot
+        boundary (snowflake ordering). A candidate must be authored by
+        this bot, newer than the old card, and pass the static panel
+        shape checks — the same identity the send itself produces.
+        Exactly one candidate → adopt; none within the proven window →
+        safe to send; more than one → ambiguous, stop. A history
+        failure is never treated as proof of absence.
+        """
+        candidates = []
+        before = None
+        exhausted = True
+        for _page in range(50):
+            try:
+                history = channel.history(limit=100, before=before)
+                page = [m async for m in history]
+            except discord.HTTPException as exc:
+                raise InstallBlocked(
+                    "История канала недоступна: " + slot) from exc
+            if not page:
+                exhausted = False
+                break
+            for msg in page:
+                if msg.id <= old["id"]:
+                    exhausted = False
+                    break
+                if (msg.author.id != bot.user.id
+                        or msg.id == old["id"]):
+                    continue
+                try:
+                    await _panel_content_ok(
+                        bot, guild, slot, msg, check_ticket_link=False)
+                except InstallBlocked:
+                    continue
+                candidates.append(msg)
+            if not exhausted:
+                break
+            before = page[-1]
+        if exhausted:
+            raise InstallBlocked(
+                "Не удалось доказать результат отправки: " + slot)
+        if len(candidates) > 1:
+            raise InstallBlocked("Неоднозначная отправка: " + slot)
+        return candidates[0] if candidates else None
+
+    async def send_or_adopt():
+        """Resume path for an uncertain send: adopt the proven
+        delivery, resend only when history proves absence."""
+        if not await binding_matches(old):
+            raise InstallBlocked("Привязка изменилась до отправки: " + slot)
+        await verify_old_message(await fetch_old())
+        candidate = await _find_reissue_candidate()
+        if candidate is not None:
+            return {"id": candidate.id, "channel_id": channel.id}
+        return await send()
+
     sent = await journal.once(
         f"panel:reissue:{slot}:send", send, verify_sent,
-        retry_pre_dispatch=True)
+        recover=send_or_adopt, retry_pre_dispatch=True)
 
     new_receipt = {"id": sent["id"], "channel_id": channel.id,
                    "generation": old["generation"] + 1}
