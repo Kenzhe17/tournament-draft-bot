@@ -135,14 +135,32 @@ async def publish_for_migration(bot, guild):
         raise
 
 def ticket_panel_view(guild, channel_id: int):
-    """Persistent panel view для slot ticket_panel (d8_panels builder).
+    """CV2 карточка тикетов — та же семья, что profile/shop hubs.
 
+    Кнопка сохраняет custom_id ``rz3:ticket:v1:create``: persistent
+    dispatcher TicketService (service.register) обрабатывает
+    modal-flow без изменений. Иллюстрация — assets/panels/ticket.png
+    через тот же attachment:// + File механизм, что у остальных
+    постоянных карточек; без файла thumbnail отсутствует.
     (view, reason|None) — контракт build_slot_view.
     """
     service = _services.get(guild.id)
     if service is None:
         return None, "tickets_not_configured"
-    return TicketView(service, panel=True), None
+    from services import d8_panels, social_panel_style
+    button = discord.ui.Button(
+        label="Создать тикет",
+        custom_id="rz3:ticket:v1:create",
+        style=discord.ButtonStyle.primary)
+
+    async def _create(interaction):
+        await service.click(interaction, "create")
+    button.callback = _create
+    view = social_panel_style.build_hub(
+        "tickets", (button,),
+        thumb=d8_panels._art_ref("ticket.png"),
+        nonce=f"ticket_panel:{guild.id}")
+    return view, None
 
 def mentions_none(): return discord.AllowedMentions.none()
 

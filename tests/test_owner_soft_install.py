@@ -16,6 +16,16 @@ class FakeConnection:
     async def fetchrow(self, sql, *args):
         return self.rows.get(args[:3])
 
+    async def fetchval(self, sql, *args):
+        row = self.rows.get(args[:3])
+        if "state='done'" in sql:
+            return None if row is None else row["state"] == "done"
+        if row is None:
+            return None
+        if "RETURNING guild_id" in sql:
+            return args[0]
+        return args[2]
+
     async def execute(self, sql, *args):
         if sql.startswith("INSERT"):
             assert args[:3] not in self.rows
@@ -433,6 +443,139 @@ def test_ticket_order_is_same_channel_and_after_both_cards():
     assert ticket_is_last(NS(channel_id=1, message_id=5), p, s)
     assert not ticket_is_last(NS(channel_id=1, message_id=2), p, s)
     assert not ticket_is_last(NS(channel_id=2, message_id=5), p, s)
+
+
+def _reissue_fakes(monkeypatch, *, slot="profile_hub", send_error=None):
+    """In-memory Discord + bindings for reissue_panel tests."""
+    from types import SimpleNamespace as NS
+    import services.owner_soft_install as install
+    import services.d8_panels as d8
+    from storage import ui_bindings_store as bindings
+
+    CID = 7001
+    messages = {}
+    counter = [100]
+
+    class FakeMsg:
+        def __init__(self, mid):
+            self.id = mid
+            self.author = NS(id=1)
+            self.channel = NS(id=CID)
+            self.deleted = False
+            self.components = [NS(
+                type=discord.ComponentType.thumbnail,
+                media=NS(attachment_id=mid,
+                         url=f"https://cdn.discordapp.com/attachments/{CID}/{mid}/profile.jpg")),
+                NS(content="твоя карточка и статистика")]
+            self.attachments = [NS(filename="profile.jpg")]
+            self.embeds = []
+
+        async def delete(self):
+            self.deleted = True
+            messages.pop(self.id, None)
+
+    class FakeChannel:
+        id = CID
+        guild = NS(id=1)
+
+        async def fetch_message(self, mid):
+            msg = messages.get(mid)
+            if msg is None or msg.deleted:
+                raise discord.NotFound(
+                    NS(status=404, reason="Not Found"), "nf")
+            return msg
+
+        async def send(self, **kwargs):
+            if send_error is not None:
+                raise send_error
+            counter[0] += 1
+            msg = FakeMsg(counter[0])
+            messages[msg.id] = msg
+            return msg
+
+    old = FakeMsg(50)
+    messages[old.id] = old
+    state = {"binding": NS(guild_id=1, slot=slot, channel_id=CID,
+                           message_id=50, generation=3, active=True)}
+
+    async def bget(gid, s):
+        return state["binding"] if s == slot else None
+
+    async def bbind(gid, s, cid, mid, *, expected_generation):
+        if state["binding"].generation != expected_generation:
+            raise bindings.BindingConflict("stale")
+        state["binding"] = NS(guild_id=gid, slot=s, channel_id=cid,
+                              message_id=mid,
+                              generation=expected_generation + 1,
+                              active=True)
+        return state["binding"]
+
+    monkeypatch.setattr(bindings, "get", bget)
+    monkeypatch.setattr(bindings, "bind", bbind)
+    monkeypatch.setattr(install.ui_bindings_store, "get", bget)
+    monkeypatch.setattr(install.ui_bindings_store, "bind", bbind)
+    monkeypatch.setattr(install, "read_bound_ui",
+                        lambda b, g, s: _ret(b, g, s, state, FakeChannel()))
+    monkeypatch.setattr(install.channel_routing, "valid_id",
+                        lambda v: type(v) is int and v > 0)
+    monkeypatch.setattr(d8, "_art_paths", lambda s: [])
+    monkeypatch.setattr(d8, "build_slot_view",
+                        lambda s, g, c: _ret_view(s))
+    return install, state, messages, old
+
+
+async def _ret(b, g, s, state, channel):
+    return state["binding"], channel, None
+
+
+async def _ret_view(slot):
+    return object(), None
+
+
+def test_reissue_panel_new_message_id_and_cleanup():
+    async def run():
+        from types import SimpleNamespace
+        monkeypatch = pytest.MonkeyPatch()
+        install, state, messages, old = _reissue_fakes(monkeypatch)
+        journal = install.Journal(FakeConnection(), 1, install.REISSUE_VERSION)
+        bot = SimpleNamespace(id=1, user=SimpleNamespace(id=1))
+        guild = SimpleNamespace(id=1)
+        try:
+            result = await install.reissue_panel(bot, guild, journal, "profile_hub")
+            assert result["id"] != 50 and result["channel_id"] == 7001
+            assert state["binding"].message_id == result["id"]
+            assert state["binding"].generation == 4
+            assert old.deleted and 50 not in messages
+            assert result["id"] in messages
+            # Idempotent re-run: journal done → no second send.
+            again = await install.reissue_panel(bot, guild, journal, "profile_hub")
+            assert again == result
+            assert len(messages) == 1
+        finally:
+            monkeypatch.undo()
+    asyncio.run(run())
+
+
+def test_reissue_panel_uncertain_send_never_retried():
+    async def run():
+        from types import SimpleNamespace
+        monkeypatch = pytest.MonkeyPatch()
+        install, state, messages, old = _reissue_fakes(
+            monkeypatch, send_error=TimeoutError("delivery unknown"))
+        journal = install.Journal(FakeConnection(), 1, install.REISSUE_VERSION)
+        bot = SimpleNamespace(id=1, user=SimpleNamespace(id=1))
+        guild = SimpleNamespace(id=1)
+        try:
+            with pytest.raises(TimeoutError):
+                await install.reissue_panel(bot, guild, journal, "profile_hub")
+            # Resume: intent without receipt → blocked, send not repeated.
+            with pytest.raises(InstallBlocked, match="Неопределённый"):
+                await install.reissue_panel(bot, guild, journal, "profile_hub")
+            assert state["binding"].message_id == 50
+            assert not old.deleted
+        finally:
+            monkeypatch.undo()
+    asyncio.run(run())
 
 
 def test_ticket_identity_uses_button_not_visible_debug_text():

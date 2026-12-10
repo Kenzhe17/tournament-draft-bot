@@ -110,8 +110,8 @@ def pre_dispatch_limit(exc):
 
 class Journal:
     """Dedicated PG journal, separate from economy and user data."""
-    def __init__(self, conn, guild_id):
-        self.conn, self.guild_id = conn, guild_id
+    def __init__(self, conn, guild_id, version=VERSION):
+        self.conn, self.guild_id, self.version = conn, guild_id, version
 
     async def install(self):
         await self.conn.execute("""CREATE TABLE IF NOT EXISTS owner_soft_install (
@@ -127,13 +127,13 @@ class Journal:
         await self.conn.execute(
             """UPDATE owner_soft_install SET state='done', result=$4::jsonb, updated_at=now()
                WHERE guild_id=$1 AND version=$2 AND step=$3 AND state='intent'""",
-            self.guild_id, VERSION, step, json.dumps(result))
+            self.guild_id, self.version, step, json.dumps(result))
         return result
 
     async def once(self, step, action, verify, *, recover=None, retry_pre_dispatch=False, prepare_recovery=None):
         row = await self.conn.fetchrow(
             "SELECT state,result FROM owner_soft_install WHERE guild_id=$1 AND version=$2 AND step=$3",
-            self.guild_id, VERSION, step)
+            self.guild_id, self.version, step)
         if row:
             result = row["result"]
             if isinstance(result, str):
@@ -161,7 +161,7 @@ class Journal:
             await asyncio.sleep(delay)
         await self.conn.execute(
             "INSERT INTO owner_soft_install(guild_id,version,step,state) VALUES($1,$2,$3,'intent')",
-            self.guild_id, VERSION, step)
+            self.guild_id, self.version, step)
         return await self._run_action(step, action, verify,
                                       retry_pre_dispatch=retry_pre_dispatch)
 
@@ -178,7 +178,7 @@ class Journal:
         await self.conn.execute(
             """UPDATE owner_soft_install SET result=NULL, updated_at=now()
                WHERE guild_id=$1 AND version=$2 AND step=$3 AND state='intent'""",
-            self.guild_id, VERSION, step)
+            self.guild_id, self.version, step)
 
     async def _run_action(self, step, action, verify, *, retry_pre_dispatch=False, first_action=None):
         for attempt in range(8):
@@ -193,7 +193,7 @@ class Journal:
                 await self.conn.execute(
                     """UPDATE owner_soft_install SET result=$4::jsonb, updated_at=now()
                        WHERE guild_id=$1 AND version=$2 AND step=$3 AND state='intent'""",
-                    self.guild_id, VERSION, step, json.dumps(receipt))
+                    self.guild_id, self.version, step, json.dumps(receipt))
                 if attempt == 7:
                     raise InstallBlocked("Лимит Discord; безопасная пауза записана: " + step)
                 await self._wait_not_sent(step, receipt)
@@ -206,7 +206,7 @@ class Journal:
                WHERE guild_id=$1 AND version=$2 AND step='role:dawn'
                  AND state='intent' AND result IS NULL
                  AND updated_at BETWEEN $3 AND $4 RETURNING step""",
-            self.guild_id, VERSION,
+            self.guild_id, self.version,
             datetime(2026, 12, 7, 18, 27, 10, tzinfo=timezone.utc),
             datetime(2026, 12, 7, 18, 27, 20, tzinfo=timezone.utc))
         if claimed != "role:dawn":
@@ -219,7 +219,7 @@ class Journal:
                WHERE guild_id=$1 AND version=$2 AND step='panel:info'
                  AND state='intent' AND result IS NULL
                  AND updated_at BETWEEN $3 AND $4 RETURNING step""",
-            self.guild_id, VERSION,
+            self.guild_id, self.version,
             datetime(2026, 12, 8, 4, 24, 8, tzinfo=timezone.utc),
             datetime(2026, 12, 8, 4, 24, 11, tzinfo=timezone.utc))
         if claimed != "panel:info":
@@ -232,14 +232,14 @@ class Journal:
         await self.conn.execute(
             """UPDATE owner_soft_install SET result=$4::jsonb, updated_at=now()
                WHERE guild_id=$1 AND version=$2 AND step=$3 AND state='intent'""",
-            self.guild_id, VERSION, step, json.dumps(result))
+            self.guild_id, self.version, step, json.dumps(result))
         return await self._finish(step, result, verify)
 
     async def check_manual_binding(self, step, cid):
         """Reject conflicting/ambiguous create receipts before editing ACL."""
         row = await self.conn.fetchrow(
             "SELECT state,result FROM owner_soft_install WHERE guild_id=$1 AND version=$2 AND step=$3",
-            self.guild_id, VERSION, step)
+            self.guild_id, self.version, step)
         if row is None:
             return
         old = row["result"]
@@ -264,7 +264,7 @@ class Journal:
         await verify(receipt)
         row = await self.conn.fetchrow(
             "SELECT state,result FROM owner_soft_install WHERE guild_id=$1 AND version=$2 AND step=$3",
-            self.guild_id, VERSION, step)
+            self.guild_id, self.version, step)
         if row:
             old = row["result"]
             if isinstance(old, str):
@@ -283,13 +283,13 @@ class Journal:
                 """UPDATE owner_soft_install SET state='done', result=$4::jsonb, updated_at=now()
                    WHERE guild_id=$1 AND version=$2 AND step=$3 AND state='intent'
                      AND result=$5::jsonb RETURNING step""",
-                self.guild_id, VERSION, step, json.dumps(receipt), json.dumps(old))
+                self.guild_id, self.version, step, json.dumps(receipt), json.dumps(old))
         else:
             claimed = await self.conn.fetchval(
                 """INSERT INTO owner_soft_install(guild_id,version,step,state,result)
                    VALUES($1,$2,$3,'done',$4::jsonb)
                    ON CONFLICT DO NOTHING RETURNING step""",
-                self.guild_id, VERSION, step, json.dumps(receipt))
+                self.guild_id, self.version, step, json.dumps(receipt))
         if claimed != step:
             raise InstallBlocked("Журнал изменился; повтори проверку: " + step)
         return receipt
@@ -297,7 +297,7 @@ class Journal:
     async def confirmed_result(self, step):
         row = await self.conn.fetchrow(
             "SELECT state,result FROM owner_soft_install WHERE guild_id=$1 AND version=$2 AND step=$3",
-            self.guild_id, VERSION, step)
+            self.guild_id, self.version, step)
         if not row or row["state"] != "done" or row["result"] is None:
             raise InstallBlocked("Не подтверждена резервная копия: " + step)
         value = row["result"]
@@ -306,12 +306,12 @@ class Journal:
     async def completed(self, step):
         return bool(await self.conn.fetchval(
             "SELECT state='done' FROM owner_soft_install WHERE guild_id=$1 AND version=$2 AND step=$3",
-            self.guild_id, VERSION, step))
+            self.guild_id, self.version, step))
 
     async def status(self):
         return await self.conn.fetch(
             "SELECT step,state,result FROM owner_soft_install WHERE guild_id=$1 AND version=$2 ORDER BY step",
-            self.guild_id, VERSION)
+            self.guild_id, self.version)
 
 
 def require_guild(guild):
@@ -1355,6 +1355,11 @@ def panel_component_walk(message):
             stack.append(node.accessory)
 
 
+def panel_texts(message):
+    return "\n".join(getattr(c, "content", "") or ""
+                     for c in panel_component_walk(message))
+
+
 def ticket_panel_identity(message):
     return any(getattr(c, "custom_id", None) == "rz3:ticket:v1:create"
                for c in panel_component_walk(message))
@@ -1432,17 +1437,16 @@ async def verify_ui_refresh(bot, guild, slot, receipt):
         raise InstallBlocked("Текст UI не подтверждён: " + slot)
     expected_art = {"profile_hub": ("profile.jpg",), "shop_hub": ("shop.png",),
                     "info": ("info.webp",), "roles": ("roles_top.webp", "roles_bottom.webp"),
-                    "social": ("social.jpg",)}
+                    "social": ("social.jpg",), "ticket_panel": ("ticket.png",)}
     names = {a.filename for a in msg.attachments}
     names.update(component_art_names(components, binding.channel_id))
     expected = set(expected_art.get(slot, ()))
     if not expected <= names:
         raise InstallBlocked("Иллюстрация UI не подтверждена: " + slot)
-    if slot in ("profile_hub", "shop_hub") and not expected <= component_art_names(
+    if slot in ("profile_hub", "shop_hub", "ticket_panel") and not expected <= component_art_names(
             components, binding.channel_id, thumbnail_only=True):
         raise InstallBlocked("Thumbnail UI не подтверждён: " + slot)
-    if slot == "ticket_panel" and not any(
-            e.description == d8_panels.ticket_panel_embed().description for e in msg.embeds):
+    if slot == "ticket_panel" and d8_panels.TICKET_CARD_TEXT not in joined:
         raise InstallBlocked("Оформление тикета не подтверждено.")
     if slot == "info":
         ticket = await ui_bindings_store.get(guild.id, "ticket_panel")
@@ -1544,7 +1548,7 @@ async def move_ticket_to_bottom(bot, guild, journal):
                 or r["id"] == old["old_id"]):
             raise InstallBlocked("Неверный порядок нового тикета.")
         msg = await exact(r["id"])
-        if not any(e.description == d8_panels.ticket_panel_embed().description for e in msg.embeds):
+        if d8_panels.TICKET_CARD_TEXT not in panel_texts(msg):
             raise InstallBlocked("Новое оформление тикета не подтверждено.")
 
     def original(b):
@@ -1558,8 +1562,15 @@ async def move_ticket_to_bottom(bot, guild, journal):
         view, reason = await d8_panels.build_slot_view("ticket_panel", guild, channel.id)
         if view is None:
             raise InstallBlocked("Тикет: " + str(reason))
-        msg = await channel.send(embed=d8_panels.ticket_panel_embed(), view=view,
-                                 allowed_mentions=discord.AllowedMentions.none())
+        send_kwargs = {}
+        art_paths = d8_panels._art_paths("ticket_panel")
+        if art_paths:
+            files = [discord.File(str(p), filename=p.name) for p in art_paths]
+            send_kwargs["files" if len(files) > 1 else "file"] = (
+                files if len(files) > 1 else files[0])
+        msg = await channel.send(view=view,
+                                 allowed_mentions=discord.AllowedMentions.none(),
+                                 **send_kwargs)
         return {"id": msg.id, "channel_id": channel.id}
 
     sent = await journal.once("panel:ticket_order:send", send, verify_sent,
@@ -1611,6 +1622,275 @@ async def move_ticket_to_bottom(bot, guild, journal):
     await journal.once("panel:ticket_order:cleanup", cleanup, verify_cleanup, recover=cleanup)
     log.info("Soft install ticket moved below shop: %s -> %s", old["old_id"], sent["id"])
     return sent
+
+
+# ------------------------------------------------------- panel reissue
+# Owner rule (2026-12-10): every permanent UI card gets a NEW message_id.
+# Safe sequence per slot: snapshot bound message -> send new once ->
+# verify actual payload -> CAS binding -> update dependents -> delete
+# only the exact verified old bot message. Uncertain sends are never
+# retried; resume continues from confirmed journal state.
+
+REISSUE_VERSION = "soft-20261210-v2"
+# Порядок #боты: profile → shop → ticket (snowflake order = visual order).
+# info пересобирается после ticket — её ссылка «Тикет» берёт новую привязку.
+REISSUE_SLOTS = ("profile_hub", "shop_hub", "ticket_panel", "info",
+                 "roles", "social", "ratings_rep", "ratings_voice",
+                 "ratings_msgs")
+
+
+async def _panel_content_ok(bot, guild, slot, msg):
+    """Post-send payload verification shared by refresh and reissue."""
+    from services import d8_panels
+    if msg.author.id != bot.user.id or not msg.components:
+        raise InstallBlocked("Карточка не подтверждена: " + slot)
+    components = list(panel_component_walk(msg))
+    joined = "\n".join(getattr(c, "content", "") or "" for c in components)
+    if any(f"{key}:{guild.id}" in joined for key in
+           ("info", "roles", "social", "profile_hub", "shop_hub",
+            "ticket_hub", "ticket_panel")):
+        raise InstallBlocked("Видимая техническая подпись: " + slot)
+    required = {"profile_hub": "твоя карточка и статистика",
+                "shop_hub": "маленькие вещи для твоего профиля ・ предметы, коллекция и четыре кейса",
+                "info": d8_panels.SOFT_INFO_COPY,
+                "social": "Оформления активности в профиле",
+                "roles": "выбери роли, которые тебе подходят."}
+    if slot in required and required[slot] not in joined:
+        raise InstallBlocked("Текст UI не подтверждён: " + slot)
+    expected_art = {"profile_hub": ("profile.jpg",), "shop_hub": ("shop.png",),
+                    "info": ("info.webp",),
+                    "roles": ("roles_top.webp", "roles_bottom.webp"),
+                    "social": ("social.jpg",), "ticket_panel": ("ticket.png",)}
+    channel_id = msg.channel.id
+    names = {a.filename for a in msg.attachments}
+    names.update(component_art_names(components, channel_id))
+    expected = set(expected_art.get(slot, ()))
+    if not expected <= names:
+        raise InstallBlocked("Иллюстрация UI не подтверждена: " + slot)
+    if slot in ("profile_hub", "shop_hub", "ticket_panel") and not expected <= component_art_names(
+            components, channel_id, thumbnail_only=True):
+        raise InstallBlocked("Thumbnail UI не подтверждён: " + slot)
+    if slot == "ticket_panel":
+        if not ticket_panel_identity(msg):
+            raise InstallBlocked("Кнопка тикета не подтверждена.")
+        if d8_panels.TICKET_CARD_TEXT not in joined:
+            raise InstallBlocked("Оформление тикета не подтверждено.")
+    if slot == "info":
+        ticket = await ui_bindings_store.get(guild.id, "ticket_panel")
+        if not ticket or not ticket.active:
+            raise InstallBlocked("Привязка тикета недоступна.")
+        target = (f"https://discord.com/channels/{guild.id}/"
+                  f"{ticket.channel_id}/{ticket.message_id}")
+        if not any(getattr(c, "url", None) == target for c in components):
+            raise InstallBlocked("Ссылка на актуальный тикет не подтверждена.")
+
+
+async def verify_ui_refresh(bot, guild, slot, receipt):
+    binding, _, msg = await read_bound_ui(bot, guild, slot)
+    if receipt != {"id": binding.message_id, "channel_id": binding.channel_id}:
+        raise InstallBlocked("Привязка UI изменилась: " + slot)
+    await _panel_content_ok(bot, guild, slot, msg)
+
+
+async def _reissue_send_kwargs(bot, guild, slot, channel):
+    """Fresh view + approved art files for one send; no edits."""
+    from services import d8_panels
+    from cogs import social_panels
+    if slot == "social":
+        view = social_panels._panel_view(
+            guild_id=guild.id, channel_id=channel.id)
+        _art, art_file = social_panels._panel_art()
+        kwargs: dict[str, Any] = {
+            "view": view,
+            "allowed_mentions": discord.AllowedMentions.none()}
+        if art_file is not None:
+            kwargs["file"] = art_file
+        return kwargs
+    view, reason = await d8_panels.build_slot_view(slot, guild, channel.id)
+    if view is None:
+        raise InstallBlocked(slot + ": " + str(reason))
+    kwargs = {"view": view,
+              "allowed_mentions": discord.AllowedMentions.none()}
+    art_paths = d8_panels._art_paths(slot)
+    if art_paths:
+        files = [discord.File(str(p), filename=p.name) for p in art_paths]
+        kwargs["files" if len(files) > 1 else "file"] = (
+            files if len(files) > 1 else files[0])
+    return kwargs
+
+
+async def _reissue_preflight(bot, guild):
+    """Read-only: every slot must be buildable before the first send."""
+    from services import d8_panels
+    from cogs import social_panels, social_tickets
+    for slot in REISSUE_SLOTS:
+        route = "social" if slot == "social" else d8_panels.PANEL_BUILDERS[slot]["route"]
+        cid = channel_routing.configured_id(guild.id, route)
+        channel = await channel_routing.resolve_explicit(guild, cid, send=True)
+        if channel is None:
+            raise InstallBlocked("Канал панели недоступен: " + slot)
+        if slot == "social":
+            social_panels._panel_view(guild_id=guild.id, channel_id=cid)
+            continue
+        view, reason = await d8_panels.build_slot_view(slot, guild, cid)
+        if view is None:
+            raise InstallBlocked(slot + ": " + str(reason))
+        for name in d8_panels.PANEL_ART.get(slot, ()):
+            if not (d8_panels.PANEL_ART_DIR / name).is_file():
+                raise InstallBlocked("Отсутствует утверждённая иллюстрация: " + slot)
+        if slot == "ticket_panel":
+            try:
+                status = await social_tickets.ensure_service(bot, guild)
+            except PermissionError as exc:
+                raise InstallBlocked("ticket_panel: " + str(exc)) from exc
+            service = social_tickets._services.get(guild.id)
+            if (status not in ("enabled", "exists") or service is None
+                    or service.config != social_tickets._resolve_config(guild.id)):
+                raise InstallBlocked("Активный сервис тикетов не подтверждён.")
+
+
+async def reissue_panel(bot, guild, journal, slot):
+    """One permanent card: new message_id via journaled send/bind/delete."""
+    from services import d8_panels
+    from cogs import social_tickets
+    # Completed slot is confirmed state, not a reason to send again.
+    if await journal.completed(f"panel:reissue:{slot}:cleanup"):
+        return await journal.confirmed_result(
+            f"panel:reissue:{slot}:cleanup")
+    binding, channel, _ = await read_bound_ui(bot, guild, slot)
+    old_receipt = {"id": binding.message_id,
+                   "channel_id": binding.channel_id,
+                   "generation": binding.generation}
+
+    async def verify_snapshot(r):
+        # Shape-only: the snapshot is historical fact. Live binding drift
+        # is re-checked inside send/bind actions, never assumed here.
+        if (r["channel_id"] != channel.id
+                or not channel_routing.valid_id(r["id"])
+                or type(r["generation"]) is not int or r["generation"] < 1):
+            raise InstallBlocked("Неверный снимок переиздания: " + slot)
+
+    async def snapshot():
+        msg = await channel.fetch_message(binding.message_id)
+        if msg.author.id != bot.user.id or not msg.components:
+            raise InstallBlocked("Исходная карточка не подтверждена: " + slot)
+        return dict(old_receipt)
+
+    old = await journal.once(
+        f"panel:reissue:{slot}:snapshot", snapshot, verify_snapshot,
+        recover=snapshot)
+
+    async def fetch_old(*, missing=False):
+        try:
+            return await channel.fetch_message(old["id"])
+        except discord.NotFound:
+            if missing:
+                return None
+            raise
+
+    async def verify_old_message(msg):
+        if (msg is None or msg.id != old["id"] or msg.author.id != bot.user.id
+                or not msg.components):
+            raise InstallBlocked("Старая карточка не подтверждена: " + slot)
+        if slot == "ticket_panel" and not ticket_panel_identity(msg):
+            raise InstallBlocked("Кнопка исходного тикета не подтверждена.")
+
+    async def verify_sent(r):
+        if (r["channel_id"] != channel.id or r["id"] == old["id"]
+                or not channel_routing.valid_id(r["id"])):
+            raise InstallBlocked("Неверный receipt переиздания: " + slot)
+        msg = await channel.fetch_message(r["id"])
+        await _panel_content_ok(bot, guild, slot, msg)
+
+    async def binding_matches(receipt):
+        current = await ui_bindings_store.get(guild.id, slot)
+        return bool(current and current.active
+                    and current.channel_id == receipt["channel_id"]
+                    and current.message_id == receipt["id"]
+                    and current.generation == receipt["generation"])
+
+    async def send():
+        if not await binding_matches(old):
+            raise InstallBlocked("Привязка изменилась до отправки: " + slot)
+        await verify_old_message(await fetch_old())
+        kwargs = await _reissue_send_kwargs(bot, guild, slot, channel)
+        msg = await channel.send(**kwargs)
+        return {"id": msg.id, "channel_id": channel.id}
+
+    sent = await journal.once(
+        f"panel:reissue:{slot}:send", send, verify_sent,
+        retry_pre_dispatch=True)
+
+    new_receipt = {"id": sent["id"], "channel_id": channel.id,
+                   "generation": old["generation"] + 1}
+
+    async def verify_bound(r):
+        if r != sent or not await binding_matches(new_receipt):
+            raise InstallBlocked("Новая привязка не подтверждена: " + slot)
+        await verify_sent(r)
+        if slot == "ticket_panel":
+            service = social_tickets._services.get(guild.id)
+            if (service is not None
+                    and (service.panel_channel_id != channel.id
+                         or service.panel_message_id != sent["id"])):
+                raise InstallBlocked("Сервис тикетов не обновлён: " + slot)
+
+    async def bind():
+        await verify_sent(sent)
+        if not await binding_matches(new_receipt):
+            if not await binding_matches(old):
+                raise InstallBlocked("Конфликт привязки: " + slot)
+            await ui_bindings_store.bind(
+                guild.id, slot, channel.id, sent["id"],
+                expected_generation=old["generation"])
+        if slot == "ticket_panel":
+            service = social_tickets._services.get(guild.id)
+            if service is not None and service.config == social_tickets._resolve_config(guild.id):
+                service.panel_channel_id = channel.id
+                service.panel_message_id = sent["id"]
+        return sent
+
+    await journal.once(
+        f"panel:reissue:{slot}:bind", bind, verify_bound, recover=bind)
+
+    async def verify_cleanup(r):
+        await verify_bound(r)
+        previous = await fetch_old(missing=True)
+        if previous is not None:
+            raise InstallBlocked("Старая карточка ещё существует: " + slot)
+
+    async def cleanup():
+        await verify_bound(sent)
+        previous = await fetch_old(missing=True)
+        if previous is not None:
+            await verify_old_message(previous)
+            try:
+                await previous.delete()
+            except discord.NotFound:
+                pass
+        return sent
+
+    await journal.once(
+        f"panel:reissue:{slot}:cleanup", cleanup, verify_cleanup,
+        recover=cleanup)
+    log.info("Soft install reissue confirmed %s: %s -> %s",
+             slot, old["id"], sent["id"])
+    return sent
+
+
+async def reissue_panels(bot, guild, journal):
+    """Замена всех постоянных карточек новыми message_id (owner phase)."""
+    require_guild(guild)
+    await verify_all_cards(bot, guild, journal)
+    await _reissue_preflight(bot, guild)
+    vjournal = Journal(journal.conn, guild.id, REISSUE_VERSION)
+    await vjournal.install()
+    results = {}
+    for slot in REISSUE_SLOTS:
+        results[slot] = await reissue_panel(bot, guild, vjournal, slot)
+    final = await verify_all_cards(bot, guild, journal)
+    log.info("Soft install panel reissue completed: %s", final)
+    return {"reissued": results, "verified": final}
 
 
 async def refresh_soft_ui(bot, guild, journal, actor_id):
