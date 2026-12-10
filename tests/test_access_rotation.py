@@ -760,7 +760,10 @@ async def test_rotation_loop_skips_disallowed_guilds(monkeypatch):
         guilds = [allowed_g, denied_g]
 
     class _Cog:
-        pass
+        # This test isolates guild filtering; panel readiness has its own
+        # dedicated retry-state regression test.
+        async def _ensure_panel_ready(self, guild):
+            return True
 
     cog = _Cog()
     cog.bot = _Bot()
