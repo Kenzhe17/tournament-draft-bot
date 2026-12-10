@@ -1570,6 +1570,10 @@ class MMCog(commands.Cog):
 
     async def _recover_queues(self) -> None:
         """Восстановить панели очередей и снять зависшие блокировки."""
+        # Cog loads from setup_hook before the first gateway READY. Do not
+        # restore Discord-bound views or fetch/update queue panels on a timer
+        # that can expire while the guild/channel cache is still empty.
+        await self.bot.wait_until_ready()
         await asyncio.sleep(10)
         try:
             for search in mm_search_store.all():
