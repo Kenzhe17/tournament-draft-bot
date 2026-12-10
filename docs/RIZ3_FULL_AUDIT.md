@@ -214,3 +214,13 @@ Total static command definitions: 138
 - PR #128 CI green after `57ef2e6e`.
 - Local test runs: owner_soft_install 32, social_tickets_pg+d8_panels 32, social_panels/views/org/owner_soft_live/access_panel 61, owner_native_design 10 — all pass.
 - Inventory artifact: `/tmp/cmd_inventory_uniq.json` (AST extraction script was inline; regenerate if needed).
+
+
+### Owner decision — legacy ticket_hub (2026-12-10)
+
+- Decision: retire `ticket_hub` from new publication through `/d8panel`; do not delete its builder or binding compatibility.
+- Implementation: `services/d8_panels.PUBLISHABLE_SLOTS` excludes only `ticket_hub`; `cogs/d8_panels.py` uses that allowlist for slash-command choices.
+- Compatibility: `ALL_SLOTS` still includes `ticket_hub`, so startup binding scan and persistent-view registration can recover existing legacy messages. Existing bindings/messages are not deleted or rewritten by this change.
+- Canonical ticket surface remains `ticket_panel`, managed by TicketService and `/softinstall reissue`.
+- Regression test: `test_ticket_hub_is_legacy_only_not_publishable`.
+- Safety: code-only change on `feat/riz3-panel-reissue`; no merge, deploy, Railway, or Discord action performed.
