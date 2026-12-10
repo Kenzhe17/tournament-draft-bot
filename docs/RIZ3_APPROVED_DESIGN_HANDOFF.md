@@ -1024,3 +1024,11 @@ At this checkpoint, only GitHub repository metadata and source files were read. 
 ### Safety
 - No match start, queue state, channel allocation, player, tournament, or Discord message was changed by this review. The existing sweeper still runs with the same 10-second cadence after READY.
 - No Production/Railway/Discord live operation, merge, PR #129 change, or item-gifting activation.
+
+
+### Section 54 follow-up — serialize first sweeper pass
+- Added an explicit dependency: after READY, the recurring matchmaking sweeper awaits the one-shot `_queue_recovery_task` before its first 10-second cycle. This prevents a waiting match from starting concurrently with the initial FREE-slot permission and queue-panel reconciliation.
+- Extended the lifecycle test to assert READY → initial recovery complete → first sweeper tick.
+- Follow-up source commit: `0baef7e6a301143cf730b6970e6b2200c47c0a0b`.
+- Follow-up test commit: `cb3beffaf9922c80a4394a81c7820f4c875e5728`.
+- CI pending for this final test head.
