@@ -244,7 +244,10 @@ sync → exact-ID delete → cleanup journal. Commit `5a41534c`.
 - `pytest tests/test_owner_native_design.py tests/test_owner_layout_plan.py
   tests/test_owner_soft_live.py tests/test_owner_only_admin_cmds.py` —
   **39 passed**
-- Full `pytest tests/` — pending re-run after `5a41534c`
+- Full `pytest tests/` on rebased HEAD `fb6b33af` — **4346 passed,
+  7 skipped** (947s)
+- CI on `fb6b33af` — **all 4 checks success** (python-and-postgres,
+  panel-build, docker-build, docker-smoke)
 
 ### Remaining blockers (unchanged)
 
