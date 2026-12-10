@@ -151,7 +151,7 @@ class MMCog(commands.Cog):
             from services import match_channel_pool
             await match_channel_pool.ensure_slots()
             # FREE-слоты: @everyone не может писать в «пустой» канал пула
-            asyncio.create_task(match_channel_pool.apply_resting_permissions(self.bot))
+            # Discord overwrites are applied by _recover_queues after READY,
         except Exception as exc:
             logger.error("match channel pool init failed: %s", exc)
         self._match_sweeper_task = asyncio.create_task(self._match_sweeper())
@@ -1576,6 +1576,14 @@ class MMCog(commands.Cog):
         await self.bot.wait_until_ready()
         await asyncio.sleep(10)
         try:
+            # A cog_load-time permission pass can miss channels before the
+            # gateway populates guild/channel caches. Reconcile after READY.
+            from services import match_channel_pool
+            try:
+                await match_channel_pool.apply_resting_permissions(self.bot)
+            except Exception as exc:
+                logger.warning(
+                    "pool resting-permissions recovery failed: %s", exc)
             for search in mm_search_store.all():
                 try:
                     if search.message_id:
