@@ -623,3 +623,68 @@ def test_ticket_services_restore_when_gateway_becomes_ready(monkeypatch):
         await cog.on_ready()
         assert calls == [42]
     asyncio.run(run())
+
+
+def test_reissue_recovers_when_cas_succeeded_but_journal_finish_failed():
+    """A restart after CAS must recognize the new binding and never CAS twice."""
+    async def run():
+        from types import SimpleNamespace
+        class FailBindJournalWrite(FakeConnection):
+            failed = False
+            async def execute(self, sql, *args):
+                if ("SET state='done'" in sql
+                        and args[2] == "panel:reissue:profile_hub:bind"
+                        and not self.failed):
+                    self.failed = True
+                    raise RuntimeError("simulated journal write failure after CAS")
+                await super().execute(sql, *args)
+
+        monkeypatch = pytest.MonkeyPatch()
+        install, state, messages, old = _reissue_fakes(monkeypatch)
+        conn = FailBindJournalWrite()
+        journal = install.Journal(conn, 1, install.REISSUE_VERSION)
+        bot = SimpleNamespace(id=1, user=SimpleNamespace(id=1))
+        guild = SimpleNamespace(id=1)
+        try:
+            with pytest.raises(RuntimeError, match="after CAS"):
+                await install.reissue_panel(bot, guild, journal, "profile_hub")
+            new_id = state["binding"].message_id
+            assert new_id != 50 and new_id in messages
+            assert not old.deleted
+
+            result = await install.reissue_panel(bot, guild, journal, "profile_hub")
+            assert result["id"] == new_id
+            assert state["binding"].message_id == new_id
+            assert state["binding"].generation == 4
+            assert old.deleted and 50 not in messages
+            assert len(messages) == 1
+        finally:
+            monkeypatch.undo()
+    asyncio.run(run())
+
+
+def test_reissue_cas_conflict_never_deletes_old_message():
+    """A stale generation blocks cleanup; retries cannot bypass the CAS."""
+    async def run():
+        from types import SimpleNamespace
+        from storage import ui_bindings_store as bindings
+        monkeypatch = pytest.MonkeyPatch()
+        install, state, messages, old = _reissue_fakes(monkeypatch)
+        async def conflict(*args, **kwargs):
+            raise bindings.BindingConflict("simulated concurrent update")
+        monkeypatch.setattr(bindings, "bind", conflict)
+        monkeypatch.setattr(install.ui_bindings_store, "bind", conflict)
+        journal = install.Journal(FakeConnection(), 1, install.REISSUE_VERSION)
+        bot = SimpleNamespace(id=1, user=SimpleNamespace(id=1))
+        guild = SimpleNamespace(id=1)
+        try:
+            for _ in range(2):
+                with pytest.raises(bindings.BindingConflict):
+                    await install.reissue_panel(bot, guild, journal, "profile_hub")
+                assert state["binding"].message_id == 50
+                assert not old.deleted and 50 in messages
+            # The send receipt is durable; retry does not create another card.
+            assert len(messages) == 2
+        finally:
+            monkeypatch.undo()
+    asyncio.run(run())
