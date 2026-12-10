@@ -119,7 +119,7 @@ class D8PanelsCog(commands.Cog):
     @app_commands.describe(panel="Какая панель")
     @app_commands.choices(panel=[
         app_commands.Choice(name=s, value=s)
-        for s in d8_panels.ALL_SLOTS
+        for s in d8_panels.PUBLISHABLE_SLOTS
     ])
     @app_commands.default_permissions(administrator=True)
     async def d8panel(
