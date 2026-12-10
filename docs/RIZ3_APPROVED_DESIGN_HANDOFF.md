@@ -1068,3 +1068,20 @@ At this checkpoint, only GitHub repository metadata and source files were read. 
 ### Safety
 - No Voice Control restriction, timer, channel overwrite, Discord message, role, or live guild state was changed by this audit.
 - No Production/Railway operation, Discord live mutation, merge, PR #129 change, economy/game/match state change, or item-gifting activation.
+
+
+## 57. Cross-cog startup lifecycle audit checkpoint — 2026-12-10
+
+### Read-only findings
+- Access rotation scheduler and restart catch-up already wait for gateway READY in the loop before-hook.
+- D8 message-activity flush loop already waits for READY; D8 and Social persistent views are restored again from on_ready with idempotent binding guards.
+- Social Ticket service/view setup has its own on_ready recovery path.
+- Presence Tracker heartbeat waits for READY; its initial cog_load mark is DB-only, while member seeding occurs from on_ready/on_resumed.
+- Paid-game recovery waits for READY before its first recovery tick.
+- Presence REP operation recovery is PostgreSQL-only and does not access guild/channel caches.
+- Ultimatum active tournament resume is invoked from bot on_ready, not from cog_load.
+- Matchmaking recovery/sweeper and Quiz Time session recovery/watchdog now have explicit READY gates; Voice Control timer sweep now also waits for READY.
+
+### Result
+- No additional code change was justified in the reviewed paths. Avoid adding redundant READY waits to DB-only work or duplicating existing on_ready/before_loop recovery.
+- This is a source review only; no runtime Discord, database, match, economy, role, or channel state was inspected or mutated.
