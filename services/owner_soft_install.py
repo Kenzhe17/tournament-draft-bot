@@ -1435,7 +1435,7 @@ async def verify_ui_refresh(bot, guild, slot, receipt):
     await verify_ui_message(guild, slot, msg, binding.channel_id)
 
 
-async def verify_ui_message(guild, slot, msg, channel_id):
+async def verify_ui_message(guild, slot, msg, channel_id, *, check_ticket_link=True):
     from services import d8_panels
     components = list(panel_component_walk(msg))
     texts = [getattr(c, "content", "") or "" for c in components]
@@ -1467,7 +1467,7 @@ async def verify_ui_message(guild, slot, msg, channel_id):
         raise InstallBlocked("Thumbnail UI не подтверждён: " + slot)
     if slot == "ticket_panel" and not ticket_panel_identity(msg):
         raise InstallBlocked("Кнопка тикета не подтверждена.")
-    if slot == "info":
+    if check_ticket_link and slot == "info":
         ticket = await ui_bindings_store.get(guild.id, "ticket_panel")
         if not ticket or not ticket.active:
             raise InstallBlocked("Привязка тикета недоступна.")
@@ -1635,6 +1635,299 @@ async def move_ticket_to_bottom(bot, guild, journal):
     await journal.once("panel:ticket_order:cleanup", cleanup, verify_cleanup, recover=cleanup)
     log.info("Soft install ticket moved below shop: %s -> %s", old["old_id"], sent["id"])
     return sent
+
+
+# ------------------------------------------------------- panel reissue
+# Owner rule (2026-12-10): every permanent UI card gets a NEW message_id.
+# Safe sequence per slot: snapshot bound message -> send new once ->
+# verify actual payload -> CAS binding -> update dependents -> delete
+# only the exact verified old bot message. Uncertain sends are never
+# retried blindly; resume continues from confirmed journal state.
+
+REISSUE_VERSION = "soft-20261210-v2"
+# Порядок #боты: profile → shop → ticket (snowflake order = visual order).
+# info пересобирается после ticket — её ссылка «Тикет» берёт новую привязку.
+REISSUE_SLOTS = ("profile_hub", "shop_hub", "ticket_panel", "info",
+                 "roles", "social", "ratings_rep", "ratings_voice",
+                 "ratings_msgs")
+
+
+async def _panel_content_ok(bot, guild, slot, msg, *, check_ticket_link=True):
+    """Post-send payload verification shared by refresh and reissue.
+
+    Delegates to ``verify_ui_message`` (the canonical payload contract);
+    ``check_ticket_link=False`` skips only the live-binding-dependent
+    info→ticket URL check, used when proving that an already-delivered
+    message is the card this slot's send produced (historical shape),
+    not when validating the canonical binding.
+    """
+    if msg.author.id != bot.user.id or not msg.components:
+        raise InstallBlocked("Карточка не подтверждена: " + slot)
+    await verify_ui_message(guild, slot, msg, msg.channel.id,
+                            check_ticket_link=check_ticket_link)
+
+
+async def _reissue_send_kwargs(bot, guild, slot, channel):
+    """Fresh view + approved art files for one send; no edits."""
+    from services import d8_panels
+    from cogs import social_panels
+    if slot == "social":
+        view = social_panels._panel_view(
+            guild_id=guild.id, channel_id=channel.id)
+        _art, art_file = social_panels._panel_art()
+        kwargs: dict[str, Any] = {
+            "view": view,
+            "allowed_mentions": discord.AllowedMentions.none()}
+        if art_file is not None:
+            kwargs["file"] = art_file
+        return kwargs
+    view, reason = await d8_panels.build_slot_view(slot, guild, channel.id)
+    if view is None:
+        raise InstallBlocked(slot + ": " + str(reason))
+    kwargs = {"view": view,
+              "allowed_mentions": discord.AllowedMentions.none()}
+    art_paths = d8_panels._art_paths(slot)
+    if art_paths:
+        files = [discord.File(str(p), filename=p.name) for p in art_paths]
+        kwargs["files" if len(files) > 1 else "file"] = (
+            files if len(files) > 1 else files[0])
+    return kwargs
+
+
+async def _reissue_preflight(bot, guild):
+    """Read-only: every slot must be buildable before the first send."""
+    from services import d8_panels
+    from cogs import social_panels, social_tickets
+    for slot in REISSUE_SLOTS:
+        route = "social" if slot == "social" else d8_panels.PANEL_BUILDERS[slot]["route"]
+        cid = channel_routing.configured_id(guild.id, route)
+        binding = await ui_bindings_store.get(guild.id, slot)
+        if (not binding or not binding.active
+                or (cid and binding.channel_id != cid)):
+            raise InstallBlocked("Нет активной привязки для переиздания: " + slot)
+        channel = await channel_routing.resolve_explicit(guild, cid, send=True)
+        if channel is None:
+            raise InstallBlocked("Канал панели недоступен: " + slot)
+        if slot == "social":
+            social_panels._panel_view(guild_id=guild.id, channel_id=cid)
+            continue
+        view, reason = await d8_panels.build_slot_view(slot, guild, cid)
+        if view is None:
+            raise InstallBlocked(slot + ": " + str(reason))
+        for name in d8_panels.PANEL_ART.get(slot, ()):
+            if not (d8_panels.PANEL_ART_DIR / name).is_file():
+                raise InstallBlocked("Отсутствует утверждённая иллюстрация: " + slot)
+        if slot == "ticket_panel":
+            try:
+                status = await social_tickets.ensure_service(bot, guild)
+            except PermissionError as exc:
+                raise InstallBlocked("ticket_panel: " + str(exc)) from exc
+            service = social_tickets._services.get(guild.id)
+            if (status not in ("enabled", "exists") or service is None
+                    or service.config != social_tickets._resolve_config(guild.id)):
+                raise InstallBlocked("Активный сервис тикетов не подтверждён.")
+
+
+async def reissue_panel(bot, guild, journal, slot):
+    """One permanent card: new message_id via journaled send/bind/delete."""
+    from services import d8_panels
+    from cogs import social_tickets
+    # Completed slot is confirmed state, not a reason to send again.
+    if await journal.completed(f"panel:reissue:{slot}:cleanup"):
+        return await journal.confirmed_result(
+            f"panel:reissue:{slot}:cleanup")
+    binding, channel, _ = await read_bound_ui(bot, guild, slot)
+    old_receipt = {"id": binding.message_id,
+                   "channel_id": binding.channel_id,
+                   "generation": binding.generation}
+
+    async def verify_snapshot(r):
+        # Shape-only: the snapshot is historical fact. Live binding drift
+        # is re-checked inside send/bind actions, never assumed here.
+        if (r["channel_id"] != channel.id
+                or not channel_routing.valid_id(r["id"])
+                or type(r["generation"]) is not int or r["generation"] < 1):
+            raise InstallBlocked("Неверный снимок переиздания: " + slot)
+
+    async def snapshot():
+        msg = await channel.fetch_message(binding.message_id)
+        if msg.author.id != bot.user.id or not msg.components:
+            raise InstallBlocked("Исходная карточка не подтверждена: " + slot)
+        return dict(old_receipt)
+
+    old = await journal.once(
+        f"panel:reissue:{slot}:snapshot", snapshot, verify_snapshot,
+        recover=snapshot)
+
+    async def fetch_old(*, missing=False):
+        try:
+            return await channel.fetch_message(old["id"])
+        except discord.NotFound:
+            if missing:
+                return None
+            raise
+
+    async def verify_old_message(msg):
+        if (msg is None or msg.id != old["id"] or msg.author.id != bot.user.id
+                or not msg.components):
+            raise InstallBlocked("Старая карточка не подтверждена: " + slot)
+        if slot == "ticket_panel" and not ticket_panel_identity(msg):
+            raise InstallBlocked("Кнопка исходного тикета не подтверждена.")
+
+    async def verify_sent(r):
+        if (r["channel_id"] != channel.id or r["id"] == old["id"]
+                or not channel_routing.valid_id(r["id"])):
+            raise InstallBlocked("Неверный receipt переиздания: " + slot)
+        msg = await channel.fetch_message(r["id"])
+        await _panel_content_ok(bot, guild, slot, msg)
+
+    async def binding_matches(receipt):
+        current = await ui_bindings_store.get(guild.id, slot)
+        return bool(current and current.active
+                    and current.channel_id == receipt["channel_id"]
+                    and current.message_id == receipt["id"]
+                    and current.generation == receipt["generation"])
+
+    async def send():
+        if not await binding_matches(old):
+            raise InstallBlocked("Привязка изменилась до отправки: " + slot)
+        await verify_old_message(await fetch_old())
+        kwargs = await _reissue_send_kwargs(bot, guild, slot, channel)
+        msg = await channel.send(**kwargs)
+        return {"id": msg.id, "channel_id": channel.id}
+
+    async def _find_reissue_candidate():
+        """Exact proof that an uncertain send was delivered.
+
+        Scan channel history newest→oldest down to the snapshot
+        boundary (snowflake ordering). A candidate must be authored by
+        this bot, newer than the old card, and pass the static panel
+        shape checks — the same identity the send itself produces.
+        Exactly one candidate → adopt; none within the proven window →
+        safe to send; more than one → ambiguous, stop. A history
+        failure is never treated as proof of absence.
+        """
+        candidates = []
+        before = None
+        exhausted = True
+        for _page in range(50):
+            try:
+                history = channel.history(limit=100, before=before)
+                page = [m async for m in history]
+            except discord.HTTPException as exc:
+                raise InstallBlocked(
+                    "История канала недоступна: " + slot) from exc
+            if not page:
+                exhausted = False
+                break
+            for msg in page:
+                if msg.id <= old["id"]:
+                    exhausted = False
+                    break
+                if (msg.author.id != bot.user.id
+                        or msg.id == old["id"]):
+                    continue
+                try:
+                    await _panel_content_ok(
+                        bot, guild, slot, msg, check_ticket_link=False)
+                except InstallBlocked:
+                    continue
+                candidates.append(msg)
+            if not exhausted:
+                break
+            before = page[-1]
+        if exhausted:
+            raise InstallBlocked(
+                "Не удалось доказать результат отправки: " + slot)
+        if len(candidates) > 1:
+            raise InstallBlocked("Неоднозначная отправка: " + slot)
+        return candidates[0] if candidates else None
+
+    async def send_or_adopt():
+        """Resume path for an uncertain send: adopt the proven
+        delivery, resend only when history proves absence."""
+        if not await binding_matches(old):
+            raise InstallBlocked("Привязка изменилась до отправки: " + slot)
+        await verify_old_message(await fetch_old())
+        candidate = await _find_reissue_candidate()
+        if candidate is not None:
+            return {"id": candidate.id, "channel_id": channel.id}
+        return await send()
+
+    sent = await journal.once(
+        f"panel:reissue:{slot}:send", send, verify_sent,
+        recover=send_or_adopt, retry_pre_dispatch=True)
+
+    new_receipt = {"id": sent["id"], "channel_id": channel.id,
+                   "generation": old["generation"] + 1}
+
+    async def verify_bound(r):
+        if r != sent or not await binding_matches(new_receipt):
+            raise InstallBlocked("Новая привязка не подтверждена: " + slot)
+        await verify_sent(r)
+        if slot == "ticket_panel":
+            service = social_tickets._services.get(guild.id)
+            if (service is not None
+                    and (service.panel_channel_id != channel.id
+                         or service.panel_message_id != sent["id"])):
+                raise InstallBlocked("Сервис тикетов не обновлён: " + slot)
+
+    async def bind():
+        await verify_sent(sent)
+        if not await binding_matches(new_receipt):
+            if not await binding_matches(old):
+                raise InstallBlocked("Конфликт привязки: " + slot)
+            await ui_bindings_store.bind(
+                guild.id, slot, channel.id, sent["id"],
+                expected_generation=old["generation"])
+        if slot == "ticket_panel":
+            service = social_tickets._services.get(guild.id)
+            if service is not None and service.config == social_tickets._resolve_config(guild.id):
+                service.panel_channel_id = channel.id
+                service.panel_message_id = sent["id"]
+        return sent
+
+    await journal.once(
+        f"panel:reissue:{slot}:bind", bind, verify_bound, recover=bind)
+
+    async def verify_cleanup(r):
+        await verify_bound(r)
+        previous = await fetch_old(missing=True)
+        if previous is not None:
+            raise InstallBlocked("Старая карточка ещё существует: " + slot)
+
+    async def cleanup():
+        await verify_bound(sent)
+        previous = await fetch_old(missing=True)
+        if previous is not None:
+            await verify_old_message(previous)
+            try:
+                await previous.delete()
+            except discord.NotFound:
+                pass
+        return sent
+
+    await journal.once(
+        f"panel:reissue:{slot}:cleanup", cleanup, verify_cleanup,
+        recover=cleanup)
+    log.info("Soft install reissue confirmed %s: %s -> %s",
+             slot, old["id"], sent["id"])
+    return sent
+
+
+async def reissue_panels(bot, guild, journal):
+    """Замена всех постоянных карточек новыми message_id (owner phase)."""
+    require_guild(guild)
+    await verify_all_cards(bot, guild, journal)
+    await _reissue_preflight(bot, guild)
+    vjournal = Journal(journal.conn, guild.id, REISSUE_VERSION)
+    await vjournal.install()
+    results = {}
+    for slot in REISSUE_SLOTS:
+        results[slot] = await reissue_panel(bot, guild, vjournal, slot)
+    final = await verify_all_cards(bot, guild, journal)
+    log.info("Soft install panel reissue completed: %s", final)
+    return {"reissued": results, "verified": final}
 
 
 async def refresh_soft_ui(bot, guild, journal, actor_id):
