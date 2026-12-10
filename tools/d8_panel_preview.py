@@ -132,18 +132,27 @@ def _render(node, out: list[str]) -> None:
     elif t == 9:  # Section
         acc = node.get("accessory") or {}
         thumb = ""
-        if acc.get("type") == 11:  # Thumbnail
-            thumb = (f'<img class="thumb" src="{html.escape(acc.get("media",""))}" alt="">'
-                     if acc.get("media") else "")
-        out.append(f'<div class="section"><div>{_md(str(node.get("text_display",{}).get("content","") if isinstance(node.get("text_display"),dict) else ""))}</div>{thumb}</div>')
+        media = acc.get("media")
+        if isinstance(media, dict):
+            media = media.get("url")
+        if acc.get("type") == 11 and media:  # Thumbnail
+            thumb = (f'<img class="thumb" src="{html.escape(str(media))}" alt="">')
+        # discord.py 2.7: Section → components[] c TextDisplay внутри
+        body = "".join(
+            f'<div class="text">{_md(str(c.get("content","")))}</div>'
+            for c in (node.get("components") or [])
+            if isinstance(c, dict) and c.get("type") == 10)
+        out.append(f'<div class="section"><div>{body}</div>{thumb}</div>')
     elif t == 14:  # Separator
         out.append('<hr class="sep">')
     elif t == 12:  # MediaGallery
         items = node.get("items") or []
         for it in items[:4]:
             media = it.get("media") if isinstance(it, dict) else None
-            if media and media.startswith("http"):
-                out.append(f'<img class="gallery" src="{html.escape(media)}" alt="">')
+            if isinstance(media, dict):
+                media = media.get("url")
+            if media and str(media).startswith("http"):
+                out.append(f'<img class="gallery" src="{html.escape(str(media))}" alt="">')
             elif media:
                 out.append(f'<div class="gallery ph">{html.escape(str(media))}</div>')
     elif t == 2:
@@ -211,6 +220,16 @@ async def _panel_cards() -> list[tuple[str, object]]:
     channel_routing.configured_id = lambda gid, route, **kw: ROUTES.get(
         route, 0)
 
+    # Preview-заглушка TicketService: ticket_panel_view требует
+    # активный сервис только для custom_id-контракта; click здесь
+    # не вызывается (рендер, не dispatch).
+    from cogs import social_tickets
+    async def _noop_click(interaction, action):
+        return None
+    fake_service = SimpleNamespace(click=_noop_click)
+    orig_services = dict(social_tickets._services)
+    social_tickets._services[GID] = fake_service
+
     ratings_board._rows = fake_rows
     try:
         async def add(slot):
@@ -228,6 +247,8 @@ async def _panel_cards() -> list[tuple[str, object]]:
     finally:
         ratings_board._rows = orig_rows
         channel_routing.configured_id = orig_cfg
+        social_tickets._services.clear()
+        social_tickets._services.update(orig_services)
     return out
 
 

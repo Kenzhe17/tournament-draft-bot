@@ -1,0 +1,15 @@
+{
+  "components": [
+    {
+      "type": 17,
+      "accent_color": null,
+      "spoiler": false,
+      "components": [
+        {
+          "type": 10,
+          "content": "◜ faq\n・ информационный центр ещё не настроен"
+        }
+      ]
+    }
+  ]
+}

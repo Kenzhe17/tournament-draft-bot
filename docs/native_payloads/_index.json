@@ -1,0 +1,92 @@
+[
+  {
+    "surface": "panel:info",
+    "file": "panel_info.json",
+    "status": "ok"
+  },
+  {
+    "surface": "panel:roles",
+    "file": "panel_roles.json",
+    "status": "ok"
+  },
+  {
+    "surface": "panel:profile_hub",
+    "file": "panel_profile_hub.json",
+    "status": "ok"
+  },
+  {
+    "surface": "panel:shop_hub",
+    "file": "panel_shop_hub.json",
+    "status": "ok"
+  },
+  {
+    "surface": "panel:ticket_hub",
+    "file": "panel_ticket_hub.json",
+    "status": "ok"
+  },
+  {
+    "surface": "panel:ticket_panel",
+    "file": "panel_ticket_panel.json",
+    "status": "ok"
+  },
+  {
+    "surface": "panel:ratings_rep",
+    "file": "panel_ratings_rep.json",
+    "status": "ok"
+  },
+  {
+    "surface": "panel:ratings_voice",
+    "file": "panel_ratings_voice.json",
+    "status": "ok"
+  },
+  {
+    "surface": "panel:ratings_msgs",
+    "file": "panel_ratings_msgs.json",
+    "status": "ok"
+  },
+  {
+    "surface": "panel:org",
+    "file": "panel_org.json",
+    "status": "ok"
+  },
+  {
+    "surface": "panel:social",
+    "file": "panel_social.json",
+    "status": "ok"
+  },
+  {
+    "surface": "ephemeral:bots/profile",
+    "file": "ephemeral_bots_profile.json",
+    "status": "error"
+  },
+  {
+    "surface": "ephemeral:bots/stats",
+    "file": "ephemeral_bots_stats.json",
+    "status": "error"
+  },
+  {
+    "surface": "ephemeral:bots/shop",
+    "file": "ephemeral_bots_shop.json",
+    "status": "error"
+  },
+  {
+    "surface": "ephemeral:bots/wallet",
+    "file": "ephemeral_bots_wallet.json",
+    "status": "error"
+  },
+  {
+    "surface": "ephemeral:bots/inventory",
+    "file": "ephemeral_bots_inventory.json",
+    "status": "ok"
+  },
+  {
+    "surface": "ephemeral:info/faq",
+    "file": "ephemeral_info_faq.json",
+    "status": "ok"
+  },
+  {
+    "surface": "ephemeral:tickets/open",
+    "file": "ephemeral_tickets_open.json",
+    "status": "ok"
+  }
+]
