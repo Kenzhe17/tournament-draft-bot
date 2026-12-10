@@ -181,11 +181,15 @@ Total static command definitions: 138
 | `/admin delete_thread` | OBSERVED | no admin gate, but scoped to own thread + own game state cleanup — likely intended QoL |
 | Admin/owner gating | PASS(code) | quiztest/d8panel/socialpanel/boosterstrip admin; isolate/card_repair/bot_settings owner; access/banner_admin owner; cashcup+casshcup_test env-gated OFF |
 
+| `ticket_hub` slot | OBSERVED/GAP | second ticket-ish card builder (`/d8panel ticket_hub` → link to ticket channel) NOT in REISSUE_SLOTS and NOT in verify SLOTS — if published in prod it keeps stale message_id and coexists with ticket_panel. Needs owner decision: keep both or retire ticket_hub |
+| Native payload previews | PASS(tooling) | `tools/native_payload_preview.py` dumps real `to_components()` JSON for all 10 permanent panels + org + ephemeral factories → `docs/native_payloads/`; HTML preview renderer fixed for discord.py 2.7 (`docs/d8_panels_preview.html` regenerated, all slots render) |
+| Full local test suite | RUNNING | `pytest tests/` in progress at audit time; CI `python-and-postgres` green on PR #131 |
+
 ### Remaining verification (release gate — not yet done)
 
-- Native payload previews for all surfaces (Discord-native, not HTML approximation)
-- Desktop/mobile screenshots of persistent cards
-- Full PostgreSQL suite run locally (CI `python-and-postgres` green on PR #131 HEAD)
+- ~~Native payload previews~~ DONE: `docs/native_payloads/` real to_components() JSON for all permanent panels
+- Desktop/mobile Discord screenshots of persistent cards (payload JSON verified; visual check needs live client)
+- Full local `pytest tests/` run — in progress, result pending
 - Docker build/smoke (CI green; local smoke pending)
 - Live Discord/Railway verification — impossible from this environment
 - Audit matrix live-evidence column — pending deployment
