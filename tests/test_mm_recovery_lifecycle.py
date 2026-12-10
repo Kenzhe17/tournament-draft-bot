@@ -45,15 +45,19 @@ async def test_match_sweeper_waits_for_gateway_ready(monkeypatch):
     async def wait_until_ready():
         events.append("ready")
 
+    async def recover_initial_queue_state():
+        events.append("recovered")
+
     async def stop_after_first_sleep(seconds):
         events.append(("sleep", seconds))
         raise asyncio.CancelledError
 
     monkeypatch.setattr(mm.asyncio, "sleep", stop_after_first_sleep)
-    cog = SimpleNamespace(bot=SimpleNamespace(
-        wait_until_ready=wait_until_ready,
-    ))
+    cog = SimpleNamespace(
+        bot=SimpleNamespace(wait_until_ready=wait_until_ready),
+        _queue_recovery_task=recover_initial_queue_state(),
+    )
 
     await mm.MMCog._match_sweeper(cog)
 
-    assert events == ["ready", ("sleep", 10)]
+    assert events == ["ready", "recovered", ("sleep", 10)]
