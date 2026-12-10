@@ -1,5 +1,6 @@
 """Quiz Time startup recovery lifecycle tests."""
 
+import asyncio
 from types import SimpleNamespace
 
 import pytest
@@ -53,13 +54,14 @@ async def test_quiz_watchdog_waits_for_gateway_before_first_sweep(monkeypatch):
 
     async def stop_before_sweep(seconds):
         events.append(("sleep", seconds))
-        raise __import__("asyncio").CancelledError
+        raise asyncio.CancelledError
 
     monkeypatch.setattr(quiz_time.asyncio, "sleep", stop_before_sweep)
     cog = SimpleNamespace(
         bot=SimpleNamespace(wait_until_ready=wait_until_ready),
     )
 
-    await quiz_time.QuizTimeCog._watchdog_loop(cog)
+    with pytest.raises(asyncio.CancelledError):
+        await quiz_time.QuizTimeCog._watchdog_loop(cog)
 
     assert events == ["ready", ("sleep", 60)]
