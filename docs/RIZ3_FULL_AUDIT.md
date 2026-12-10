@@ -149,28 +149,46 @@ Total static command definitions: 138
 
 - PR #131 CI: all checks green (panel-build, docker-build, docker-smoke, python-and-postgres).
 
-### Surface findings (code-level audit)
+### Surface findings (code-level audit, feat/riz3-panel-reissue)
 
-- **Shop 2.0** — PASS(code): SELL_RATE=0.5 single source (`models/shop_item.py`), sell payout + case duplicate compensation share `item.sell_price`; 4 cases (basic/premium/elite/special); 20 badges via `services/badge_catalog.py` (5/5/5/5 rarity). Badge/case prices await owner approval — not treated as approved.
-- **Profile 3.0** — PASS(code): avatar thumbnail, ELO/SR (`skill_rating`), `last_elo_change`, match stats, ult ratings in `services/profile_card.py` + `panel_factories.py`.
-- **Social REP/invites** — PASS(code): `REP_INVITE_AMOUNT=3` default, invite attribution + verification window, `/invites` stats (`cogs/reputation.py`).
-- **Presence** — PASS(code, partial): first install free / switch 3 REP (`INSTALL_COST_REP`, `first_install_used`), session timer in `presence_tracker` (online_since, <60s same session). Per-card usage counters + r!z3 link live in external PRESENCE_SERVICE — BLOCKED for repo-side verification.
-- **Games** — PASS(code): only guess_number/coin_flip/high_low/blackjack `status=ready` in `storage/games_config.py`; two coin faces heads/tails GIF assets; durable settlement via `game_rules`; old minigame commands commented out in tournament.py; dice_roll/roulette/math_quiz cogs not loaded.
-- **Quiz Time V2** — PASS(code): `/quiz` GroupCog, DEFAULT_PAUSE_S=10 (clamp 5–120), aliases preserved verbatim, single_message render mode, PG session store.
-- **Tournaments** — PASS(code): sizes 8/16/32, formation draft/balanced-sr/random (draft default), 4x4 match channels `cs-4x4-match-N`.
-- **BR rooms** — PASS(code): crash-safe publication via pending_publication + adopt-on-restart, namespace custom_ids, notify-role ownership tracking.
-- **Ultimatum** — PASS(code): double elimination solo/duo, persistent `ult2:*` custom_ids, bracket/matches/org views.
-- **VAC** — PASS(code): fail-closed `VacCheckUnavailable` on PG outage (commit f7587cdc).
-- **MM (hidden)** — OBSERVED: `cogs/mm.py` exists with MM_ENABLED + feature flag but is NOT loaded in bot.py → /mm unregistered. Per owner history (82d54547 removal, b6663b3e hide-flag) this matches 'hidden MM — do not remove'. Flagged for owner confirmation; no change made.
-- **Whoami** — PASS(code): 2500-answer catalog, rarity weights, anti-repeat 50, 3h cooldown, atomic PG claim, careful publish/refund semantics.
-- **Spontaneous chat events** — PASS(code): coin_drop cog loaded, `spontaneous_events` PG index, natural trigger + `/admin forcedrop`.
-- **Voice Control 2.0** — PASS(code): persistent public panel (`vc_open_panel`), ephemeral personal panels w/ TTL, PG state, VOICE_CONTROL_ENABLED fail-closed for mutations.
-- **Org card** — PARTIAL: OrgPanelView + ui_bindings slot 'org', access-role gating (`has_access_role`). 'REP-only rating' requirement could not be confirmed against a spec doc — BLOCKED pending approved reference.
-- **Roles panel** — PASS vs approved source: catalog.json = approved I8.8 copy (15 regular + 5 booster color, 6 functional, 3 notification). Task text said '16 color, 6 booster' — discrepancy vs approved artifact noted; code follows approved catalog. Role IDs pending owner provisioning (fail-closed without role_map).
-- **Info panel** — PASS(code): SOFT_INFO_COPY, real ticket link from live binding, rules/FAQ buttons, info.webp art.
-- **Welcome** — PASS(code): real `member_count`, soft config verified routes, welcome.png banner.
-- **Ticket lifecycle** — PASS(code): restore on ready (PR #128), archive ACL fail-closed, durable create/claim/close/reopen, panel reissue in PR #131.
-- **Duplicate route check** — PASS: no duplicate command names within same scope (`/top` tournament vs `/quiz top` are different scopes).
+| Surface | Status | Evidence / notes |
+|---|---|---|
+| Permanent panels (info/roles/profile/shop/social/ticket/ratings×3) | PASS(code) | CV2 builders in `services/d8_panels.py` + `social_panel_style.py`; reissue migration in PR #131; info ticket-link resolves live binding |
+| Ticket lifecycle | PASS(code) | PR #128 restore-on-ready + archive ACL fail-closed + durable create/claim/close/reopen (`cogs/social_tickets.py`) |
+| Ticket panel artwork | BLOCKED(owner) | `assets/panels/ticket.png` is generated draft — approval pending |
+| Shop 2.0 | PASS(code) | `SELL_RATE=0.5` single source; sell + case-duplicate share `item.sell_price`; 4 cases; 20 badges (5/5/5/5). Prices await owner approval |
+| Profile 3.0 | PASS(code) | avatar, ELO/SR, last change, stats (`profile_card.py`, `panel_factories.py`) |
+| Social (REP/birthdays/relationships/invites) | PASS(code) | `REP_INVITE_AMOUNT=3`, invite attribution+verification, birthdays/marriages/proposal services, social panel buttons |
+| Presence | PASS(code)/BLOCKED(external) | first install free, switch 3 REP, session timer (`presence_tracker`); per-card usage counters + r!z3 link live in external PRESENCE_SERVICE — unverifiable from repo |
+| Games (Blackjack/coin_flip/High-Low/guess_number) | PASS(code) | only 4 `status=ready`; G3.0 frozen economics (`game_rules.py`); two coin-face GIFs; retired games not loaded |
+| Quiz Time V2 | PASS(code) | `/quiz` GroupCog; DEFAULT_PAUSE_S=10; aliases verbatim; single_message mode; PG sessions |
+| Tournaments 4x4 8/16/32 | PASS(code) | sizes + draft/balanced-sr/random formation; `cs-4x4-match-N` channels; captain draft 60s picks |
+| Draft/teams/results | PASS(code) | FormationMode.DRAFT default; team_store; final views; covered by draft/tournament tests |
+| BR room system | PASS(code) | crash-safe pending_publication + adopt-on-restart; namespace custom_ids; notify-role ownership |
+| Ultimatum | PASS(code) | double elimination solo/duo; persistent `ult2:*` ids |
+| VAC | PASS(code) | fail-closed `VacCheckUnavailable` (f7587cdc) |
+| Hidden MM | OBSERVED | `cogs/mm.py` + MM_ENABLED/feature flag exist; cog NOT loaded → /mm unregistered. Matches owner 'hidden, do not remove' history; flagged for confirmation |
+| Whoami | PASS(code) | 2500 catalog, rarity weights, anti-repeat, 3h cooldown, atomic PG, publish/refund semantics |
+| Spontaneous chat events | PASS(code) | coin_drop cog; `spontaneous_events` PG; natural trigger + `/admin forcedrop` |
+| Voice Control 2.0 | PASS(code) | persistent public panel, ephemeral TTL panels, PG state, mutation fail-closed flag |
+| Org card | PARTIAL/BLOCKED | OrgPanelView + 'org' binding + access-role gate; 'REP-only rating' spec reference missing; Gojo artwork missing |
+| Roles panel | PASS vs approved source | catalog.json = approved I8.8 (15 regular + 5 booster + 6 functional + 3 notification). Task text '16 color/6 booster' conflicts with approved artifact — code follows artifact. 64 Discord IDs pending (fail-closed) |
+| Info/FAQ | PASS(code) | FAQ resolves real published info sections; rules = channel link |
+| Welcome | PASS(code) | real member_count; verified soft routes; welcome.png |
+| /help (native_help) | FAIL→FIXED | `/economy bank status|deposit|withdraw` advertised nonexistent paths (bank is single cmd + action param). Fixed in 25bbdb3e + regression test |
+| Command inventory | PASS | 138 static defs; no duplicate names within scope (`/top` vs `/quiz top` distinct); GroupCog/cogs verified |
+| Dead code (hygiene) | OBSERVED | `views/help_view.py`, `services/social_navigation.py` unreferenced; not user-facing |
+| `/admin delete_thread` | OBSERVED | no admin gate, but scoped to own thread + own game state cleanup — likely intended QoL |
+| Admin/owner gating | PASS(code) | quiztest/d8panel/socialpanel/boosterstrip admin; isolate/card_repair/bot_settings owner; access/banner_admin owner; cashcup+casshcup_test env-gated OFF |
+
+### Remaining verification (release gate — not yet done)
+
+- Native payload previews for all surfaces (Discord-native, not HTML approximation)
+- Desktop/mobile screenshots of persistent cards
+- Full PostgreSQL suite run locally (CI `python-and-postgres` green on PR #131 HEAD)
+- Docker build/smoke (CI green; local smoke pending)
+- Live Discord/Railway verification — impossible from this environment
+- Audit matrix live-evidence column — pending deployment
 
 ### Blockers
 
@@ -181,3 +199,13 @@ Total static command definitions: 138
 - Presence per-card usage counters + r!z3 link — external service, unverifiable from repo.
 - Org 'REP-only rating' spec reference missing.
 - Live Discord/Railway state unverifiable from this environment.
+- MM loaded-state needs owner confirmation (currently hidden/unloaded — matches 'do not remove' but /mm unavailable).
+
+### Progress journal (for next session)
+
+- Branch `feat/riz3-panel-reissue` in worktree `C:\Users\2006k\Downloads\tdb-pr128`, on top of PR #128 head + test fix.
+- Commits: `1f015293` CV2 ticket card + reissue migration; `04340994` audit inventory; `25bbdb3e` help bank fix.
+- PR #131 open → base `feat/classic-riz3-cv2`; CI all green at `25bbdb3e`-era HEAD (recheck after latest push).
+- PR #128 CI green after `57ef2e6e`.
+- Local test runs: owner_soft_install 32, social_tickets_pg+d8_panels 32, social_panels/views/org/owner_soft_live/access_panel 61, owner_native_design 10 — all pass.
+- Inventory artifact: `/tmp/cmd_inventory_uniq.json` (AST extraction script was inline; regenerate if needed).
