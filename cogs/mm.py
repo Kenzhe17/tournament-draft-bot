@@ -745,6 +745,9 @@ class MMCog(commands.Cog):
 
     async def _match_sweeper(self) -> None:
         """Фоновая задача: запуск отложенных матчей + reconcile пула."""
+        # Started from cog_load before the first gateway READY. Avoid
+        # match/channel recovery attempts until guild caches are available.
+        await self.bot.wait_until_ready()
         while True:
             try:
                 await asyncio.sleep(10)
