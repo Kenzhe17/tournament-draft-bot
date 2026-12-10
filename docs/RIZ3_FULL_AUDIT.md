@@ -167,7 +167,7 @@ Total static command definitions: 138
 | BR room system | PASS(code) | crash-safe pending_publication + adopt-on-restart; namespace custom_ids; notify-role ownership |
 | Ultimatum | PASS(code) | double elimination solo/duo; persistent `ult2:*` ids |
 | VAC | PASS(code) | fail-closed `VacCheckUnavailable` (f7587cdc) |
-| Hidden MM | OBSERVED | `cogs/mm.py` + MM_ENABLED/feature flag exist; cog NOT loaded → /mm unregistered. Matches owner 'hidden, do not remove' history; flagged for confirmation |
+| Hidden MM | PASS(hidden) | `cogs/mm.py` exists but is NEVER `load_extension`'d in `bot.py` — MMCog never registers, `/mm` commands absent, `bot.mm_cog` unset (tournament guards are dead-but-safe). `LOCKED_CHANNELS` still importable for channel-lock cleanup. Matches 'hidden, do not remove'. `MM_ENABLED` env + retired `feature.matchmaking_enabled` flag are moot while cog unloaded |
 | Whoami | PASS(code) | 2500 catalog, rarity weights, anti-repeat, 3h cooldown, atomic PG, publish/refund semantics |
 | Spontaneous chat events | PASS(code) | coin_drop cog; `spontaneous_events` PG; natural trigger + `/admin forcedrop` |
 | Voice Control 2.0 | PASS(code) | persistent public panel, ephemeral TTL panels, PG state, mutation fail-closed flag |
@@ -177,19 +177,20 @@ Total static command definitions: 138
 | Welcome | PASS(code) | real member_count; verified soft routes; welcome.png |
 | /help (native_help) | FAIL→FIXED | `/economy bank status|deposit|withdraw` advertised nonexistent paths (bank is single cmd + action param). Fixed in 25bbdb3e + regression test |
 | Command inventory | PASS | 138 static defs; no duplicate names within scope (`/top` vs `/quiz top` distinct); GroupCog/cogs verified |
-| Dead code (hygiene) | OBSERVED | `views/help_view.py`, `services/social_navigation.py` unreferenced; not user-facing |
+| Dead/unloaded cogs (hygiene) | OBSERVED | never `load_extension`'d in `bot.py`: `cogs/mm.py` (hidden MM — intended), `cogs/mod.py`, `cogs/moderation.py`, `cogs/pet.py`, `cogs/wardrobe.py` (retired categories per `personal_inventory`), `cogs/math_quiz.py`, `cogs/games/dice_roll.py`, `roulette.py` (retired per `game_rules.RETIRED_GAMES`), `cogs/games_view.py`. `bot/` package = legacy shadow (only TYPE_CHECKING imports). No user-facing impact; do not revive |
 | `/admin delete_thread` | OBSERVED | no admin gate, but scoped to own thread + own game state cleanup — likely intended QoL |
 | Admin/owner gating | PASS(code) | quiztest/d8panel/socialpanel/boosterstrip admin; isolate/card_repair/bot_settings owner; access/banner_admin owner; cashcup+casshcup_test env-gated OFF |
 
-| `ticket_hub` slot | OBSERVED/GAP | second ticket-ish card builder (`/d8panel ticket_hub` → link to ticket channel) NOT in REISSUE_SLOTS and NOT in verify SLOTS — if published in prod it keeps stale message_id and coexists with ticket_panel. Needs owner decision: keep both or retire ticket_hub |
+| `ticket_hub` slot | GAP(owner decision) | second ticket-ish card builder (`/d8panel ticket_hub` → link to ticket channel, custom_id factory_ticket_open) is publishable via admin cmd but NOT in REISSUE_SLOTS, NOT in verify SLOTS(6), NOT in ALL bindings lifecycle — if a prod binding exists it keeps the old message_id and coexists with ticket_panel. Needs owner decision: keep both cards or retire ticket_hub |
 | Native payload previews | PASS(tooling) | `tools/native_payload_preview.py` dumps real `to_components()` JSON for all 10 permanent panels + org + ephemeral factories → `docs/native_payloads/`; HTML preview renderer fixed for discord.py 2.7 (`docs/d8_panels_preview.html` regenerated, all slots render) |
-| Full local test suite | RUNNING | `pytest tests/` in progress at audit time; CI `python-and-postgres` green on PR #131 |
+| Full local test suite | PASS | `pytest tests/` → **4333 passed, 7 skipped** (918s). One env-portability defect found+fixed: `test_cgroup_v2_and_disk_stats` failed on Windows (`os.statvfs` absent) → `utils/perf_metrics.py` now falls back to `shutil.disk_usage` (commit b60366de); test passes 4/4 locally, CI Linux unaffected |
 
 ### Remaining verification (release gate — not yet done)
 
 - ~~Native payload previews~~ DONE: `docs/native_payloads/` real to_components() JSON for all permanent panels
 - Desktop/mobile Discord screenshots of persistent cards (payload JSON verified; visual check needs live client)
-- Full local `pytest tests/` run — in progress, result pending
+- ~~Full local pytest~~ DONE: 4333 passed / 7 skipped; Windows-only statvfs gap fixed (b60366de)
+- Docker build/smoke — no local Docker; rely on CI `docker-build`+`docker-smoke` (green on PR #131 HEAD; re-check after latest commits)
 - Docker build/smoke (CI green; local smoke pending)
 - Live Discord/Railway verification — impossible from this environment
 - Audit matrix live-evidence column — pending deployment
