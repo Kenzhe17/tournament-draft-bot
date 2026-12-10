@@ -97,3 +97,13 @@ def test_help_bank_is_single_command_with_action():
     assert '/economy bank' in paths
     assert not any(p.startswith('/economy bank ') for p in paths)
     assert dict(entries)['/economy bank']
+
+
+def test_ticket_hub_is_legacy_only_not_publishable():
+    """Legacy ticket_hub stays registered for recovery, but cannot be republished."""
+    from services import d8_panels
+
+    assert "ticket_hub" in d8_panels.ALL_SLOTS
+    assert "ticket_hub" not in d8_panels.PUBLISHABLE_SLOTS
+    assert "ticket_panel" in d8_panels.PUBLISHABLE_SLOTS
+    assert "ticket_hub" in d8_panels.PANEL_BUILDERS
