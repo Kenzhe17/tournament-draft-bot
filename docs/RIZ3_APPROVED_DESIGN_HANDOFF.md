@@ -981,3 +981,21 @@ At this checkpoint, only GitHub repository metadata and source files were read. 
 ### Safety confirmation
 - No voice-channel mode, restriction, overwrite, Discord message, role, guild setting, or user state was modified. This is startup retry behavior only.
 - No Production deployment, Railway operation, live Discord mutation, merge, PR #129 change, economy/game/match change, or item-gifting activation.
+
+
+## 51. Matchmaking queue recovery waits for gateway READY — 2026-12-10
+
+### Finding
+- Reviewed additional startup paths after the D8/Social/Ticket lifecycle fixes.
+- MMCog.cog_load starts _recover_queues as a background task from setup_hook, before Discord gateway READY. The recovery task previously relied on a fixed 10-second sleep before registering persistent queue views and updating saved queue panels. If gateway readiness took longer, the timer could expire while guild/channel cache was unavailable; per-view registration errors were logged and the one-shot recovery then continued without a lifecycle retry.
+
+### Change and regression test
+- _recover_queues now awaits bot.wait_until_ready() before the existing 10-second settling delay and the queue recovery pass.
+- Added tests/test_mm_recovery_lifecycle.py to verify READY is awaited before the delay/recovery.
+- Source commit: 775172ae1dedf3c2db8c3a1cd18d6be0a2890c3f.
+- Test commit: 43744e7869ce330158ecc01b452e20f76278c5e9.
+- CI for this change is pending; do not claim it passed until the exact test-head workflow completes.
+
+### Safety confirmation
+- This changes only the startup gate for existing saved matchmaking queue recovery. No match, queue, player, channel, panel message, or tournament state was changed during the audit.
+- No Production deployment, Railway operation, live Discord mutation, merge, PR #129 change, economy/game rule change, or item-gifting activation.
