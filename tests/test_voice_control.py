@@ -3081,3 +3081,25 @@ async def test_voice_control_startup_reconcile_retries_after_failure(monkeypatch
     await cog.on_ready()
     assert attempts == 2
     assert refreshes == [guild.id]
+
+
+@pytest.mark.asyncio
+async def test_voice_control_sweep_waits_for_gateway_ready(monkeypatch):
+    from cogs import voice_control as voice_cog
+
+    events = []
+
+    async def wait_until_ready():
+        events.append("ready")
+
+    async def stop_before_sweep(seconds):
+        events.append(("sleep", seconds))
+        raise asyncio.CancelledError
+
+    monkeypatch.setattr(voice_cog.asyncio, "sleep", stop_before_sweep)
+    cog = voice_cog.VoiceControlCog(NS(wait_until_ready=wait_until_ready))
+
+    with pytest.raises(asyncio.CancelledError):
+        await cog._sweep_loop()
+
+    assert events == ["ready", ("sleep", 20)]
