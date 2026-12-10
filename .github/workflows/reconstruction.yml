@@ -74,6 +74,14 @@ jobs:
           npm ci --no-audit --no-fund
           npm run build
 
+      - name: Upload final owner preview
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: riz3-final-preview
+          path: docs/riz3_final_preview.html
+          if-no-files-found: error
+          retention-days: 14
+
   # Docker runtime smoke: реальный docker build существующего
   # Dockerfile + запуск контейнера против PostgreSQL. Проверяет
   # импорт bot, миграции Voice Control, загрузку cog, регистрацию
