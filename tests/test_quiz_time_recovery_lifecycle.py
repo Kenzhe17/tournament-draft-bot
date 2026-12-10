@@ -1,0 +1,44 @@
+"""Quiz Time startup recovery lifecycle tests."""
+
+from types import SimpleNamespace
+
+import pytest
+
+from cogs import quiz_time
+
+
+@pytest.mark.asyncio
+async def test_quiz_recovery_waits_for_gateway_before_db_and_discord_cleanup(
+    monkeypatch,
+):
+    events = []
+
+    async def wait_until_ready():
+        events.append("ready")
+
+    async def list_unfinished_sessions():
+        events.append("list_unfinished")
+        return []
+
+    async def sessions_needing_finalize():
+        events.append("needs_finalize")
+        return []
+
+    monkeypatch.setattr(
+        quiz_time.quiz_time_store,
+        "list_unfinished_sessions",
+        list_unfinished_sessions,
+    )
+    monkeypatch.setattr(
+        quiz_time.quiz_time_store,
+        "sessions_needing_finalize",
+        sessions_needing_finalize,
+    )
+
+    cog = SimpleNamespace(bot=SimpleNamespace(
+        wait_until_ready=wait_until_ready,
+    ))
+
+    await quiz_time.QuizTimeCog._recover_on_start(cog)
+
+    assert events == ["ready", "list_unfinished", "needs_finalize"]
