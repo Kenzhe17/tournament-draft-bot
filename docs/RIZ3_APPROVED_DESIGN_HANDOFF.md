@@ -1050,3 +1050,21 @@ At this checkpoint, only GitHub repository metadata and source files were read. 
 ### Safety
 - No Quiz Time session, reward, restriction, AutoMod rule, Discord message, or live guild state was changed by this code review.
 - No Production/Railway operation, Discord live mutation, merge, PR #129 change, economy/game/match state change, or item-gifting activation.
+
+
+## 56. Voice Control timer sweep waits for gateway READY — 2026-12-10
+
+### Finding
+- VoiceControlCog starts _sweep_loop from cog_load, before gateway READY. The loop's first 20-second pass calls vc.sweep_timers, which may release Discord voice restrictions and reconcile pending_apply/pending_release rows.
+- If gateway startup takes longer than 20 seconds, the first pass could run while guild/member caches are not ready. Later passes retry, but an early claim/reconciliation attempt is unnecessary and can delay recovery when Discord state is not yet resolvable.
+
+### Change and regression test
+- _sweep_loop now awaits bot.wait_until_ready() before its existing 20-second periodic loop.
+- Added tests/test_voice_control.py::test_voice_control_sweep_waits_for_gateway_ready, asserting READY precedes the first timer tick.
+- Source commit: 86d3494613ede9aad68dc2efec1c43dc4cfb7bff.
+- Test commit: ef445e072c5fb373266f186f5e194d68c5b7ef9b.
+- CI for the final branch head must complete all four workflow jobs before this change is called validated.
+
+### Safety
+- No Voice Control restriction, timer, channel overwrite, Discord message, role, or live guild state was changed by this audit.
+- No Production/Railway operation, Discord live mutation, merge, PR #129 change, economy/game/match state change, or item-gifting activation.
