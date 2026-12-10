@@ -1006,3 +1006,21 @@ At this checkpoint, only GitHub repository metadata and source files were read. 
 - Clarified the Matchmaking cog-load comment: FREE-slot Discord overwrites are now intentionally applied from the READY-gated recovery pass.
 - Follow-up source commits: `98e9379b6218a44461dc9786b20e7ce2f79ad564` (MM comment), `6404a149719936d826f967c59eb82c13ab9727a0` (Quiz Time exception handling).
 - The original tests remain unchanged; CI must validate the final PR head, not only the earlier test commits.
+
+
+## 54. Matchmaking sweeper waits for gateway READY — 2026-12-10
+
+### Finding
+- The queue recovery pass and FREE-slot overwrite reconciliation now wait for READY (sections 51 and 53), but the separate recurring `_match_sweeper` also starts from `cog_load`.
+- Its first 10-second tick could attempt to start waiting matches or update queue cards before guild/channel cache population. Unlike one-shot recovery, it retries periodically, but the early pass was unnecessary and could emit transient errors.
+
+### Change and regression test
+- `_match_sweeper` now awaits `bot.wait_until_ready()` once before entering its recurring loop.
+- Extended `tests/test_mm_recovery_lifecycle.py` with a cancellation-driven test verifying READY precedes the first 10-second tick.
+- Source commit: 7aec1b5bcb7cee7dd99307e055c6abbfb6aa4b1e.
+- Test commit: 8942b1420b717c1309ca721a40eb7437c23e9798.
+- CI pending for the final branch head.
+
+### Safety
+- No match start, queue state, channel allocation, player, tournament, or Discord message was changed by this review. The existing sweeper still runs with the same 10-second cadence after READY.
+- No Production/Railway/Discord live operation, merge, PR #129 change, or item-gifting activation.
