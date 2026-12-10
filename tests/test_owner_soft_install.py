@@ -445,7 +445,9 @@ def test_ticket_order_is_same_channel_and_after_both_cards():
     assert not ticket_is_last(NS(channel_id=2, message_id=5), p, s)
 
 
-def _reissue_fakes(monkeypatch, *, slot="profile_hub", send_error=None):
+def _reissue_fakes(monkeypatch, *, slot="profile_hub", send_error=None,
+                   send_delivered_error=None, history_error=None,
+                   delete_fail_once=False):
     """In-memory Discord + bindings for reissue_panel tests."""
     from types import SimpleNamespace as NS
     import services.owner_soft_install as install
@@ -455,6 +457,7 @@ def _reissue_fakes(monkeypatch, *, slot="profile_hub", send_error=None):
     CID = 7001
     messages = {}
     counter = [100]
+    fail_delete = [delete_fail_once]
 
     class FakeMsg:
         def __init__(self, mid):
@@ -462,15 +465,28 @@ def _reissue_fakes(monkeypatch, *, slot="profile_hub", send_error=None):
             self.author = NS(id=1)
             self.channel = NS(id=CID)
             self.deleted = False
-            self.components = [NS(
-                type=discord.ComponentType.thumbnail,
-                media=NS(attachment_id=mid,
-                         url=f"https://cdn.discordapp.com/attachments/{CID}/{mid}/profile.jpg")),
-                NS(content="твоя карточка и статистика")]
-            self.attachments = [NS(filename="profile.jpg")]
+            if slot == "ticket_panel":
+                self.components = [
+                    NS(type=discord.ComponentType.thumbnail,
+                       media=NS(attachment_id=mid,
+                                url=f"https://cdn.discordapp.com/attachments/{CID}/{mid}/ticket.png")),
+                    NS(content=d8.TICKET_CARD_TEXT),
+                    NS(custom_id="rz3:ticket:v1:create")]
+                self.attachments = [NS(filename="ticket.png")]
+            else:
+                self.components = [NS(
+                    type=discord.ComponentType.thumbnail,
+                    media=NS(attachment_id=mid,
+                             url=f"https://cdn.discordapp.com/attachments/{CID}/{mid}/profile.jpg")),
+                    NS(content="твоя карточка и статистика")]
+                self.attachments = [NS(filename="profile.jpg")]
             self.embeds = []
 
         async def delete(self):
+            if fail_delete[0]:
+                fail_delete[0] = False
+                raise discord.HTTPException(
+                    NS(status=500, reason="delete failed"), "boom")
             self.deleted = True
             messages.pop(self.id, None)
 
@@ -491,7 +507,23 @@ def _reissue_fakes(monkeypatch, *, slot="profile_hub", send_error=None):
             counter[0] += 1
             msg = FakeMsg(counter[0])
             messages[msg.id] = msg
+            if send_delivered_error is not None:
+                raise send_delivered_error
             return msg
+
+        def history(self, limit=100, before=None):
+            if history_error is not None:
+                raise history_error
+
+            ids = sorted(
+                (m for m in messages.values()
+                 if not m.deleted and (before is None or m.id < before)),
+                key=lambda m: m.id, reverse=True)[:limit]
+
+            async def gen():
+                for m in ids:
+                    yield m
+            return gen()
 
     old = FakeMsg(50)
     messages[old.id] = old
@@ -568,11 +600,97 @@ def test_reissue_panel_uncertain_send_never_retried():
         try:
             with pytest.raises(TimeoutError):
                 await install.reissue_panel(bot, guild, journal, "profile_hub")
-            # Resume: intent without receipt → blocked, send not repeated.
-            with pytest.raises(InstallBlocked, match="Неопределённый"):
+            # Resume: history proves no delivery → exactly one resend
+            # is attempted (still fails here), never a blind retry loop
+            # and never a delete/bind of an unverified message.
+            with pytest.raises(TimeoutError):
                 await install.reissue_panel(bot, guild, journal, "profile_hub")
             assert state["binding"].message_id == 50
             assert not old.deleted
+            assert len(messages) == 1
+        finally:
+            monkeypatch.undo()
+    asyncio.run(run())
+
+
+def test_reissue_panel_adopts_proven_uncertain_delivery():
+    """Send delivered but client timed out → resume adopts, no dup."""
+    async def run():
+        from types import SimpleNamespace
+        monkeypatch = pytest.MonkeyPatch()
+        install, state, messages, old = _reissue_fakes(
+            monkeypatch,
+            send_delivered_error=TimeoutError("response lost after delivery"))
+        journal = install.Journal(FakeConnection(), 1, install.REISSUE_VERSION)
+        bot = SimpleNamespace(id=1, user=SimpleNamespace(id=1))
+        guild = SimpleNamespace(id=1)
+        try:
+            # First run: msg 101 is stored, then the client "times out".
+            with pytest.raises(TimeoutError):
+                await install.reissue_panel(bot, guild, journal, "profile_hub")
+            assert 101 in messages and state["binding"].message_id == 50
+            # Resume: history proves delivery → adopt 101, no resend.
+            result = await install.reissue_panel(bot, guild, journal, "profile_hub")
+            assert result["id"] == 101
+            assert state["binding"].message_id == 101
+            assert state["binding"].generation == 4
+            assert old.deleted and 50 not in messages
+            assert sorted(messages) == [101]
+            again = await install.reissue_panel(bot, guild, journal, "profile_hub")
+            assert again == result and sorted(messages) == [101]
+        finally:
+            monkeypatch.undo()
+    asyncio.run(run())
+
+
+def test_reissue_panel_ambiguous_delivery_blocks():
+    """Two exact-match candidates → stop, never guess."""
+    async def run():
+        from types import SimpleNamespace
+        monkeypatch = pytest.MonkeyPatch()
+        install, state, messages, old = _reissue_fakes(
+            monkeypatch, send_error=TimeoutError("lost"))
+        journal = install.Journal(FakeConnection(), 1, install.REISSUE_VERSION)
+        bot = SimpleNamespace(id=1, user=SimpleNamespace(id=1))
+        guild = SimpleNamespace(id=1)
+        try:
+            with pytest.raises(TimeoutError):
+                await install.reissue_panel(bot, guild, journal, "profile_hub")
+            # Simulate a second identical bot card appearing in channel.
+            binding, channel, _ = await install.read_bound_ui(bot, guild, "profile_hub")
+            extra = type(old)(101)
+            messages[extra.id] = extra
+            also = type(old)(102)
+            messages[also.id] = also
+            with pytest.raises(InstallBlocked, match="Неоднозначная"):
+                await install.reissue_panel(bot, guild, journal, "profile_hub")
+            assert state["binding"].message_id == 50
+            assert not old.deleted
+        finally:
+            monkeypatch.undo()
+    asyncio.run(run())
+
+
+def test_reissue_panel_history_failure_never_proves_absence():
+    """History fetch error → InstallBlocked, no resend attempted."""
+    async def run():
+        from types import SimpleNamespace
+        monkeypatch = pytest.MonkeyPatch()
+        err = discord.HTTPException(
+            SimpleNamespace(status=500, reason="oops"), "boom")
+        install, state, messages, old = _reissue_fakes(
+            monkeypatch, send_error=TimeoutError("lost"),
+            history_error=err)
+        journal = install.Journal(FakeConnection(), 1, install.REISSUE_VERSION)
+        bot = SimpleNamespace(id=1, user=SimpleNamespace(id=1))
+        guild = SimpleNamespace(id=1)
+        try:
+            with pytest.raises(TimeoutError):
+                await install.reissue_panel(bot, guild, journal, "profile_hub")
+            with pytest.raises(InstallBlocked, match="История канала"):
+                await install.reissue_panel(bot, guild, journal, "profile_hub")
+            assert state["binding"].message_id == 50
+            assert len(messages) == 1
         finally:
             monkeypatch.undo()
     asyncio.run(run())
@@ -660,6 +778,194 @@ def test_reissue_recovers_when_cas_succeeded_but_journal_finish_failed():
             assert len(messages) == 1
         finally:
             monkeypatch.undo()
+    asyncio.run(run())
+
+
+def _seed_partial_journal(journal, *, slot, old, sent_id):
+    """snapshot+send done, bind intent/NULL — crash after CAS window."""
+    gid, ver = journal.guild_id, journal.version
+    journal.conn.rows[(gid, ver, f"panel:reissue:{slot}:snapshot")] = {
+        "state": "done",
+        "result": {"id": old, "channel_id": 7001, "generation": 3}}
+    journal.conn.rows[(gid, ver, f"panel:reissue:{slot}:send")] = {
+        "state": "done",
+        "result": {"id": sent_id, "channel_id": 7001}}
+    journal.conn.rows[(gid, ver, f"panel:reissue:{slot}:bind")] = {
+        "state": "intent", "result": None}
+
+
+def test_reissue_resume_after_cas_before_journal_fix():
+    """CAS committed but bind step never journaled → resume adopts
+    the already-bound receipt, no second CAS, no resend."""
+    async def run():
+        from types import SimpleNamespace
+        monkeypatch = pytest.MonkeyPatch()
+        install, state, messages, old = _reissue_fakes(monkeypatch)
+        journal = install.Journal(FakeConnection(), 1, install.REISSUE_VERSION)
+        bot = SimpleNamespace(id=1, user=SimpleNamespace(id=1))
+        guild = SimpleNamespace(id=1)
+        try:
+            # New card already delivered (101) and binding already CAS'd.
+            new_msg = type(old)(101)
+            messages[new_msg.id] = new_msg
+            state["binding"] = SimpleNamespace(
+                guild_id=1, slot="profile_hub", channel_id=7001,
+                message_id=101, generation=4, active=True)
+            _seed_partial_journal(journal, slot="profile_hub", old=50, sent_id=101)
+            result = await install.reissue_panel(
+                bot, guild, journal, "profile_hub")
+            assert result["id"] == 101
+            assert state["binding"].message_id == 101
+            assert state["binding"].generation == 4
+            assert old.deleted and 50 not in messages
+            assert sorted(messages) == [101]
+        finally:
+            monkeypatch.undo()
+    asyncio.run(run())
+
+
+def test_reissue_cleanup_delete_failure_resumes():
+    """New panel bound, old delete failed → resume retries only the
+    exact snapshotted message, then completes."""
+    async def run():
+        from types import SimpleNamespace
+        monkeypatch = pytest.MonkeyPatch()
+        install, state, messages, old = _reissue_fakes(
+            monkeypatch, delete_fail_once=True)
+        journal = install.Journal(FakeConnection(), 1, install.REISSUE_VERSION)
+        bot = SimpleNamespace(id=1, user=SimpleNamespace(id=1))
+        guild = SimpleNamespace(id=1)
+        try:
+            with pytest.raises(discord.HTTPException):
+                await install.reissue_panel(bot, guild, journal, "profile_hub")
+            # Bind already committed; only cleanup is pending.
+            assert state["binding"].message_id != 50
+            assert 50 in messages and not old.deleted
+            result = await install.reissue_panel(
+                bot, guild, journal, "profile_hub")
+            assert result["id"] == state["binding"].message_id
+            assert old.deleted and 50 not in messages
+            assert len(messages) == 1
+        finally:
+            monkeypatch.undo()
+    asyncio.run(run())
+
+
+def test_reissue_old_message_already_deleted():
+    """Old card gone before resume → cleanup proves absence, no error,
+    no deletion of anything else."""
+    async def run():
+        from types import SimpleNamespace
+        monkeypatch = pytest.MonkeyPatch()
+        install, state, messages, old = _reissue_fakes(monkeypatch)
+        journal = install.Journal(FakeConnection(), 1, install.REISSUE_VERSION)
+        bot = SimpleNamespace(id=1, user=SimpleNamespace(id=1))
+        guild = SimpleNamespace(id=1)
+        try:
+            new_msg = type(old)(101)
+            messages[new_msg.id] = new_msg
+            messages.pop(50)  # externally deleted before resume
+            state["binding"] = SimpleNamespace(
+                guild_id=1, slot="profile_hub", channel_id=7001,
+                message_id=101, generation=4, active=True)
+            _seed_partial_journal(journal, slot="profile_hub", old=50, sent_id=101)
+            result = await install.reissue_panel(
+                bot, guild, journal, "profile_hub")
+            assert result["id"] == 101
+            assert sorted(messages) == [101]
+        finally:
+            monkeypatch.undo()
+    asyncio.run(run())
+
+
+def test_reissue_transient_verify_failure_keeps_receipt():
+    """Receipt saved, payload check failed transiently → resume
+    finishes verification without a second send."""
+    async def run():
+        from types import SimpleNamespace
+        monkeypatch = pytest.MonkeyPatch()
+        install, state, messages, old = _reissue_fakes(monkeypatch)
+        journal = install.Journal(FakeConnection(), 1, install.REISSUE_VERSION)
+        bot = SimpleNamespace(id=1, user=SimpleNamespace(id=1))
+        guild = SimpleNamespace(id=1)
+        real_check = install._panel_content_ok
+        failed = [False]
+
+        async def flaky_check(b, g, s, m, **kw):
+            if m.id != 50 and not failed[0]:
+                failed[0] = True
+                raise InstallBlocked("CDN timeout")
+            return await real_check(b, g, s, m, **kw)
+
+        monkeypatch.setattr(install, "_panel_content_ok", flaky_check)
+        try:
+            with pytest.raises(InstallBlocked, match="CDN timeout"):
+                await install.reissue_panel(bot, guild, journal, "profile_hub")
+            # Receipt persisted; resume verifies and completes, no resend.
+            result = await install.reissue_panel(
+                bot, guild, journal, "profile_hub")
+            assert result["id"] == 101
+            assert len(messages) == 1
+            assert state["binding"].message_id == 101
+        finally:
+            monkeypatch.undo()
+    asyncio.run(run())
+
+
+def test_reissue_ticket_panel_updates_service():
+    """ticket_panel reissue repoints TicketService.panel_message_id
+    and the service survives as the same object."""
+    async def run():
+        from types import SimpleNamespace
+        from cogs import social_tickets
+        monkeypatch = pytest.MonkeyPatch()
+        install, state, messages, old = _reissue_fakes(
+            monkeypatch, slot="ticket_panel")
+        journal = install.Journal(FakeConnection(), 1, install.REISSUE_VERSION)
+        bot = SimpleNamespace(id=1, user=SimpleNamespace(id=1))
+        guild = SimpleNamespace(id=1)
+        sentinel = object()
+        service = SimpleNamespace(
+            panel_channel_id=7001, panel_message_id=50, config=sentinel)
+        social_tickets._services[1] = service
+        monkeypatch.setattr(
+            social_tickets, "_resolve_config", lambda gid: sentinel)
+        try:
+            result = await install.reissue_panel(
+                bot, guild, journal, "ticket_panel")
+            assert result["id"] == 101
+            assert service.panel_message_id == 101
+            assert service.panel_channel_id == 7001
+            assert state["binding"].message_id == 101
+            assert old.deleted
+        finally:
+            social_tickets._services.pop(1, None)
+            monkeypatch.undo()
+    asyncio.run(run())
+
+
+def test_journal_send_step_single_dispatch_under_race():
+    """Two concurrent once() on the same step: journal PK allows a
+    single intent row — the loser never reaches the action."""
+    async def run():
+        conn = FakeConnection()
+        j = Journal(conn, 1)
+        calls = []
+
+        async def action():
+            calls.append(1)
+            await asyncio.sleep(0)
+            return {"id": 7}
+
+        async def verify(v):
+            pass
+
+        results = await asyncio.gather(
+            j.once("send:x", action, verify),
+            j.once("send:x", action, verify),
+            return_exceptions=True)
+        assert calls == [1]
+        assert sum(1 for r in results if isinstance(r, dict)) == 1
     asyncio.run(run())
 
 
