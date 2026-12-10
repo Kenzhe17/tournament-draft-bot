@@ -942,3 +942,23 @@ At this checkpoint, only GitHub repository metadata and source files were read. 
 ### Safety confirmation
 - No live guild panel, role, queue, exemption, message, or configuration was touched.
 - No Production deployment, Railway operation, merge, PR #129 change, economy/game/match change, or item-gifting activation.
+
+
+
+## 49. Access rotation CI failure triage and fixture correction — 2026-12-10
+
+### CI finding
+- Workflow #646: https://github.com/Kenzhe17/tournament-draft-bot/actions/runs/48364323275
+- Exact tested commit: 4213fd651ec48081314bf0076e8b9a3e211e549a.
+- Three jobs passed: panel-build, docker-smoke, docker-build.
+- python-and-postgres ran 4,394 passed and 1 failed. The only failure was the pre-existing focused test `tests/test_access_rotation.py::test_rotation_loop_skips_disallowed_guilds`, which used a minimal fake cog with no `_ensure_panel_ready` method after the scheduler was refactored to call that helper. The failure was a test-fixture mismatch, not a product/runtime failure. The dedicated helper behavior is independently covered by `tests/test_access_panel_retry.py`.
+- Ticket lifecycle workflow #631 (run 48361812407), D8/Social lifecycle workflow #641 (run 48362404211), and its paired run #642 (run 48362420992) completed with all four jobs SUCCESS.
+
+### Correction
+- Updated the rotation-loop test fake to implement a successful no-op `_ensure_panel_ready`. This keeps that test scoped to its stated purpose—skipping disallowed guilds—while the separate Access retry test validates failure/retry/memoization.
+- Test-fixture correction commit: cec531f8cd9d94017b0361d55ac12452c6a24489.
+- New CI for this correction must complete before claiming the branch is green.
+
+### Safety confirmation
+- Test-only change. No production source, guild, panel, role, queue, exemption, message, database, or runtime configuration was changed.
+- PR #130 remains Draft; no merge, deploy, Railway operation, Discord mutation, PR #129 change, or item-gifting activation.
