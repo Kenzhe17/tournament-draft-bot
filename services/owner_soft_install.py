@@ -1496,14 +1496,21 @@ async def move_ticket_to_bottom(bot, guild, journal):
     shop, _, _ = await read_bound_ui(bot, guild, "shop_hub")
     if not (ticket.channel_id == profile.channel_id == shop.channel_id):
         raise InstallBlocked("Тикет и карточки ботов в разных каналах.")
+    config = social_tickets._resolve_config(guild.id)
+    if config is None:
+        raise InstallBlocked("Настройки сервиса тикетов не подтверждены.")
+    await social_tickets.ensure_service(bot, guild)
+    service = social_tickets._services.get(guild.id)
+    if service is None or service.config != config:
+        raise InstallBlocked("Активный сервис тикетов не подтверждён.")
+    if (service.panel_channel_id != ticket.channel_id
+            or service.panel_message_id != ticket.message_id):
+        raise InstallBlocked("Привязка активного сервиса тикетов не подтверждена.")
+    await service.config_objects(guild)
     if (not await journal.completed("panel:ticket_order:snapshot")
             and ticket_is_last(ticket, profile, shop)):
         await refresh_ui_slot(bot, guild, journal, "ticket_panel")
         return None
-    service = social_tickets._services.get(guild.id)
-    if service is None or service.config != social_tickets._resolve_config(guild.id):
-        raise InstallBlocked("Активный сервис тикетов не подтверждён.")
-    await service.config_objects(guild)
 
     async def exact(mid, *, missing=False):
         try:

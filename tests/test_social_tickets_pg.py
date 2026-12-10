@@ -254,6 +254,12 @@ async def test_ensure_service_enabled_with_binding(monkeypatch):
     views = []
     fake_bot = SimpleNamespace(add_view=views.append)
     guild = SimpleNamespace(id=GID)
+    # config_objects performs live Discord ACL/channel validation;
+    # this test covers the binding -> registration contract only.
+    async def _config_ok(self, _guild):
+        return None
+    monkeypatch.setattr(
+        social_tickets.TicketService, "config_objects", _config_ok)
     status = await social_tickets.ensure_service(fake_bot, guild)
     assert status == "enabled"
     service = social_tickets._services[GID]
@@ -265,3 +271,32 @@ async def test_ensure_service_enabled_with_binding(monkeypatch):
     # Повторный ensure — идемпотентен.
     assert await social_tickets.ensure_service(fake_bot, guild) == "exists"
     assert len(views) == 2
+
+
+async def test_ensure_service_config_invalid_not_registered(monkeypatch):
+    """Невалидный архив/ACL (config_objects → PermissionError):
+    сервис не регистрируется, ошибка не глотается."""
+    import services.discord_cfg as discord_cfg
+
+    monkeypatch.setattr(
+        discord_cfg, "channel_id",
+        lambda gid, key, default=0: {
+            "discord.ticket_category_id": 111,
+            "discord.ticket_log_channel_id": 222,
+        }.get(key, default))
+    monkeypatch.setattr(
+        discord_cfg, "role_ids",
+        lambda gid, key, default=None: [333])
+    pool = await dbmod.get_pool()
+    await bindings.bind(GID, "ticket_panel", 444, 555,
+                        expected_generation=0)
+    fake_bot = SimpleNamespace(add_view=lambda v: None)
+    guild = SimpleNamespace(id=GID)
+
+    async def _config_denied(self, _guild):
+        raise PermissionError("Журнал тикетов не защищён.")
+    monkeypatch.setattr(
+        social_tickets.TicketService, "config_objects", _config_denied)
+    with pytest.raises(PermissionError):
+        await social_tickets.ensure_service(fake_bot, guild)
+    assert GID not in social_tickets._services

@@ -80,6 +80,11 @@ async def ensure_service(bot, guild) -> str:
         panel_channel_id=binding.channel_id,
         panel_message_id=binding.message_id,
     )
+    await service.config_objects(guild)
+    # Another ready/owner task may have restored the same service while
+    # awaiting configuration validation. Register only once.
+    if gid in _services:
+        return "exists"
     service.register()
     _services[gid] = service
     log.info(
@@ -324,6 +329,14 @@ class SocialTicketsCog(commands.Cog):
         self.bot = bot
 
     async def cog_load(self) -> None:
+        await self.restore_services()
+
+    @commands.Cog.listener()
+    async def on_ready(self) -> None:
+        # Guild cache can be empty during extension loading.
+        await self.restore_services()
+
+    async def restore_services(self) -> None:
         for guild in self.bot.guilds:
             try:
                 status = await ensure_service(self.bot, guild)
