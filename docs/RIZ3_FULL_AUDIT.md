@@ -1,6 +1,6 @@
 # r!z3 Full Experience Audit Matrix
 
-Static command inventory from loaded cogs (bot.py `setup_hook`). Status: INVENTORIED — audit pending. Deployed SHA verified separately.
+Static command inventory from loaded cogs (bot.py `setup_hook`). quiz_time is a GroupCog → all its commands are under `/quiz`. Status: AUDIT IN PROGRESS.
 
 | # | Command path | Source file | Status | Fix commit | Test | Live evidence |
 |---|---|---|---|---|---|---|
@@ -20,11 +20,11 @@ Static command inventory from loaded cogs (bot.py `setup_hook`). Status: INVENTO
 | 14 | `/tournament br test_fill` | `cogs/br.py` | INVENTORIED | — | — | — |
 | 15 | `/tournament br test_stats` | `cogs/br.py` | INVENTORIED | — | — | — |
 | 16 | `/tournament br test_teams` | `cogs/br.py` | INVENTORIED | — | — | — |
-| 17 | `/cardrepair (local group) repair` | `cogs/card_repair.py` | INVENTORIED | — | — | — |
-| 18 | `/cardrepair (local group) scan` | `cogs/card_repair.py` | INVENTORIED | — | — | — |
+| 17 | `/cardrepair repair` | `cogs/card_repair.py` | INVENTORIED | — | — | — |
+| 18 | `/cardrepair scan` | `cogs/card_repair.py` | INVENTORIED | — | — | — |
 | 19 | `/(root) alert` | `cogs/cashcup.py` | INVENTORIED | — | — | — |
-| 20 | `/cashcup (local group) create` | `cogs/cashcup.py` | INVENTORIED | — | — | — |
-| 21 | `/cashcup (local group) panel` | `cogs/cashcup.py` | INVENTORIED | — | — | — |
+| 20 | `/cashcup create` | `cogs/cashcup.py` | INVENTORIED | — | — | — |
+| 21 | `/cashcup panel` | `cogs/cashcup.py` | INVENTORIED | — | — | — |
 | 22 | `/(root) тест` | `cogs/cashcup_test.py` | INVENTORIED | — | — | — |
 | 23 | `/admin forcedrop` | `cogs/coin_drop.py` | INVENTORIED | — | — | — |
 | 24 | `/(root) d8panel` | `cogs/d8_panels.py` | INVENTORIED | — | — | — |
@@ -51,26 +51,26 @@ Static command inventory from loaded cogs (bot.py `setup_hook`). Status: INVENTO
 | 45 | `/(root) presenceopresolve` | `cogs/presence.py` | INVENTORIED | — | — | — |
 | 46 | `/(root) presenceops` | `cogs/presence.py` | INVENTORIED | — | — | — |
 | 47 | `/(root) status` | `cogs/presence.py` | INVENTORIED | — | — | — |
-| 48 | `/quiztest (local group) start` | `cogs/quiz_test.py` | INVENTORIED | — | — | — |
-| 49 | `/(root) approve` | `cogs/quiz_time.py` | INVENTORIED | — | — | — |
-| 50 | `/(root) archive` | `cogs/quiz_time.py` | INVENTORIED | — | — | — |
-| 51 | `/(root) cancel_round` | `cogs/quiz_time.py` | INVENTORIED | — | — | — |
-| 52 | `/(root) categories` | `cogs/quiz_time.py` | INVENTORIED | — | — | — |
-| 53 | `/(root) config` | `cogs/quiz_time.py` | INVENTORIED | — | — | — |
-| 54 | `/(root) emergency_unlock` | `cogs/quiz_time.py` | INVENTORIED | — | — | — |
-| 55 | `/(root) history` | `cogs/quiz_time.py` | INVENTORIED | — | — | — |
-| 56 | `/(root) import` | `cogs/quiz_time.py` | INVENTORIED | — | — | — |
-| 57 | `/(root) packs` | `cogs/quiz_time.py` | INVENTORIED | — | — | — |
-| 58 | `/(root) pause` | `cogs/quiz_time.py` | INVENTORIED | — | — | — |
-| 59 | `/(root) preview` | `cogs/quiz_time.py` | INVENTORIED | — | — | — |
-| 60 | `/(root) question` | `cogs/quiz_time.py` | INVENTORIED | — | — | — |
-| 61 | `/(root) resume` | `cogs/quiz_time.py` | INVENTORIED | — | — | — |
-| 62 | `/(root) skip` | `cogs/quiz_time.py` | INVENTORIED | — | — | — |
-| 63 | `/(root) start` | `cogs/quiz_time.py` | INVENTORIED | — | — | — |
-| 64 | `/(root) stats` | `cogs/quiz_time.py` | INVENTORIED | — | — | — |
-| 65 | `/(root) stop` | `cogs/quiz_time.py` | INVENTORIED | — | — | — |
-| 66 | `/(root) top` | `cogs/quiz_time.py` | INVENTORIED | — | — | — |
-| 67 | `/(root) v2_prepare` | `cogs/quiz_time.py` | INVENTORIED | — | — | — |
+| 48 | `/quiztest start` | `cogs/quiz_test.py` | INVENTORIED | — | — | — |
+| 49 | `/quiz approve` | `cogs/quiz_time.py` | INVENTORIED | — | — | — |
+| 50 | `/quiz archive` | `cogs/quiz_time.py` | INVENTORIED | — | — | — |
+| 51 | `/quiz cancel_round` | `cogs/quiz_time.py` | INVENTORIED | — | — | — |
+| 52 | `/quiz categories` | `cogs/quiz_time.py` | INVENTORIED | — | — | — |
+| 53 | `/quiz config` | `cogs/quiz_time.py` | INVENTORIED | — | — | — |
+| 54 | `/quiz emergency_unlock` | `cogs/quiz_time.py` | INVENTORIED | — | — | — |
+| 55 | `/quiz history` | `cogs/quiz_time.py` | INVENTORIED | — | — | — |
+| 56 | `/quiz import` | `cogs/quiz_time.py` | INVENTORIED | — | — | — |
+| 57 | `/quiz packs` | `cogs/quiz_time.py` | INVENTORIED | — | — | — |
+| 58 | `/quiz pause` | `cogs/quiz_time.py` | INVENTORIED | — | — | — |
+| 59 | `/quiz preview` | `cogs/quiz_time.py` | INVENTORIED | — | — | — |
+| 60 | `/quiz question` | `cogs/quiz_time.py` | INVENTORIED | — | — | — |
+| 61 | `/quiz resume` | `cogs/quiz_time.py` | INVENTORIED | — | — | — |
+| 62 | `/quiz skip` | `cogs/quiz_time.py` | INVENTORIED | — | — | — |
+| 63 | `/quiz start` | `cogs/quiz_time.py` | INVENTORIED | — | — | — |
+| 64 | `/quiz stats` | `cogs/quiz_time.py` | INVENTORIED | — | — | — |
+| 65 | `/quiz stop` | `cogs/quiz_time.py` | INVENTORIED | — | — | — |
+| 66 | `/quiz top` | `cogs/quiz_time.py` | INVENTORIED | — | — | — |
+| 67 | `/quiz v2_prepare` | `cogs/quiz_time.py` | INVENTORIED | — | — | — |
 | 68 | `/reputation adjust` | `cogs/reputation.py` | INVENTORIED | — | — | — |
 | 69 | `/tag claim` | `cogs/reputation.py` | INVENTORIED | — | — | — |
 | 70 | `/reputation history` | `cogs/reputation.py` | INVENTORIED | — | — | — |
@@ -83,10 +83,10 @@ Static command inventory from loaded cogs (bot.py `setup_hook`). Status: INVENTO
 | 77 | `/economy sell` | `cogs/sell.py` | INVENTORIED | — | — | — |
 | 78 | `/admin server_audit` | `cogs/server_audit.py` | INVENTORIED | — | — | — |
 | 79 | `/(root) socialpanel` | `cogs/social_panels.py` | INVENTORIED | — | — | — |
-| 80 | `/team (local group) admin` | `cogs/team.py` | INVENTORIED | — | — | — |
-| 81 | `/team (local group) create` | `cogs/team.py` | INVENTORIED | — | — | — |
-| 82 | `/team (local group) delete` | `cogs/team.py` | INVENTORIED | — | — | — |
-| 83 | `/team (local group) status` | `cogs/team.py` | INVENTORIED | — | — | — |
+| 80 | `/team admin` | `cogs/team.py` | INVENTORIED | — | — | — |
+| 81 | `/team create` | `cogs/team.py` | INVENTORIED | — | — | — |
+| 82 | `/team delete` | `cogs/team.py` | INVENTORIED | — | — | — |
+| 83 | `/team status` | `cogs/team.py` | INVENTORIED | — | — | — |
 | 84 | `/admin delete_thread` | `cogs/thread.py` | INVENTORIED | — | — | — |
 | 85 | `/economy balance` | `cogs/tournament.py` | INVENTORIED | — | — | — |
 | 86 | `/economy bet` | `cogs/tournament.py` | INVENTORIED | — | — | — |
@@ -144,3 +144,40 @@ Static command inventory from loaded cogs (bot.py `setup_hook`). Status: INVENTO
 | 138 | `/(root) voice_emergency` | `cogs/voice_control.py` | INVENTORIED | — | — | — |
 
 Total static command definitions: 138
+
+## Audit log
+
+- PR #131 CI: all checks green (panel-build, docker-build, docker-smoke, python-and-postgres).
+
+### Surface findings (code-level audit)
+
+- **Shop 2.0** — PASS(code): SELL_RATE=0.5 single source (`models/shop_item.py`), sell payout + case duplicate compensation share `item.sell_price`; 4 cases (basic/premium/elite/special); 20 badges via `services/badge_catalog.py` (5/5/5/5 rarity). Badge/case prices await owner approval — not treated as approved.
+- **Profile 3.0** — PASS(code): avatar thumbnail, ELO/SR (`skill_rating`), `last_elo_change`, match stats, ult ratings in `services/profile_card.py` + `panel_factories.py`.
+- **Social REP/invites** — PASS(code): `REP_INVITE_AMOUNT=3` default, invite attribution + verification window, `/invites` stats (`cogs/reputation.py`).
+- **Presence** — PASS(code, partial): first install free / switch 3 REP (`INSTALL_COST_REP`, `first_install_used`), session timer in `presence_tracker` (online_since, <60s same session). Per-card usage counters + r!z3 link live in external PRESENCE_SERVICE — BLOCKED for repo-side verification.
+- **Games** — PASS(code): only guess_number/coin_flip/high_low/blackjack `status=ready` in `storage/games_config.py`; two coin faces heads/tails GIF assets; durable settlement via `game_rules`; old minigame commands commented out in tournament.py; dice_roll/roulette/math_quiz cogs not loaded.
+- **Quiz Time V2** — PASS(code): `/quiz` GroupCog, DEFAULT_PAUSE_S=10 (clamp 5–120), aliases preserved verbatim, single_message render mode, PG session store.
+- **Tournaments** — PASS(code): sizes 8/16/32, formation draft/balanced-sr/random (draft default), 4x4 match channels `cs-4x4-match-N`.
+- **BR rooms** — PASS(code): crash-safe publication via pending_publication + adopt-on-restart, namespace custom_ids, notify-role ownership tracking.
+- **Ultimatum** — PASS(code): double elimination solo/duo, persistent `ult2:*` custom_ids, bracket/matches/org views.
+- **VAC** — PASS(code): fail-closed `VacCheckUnavailable` on PG outage (commit f7587cdc).
+- **MM (hidden)** — OBSERVED: `cogs/mm.py` exists with MM_ENABLED + feature flag but is NOT loaded in bot.py → /mm unregistered. Per owner history (82d54547 removal, b6663b3e hide-flag) this matches 'hidden MM — do not remove'. Flagged for owner confirmation; no change made.
+- **Whoami** — PASS(code): 2500-answer catalog, rarity weights, anti-repeat 50, 3h cooldown, atomic PG claim, careful publish/refund semantics.
+- **Spontaneous chat events** — PASS(code): coin_drop cog loaded, `spontaneous_events` PG index, natural trigger + `/admin forcedrop`.
+- **Voice Control 2.0** — PASS(code): persistent public panel (`vc_open_panel`), ephemeral personal panels w/ TTL, PG state, VOICE_CONTROL_ENABLED fail-closed for mutations.
+- **Org card** — PARTIAL: OrgPanelView + ui_bindings slot 'org', access-role gating (`has_access_role`). 'REP-only rating' requirement could not be confirmed against a spec doc — BLOCKED pending approved reference.
+- **Roles panel** — PASS vs approved source: catalog.json = approved I8.8 copy (15 regular + 5 booster color, 6 functional, 3 notification). Task text said '16 color, 6 booster' — discrepancy vs approved artifact noted; code follows approved catalog. Role IDs pending owner provisioning (fail-closed without role_map).
+- **Info panel** — PASS(code): SOFT_INFO_COPY, real ticket link from live binding, rules/FAQ buttons, info.webp art.
+- **Welcome** — PASS(code): real `member_count`, soft config verified routes, welcome.png banner.
+- **Ticket lifecycle** — PASS(code): restore on ready (PR #128), archive ACL fail-closed, durable create/claim/close/reopen, panel reissue in PR #131.
+- **Duplicate route check** — PASS: no duplicate command names within same scope (`/top` tournament vs `/quiz top` are different scopes).
+
+### Blockers
+
+- ticket.png artwork approval (PR #131) — draft only.
+- Gojo/org artwork source missing.
+- 64 Discord role/emoji IDs await owner provisioning (`tools/discord_provision.py --apply`).
+- Case/badge prices await owner approval.
+- Presence per-card usage counters + r!z3 link — external service, unverifiable from repo.
+- Org 'REP-only rating' spec reference missing.
+- Live Discord/Railway state unverifiable from this environment.

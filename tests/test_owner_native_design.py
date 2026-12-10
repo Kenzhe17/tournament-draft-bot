@@ -106,3 +106,14 @@ async def test_wallet_matches_approved_gift_label_and_keeps_history_last(monkeyp
     assert [b["label"] for b in found] == ["Банк", "Перевод", "Подарить", "Обновить", "История"]
     assert found[2]["disabled"] is True
     assert "Передача предметов временно отключена" in str(view.to_components())
+
+
+def test_help_bank_is_single_command_with_action():
+    """/economy bank принимает action-параметр, а не подкоманды —
+    help не должен рекламировать несуществующие пути."""
+    from services import native_help
+    entries = native_help.SECTIONS['economy'][1]
+    paths = [p for p, _ in entries]
+    assert '/economy bank' in paths
+    assert not any(p.startswith('/economy bank ') for p in paths)
+    assert dict(entries)['/economy bank']

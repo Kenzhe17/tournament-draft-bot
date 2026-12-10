@@ -25,8 +25,7 @@ SECTIONS = {
         ('/браки', 'Отношения'), ('/birthdays', 'Дни рождения')]),
     'economy': ('Экономика', [
         ('/economy balance', 'Кошелёк и сейф'), ('/daily', 'Бонус и серия'),
-        ('/economy pay', 'Перевести монеты'), ('/economy bank status', 'Состояние банка'),
-        ('/economy bank deposit', 'Пополнение'), ('/economy bank withdraw', 'Снятие'),
+        ('/economy pay', 'Перевести монеты'), ('/economy bank', 'Сейф: status, deposit, withdraw'),
         ('/economy sell', 'Продажа значка или тега за 50%'),
         ('/economy bet', 'Статистика ставок'), ('/crime rob', 'Ограбление'),
         ('/crime robgroup', 'Групповое ограбление')]),
