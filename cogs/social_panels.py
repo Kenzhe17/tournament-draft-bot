@@ -134,21 +134,13 @@ async def _factory_birthdays(interaction: discord.Interaction) -> dict[str, Any]
 
 
 async def _factory_relationships(interaction: discord.Interaction) -> dict[str, Any]:
-    """Действующие браки — тот же render, что /браки."""
-    from services.social.marriages import (
-        build_marriages_view,
-        marriages_file,
-    )
-    from storage.marriage_store import marriage_store
-
-    entries = await marriage_store.list_active(interaction.guild_id)
+    """Relationship chooser: proposal + active pairs, matching weddings preview."""
+    from views.relationships_hub_view import RelationshipsHubView
     return {
-        "view": build_marriages_view(
-            entries,
-            invoker_id=interaction.user.id,
+        "view": RelationshipsHubView(
             guild_id=interaction.guild_id,
-        ),
-        "file": marriages_file(),
+            invoker_id=interaction.user.id,
+        )
     }
 
 
@@ -292,32 +284,59 @@ async def publish_panel(bot: commands.Bot, guild: discord.Guild, *, existing_onl
 class SocialPanelsCog(commands.Cog):
     def __init__(self, bot: commands.Bot) -> None:
         self.bot = bot
+        self._registered_bindings: set[tuple[int, int, int, int]] = set()
 
     async def cog_load(self) -> None:
-        """Explicit schema migration + persistent dispatcher registration.
-
-        Ровно одна регистрация view на активную привязку; без авто-отправки.
-        """
+        """Install schema and restore any guilds already present in cache."""
         try:
             await ui_bindings_store.install_schema()
         except Exception:  # noqa: BLE001
             logger.warning("ui_panel_bindings schema install failed", exc_info=True)
+        await self._restore_bound_views()
+
+    @commands.Cog.listener()
+    async def on_ready(self) -> None:
+        """Restore social dispatcher after first READY and on reconnect.
+
+        Extensions are loaded from setup_hook before the gateway READY event,
+        so bot.guilds may be empty in cog_load. Binding keys make reconnect
+        restoration idempotent and avoid duplicate add_view registrations.
+        """
+        await self._restore_bound_views()
+
+    async def _restore_bound_views(self) -> None:
         for guild in self.bot.guilds:
             try:
                 binding = await ui_bindings_store.get(guild.id, SLOT)
             except Exception:  # noqa: BLE001
                 logger.warning("binding lookup failed guild=%s", guild.id)
                 continue
-            if binding and binding.active:
+            if not (binding and binding.active):
+                continue
+            key = (
+                int(guild.id),
+                int(binding.channel_id),
+                int(binding.message_id),
+                int(binding.generation),
+            )
+            if key in self._registered_bindings:
+                continue
+            try:
                 self.bot.add_view(
                     _panel_view(
                         guild_id=guild.id, channel_id=binding.channel_id
                     )
                 )
-                logger.info(
-                    "social panel dispatcher registered guild=%s msg=%s gen=%s",
-                    guild.id, binding.message_id, binding.generation,
-                )
+            except Exception:  # noqa: BLE001
+                logger.warning(
+                    "social panel dispatcher registration failed guild=%s",
+                    guild.id, exc_info=True)
+                continue
+            self._registered_bindings.add(key)
+            logger.info(
+                "social panel dispatcher registered guild=%s msg=%s gen=%s",
+                guild.id, binding.message_id, binding.generation,
+            )
 
     @app_commands.command(
         name="socialpanel",

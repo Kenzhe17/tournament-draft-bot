@@ -81,11 +81,38 @@ def test_proposal_final_state_disables_buttons():
 
 
 def test_congrats_view():
-    view = build_congrats_view(_member(7, "Именинник"))
+    member = _member(7, "Именинник")
+    member.display_avatar = SimpleNamespace(
+        url="https://cdn.discordapp.com/avatars/7/avatar.png")
+    view = build_congrats_view(member)
     comps = _components(view)
-    texts = "\n".join(c.get("content", "") for c in comps if c["type"] == 10)
+
+    def walk(items):
+        for item in items:
+            yield item
+            yield from walk(item.get("components", []))
+
+    all_components = list(walk(comps))
+    texts = "\\n".join(
+        c.get("content", "")
+        for c in all_components
+        if c.get("type") == 10
+    )
+    payload = str(comps)
     assert "С днём рождения, <@7>!" in texts
-    assert any("attachment://birthday_congrats.png" in str(c) for c in comps)
+    assert "https://cdn.discordapp.com/avatars/7/avatar.png" in payload
+    assert "attachment://birthday_congrats.png" in payload
+    assert "Открыть профиль" in payload
+    assert "https://discord.com/users/7" in payload
+
+
+def test_congrats_view_without_avatar_keeps_congrats_and_profile_link():
+    member = _member(8, "Участник")
+    view = build_congrats_view(member)
+    payload = str(_components(view))
+    assert "С днём рождения, <@8>!" in payload
+    assert "Открыть профиль" in payload
+    assert "https://discord.com/users/8" in payload
 
 
 def test_marriages_empty():
@@ -215,3 +242,15 @@ async def test_marriages_foreign_user_cannot_page():
     interaction.response.send_message.assert_awaited_once()
     assert interaction.response.send_message.await_args.kwargs.get("ephemeral") is True
     interaction.response.edit_message.assert_not_awaited()
+
+
+def test_relationships_hub_matches_approved_weddings_screen():
+    from views.relationships_hub_view import RelationshipsHubView
+    view = RelationshipsHubView(guild_id=123, invoker_id=456)
+    payload = str(view.to_components())
+    assert "отношения ・ свадьбы" in payload
+    assert "Предложение" in payload
+    assert "Подтверждение" in payload
+    assert "Пара в профиле" in payload
+    assert "Посмотреть пары" in payload
+    assert "Выбрать участника" in payload

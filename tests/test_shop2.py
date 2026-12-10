@@ -354,7 +354,11 @@ async def test_main_view_builds(env):
     for child in view.children:
         _walk(child)
     joined = "\n".join(texts)
-    assert "МАГАЗИН" in joined
+    assert "little things ♡" in joined
+    assert "кошелёк :" in joined
+    assert "доступно :" in joined
+    assert "каталог, коллекция и четыре вида кейсов" in joined
+    assert "attachment://shop.png" in str(view.to_components())
 
 
 @pytest.mark.asyncio
@@ -433,3 +437,57 @@ async def test_collection_view_pagination_rows(env):
         if isinstance(c, _d.ui.ActionRow)
     ]
     assert all(1 <= len(r.children) <= 5 for r in rows)
+
+
+def test_shop_preview_file_uses_original_panel_art():
+    from views.shop2_view import SHOP_PREVIEW_ART, shop_preview_file
+
+    assert SHOP_PREVIEW_ART.name == "shop.png"
+    assert SHOP_PREVIEW_ART.is_file()
+    file = shop_preview_file()
+    try:
+        assert file.filename == "shop.png"
+    finally:
+        file.close()
+
+
+@pytest.mark.asyncio
+async def test_main_view_shows_unknown_rep_as_unknown_not_zero(env, monkeypatch):
+    from views import shop2_view
+
+    async def unavailable(*args, **kwargs):
+        raise RuntimeError("REP store unavailable")
+
+    monkeypatch.setattr(
+        shop2_view.rep_balance_store, "get_balance", unavailable)
+    lines = await shop2_view._profile_lines(1, 42)
+    assert lines[0].startswith("кошелёк :")
+    assert lines[1] == "доступно : **— REP**"
+
+
+@pytest.mark.parametrize("category", ["frames", "bundles", "pets", "wardrobe", "eggs"])
+def test_retired_shop_categories_are_not_browsable(env, monkeypatch, category):
+    """Hidden legacy categories cannot be opened through a stale/internal route."""
+    import views.shop2_view as shop2
+
+    calls = []
+    monkeypatch.setattr(
+        shop2.shop_store, "get_items_by_category",
+        lambda value: calls.append(value) or [],
+    )
+
+    assert shop2._item_source(category, None) == []
+    assert calls == []
+
+
+def test_personal_shop_rejects_non_catalog_subcategory(env, monkeypatch):
+    import views.shop2_view as shop2
+
+    calls = []
+    monkeypatch.setattr(
+        shop2.shop_store, "get_items_by_category",
+        lambda value: calls.append(value) or [],
+    )
+
+    assert shop2._item_source("personal", "frames") == []
+    assert calls == []

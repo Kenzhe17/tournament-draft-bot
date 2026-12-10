@@ -3290,6 +3290,10 @@ class QuizTimeCog(commands.GroupCog, group_name="quiz",
 
     async def _recover_on_start(self) -> None:
         try:
+            # Recovery includes Discord-bound cleanup (restrictions/AutoMod).
+            # cog_load runs before gateway READY; wait for guild/channel
+            # caches before touching recovered session state.
+            await self.bot.wait_until_ready()
             sessions = await quiz_time_store.list_unfinished_sessions()
             # Quiz Time V2 делит quiz_sessions (config.engine marker),
             # но имеет собственный fail-closed reconciliation:
@@ -3456,6 +3460,10 @@ class QuizTimeCog(commands.GroupCog, group_name="quiz",
         return stats
 
     async def _watchdog_loop(self) -> None:
+        # This watchdog may release Discord channel restrictions and delete
+        # orphaned AutoMod rules. cog_load runs before gateway READY, so wait
+        # for guild/channel caches before the first reconciliation pass.
+        await self.bot.wait_until_ready()
         while True:
             try:
                 await asyncio.sleep(60)

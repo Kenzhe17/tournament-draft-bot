@@ -282,6 +282,19 @@ class AccessCog(commands.Cog):
     async def cog_unload(self) -> None:
         self.rotation_loop.cancel()
 
+    async def _ensure_panel_ready(self, guild: discord.Guild) -> bool:
+        """Remember panel readiness only after the publisher confirms success.
+
+        A transient permission/API/database failure must remain retryable by
+        the next scheduler tick or restart catch-up.
+        """
+        if guild.id in self._panel_ready:
+            return True
+        if not await ensure_panel(guild):
+            return False
+        self._panel_ready.add(guild.id)
+        return True
+
     # ---------------- scheduler ----------------
 
     def _rotation_due(self) -> bool:
@@ -328,9 +341,7 @@ class AccessCog(commands.Cog):
             if not guild_allowed(guild.id):
                 continue  # чужая гильдия — pinned channel ID там чужой
             try:
-                if guild.id not in self._panel_ready:
-                    await ensure_panel(guild)
-                    self._panel_ready.add(guild.id)
+                await self._ensure_panel_ready(guild)
                 await self.maybe_rotate(guild)
             except Exception:
                 logger.exception("access rotation loop failed guild=%s",
@@ -345,9 +356,7 @@ class AccessCog(commands.Cog):
             if not guild_allowed(guild.id):
                 continue
             try:
-                if guild.id not in self._panel_ready:
-                    await ensure_panel(guild)
-                    self._panel_ready.add(guild.id)
+                await self._ensure_panel_ready(guild)
                 await self.maybe_rotate(guild)
             except Exception:
                 logger.exception("access catch-up failed guild=%s",

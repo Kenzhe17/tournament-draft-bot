@@ -11,6 +11,7 @@ from __future__ import annotations
 
 import time
 from dataclasses import replace
+from pathlib import Path
 from typing import TYPE_CHECKING
 
 import discord
@@ -64,9 +65,9 @@ MAIN_CATEGORIES = [
     ("services", "УСЛУГИ", "Смена ника и сервисы"),
 ]
 EXTRA_BUTTONS = [
-    ("favorites", "ИЗБРАННОЕ"),
-    ("purchases", "МОИ ПОКУПКИ"),
-    ("inventory", "ИНВЕНТАРЬ"),
+    ("favorites", "Избранное"),
+    ("purchases", "История"),
+    ("inventory", "Коллекция"),
 ]
 
 _SUBCATS = [
@@ -183,17 +184,16 @@ async def _require_owner(interaction: discord.Interaction) -> bool:
 
 async def _profile_lines(guild_id: int, user_id: int) -> list[str]:
     balance = await user_balance_store.get_balance(guild_id, user_id)
-    rep_bal = 0
+    rep_text = "—"
     try:
-        rep_bal = await rep_balance_store.get_balance(guild_id, user_id)
-    except Exception:
-        rep_bal = 0
-    inv = inventory_store.get_player_inventory(guild_id, user_id)
-    equipped = sum(1 for c in inv if c.equipped)
+        rep_balance = await rep_balance_store.get_balance(guild_id, user_id)
+        rep_text = _money(rep_balance)
+    except Exception:  # noqa: BLE001
+        # An unavailable ledger is not a real zero balance.
+        pass
     return [
-        "**ВАШ ПРОФИЛЬ**",
-        f"Баланс: **{_money(balance)}** монет · REP: **{rep_bal}**",
-        f"Предметов: {len(inv)} · Экипировано: {equipped}",
+        f"кошелёк : **{_money(balance)}**",
+        f"доступно : **{rep_text} REP**",
     ]
 
 
@@ -229,7 +229,7 @@ class _CatSelect(discord.ui.Select):
             for key, label, desc in MAIN_CATEGORIES
         ]
         super().__init__(
-            placeholder="Выберите категорию магазина",
+            placeholder="Каталог",
             min_values=1, max_values=1, options=options,
         )
         self.guild_id = guild_id
@@ -299,18 +299,37 @@ class _AdminButton(discord.ui.Button):
         ))
 
 
+SHOP_PREVIEW_ART = (
+    Path(__file__).resolve().parent.parent
+    / "assets" / "panels" / "shop.png"
+)
+
+
+def shop_preview_file() -> discord.File:
+    """Точная иллюстрация главной страницы магазина из утверждённого HTML."""
+    if not SHOP_PREVIEW_ART.is_file():
+        raise FileNotFoundError(SHOP_PREVIEW_ART)
+    return discord.File(str(SHOP_PREVIEW_ART), filename="shop.png")
+
+
 async def build_main_view(guild_id: int, user_id: int) -> DesignView:
-    lines = ["**r!z3 · МАГАЗИН**"] + await _profile_lines(guild_id, user_id)
+    lines = await _profile_lines(guild_id, user_id)
     view = DesignView(title=None, accent=colors.CASE)
-    view.text("\n".join(lines))
+    view.text("◜ little things ♡")
+    view.section_text(
+        "\n".join(lines),
+        thumbnail="attachment://shop.png",
+    )
     view.sep()
-    view.text("**КАТАЛОГ**")
+    view.text("каталог, коллекция и четыре вида кейсов")
+    view.sep()
+    view.text("◜ каталог")
     sel = _CatSelect(guild_id, user_id)
     row = discord.ui.ActionRow()
     row.add_item(sel)
     view.container.add_item(row)
     view.sep()
-    view.text("**ДОПОЛНИТЕЛЬНО**")
+    view.text("◜ коллекция")
     row2 = discord.ui.ActionRow()
     for key, label in EXTRA_BUTTONS:
         row2.add_item(_ExtraButton(key, label))
@@ -323,20 +342,29 @@ async def build_main_view(guild_id: int, user_id: int) -> DesignView:
 async def open_shop(interaction: discord.Interaction) -> None:
     """Точка входа /shop. Вызывается после defer — отвечаем followup'ом."""
     view = await build_main_view(interaction.guild_id, interaction.user.id)
-    await interaction.followup.send(view=view, ephemeral=True)
+    await interaction.followup.send(
+        view=view, file=shop_preview_file(), ephemeral=True)
 
 
 # ---------------------------------------------------------------- browse
 
 
 def _item_source(category: str, sub: str | None) -> list[ShopItem]:
-    """Товары категории с учётом подкатегории."""
+    """Товары только из категорий, опубликованных в главном меню."""
+    allowed = {key for key, _, _ in MAIN_CATEGORIES}
+    if category not in allowed:
+        return []
     if category == "personal":
-        cats = [sub] if sub else [s[2] for s in _SUBCATS]
+        allowed_subcats = {key for key, _, _ in _SUBCATS}
+        if sub is not None and sub not in allowed_subcats:
+            return []
+        cats = [sub] if sub else [entry[2] for entry in _SUBCATS]
         items = []
-        for c in cats:
-            items.extend(shop_store.get_items_by_category(c))
+        for cat in cats:
+            items.extend(shop_store.get_items_by_category(cat))
         return items
+    if sub is not None:
+        return []
     if category == "services":
         return shop_store.get_items_by_category("services")
     return shop_store.get_items_by_category(category)

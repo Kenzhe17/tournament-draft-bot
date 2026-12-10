@@ -1,6 +1,7 @@
 # I8 — Permanent Panels: статус и rollback-план
 
-Ветка: `integration/presence-social-i8`.
+Базовая интеграция: `integration/presence-social-i8`.
+Перенос утверждённого дизайна: `feat/riz3-approved-design-integration`.
 
 ## Что интегрировано
 
@@ -60,16 +61,21 @@ guild+slot в `ui_panel_bindings`, CAS-bind, persistent views,
 
 | slot | содержимое |
 |---|---|
-| `info` | описание/VAC без лестницы/FAQ(ephemeral)/ссылки на правила и роли |
+| `info` | утверждённый текст «добро пожаловать на наш сервер!» / FAQ(ephemeral) / правила / роли / Ticket deep link на карточку в #боты |
 | `roles` | color+notif+booster selects — все disabled; booster role 1207709399016013887 только если есть на guild |
 | `profile_hub` | «Мой профиль»/«Статистика» → ephemeral |
 | `shop_hub` | «Магазин»/«Кошелёк» → ephemeral (SHOP 2.0 + реальные балансы) |
-| `ticket_hub` | «Создать тикет» → ephemeral, fail-closed без `discord.ticket_channel_id` |
+| `ticket_hub` | третья карточка в #боты; «Создать тикет» → ephemeral, ссылка только на активный bot-authored `ticket_panel` по его binding |
 | `ticket_panel` | функциональная карточка тикетов (TicketView → ReasonModal → канал/архив/claim/close/reopen); публикуется только при активированном `cogs/social_tickets` |
 | `ratings_{rep,voice,msgs}` | недельные топ-10: REP из reputation_transactions, войс из banner_voice_daily, сообщения из panel_message_daily; пагинация `rz3:rt:{kind}:{page}` (DynamicItem, binding guard) |
 | `org` | согласованная OrgPanelView поверх канонической привязки; ACCESS_ROLE_ID=1566949895078940672, проверки при каждом взаимодействии — без переработки механики |
 
-Публикация: `/d8panel <slot>` (admin). Эфемерные входы — через
+Публикация: `/d8panel <slot>` (admin). Специальная команда
+`/d8panel bots` последовательно пересоздаёт три карточки #боты
+в порядке Профиль → Магазин → Тикет. Старые сообщения удаляются
+только после проверки активной привязки и автора-бота; затем
+обновляется существующая Info-карточка, если она опубликована.
+Эфемерные входы — через
 `services/panel_factories.py` + `social_private_hub` (defer до PG,
 authorize на каждом клике). Счётчик сообщений: `on_message` →
 батч в памяти → flush в `panel_message_daily` раз в минуту
@@ -83,6 +89,11 @@ authorize на каждом клике). Счётчик сообщений: `on_
 61 passed (d8+social+shop2+profile_view).
 
 ## Ticket-система (cogs/social_tickets)
+
+Функциональная TicketView остаётся отдельной панелью в канале
+маршрута `tickets`; `ticket_hub` в #боты — только входная карточка.
+Её приватный ответ проверяет текущую привязку `ticket_panel`,
+канал маршрута и автора сообщения перед созданием ссылки.
 
 Активация fail-closed, по guild — требуются ВСЕ:
 `discord.ticket_category_id`, `discord.ticket_log_channel_id`,

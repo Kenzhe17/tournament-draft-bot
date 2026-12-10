@@ -348,11 +348,12 @@ def test_soft_welcome_text_links_and_count():
     from types import SimpleNamespace as NS
     from services.welcome_card import soft_welcome_text
     member = NS(mention="<@42>", guild=NS(id=1))
-    heading, greeting, links = soft_welcome_text(1250, member, 2, 3, 4)
-    assert "welcome to r!z3, enjoy your stay!" in heading
-    assert "<@42>" in greeting and "**1250**" in greeting
-    for cid in (2, 3, 4):
-        assert f"https://discord.com/channels/1/{cid}" in links
+    heading, greeting, details = soft_welcome_text(1250, member, 2, 3)
+    assert heading == "welcome to r!z3, enjoy your stay!"
+    assert "<@42>" in greeting
+    assert "**1 250**" in details
+    for cid in (2, 3):
+        assert f"https://discord.com/channels/1/{cid}" in details
 
 
 def test_soft_welcome_no_cross_guild_resolution(monkeypatch):

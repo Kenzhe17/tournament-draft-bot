@@ -11,8 +11,8 @@
                    FAQ (ephemeral), VAC без лестницы, ссылки на каналы
   roles          — панель ролей (build_roles): все select disabled
   profile_hub    — карточка «профиль»: Мой профиль / Статистика
-  shop_hub       — карточка «магазин»: Магазин / Кошелёк /
-                   Инвентарь (R4.4/R4.6)
+  shop_hub       — карточка «магазин»: Магазин / Кошелёк
+                   (строго по утверждённому превью)
   ticket_hub     — отдельная карточка тикетов
   ratings_rep    — недельный заработанный REP (10/стр)
   ratings_voice  — голосовая активность за неделю (10/стр)
@@ -52,6 +52,10 @@ PANEL_ART: dict[str, tuple[str, ...]] = {
     "roles": ("roles_top.webp", "roles_bottom.webp"),
     "profile_hub": ("profile.jpg",),
     "shop_hub": ("shop.png",),
+    "ticket_hub": ("ticket.webp",),
+    "ratings_rep": (ratings_board.ART_FILE_BY_KIND["rep"],),
+    "ratings_voice": (ratings_board.ART_FILE_BY_KIND["voice"],),
+    "ratings_msgs": (ratings_board.ART_FILE_BY_KIND["msgs"],),
 }
 
 
@@ -137,20 +141,21 @@ async def build_info_view(guild: discord.Guild, channel_id: int):
     from services.settings_service import settings_service
     try:
         custom = settings_service.peek(gid, "discord.info_panel_text")
+        soft = settings_service.peek(gid, "discord.soft_info_copy")
     except Exception:  # noqa: BLE001
         custom = None
-    soft = settings_service.peek(gid, "discord.soft_info_copy")
-    if soft:
-        from utils.design.social_style import icon
-        description = soft + " " + icon("heart", guild=guild)
-    else:
-        description = (custom or "").strip() or (guild.description or "").strip()
-        if not description:
-            return None, "no_description"
-        description += (
-            "\n\n⋅ За нарушения правил применяется VAC — "
-            "временный запрет на участие в турнирах."
-        )
+        soft = None
+
+    # The approved copy is the default. Explicit owner overrides are kept,
+    # but the old guild-description/VAC paragraph is not silently appended.
+    candidates = (soft, custom, SOFT_INFO_COPY)
+    description = next(
+        (value.strip() for value in candidates
+         if isinstance(value, str) and value.strip()),
+        SOFT_INFO_COPY,
+    )
+    from utils.design.social_style import icon
+    description += " " + icon("heart", guild=guild)
 
     faq_btn = social_private_hub.private_button(
         "FAQ", "faq",
@@ -162,12 +167,12 @@ async def build_info_view(guild: discord.Guild, channel_id: int):
     rules_btn = discord.ui.Button(
         label="Правила", url=channel_url(gid, rules_id))
 
-    # «Тикет» — только реальная ссылка на опубликованную карточку
-    # тикетов (ui_panel_bindings), без выдуманных message id.
+    # «Тикет» ведёт к карточке Ticket в #боты — только по
+    # подтверждённой привязке ticket_hub, без выдуманных message ID.
     ticket_ids = None
     try:
-        tb = await ui_bindings_store.get(gid, "ticket_panel")
-        if tb and tb.active and tb.channel_id == channel_routing.configured_id(gid, "tickets"):
+        tb = await ui_bindings_store.get(gid, "ticket_hub")
+        if tb and tb.active and tb.channel_id == channel_routing.configured_id(gid, "bots"):
             ticket_ids = (tb.channel_id, tb.message_id)
     except Exception:  # noqa: BLE001
         ticket_ids = None
@@ -338,7 +343,8 @@ def _hub_view(slot: str, surface: str, kind: str, pairs,
             "shop", buttons, thumb=_art_ref("shop.png"), nonce=f"{slot}:{guild_id}")
     if kind == "tickets":
         return social_panel_style.build_hub(
-            "tickets", buttons, nonce=f"{slot}:{guild_id}")
+            "tickets", buttons, thumb=_art_ref("ticket.webp"),
+            nonce=f"{slot}:{guild_id}")
     raise ValueError(f"unknown hub kind: {kind}")
 
 
@@ -383,12 +389,13 @@ def _register():
             "build": lambda g, c: _hub_view(
                 "shop_hub", "bots",
                 "shop",
-                (("shop", "Магазин"), ("wallet", "Кошелёк"),
-                 ("inventory", "Инвентарь")),
+                (("shop", "Магазин"), ("wallet", "Кошелёк")),
                 g.id, c),
         },
         "ticket_hub": {
-            "route": "tickets",
+            # The entry card lives below Profile and Shop in #боты.
+            # The private response opens the configured ticket workflow.
+            "route": "bots",
             "build": lambda g, c: _hub_view(
                 "ticket_hub", "tickets",
                 "tickets",
@@ -438,7 +445,8 @@ async def build_slot_view(
 
 
 async def publish_panel(
-    bot, guild: discord.Guild, slot: str, *, existing_only: bool = False
+    bot, guild: discord.Guild, slot: str, *,
+    existing_only: bool = False, recreate: bool = False,
 ) -> str:
     """Опубликовать/актуализировать каноническую карточку slot.
 
@@ -465,15 +473,48 @@ async def publish_panel(
         return await _publish_org(bot, guild, channel, existing,
                                   expected)
 
+    # Build and validate the replacement before deleting the currently
+    # published card. A temporary configuration/asset failure must never
+    # erase a working panel.
     view, reason = await build_slot_view(slot, guild, channel_id)
     if view is None:
         return reason or "not_publishable"
+
+    # Explicit rebuild mode is used only by /d8panel bots. Delete the
+    # verified bot-owned message first, including a previous channel
+    # binding after a route migration. Never delete an unverified message.
+    if existing and existing.active and recreate:
+        old_channel = await channel_routing.resolve_explicit(
+            guild, existing.channel_id, send=False)
+        if old_channel is None:
+            return "old_channel_unavailable"
+        try:
+            old_message = await old_channel.fetch_message(existing.message_id)
+        except discord.NotFound:
+            old_message = None
+        except Exception:  # noqa: BLE001
+            logger.warning(
+                "panel %s old message could not be verified", slot,
+                exc_info=True)
+            return "old_message_unverified"
+        if old_message is not None:
+            if getattr(getattr(old_message, "author", None), "id", None) != bot.user.id:
+                return "foreign_message"
+            try:
+                await old_message.delete()
+            except discord.NotFound:
+                pass
+            except Exception:  # noqa: BLE001
+                logger.warning("panel %s old message delete failed", slot,
+                               exc_info=True)
+                return "delete_failed"
 
     # Утверждённые иллюстрации: attachment:// в view + File при
     # send; при edit — только отсутствующие вложения.
     art_paths = _art_paths(slot)
 
-    if existing and existing.active and existing.channel_id == channel_id:
+    if (existing and existing.active and existing.channel_id == channel_id
+            and not recreate):
         try:
             msg = await channel.fetch_message(existing.message_id)
             if msg.author.id == bot.user.id:
@@ -529,6 +570,50 @@ async def publish_panel(
     return "published"
 
 
+async def publish_bots_bundle(bot, guild: discord.Guild) -> str:
+    """Recreate the three permanent #боты cards in the approved order.
+
+    Each slot keeps its own CAS binding and persistent callbacks. A failed
+    slot stops the sequence; a retry is safe because the preceding slots
+    are already bound to their replacement messages.
+    """
+    channel_id = channel_routing.configured_id(guild.id, "bots")
+    if not channel_id:
+        return "no_channel"
+
+    results = []
+    for slot in ("profile_hub", "shop_hub", "ticket_hub"):
+        spec = PANEL_BUILDERS.get(slot)
+        if spec is None or spec.get("route") != "bots":
+            return f"invalid_route:{slot}"
+        status = await publish_panel(
+            bot, guild, slot, recreate=True)
+        results.append(f"{slot}:{status}")
+        if status != "published":
+            return "partial: " + " | ".join(results)
+
+    # If Info is already published, refresh its real Ticket deep link now
+    # that ticket_hub has been rebound in #боты. Never create a missing Info
+    # message as a side effect of rebuilding the bots bundle.
+    try:
+        info_binding = await ui_bindings_store.get(guild.id, "info")
+        if info_binding and info_binding.active:
+            info_status = await publish_panel(
+                bot, guild, "info", existing_only=True)
+            if info_status != "updated":
+                logger.warning(
+                    "bots bundle completed but Info ticket link refresh=%s",
+                    info_status)
+    except Exception:  # noqa: BLE001
+        logger.warning("bots bundle completed; Info refresh unavailable",
+                       exc_info=True)
+
+    return "recreated: " + " → ".join(
+        ("Профиль", "Магазин", "Тикет"))
+
+
+
+
 async def _publish_org(bot, guild, channel, existing, expected) -> str:
     """ORG-панель: согласованная OrgPanelView поверх ui_bindings.
 
@@ -548,16 +633,40 @@ async def _publish_org(bot, guild, channel, existing, expected) -> str:
             and existing.channel_id == channel.id):
         try:
             msg = await channel.fetch_message(existing.message_id)
-            if msg.author.id == bot.user.id:
+        except discord.NotFound:
+            msg = None
+        except Exception:  # noqa: BLE001
+            logger.warning(
+                "org panel message %s could not be verified; "
+                "refusing replacement send",
+                existing.message_id, exc_info=True)
+            return "old_message_unverified"
+
+        if msg is not None:
+            bot_user_id = getattr(getattr(bot, "user", None), "id", None)
+            author_id = getattr(getattr(msg, "author", None), "id", None)
+            if bot_user_id is None or author_id != bot_user_id:
+                logger.warning(
+                    "org panel: refusing to edit foreign message %s",
+                    existing.message_id)
+                return "foreign_message"
+            try:
                 await msg.edit(
                     view=view,
                     allowed_mentions=discord.AllowedMentions.none(),
                 )
+            except discord.NotFound:
+                # Deleted between fetch and edit — a replacement is safe.
+                msg = None
+            except Exception:  # noqa: BLE001
+                logger.warning(
+                    "org panel message %s edit failed; "
+                    "refusing replacement send",
+                    existing.message_id, exc_info=True)
+                return "update_failed"
+            else:
                 bot.add_view(view)
                 return "updated"
-        except Exception:  # noqa: BLE001
-            logger.info("org panel message %s unavailable; republishing",
-                        existing.message_id)
 
     msg = await channel.send(
         view=view, file=banner_file(),

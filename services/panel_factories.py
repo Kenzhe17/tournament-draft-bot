@@ -49,7 +49,7 @@ class _BioModal(discord.ui.Modal, title="Описание профиля"):
             allowed_mentions=discord.AllowedMentions.none())
 
 
-class _BirthdayModal(discord.ui.Modal, title="День рождения"):
+class _BirthdayModal(discord.ui.Modal, title="Дата рождения"):
     def __init__(self, guild_id: int, user_id: int, name: str):
         super().__init__()
         self.guild_id = guild_id
@@ -101,59 +101,208 @@ def _fmt_delta(delta: int) -> str:
     return "0"
 
 
-async def factory_profile(interaction: discord.Interaction) -> dict[str, Any]:
-    """Личный профиль: настоящий аватар, ELO/SR, ΔELO, статы, настройки."""
+def _profile_date_label(raw: str | None) -> str | None:
+    """Публичная дата рождения: только день и месяц, без года."""
+    from services.social_member_style import public_birthday
+    return public_birthday(raw)
+
+
+def _profile_joined_label(user) -> str | None:
+    joined_at = getattr(user, "joined_at", None)
+    if joined_at is None:
+        return None
+    from zoneinfo import ZoneInfo
+    from services.social_member_style import MONTHS
+    try:
+        if joined_at.tzinfo is not None:
+            joined_at = joined_at.astimezone(ZoneInfo("Asia/Almaty"))
+        return (
+            f"на нашем сервере с {joined_at.day} "
+            f"{MONTHS[joined_at.month - 1]} {joined_at.year}"
+        )
+    except (AttributeError, IndexError, TypeError, ValueError):
+        return None
+
+
+def _profile_num(value) -> str:
+    try:
+        return f"{int(value):,}".replace(",", " ")
+    except (TypeError, ValueError):
+        return "—"
+
+
+def _profile_nav_select(user, tab: str):
+    select = discord.ui.Select(
+        placeholder="Текущее состояние",
+        min_values=1,
+        max_values=1,
+        options=[
+            discord.SelectOption(
+                label="Текущее состояние", value="main",
+                default=tab == "profile"),
+            discord.SelectOption(
+                label="Настройки", value="settings",
+                default=tab == "settings"),
+        ],
+    )
+
+    async def _on_select(interaction: discord.Interaction) -> None:
+        if interaction.user.id != user.id:
+            await interaction.response.send_message(
+                "Эта настройка доступна только владельцу профиля.",
+                ephemeral=True,
+                allowed_mentions=discord.AllowedMentions.none(),
+            )
+            return
+        selected_tab = (
+            "settings" if select.values[0] == "settings" else "profile")
+        payload = await _build_profile_hub(
+            interaction.guild, user, tab=selected_tab)
+        await interaction.response.edit_message(**payload)
+
+    select.callback = _on_select
+    return select
+
+
+def _profile_settings_row(guild_id: int, user_id: int, name: str):
+    row = discord.ui.ActionRow()
+    bio_btn = discord.ui.Button(
+        label="Описание", style=discord.ButtonStyle.secondary)
+
+    async def _bio(interaction: discord.Interaction) -> None:
+        if interaction.user.id != user_id:
+            await interaction.response.send_message(
+                "Настройки доступны только владельцу профиля.",
+                ephemeral=True,
+                allowed_mentions=discord.AllowedMentions.none(),
+            )
+            return
+        await interaction.response.send_modal(
+            _BioModal(guild_id, user_id, name))
+
+    bio_btn.callback = _bio
+    row.add_item(bio_btn)
+
+    birthday_btn = discord.ui.Button(
+        label="Дата рождения", style=discord.ButtonStyle.secondary)
+
+    async def _birthday(interaction: discord.Interaction) -> None:
+        if interaction.user.id != user_id:
+            await interaction.response.send_message(
+                "Настройки доступны только владельцу профиля.",
+                ephemeral=True,
+                allowed_mentions=discord.AllowedMentions.none(),
+            )
+            return
+        await interaction.response.send_modal(
+            _BirthdayModal(guild_id, user_id, name))
+
+    birthday_btn.callback = _birthday
+    row.add_item(birthday_btn)
+    return row
+
+
+async def _build_profile_hub(guild, user, *, tab: str = "profile"):
+    """Native Discord rendering for the approved profile screen.
+
+    Настройки открываются вторым приватным блоком под основным профилем,
+    как в HTML preview; публичная карточка и её данные не исчезают.
+    """
     from services.profile_card import collect_profile_data
 
-    guild = interaction.guild
-    user = interaction.user
     data = await collect_profile_data(guild, user)
-
-    name = _esc(data["name"])
-    lines = [
-        social_style.line(
-            f"ELO : **{data.get('elo', 0)}** "
-            f"`{_fmt_delta(data.get('last_elo_change') or 0)}`",
-            social_style.icon("sparkle", guild=guild),
-        ),
-        social_style.line(
-            f"SR : {data.get('skill_rating', 0)} · "
-            f"K/D : {data.get('kd', 0)} · "
-            f"WR : {data.get('winrate', 0)}%",
-        ),
-        social_style.line(
-            f"Матчи : {data.get('matches', 0)} · "
-            f"Победы : {data.get('wins', 0)} · "
-            f"Поражения : {data.get('losses', 0)}",
-        ),
-        social_style.line(
-            f"Убийства : {data.get('kills', 0)} · "
-            f"AVG : {data.get('avg_kills', 0)} · "
-            f"Max : {data.get('max_kills', 0)}",
-        ),
-        social_style.line(
-            f"Уровень : {data.get('level', 1)} "
-            f"({data.get('rank_name', '—')}) · "
-            f"Серия : {data.get('current_streak', 0)}",
-        ),
-    ]
-    bio = (data.get("description") or "").strip()
-    if bio:
-        lines.append(social_style.line(f"Описание : {_esc(bio)}"))
-    if data.get("birthday"):
-        lines.append(social_style.line(f"ДР : {_esc(data['birthday'])}"))
-    body = "\n".join(lines)
-
+    name = _esc(data.get("name") or getattr(user, "display_name", "участник"))
     avatar = getattr(user, "display_avatar", None)
     thumb = avatar.url if avatar else None
-    view = social_style.compact_view(
-        name, body,
-        footer="r!z3 · профиль",
-        thumbnail=thumb,
-        rows=[_settings_row(guild.id, user.id, data["name"])],
-        timeout=180.0,
-    )
+    birthday = _profile_date_label(data.get("birthday"))
+    bio = (data.get("description") or "").strip()
+
+    elo = _profile_num(data.get("elo", 0))
+    delta = _fmt_delta(data.get("last_elo_change") or 0)
+    skill = data.get("skill_rating")
+    try:
+        skill_text = f"{float(skill):.1f}".rstrip("0").rstrip(".")
+    except (TypeError, ValueError):
+        skill_text = "—"
+
+    profile_lines = [
+        f"**{elo} ELO** ({delta}) ・ **SR {skill_text}**",
+    ]
+    joined = _profile_joined_label(user)
+    if joined:
+        profile_lines.append(joined)
+    if bio:
+        profile_lines.append(_esc(bio))
+
+    partner = (data.get("partner") or "").strip()
+    personal_lines = ["◜ личное"]
+    if partner:
+        personal_lines.append(
+            f"{social_style.icon('relationship', guild=guild)} "
+            f"отношения ・ {_esc(partner)}"
+        )
+    if birthday:
+        personal_lines.append(
+            f"{social_style.icon('flower', guild=guild)} "
+            f"день рождения ・ {birthday}"
+        )
+
+    profile_lines.extend(["", *personal_lines, "", "◜ активность"])
+    profile_lines.extend([
+        f"уровень ・ {_profile_num(data.get('level', 1))}",
+        f"репутация ・ {_profile_num(data.get('reputation', 0))} REP",
+    ])
+
+    view = discord.ui.LayoutView(timeout=180.0)
+    profile_card = discord.ui.Container()
+    profile_heading = discord.ui.TextDisplay(content=name)
+    if thumb:
+        profile_card.add_item(discord.ui.Section(
+            profile_heading,
+            accessory=discord.ui.Thumbnail(media=thumb),
+        ))
+    else:
+        profile_card.add_item(profile_heading)
+    profile_card.add_item(discord.ui.TextDisplay(
+        content="\n".join(profile_lines)))
+    profile_card.add_item(discord.ui.Separator())
+    nav_row = discord.ui.ActionRow()
+    nav_row.add_item(_profile_nav_select(user, tab))
+    profile_card.add_item(nav_row)
+    view.add_item(profile_card)
+
+    if tab == "settings":
+        settings_card = discord.ui.Container()
+        settings_card.add_item(discord.ui.TextDisplay(
+            content="◉ видно только тебе"))
+        settings_card.add_item(discord.ui.Separator())
+        settings_heading = discord.ui.TextDisplay(
+            content="◜ настройки")
+        if thumb:
+            settings_card.add_item(discord.ui.Section(
+                settings_heading,
+                accessory=discord.ui.Thumbnail(media=thumb),
+            ))
+        else:
+            settings_card.add_item(settings_heading)
+        settings_card.add_item(discord.ui.TextDisplay(content="\n".join([
+            f"описание ・ {_esc(bio) if bio else 'не указано'}",
+            f"день рождения ・ {birthday or 'не указана'}",
+            "публично видны только день и месяц",
+            "каждое поле можно менять раз в 7 дней",
+        ])))
+        settings_card.add_item(discord.ui.Separator())
+        settings_card.add_item(_profile_settings_row(
+            guild.id, user.id, data.get("name") or name))
+        view.add_item(settings_card)
+
     return {"view": view}
+
+
+async def factory_profile(interaction: discord.Interaction) -> dict[str, Any]:
+    """Профиль участника и его настройки — по утверждённому экрану HTML."""
+    return await _build_profile_hub(
+        interaction.guild, interaction.user, tab="profile")
 
 
 async def factory_stats(interaction: discord.Interaction) -> dict[str, Any]:
@@ -165,11 +314,14 @@ async def factory_stats(interaction: discord.Interaction) -> dict[str, Any]:
 
 
 async def factory_shop(interaction: discord.Interaction) -> dict[str, Any]:
-    """Магазин — существующий SHOP 2.0 (каталог/кейсы/инвентарь)."""
-    from views.shop2_view import build_main_view
+    """Магазин — экран little things из утверждённого HTML."""
+    from views.shop2_view import build_main_view, shop_preview_file
 
-    return {"view": await build_main_view(
-        interaction.guild_id, interaction.user.id)}
+    return {
+        "view": await build_main_view(
+            interaction.guild_id, interaction.user.id),
+        "file": shop_preview_file(),
+    }
 
 
 async def factory_wallet(interaction: discord.Interaction) -> dict[str, Any]:
@@ -283,11 +435,40 @@ async def factory_ticket_open(interaction: discord.Interaction) -> dict[str, Any
     никаких угаданных каналов.
     """
     from services import channel_routing
+    from storage import ui_bindings_store
 
     guild_id = interaction.guild_id
-    ticket_id = channel_routing.configured_id(guild_id, "ticket")
     guild = interaction.guild
-    if not ticket_id:
+    ticket_channel_id = channel_routing.configured_id(
+        guild_id, "tickets")
+    try:
+        binding = await ui_bindings_store.get(guild_id, "ticket_panel")
+    except Exception:  # noqa: BLE001
+        binding = None
+    ticket_channel = (
+        await channel_routing.resolve_explicit(
+            guild, ticket_channel_id, send=False)
+        if ticket_channel_id and guild is not None else None
+    )
+    panel_is_current = False
+    if (binding and binding.active and ticket_channel
+            and binding.channel_id == ticket_channel_id):
+        try:
+            panel_message = await ticket_channel.fetch_message(
+                binding.message_id)
+            bot_user_id = getattr(
+                getattr(getattr(interaction, "client", None), "user", None),
+                "id", None)
+            panel_is_current = (
+                panel_message.id == binding.message_id
+                and bot_user_id is not None
+                and panel_message.author.id == bot_user_id
+            )
+        except Exception:  # noqa: BLE001
+            logger.info("ticket panel binding is not currently reachable",
+                        exc_info=True)
+
+    if not panel_is_current:
         view = social_style.compact_view(
             "тикеты",
             social_style.line("тикеты пока не настроены — "
@@ -296,9 +477,12 @@ async def factory_ticket_open(interaction: discord.Interaction) -> dict[str, Any
         )
         return {"view": view}
 
-    url = f"https://discord.com/channels/{guild_id}/{ticket_id}"
+    url = (
+        f"https://discord.com/channels/{guild_id}/"
+        f"{binding.channel_id}/{binding.message_id}"
+    )
     row = discord.ui.ActionRow()
-    btn = discord.ui.Button(label="Открыть тикеты", url=url)
+    btn = discord.ui.Button(label="Открыть карточку тикетов", url=url)
     row.add_item(btn)
     view = social_style.compact_view(
         "тикеты",

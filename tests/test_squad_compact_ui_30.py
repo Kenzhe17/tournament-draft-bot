@@ -910,3 +910,31 @@ async def test_disband_sync_survives_discord_outage(monkeypatch):
     await tpv._post_disband_sync(guild, team, "1337", pend)  # не бросает
     monkeypatch.setattr(tpv.asyncio, "sleep", real_sleep)
 
+
+
+def test_squad_hub_public_card_matches_approved_three_actions():
+    from views.squad_hub_view import SquadHubView, hub_buttons
+
+    expected = ["Моя команда", "Найти команду", "Создать команду"]
+    assert [button.label for button in hub_buttons()] == expected
+    view = SquadHubView()
+    assert [button.label for button in view.children] == expected
+    assert [button.custom_id for button in view.children] == [
+        "squad:mine", "squad:find", "squad:create",
+    ]
+
+
+def test_squad_hub_private_menu_keeps_extended_actions():
+    from views.squad_hub_view import hub_menu_buttons, hub_menu_view
+
+    expected = [
+        "Моя команда", "Найти команду", "Создать команду",
+        "Ищу команду", "Приглашения",
+    ]
+    assert [button.label for button in hub_menu_buttons()] == expected
+    view = hub_menu_view()
+    labels = [
+        child.label for child in view.walk_children()
+        if isinstance(child, discord.ui.Button)
+    ]
+    assert labels == expected

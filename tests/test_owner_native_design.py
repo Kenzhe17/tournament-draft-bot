@@ -86,3 +86,18 @@ def test_help_filters_unregistered_commands(monkeypatch):
     assert '/games blackjack' in rendered.description
     assert '/games coin_flip' not in rendered.description
     assert native_help.category_embed('pets') is None
+
+
+def test_profile_navigation_has_approved_named_tabs():
+    from services.panel_factories import _profile_nav_select
+
+    user = SimpleNamespace(id=42)
+    select = _profile_nav_select(user, "profile")
+
+    assert select.placeholder == "Текущее состояние"
+    assert [(option.label, option.value) for option in select.options] == [
+        ("Текущее состояние", "main"),
+        ("Настройки", "settings"),
+    ]
+    assert select.options[0].default is True
+    assert select.options[1].default is False

@@ -274,12 +274,16 @@ async def _perform_tournament_delete(
                 update_channel = guild.get_channel(ch_id)
                 if update_channel:
                     update_message = await update_channel.fetch_message(orgs.message_id)
-                    from views.organizer_view import build_multi_channel_embed, OrganizerManagementButton
+                    from views.organizer_view import build_multi_channel_embed, OrganizerManagementButton, organizer_art_edit_attachments
                     from discord.ui import View
                     new_embed = build_multi_channel_embed(guild)
                     new_view = View()
                     new_view.add_item(OrganizerManagementButton(guild.id, ch_id, guild))
-                    await update_message.edit( view=compose(new_embed, new_view))
+                    art_attachments = organizer_art_edit_attachments(update_message)
+                    edit_kwargs = {"view": compose(new_embed, new_view)}
+                    if art_attachments is not None:
+                        edit_kwargs["attachments"] = art_attachments
+                    await update_message.edit(**edit_kwargs)
             except Exception:
                 pass
 
@@ -355,10 +359,59 @@ class TournamentCog(commands.Cog):
 
     tournament_group = app_commands.Group(name="tournament", description="Управление турнирами")
 
-    @tournament_group.command(name="hub", description="Навигация по турнирам")
+    @tournament_group.command(name="hub", description="Открыть карточку турниров")
     async def hub(self, interaction: discord.Interaction) -> None:
-        from views.tournament_navigation import refresh
-        await refresh(interaction)
+        """Компактная карточка-точка входа; навигация открывается приватно."""
+        if interaction.guild is None:
+            await interaction.response.send_message(
+                "Карточка турниров доступна только на сервере.",
+                ephemeral=True,
+                allowed_mentions=discord.AllowedMentions.none(),
+            )
+            return
+        from views.tournament_entry_view import TournamentEntryView
+        await interaction.response.send_message(
+            view=TournamentEntryView(
+                guild_id=interaction.guild.id,
+                owner_id=interaction.user.id,
+            ),
+            ephemeral=True,
+            allowed_mentions=discord.AllowedMentions.none(),
+        )
+
+    @tournament_group.command(name="organizer", description="Панель организатора")
+    async def tournament_organizer(self, interaction: discord.Interaction) -> None:
+        """Открыть компактную приватную панель организатора."""
+        guild = interaction.guild
+        if guild is None:
+            await interaction.response.send_message(
+                "Панель организатора доступна только на сервере.",
+                ephemeral=True,
+                allowed_mentions=discord.AllowedMentions.none(),
+            )
+            return
+        from utils.permissions import can_manage_channel_tournament
+        if not can_manage_channel_tournament(
+            interaction.user, guild, interaction.channel_id
+        ):
+            await interaction.response.send_message(
+                "У вас нет прав на управление турниром в этом канале.",
+                ephemeral=True,
+                allowed_mentions=discord.AllowedMentions.none(),
+            )
+            return
+        from views.organizer_entry_view import OrganizerEntryView
+        from views.organizer_view import organizer_art_file
+        await interaction.response.send_message(
+            view=OrganizerEntryView(
+                guild_id=guild.id,
+                channel_id=interaction.channel_id,
+                owner_id=interaction.user.id,
+            ),
+            file=organizer_art_file(),
+            ephemeral=True,
+            allowed_mentions=discord.AllowedMentions.none(),
+        )
 
     @tournament_group.command(name="create", description="Создать новый турнир")
     @app_commands.describe(size="Размер турнира: 8, 16 или 32 игрока", formation="Режим: draft (драфт капитанами), balanced-sr (балансировка по SR) или random (случайно)")
@@ -559,12 +612,16 @@ class TournamentCog(commands.Cog):
                         update_channel = interaction.guild.get_channel(channel_id)
                         if update_channel:
                             update_message = await update_channel.fetch_message(orgs.message_id)
-                            from views.organizer_view import build_multi_channel_embed, OrganizerManagementButton
+                            from views.organizer_view import build_multi_channel_embed, OrganizerManagementButton, organizer_art_edit_attachments
                             from discord.ui import View
                             new_embed = build_multi_channel_embed(interaction.guild)
                             new_view = View()
                             new_view.add_item(OrganizerManagementButton(interaction.guild_id, channel_id, interaction.guild))
-                            await update_message.edit( view=compose(new_embed, new_view))
+                            art_attachments = organizer_art_edit_attachments(update_message)
+                            edit_kwargs = {"view": compose(new_embed, new_view)}
+                            if art_attachments is not None:
+                                edit_kwargs["attachments"] = art_attachments
+                            await update_message.edit(**edit_kwargs)
                     except Exception:
                         pass
 
@@ -1028,10 +1085,10 @@ class TournamentCog(commands.Cog):
     @app_commands.command(name="help", description="Показать справку по командам")
     async def help_command(self, interaction: discord.Interaction) -> None:
         """Показать интерактивную справку."""
-        from services.native_help import main_embed
-        embed = main_embed()
-        view = HelpGuideView(current=None)
-        await interaction.response.send_message( view=compose(embed, view), ephemeral=False)
+        from services.help_preview import build_help_preview_view
+
+        view = build_help_preview_view(invoker_id=interaction.user.id)
+        await interaction.response.send_message(view=view, ephemeral=True)
 
     @economy_group.command(name="balance", description="Показать ваш баланс")
     async def balance(self, interaction: discord.Interaction) -> None:

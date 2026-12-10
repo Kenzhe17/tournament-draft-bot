@@ -1,8 +1,8 @@
 """Публичная карточка Squad Hub (persistent) + приватное меню.
 
-Кнопки карточки — Button-классы с callback; тот же набор входит в
-SquadHubView, который регистрируется через bot.add_view для
-dispatch после рестарта.
+Публичные действия совпадают с утверждённым превью: Моя команда,
+Найти команду, Создать команду. Расширенные LFG/Приглашения остаются
+в приватном меню и сохраняют существующие callback-механики.
 """
 
 from __future__ import annotations
@@ -80,8 +80,13 @@ class _HubInvitesBtn(discord.ui.Button):
 
 
 def hub_buttons() -> list[discord.ui.Button]:
-    return [_HubFindBtn(), _HubCreateBtn(), _HubLfgBtn(),
-            _HubMineBtn(), _HubInvitesBtn()]
+    """Three public actions shown by the approved Squad Hub card."""
+    return [_HubMineBtn(), _HubFindBtn(), _HubCreateBtn()]
+
+
+def hub_menu_buttons() -> list[discord.ui.Button]:
+    """Full private menu; extra LFG/invites routes remain available."""
+    return [*hub_buttons(), _HubLfgBtn(), _HubInvitesBtn()]
 
 
 class SquadHubView(discord.ui.View):
@@ -104,7 +109,7 @@ def hub_menu_view() -> discord.ui.LayoutView:
     view.text(
         "Найди команду. Собери состав. Играй вместе.\n"
         "-# Выберите действие:")
-    view.row(*hub_buttons())
+    view.row(*hub_menu_buttons())
     return view
 
 

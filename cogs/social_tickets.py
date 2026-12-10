@@ -334,6 +334,27 @@ class SocialTicketsCog(commands.Cog):
             if status not in ("exists", "not_configured"):
                 log.info("ticket service guild=%s: %s", guild.id, status)
 
+    @commands.Cog.listener()
+    async def on_ready(self) -> None:
+        """Restore ticket dispatch after the gateway populates guild cache.
+
+        discord.py calls setup_hook/cog_load before the first READY event;
+        bot.guilds can therefore be empty during cog_load. Re-run the
+        idempotent ensure_service for the now-cached guilds on READY. This
+        registers persistent ticket views after process restarts without
+        publishing messages or creating channels.
+        """
+        for guild in self.bot.guilds:
+            try:
+                status = await ensure_service(self.bot, guild)
+            except Exception:  # noqa: BLE001
+                log.exception("ticket service READY restore failed guild=%s",
+                              guild.id)
+                continue
+            if status not in ("exists", "not_configured"):
+                log.info("ticket service READY guild=%s: %s",
+                         guild.id, status)
+
 
 async def setup(bot: commands.Bot) -> None:
     await bot.add_cog(SocialTicketsCog(bot))

@@ -191,6 +191,9 @@ class VoiceControlCog(commands.Cog):
     # Фоновые задачи
     # ------------------------------------------------------------------
     async def _sweep_loop(self) -> None:
+        # Timer reconciliation can release Discord restrictions; do not run
+        # it while setup_hook has loaded cogs but gateway caches are empty.
+        await self.bot.wait_until_ready()
         while True:
             try:
                 await asyncio.sleep(20)
@@ -213,11 +216,15 @@ class VoiceControlCog(commands.Cog):
     async def on_ready(self) -> None:
         if self._startup_done:
             return
-        self._startup_done = True
         try:
             await vc.startup_reconcile(self.bot)
         except Exception:
+            # READY может повториться после reconnect. Не фиксируем
+            # startup как завершённый, пока reconcile целиком не вернулся:
+            # следующий READY сможет повторить неудачную попытку.
             log.exception("voice control startup reconcile failed")
+            return
+        self._startup_done = True
         # После startup-сверки принудительно обновить публичные
         # карточки: заодно старая статическая карточка преобразуется
         # в новый дизайн без повторного /voice.

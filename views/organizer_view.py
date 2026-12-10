@@ -1,6 +1,7 @@
 """Views for organizer management."""
 
 import logging
+from pathlib import Path
 
 import discord
 from utils.design import compose, smart_view
@@ -12,6 +13,39 @@ from storage.organizer_store import organizer_store
 from storage.json_store import store
 
 logger = logging.getLogger(__name__)
+
+ORGANIZER_ART_FILENAME = "gojo_organizer_mock.jpg"
+ORGANIZER_ART_PATH = (
+    Path(__file__).resolve().parent.parent
+    / "assets" / "organizer" / ORGANIZER_ART_FILENAME
+)
+
+
+def organizer_art_url() -> str:
+    """Use the embedded Gojo composition mock from the approved preview."""
+    if ORGANIZER_ART_PATH.is_file():
+        return f"attachment://{ORGANIZER_ART_FILENAME}"
+    from config import WELCOME_BANNER_URL
+    return WELCOME_BANNER_URL or ""
+
+
+def organizer_art_file() -> discord.File:
+    """Return the approved organizer image as a Discord attachment."""
+    if not ORGANIZER_ART_PATH.is_file():
+        raise FileNotFoundError(ORGANIZER_ART_PATH)
+    return discord.File(str(ORGANIZER_ART_PATH), filename=ORGANIZER_ART_FILENAME)
+
+
+def organizer_art_edit_attachments(message) -> list | None:
+    """Preserve existing message attachments while adding the approved art."""
+    attachments = list(getattr(message, "attachments", None) or [])
+    if any(
+        getattr(item, "filename", None) == ORGANIZER_ART_FILENAME
+        for item in attachments
+    ):
+        return None
+    attachments.append(organizer_art_file())
+    return attachments
 
 
 def build_multi_channel_embed(guild: discord.Guild) -> discord.Embed:
@@ -77,9 +111,9 @@ def build_multi_channel_embed(guild: discord.Guild) -> discord.Embed:
         color=discord.Color.from_rgb(69, 69, 69)
     )
 
-    from config import WELCOME_BANNER_URL
-    if WELCOME_BANNER_URL:
-        embed.set_image(url=WELCOME_BANNER_URL)
+    art_url = organizer_art_url()
+    if art_url:
+        embed.set_image(url=art_url)
 
     return embed
 

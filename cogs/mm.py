@@ -150,8 +150,8 @@ class MMCog(commands.Cog):
         try:
             from services import match_channel_pool
             await match_channel_pool.ensure_slots()
-            # FREE-слоты: @everyone не может писать в «пустой» канал пула
-            asyncio.create_task(match_channel_pool.apply_resting_permissions(self.bot))
+            # FREE-слоты: @everyone не может писать в пустые каналы пула.
+            # Discord overwrites применяются в _recover_queues после READY.
         except Exception as exc:
             logger.error("match channel pool init failed: %s", exc)
         self._match_sweeper_task = asyncio.create_task(self._match_sweeper())
@@ -745,6 +745,15 @@ class MMCog(commands.Cog):
 
     async def _match_sweeper(self) -> None:
         """Фоновая задача: запуск отложенных матчей + reconcile пула."""
+        # Started from cog_load before the first gateway READY. Avoid
+        # match/channel recovery attempts until guild caches are available.
+        await self.bot.wait_until_ready()
+        # The one-shot queue recovery also applies FREE-slot permissions.
+        # Do not let the recurring sweeper launch a waiting match until
+        # that initial reconciliation has finished.
+        recovery = getattr(self, "_queue_recovery_task", None)
+        if recovery is not None:
+            await recovery
         while True:
             try:
                 await asyncio.sleep(10)
@@ -1570,8 +1579,20 @@ class MMCog(commands.Cog):
 
     async def _recover_queues(self) -> None:
         """Восстановить панели очередей и снять зависшие блокировки."""
+        # Cog loads from setup_hook before the first gateway READY. Do not
+        # restore Discord-bound views or fetch/update queue panels on a timer
+        # that can expire while the guild/channel cache is still empty.
+        await self.bot.wait_until_ready()
         await asyncio.sleep(10)
         try:
+            # A cog_load-time permission pass can miss channels before the
+            # gateway populates guild/channel caches. Reconcile after READY.
+            from services import match_channel_pool
+            try:
+                await match_channel_pool.apply_resting_permissions(self.bot)
+            except Exception as exc:
+                logger.warning(
+                    "pool resting-permissions recovery failed: %s", exc)
             for search in mm_search_store.all():
                 try:
                     if search.message_id:

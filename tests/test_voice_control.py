@@ -3046,3 +3046,60 @@ async def test_unmute_classification_with_over_1000_history(env):
     assert result.get("error") is None
     assert 90 in result["cleared_users"]
     assert not target.voice.mute
+
+
+
+@pytest.mark.asyncio
+async def test_voice_control_startup_reconcile_retries_after_failure(monkeypatch):
+    from cogs import voice_control as voice_cog
+
+    guild = NS(id=12345)
+    bot = NS(guilds=[guild])
+    cog = voice_cog.VoiceControlCog(bot)
+    refreshes = []
+    cog._queue_public_refresh = refreshes.append
+    attempts = 0
+
+    async def flaky_reconcile(_bot):
+        nonlocal attempts
+        attempts += 1
+        if attempts == 1:
+            raise RuntimeError("temporary startup failure")
+
+    monkeypatch.setattr(vc, "startup_reconcile", flaky_reconcile)
+
+    await cog.on_ready()
+    assert cog._startup_done is False
+    assert refreshes == []
+
+    await cog.on_ready()
+    assert cog._startup_done is True
+    assert attempts == 2
+    assert refreshes == [guild.id]
+
+    # Reconnect after successful reconciliation must remain idempotent.
+    await cog.on_ready()
+    assert attempts == 2
+    assert refreshes == [guild.id]
+
+
+@pytest.mark.asyncio
+async def test_voice_control_sweep_waits_for_gateway_ready(monkeypatch):
+    from cogs import voice_control as voice_cog
+
+    events = []
+
+    async def wait_until_ready():
+        events.append("ready")
+
+    async def stop_before_sweep(seconds):
+        events.append(("sleep", seconds))
+        raise asyncio.CancelledError
+
+    monkeypatch.setattr(voice_cog.asyncio, "sleep", stop_before_sweep)
+    cog = voice_cog.VoiceControlCog(NS(wait_until_ready=wait_until_ready))
+
+    with pytest.raises(asyncio.CancelledError):
+        await cog._sweep_loop()
+
+    assert events == ["ready", ("sleep", 20)]
