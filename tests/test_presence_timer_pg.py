@@ -464,6 +464,11 @@ async def _tracker_module(monkeypatch):
         return pdb.pool()
 
     monkeypatch.setattr(sdb, "get_pool", fake_get_pool)
+    # CI intentionally disables the bot's production DB. These tests use
+    # the isolated presence.app PostgreSQL pool above, so enable the cog
+    # explicitly rather than inheriting config.DATABASE_URL="".
+    monkeypatch.setattr(tr, "DB_ENABLED", True)
+    monkeypatch.setattr(tr, "PRESENCE_GUILD_ID", 1196165488565289012)
     return tr
 
 
