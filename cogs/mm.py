@@ -748,6 +748,12 @@ class MMCog(commands.Cog):
         # Started from cog_load before the first gateway READY. Avoid
         # match/channel recovery attempts until guild caches are available.
         await self.bot.wait_until_ready()
+        # The one-shot queue recovery also applies FREE-slot permissions.
+        # Do not let the recurring sweeper launch a waiting match until
+        # that initial reconciliation has finished.
+        recovery = getattr(self, "_queue_recovery_task", None)
+        if recovery is not None:
+            await recovery
         while True:
             try:
                 await asyncio.sleep(10)
