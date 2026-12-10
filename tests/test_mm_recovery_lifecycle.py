@@ -1,5 +1,6 @@
 """Matchmaking startup recovery lifecycle tests."""
 
+import asyncio
 from types import SimpleNamespace
 
 import pytest
@@ -47,8 +48,6 @@ async def test_match_sweeper_waits_for_gateway_ready(monkeypatch):
     async def stop_after_first_sleep(seconds):
         events.append(("sleep", seconds))
         raise asyncio.CancelledError
-
-    import asyncio
 
     monkeypatch.setattr(mm.asyncio, "sleep", stop_after_first_sleep)
     cog = SimpleNamespace(bot=SimpleNamespace(
