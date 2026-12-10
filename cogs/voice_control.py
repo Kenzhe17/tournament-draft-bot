@@ -191,6 +191,9 @@ class VoiceControlCog(commands.Cog):
     # Фоновые задачи
     # ------------------------------------------------------------------
     async def _sweep_loop(self) -> None:
+        # Timer reconciliation can release Discord restrictions; do not run
+        # it while setup_hook has loaded cogs but gateway caches are empty.
+        await self.bot.wait_until_ready()
         while True:
             try:
                 await asyncio.sleep(20)
