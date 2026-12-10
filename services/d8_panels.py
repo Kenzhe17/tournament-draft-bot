@@ -416,6 +416,10 @@ ORG_SLOT = "org"
 PANEL_BUILDERS[ORG_SLOT] = {"route": "org", "build": None}
 
 ALL_SLOTS = tuple(PANEL_BUILDERS)
+# ticket_hub remains registered for legacy bindings and restart recovery,
+# but new publication is disabled: ticket_panel is the sole canonical
+# ticket card and is managed by the softinstall reissue lifecycle.
+PUBLISHABLE_SLOTS = tuple(slot for slot in ALL_SLOTS if slot != "ticket_hub")
 
 
 async def build_slot_view(
