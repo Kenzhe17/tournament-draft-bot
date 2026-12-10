@@ -150,8 +150,8 @@ class MMCog(commands.Cog):
         try:
             from services import match_channel_pool
             await match_channel_pool.ensure_slots()
-            # FREE-слоты: @everyone не может писать в «пустой» канал пула
-            # Discord overwrites are applied by _recover_queues after READY,
+            # FREE-слоты: @everyone не может писать в пустые каналы пула.
+            # Discord overwrites применяются в _recover_queues после READY.
         except Exception as exc:
             logger.error("match channel pool init failed: %s", exc)
         self._match_sweeper_task = asyncio.create_task(self._match_sweeper())
