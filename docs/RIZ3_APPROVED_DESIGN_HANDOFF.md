@@ -999,3 +999,10 @@ At this checkpoint, only GitHub repository metadata and source files were read. 
 ### Safety confirmation
 - This changes only the startup gate for existing saved matchmaking queue recovery. No match, queue, player, channel, panel message, or tournament state was changed during the audit.
 - No Production deployment, Railway operation, live Discord mutation, merge, PR #129 change, economy/game rule change, or item-gifting activation.
+
+
+### Section 52/53 follow-up — exception handling and comment cleanup
+- Kept Quiz Time's READY wait inside its existing recovery `try` so readiness failures are logged through the established recovery error path rather than escaping the detached startup task.
+- Clarified the Matchmaking cog-load comment: FREE-slot Discord overwrites are now intentionally applied from the READY-gated recovery pass.
+- Follow-up source commits: `98e9379b6218a44461dc9786b20e7ce2f79ad564` (MM comment), `6404a149719936d826f967c59eb82c13ab9727a0` (Quiz Time exception handling).
+- The original tests remain unchanged; CI must validate the final PR head, not only the earlier test commits.
