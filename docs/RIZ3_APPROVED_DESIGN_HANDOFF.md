@@ -1032,3 +1032,21 @@ At this checkpoint, only GitHub repository metadata and source files were read. 
 - Follow-up source commit: `0baef7e6a301143cf730b6970e6b2200c47c0a0b`.
 - Follow-up test commit: `cb3beffaf9922c80a4394a81c7820f4c875e5728`.
 - CI pending for this final test head.
+
+
+## 55. Quiz Time watchdog waits for gateway READY — 2026-12-10
+
+### Finding
+- The startup recovery path already waits for bot.wait_until_ready() before emergency restriction/AutoMod cleanup, but the separate periodic _watchdog_loop starts immediately from cog_load.
+- Its first 60-second pass can release overdue channel restrictions and delete orphaned Quiz Time AutoMod rules. If gateway startup takes longer than that, the first pass can run before guild/channel caches are ready. Later passes retry, but the early pass is avoidable and can create transient false skips.
+
+### Change and regression test
+- _watchdog_loop now awaits self.bot.wait_until_ready() once before entering its existing 60-second loop.
+- Added tests/test_quiz_time_recovery_lifecycle.py::test_quiz_watchdog_waits_for_gateway_before_first_sweep, asserting READY precedes the first 60-second sweep.
+- Source commit: f4a06474f77eee0497c4ec8b501059f0966c1e73.
+- Test commit / current branch HEAD: e9615fb26878f09118a952feaa8434cb71a87f10.
+- CI for this exact head is not yet confirmed; do not report it green until all four workflow jobs complete successfully.
+
+### Safety
+- No Quiz Time session, reward, restriction, AutoMod rule, Discord message, or live guild state was changed by this code review.
+- No Production/Railway operation, Discord live mutation, merge, PR #129 change, economy/game/match state change, or item-gifting activation.
