@@ -3289,6 +3289,10 @@ class QuizTimeCog(commands.GroupCog, group_name="quiz",
                 if not getattr(rt, "stopped", False)}
 
     async def _recover_on_start(self) -> None:
+        # Recovery includes Discord-bound cleanup (restrictions/AutoMod).
+        # cog_load runs before gateway READY, so wait for guild/channel
+        # caches before touching the recovered session state.
+        await self.bot.wait_until_ready()
         try:
             sessions = await quiz_time_store.list_unfinished_sessions()
             # Quiz Time V2 делит quiz_sessions (config.engine marker),
