@@ -962,3 +962,22 @@ At this checkpoint, only GitHub repository metadata and source files were read. 
 ### Safety confirmation
 - Test-only change. No production source, guild, panel, role, queue, exemption, message, database, or runtime configuration was changed.
 - PR #130 remains Draft; no merge, deploy, Railway operation, Discord mutation, PR #129 change, or item-gifting activation.
+
+
+## 50. Voice Control startup reconciliation retry — 2026-12-10
+
+### Finding
+- Read cogs/voice_control.py and services/voice_control.py startup lifecycle.
+- The cog set `_startup_done = True` before awaiting `vc.startup_reconcile`. If the top-level reconcile raised (for example, a transient database/Discord failure in the initial overwrite reconciliation), the listener logged the error but permanently suppressed retries on subsequent READY/reconnect events.
+- The persistent public card view itself is registered globally in cog_load with a static custom ID and does not depend on the guild cache; no READY view-registration gap was found there.
+
+### Change and regression test
+- Moved the `_startup_done` assignment until after startup_reconcile returns successfully. On exception, the listener now logs and returns without marking startup complete, allowing a later READY event to retry. Public-card refresh is queued only after successful reconciliation.
+- Added `tests/test_voice_control.py::test_voice_control_startup_reconcile_retries_after_failure`: first attempt raises, second succeeds, and subsequent READY remains idempotent.
+- Source commit: f306d520102935f694d65fa671e0d8997b59adce.
+- Test commit: 76e1dab9833b9f5c429ba328b0d484b9c2c6a064.
+- CI for this change is pending; do not claim it passed until a workflow for the exact test commit completes.
+
+### Safety confirmation
+- No voice-channel mode, restriction, overwrite, Discord message, role, guild setting, or user state was modified. This is startup retry behavior only.
+- No Production deployment, Railway operation, live Discord mutation, merge, PR #129 change, economy/game/match change, or item-gifting activation.
