@@ -224,3 +224,14 @@ Total static command definitions: 138
 - Canonical ticket surface remains `ticket_panel`, managed by TicketService and `/softinstall reissue`.
 - Regression test: `test_ticket_hub_is_legacy_only_not_publishable`.
 - Safety: code-only change on `feat/riz3-panel-reissue`; no merge, deploy, Railway, or Discord action performed.
+
+
+### Reissue failure-recovery audit — 2026-12-10
+
+- Reviewed `reissue_panel`, `reissue_panels`, `Journal.once/_run_action/_finish`, `ui_bindings_store.bind` CAS semantics, and TicketService restoration from the durable `ticket_panel` binding.
+- Code-level PASS: send intent is journaled before Discord send; an ambiguous send with no receipt remains blocked and is not resent; a confirmed send receipt survives verification/journal interruptions; bind requires the old generation and recognizes an already-switched new binding on recovery; cleanup verifies the new binding and deletes only the exact snapshotted old message; a missing old message is treated as already-cleaned on recovery.
+- Code-level PASS: TicketService is pointed at the new panel when an already-active service is present; after process restart, `ensure_service` reconstructs it from the durable active `ticket_panel` binding.
+- Coverage gap found: existing reissue tests covered happy-path/idempotent rerun and ambiguous send, but not (a) a crash after successful CAS and before the journal marks bind done, or (b) a stale-generation CAS conflict proving the old card is retained.
+- Regression tests added: `test_reissue_recovers_when_cas_succeeded_but_journal_finish_failed` and `test_reissue_cas_conflict_never_deletes_old_message`.
+- Verification status: source and test changes committed to `feat/riz3-panel-reissue`; these new tests have not been executed in this session. Await CI on the updated PR head; do not report them as passing until CI confirms.
+- Safety: no merge, deploy, Production, Railway, or Discord action.
