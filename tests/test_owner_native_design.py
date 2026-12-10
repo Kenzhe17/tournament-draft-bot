@@ -86,3 +86,24 @@ def test_help_filters_unregistered_commands(monkeypatch):
     assert '/games blackjack' in rendered.description
     assert '/games coin_flip' not in rendered.description
     assert native_help.category_embed('pets') is None
+
+
+def test_help_bank_is_single_command_with_action():
+    """/economy bank принимает action-параметр, а не подкоманды —
+    help не должен рекламировать несуществующие пути."""
+    from services import native_help
+    entries = native_help.SECTIONS['economy'][1]
+    paths = [p for p, _ in entries]
+    assert '/economy bank' in paths
+    assert not any(p.startswith('/economy bank ') for p in paths)
+    assert dict(entries)['/economy bank']
+
+
+def test_ticket_hub_is_legacy_only_not_publishable():
+    """Legacy ticket_hub stays registered for recovery, but cannot be republished."""
+    from services import d8_panels
+
+    assert "ticket_hub" in d8_panels.ALL_SLOTS
+    assert "ticket_hub" not in d8_panels.PUBLISHABLE_SLOTS
+    assert "ticket_panel" in d8_panels.PUBLISHABLE_SLOTS
+    assert "ticket_hub" in d8_panels.PANEL_BUILDERS

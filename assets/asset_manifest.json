@@ -782,5 +782,17 @@
     "bytes": 21860,
     "sha256": "ff14101a524f811092aa16ca5c7f0dab85845cd11e5097fc60012065be910812",
     "source": "owner handoff riz3_I9_6_approved_visual_handoff"
+  },
+  {
+    "file": "panels/ticket.png",
+    "name": "ticket.png",
+    "group": "panel_illustration",
+    "dimensions": [
+      256,
+      256
+    ],
+    "bytes": 10483,
+    "sha256": "84f801d08cf564f124e09e9f967d14eb2175c5210ba77d28256a1c4d8f9d7b06",
+    "source": "generated draft 2026-12-10 (owner-ordered monochrome ticket thumbnail); pending owner approval"
   }
 ]

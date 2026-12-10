@@ -20,6 +20,7 @@ import asyncio
 import json
 import logging
 import os
+import shutil
 import time
 from collections import deque
 from pathlib import Path
@@ -280,12 +281,21 @@ def _container_stats(
         if data_dir is None:
             data_dir = Path(os.getenv(
                 "DATA_DIR", str(Path(__file__).resolve().parents[1] / "data")))
-        stat = os.statvfs(data_dir)
-        block = stat.f_frsize
-        out["data_total_bytes"] = stat.f_blocks * block
-        out["data_free_bytes"] = stat.f_bavail * block
-        out["data_used_bytes"] = (stat.f_blocks - stat.f_bfree) * block
-    except (AttributeError, OSError, ValueError):
+        try:
+            stat = os.statvfs(data_dir)
+            block = stat.f_frsize
+            out["data_total_bytes"] = stat.f_blocks * block
+            out["data_free_bytes"] = stat.f_bavail * block
+            out["data_used_bytes"] = (stat.f_blocks - stat.f_bfree) * block
+        except AttributeError:
+            # Windows has no statvfs; shutil.disk_usage is equivalent.
+            usage = shutil.disk_usage(data_dir)
+            out["data_total_bytes"] = usage.total
+            out["data_free_bytes"] = usage.free
+            out["data_used_bytes"] = usage.used
+        except OSError:
+            pass
+    except (OSError, ValueError):
         pass
     return out
 

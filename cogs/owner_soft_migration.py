@@ -49,6 +49,7 @@ class OwnerSoftMigration(commands.Cog):
         app_commands.Choice(name="Финальное оформление", value="polish"),
         app_commands.Choice(name="Приветствие", value="welcome"),
         app_commands.Choice(name="Обновление дизайна карточек", value="ui"),
+        app_commands.Choice(name="Переиздание карточек (новые ID)", value="reissue"),
     ])
     @app_commands.describe(social_channel="Готовый канал социальное (только этап каналов)",
                            bot_channel="Готовый канал боты (только этап каналов)",
@@ -91,7 +92,7 @@ class OwnerSoftMigration(commands.Cog):
                 if os.getenv("SOFT_INSTALL_ALLOW_SHARED_SETTINGS", "") != "1":
                     raise install.InstallBlocked("Общие настройки бота: требуется явное разрешение владельца.")
                 log.warning("Soft install owner opted into shared settings; Discord writes restricted to guild=%s", install.GUILD_ID)
-            if phase in ("all", "roles", "layout", "channels", "cards", "polish", "ui"):
+            if phase in ("all", "roles", "layout", "channels", "cards", "polish", "ui", "reissue"):
                 await install.require_no_active_tournaments(interaction.guild)
             pool = await get_pool()
             async with pool.acquire() as conn:
@@ -161,6 +162,9 @@ class OwnerSoftMigration(commands.Cog):
                     elif phase == "ui":
                         summary = str(await install.refresh_soft_ui(
                             self.bot, interaction.guild, journal, interaction.user.id))
+                    elif phase == "reissue":
+                        summary = str(await install.reissue_panels(
+                            self.bot, interaction.guild, journal))
                     elif phase == "welcome":
                         summary = str(await install.configure_soft_welcome(
                             interaction.guild, interaction.user.id))

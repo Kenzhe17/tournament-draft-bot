@@ -52,7 +52,11 @@ PANEL_ART: dict[str, tuple[str, ...]] = {
     "roles": ("roles_top.webp", "roles_bottom.webp"),
     "profile_hub": ("profile.jpg",),
     "shop_hub": ("shop.png",),
+    "ticket_panel": ("ticket.png",),
 }
+
+# Утверждённый текст постоянной карточки тикетов (CV2, без embed).
+TICKET_CARD_TEXT = "Создай тикет, если хочешь обратиться к администрации."
 
 
 def _art_ref(filename: str) -> str | None:
@@ -346,13 +350,8 @@ SOFT_INFO_COPY = ("добро пожаловать на наш сервер!\n"
                   "место, где можно найти своих людей, общаться и проводить время вместе.")
 
 
-def ticket_panel_embed():
-    return discord.Embed(description="◜ нужна помощь?\nСоздай тикет, если хочешь обратиться к администрации.",
-                         color=0x454545)
-
-
 async def _build_ticket_panel(guild: discord.Guild, channel_id: int):
-    """TicketView(panel=True) из активированного TicketService.
+    """CV2-карточка тикетов из активированного TicketService.
 
     (view, reason|None) — без сервиса «tickets_not_configured»,
     publish_panel вернет его как статус.
@@ -417,6 +416,10 @@ ORG_SLOT = "org"
 PANEL_BUILDERS[ORG_SLOT] = {"route": "org", "build": None}
 
 ALL_SLOTS = tuple(PANEL_BUILDERS)
+# ticket_hub remains registered for legacy bindings and restart recovery,
+# but new publication is disabled: ticket_panel is the sole canonical
+# ticket card and is managed by the softinstall reissue lifecycle.
+PUBLISHABLE_SLOTS = tuple(slot for slot in ALL_SLOTS if slot != "ticket_hub")
 
 
 async def build_slot_view(
@@ -478,8 +481,6 @@ async def publish_panel(
             msg = await channel.fetch_message(existing.message_id)
             if msg.author.id == bot.user.id:
                 edit_kwargs: dict[str, Any] = {}
-                if slot == "ticket_panel":
-                    edit_kwargs["embed"] = ticket_panel_embed()
                 missing = [
                     p for p in art_paths if not _has_art(msg, p.name)]
                 if missing:
@@ -501,8 +502,6 @@ async def publish_panel(
     if existing_only:
         return "missing_existing_message"
     send_kwargs: dict[str, Any] = {}
-    if slot == "ticket_panel":
-        send_kwargs["embed"] = ticket_panel_embed()
     if art_paths:
         files = [
             discord.File(str(p), filename=p.name) for p in art_paths]
