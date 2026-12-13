@@ -252,9 +252,14 @@ async def test_ensure_service_enabled_with_binding(monkeypatch):
     await bindings.bind(GID, "ticket_panel", 444, 555,
                         expected_generation=0)
     views = []
+    checked = []
+    async def verified_config(self, guild):
+        checked.append(guild.id)
+    monkeypatch.setattr(social_tickets.TicketService, "config_objects", verified_config)
     fake_bot = SimpleNamespace(add_view=views.append)
     guild = SimpleNamespace(id=GID)
     status = await social_tickets.ensure_service(fake_bot, guild)
+    assert checked == [GID]
     assert status == "enabled"
     service = social_tickets._services[GID]
     assert service.panel_channel_id == 444
@@ -265,3 +270,31 @@ async def test_ensure_service_enabled_with_binding(monkeypatch):
     # Повторный ensure — идемпотентен.
     assert await social_tickets.ensure_service(fake_bot, guild) == "exists"
     assert len(views) == 2
+
+
+async def test_service_restore_rejects_unverified_archive(monkeypatch):
+    import services.discord_cfg as discord_cfg
+    monkeypatch.setattr(discord_cfg, "channel_id", lambda gid, key, default=0:
+                        {"discord.ticket_category_id": 111, "discord.ticket_log_channel_id": 222}.get(key, default))
+    monkeypatch.setattr(discord_cfg, "role_ids", lambda *a, **k: [333])
+    await bindings.bind(GID, "ticket_panel", 444, 555, expected_generation=0)
+    async def denied(self, guild):
+        raise PermissionError("archive ACL")
+    monkeypatch.setattr(social_tickets.TicketService, "config_objects", denied)
+    views = []
+    with pytest.raises(PermissionError, match="archive ACL"):
+        await social_tickets.ensure_service(SimpleNamespace(add_view=views.append), SimpleNamespace(id=GID))
+    assert not views and GID not in social_tickets._services
+
+
+async def test_illustrated_ticket_uses_real_create_control(monkeypatch):
+    import discord
+    service = SimpleNamespace()
+    monkeypatch.setitem(social_tickets._services, GID, service)
+    view, reason = social_tickets.ticket_panel_view(SimpleNamespace(id=GID), 444,
+                                                     thumb="attachment://ticket.webp")
+    assert reason is None and isinstance(view, discord.ui.LayoutView)
+    payload = str(view.to_components())
+    assert "rz3:ticket:v1:create" in payload
+    assert "attachment://ticket.webp" in payload
+    assert "Создать тикет" in payload

@@ -52,6 +52,7 @@ PANEL_ART: dict[str, tuple[str, ...]] = {
     "roles": ("roles_top.webp", "roles_bottom.webp"),
     "profile_hub": ("profile.jpg",),
     "shop_hub": ("shop.png",),
+    "ticket_panel": ("ticket.webp",),
 }
 
 
@@ -359,7 +360,10 @@ async def _build_ticket_panel(guild: discord.Guild, channel_id: int):
     """
     from cogs.social_tickets import ticket_panel_view
 
-    return ticket_panel_view(guild, channel_id)
+    thumb = _art_ref("ticket.webp")
+    if thumb is None:
+        return None, "ticket_art_missing"
+    return ticket_panel_view(guild, channel_id, thumb=thumb)
 
 
 # slot -> (channel route, builder)
@@ -417,6 +421,10 @@ ORG_SLOT = "org"
 PANEL_BUILDERS[ORG_SLOT] = {"route": "org", "build": None}
 
 ALL_SLOTS = tuple(PANEL_BUILDERS)
+# ticket_hub remains registered for legacy bindings and restart recovery,
+# but new publication is disabled: ticket_panel is the sole canonical
+# ticket card and is managed by the softinstall reissue lifecycle.
+PUBLISHABLE_SLOTS = tuple(slot for slot in ALL_SLOTS if slot != "ticket_hub")
 
 
 async def build_slot_view(
@@ -478,8 +486,8 @@ async def publish_panel(
             msg = await channel.fetch_message(existing.message_id)
             if msg.author.id == bot.user.id:
                 edit_kwargs: dict[str, Any] = {}
-                if slot == "ticket_panel":
-                    edit_kwargs["embed"] = ticket_panel_embed()
+                if slot == "ticket_panel" and not msg.flags.is_components_v2():
+                    edit_kwargs.update(content=None, embeds=[])
                 missing = [
                     p for p in art_paths if not _has_art(msg, p.name)]
                 if missing:
@@ -501,8 +509,6 @@ async def publish_panel(
     if existing_only:
         return "missing_existing_message"
     send_kwargs: dict[str, Any] = {}
-    if slot == "ticket_panel":
-        send_kwargs["embed"] = ticket_panel_embed()
     if art_paths:
         files = [
             discord.File(str(p), filename=p.name) for p in art_paths]

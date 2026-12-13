@@ -90,11 +90,13 @@ async def build_wallet_view(gid, uid, user):
     async def pay_info(i):
         await i.response.send_message('Для перевода монет используйте `/economy pay`. Действующие условия команды сохранены.', ephemeral=True)
     from services.item_gifts import enabled as gifts_enabled
-    gift_button = btn('Подарок', gid, uid, gift)
+    gift_button = btn('Подарить', gid, uid, gift)
     gift_button.disabled = not gifts_enabled()
     view.row(btn('Банк', gid, uid, lambda i: navigate(i, gid, uid, bank=True)),
              btn('Перевод', gid, uid, pay_info), gift_button)
     view.row(btn('Обновить', gid, uid, lambda i: navigate(i, gid, uid)), btn('История', gid, uid, history))
+    if gift_button.disabled:
+        view.text('-# Передача предметов временно отключена. Перевод монет доступен.')
     return view
 
 

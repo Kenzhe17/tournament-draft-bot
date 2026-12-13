@@ -1,0 +1,94 @@
+{
+  "components": [
+    {
+      "type": 17,
+      "accent_color": null,
+      "spoiler": false,
+      "components": [
+        {
+          "type": 12,
+          "items": [
+            {
+              "media": {
+                "url": "attachment://queue_banner.png"
+              },
+              "spoiler": false
+            }
+          ]
+        },
+        {
+          "type": 14,
+          "divider": true,
+          "spacing": 2
+        },
+        {
+          "type": 10,
+          "content": "**ПАНЕЛЬ ОРГАНИЗАТОРА**\nУправление организаторскими ролями сервера."
+        },
+        {
+          "type": 14,
+          "divider": true,
+          "spacing": 1
+        },
+        {
+          "type": 10,
+          "content": "**ОРГАНИЗАТОРСКИЕ РОЛИ**\n`ORG-1` — Свободна · 0/1\n`ORG-2` — Свободна · 0/1\n`ORG-3` — Свободна · 0/1"
+        },
+        {
+          "type": 14,
+          "divider": true,
+          "spacing": 1
+        },
+        {
+          "type": 10,
+          "content": "Выберите свободную роль. После завершения работы сдайте её."
+        },
+        {
+          "type": 1,
+          "components": [
+            {
+              "type": 2,
+              "style": 1,
+              "disabled": true,
+              "label": "Взять ORG-1",
+              "custom_id": "org_panel_role_0"
+            },
+            {
+              "type": 2,
+              "style": 1,
+              "disabled": true,
+              "label": "Взять ORG-2",
+              "custom_id": "org_panel_role_1"
+            },
+            {
+              "type": 2,
+              "style": 1,
+              "disabled": true,
+              "label": "Взять ORG-3",
+              "custom_id": "org_panel_role_2"
+            }
+          ]
+        },
+        {
+          "type": 1,
+          "components": [
+            {
+              "type": 2,
+              "style": 2,
+              "disabled": false,
+              "label": "Сдать роль участника",
+              "custom_id": "org_panel_admin_release"
+            },
+            {
+              "type": 2,
+              "style": 4,
+              "disabled": false,
+              "label": "Сбросить роли",
+              "custom_id": "org_panel_reset"
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

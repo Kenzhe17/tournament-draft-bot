@@ -1,0 +1,32 @@
+{
+  "components": [
+    {
+      "type": 17,
+      "accent_color": null,
+      "spoiler": false,
+      "components": [
+        {
+          "type": 10,
+          "content": "◜ тикеты\n・ создай обращение в канале тикетов — администрация ответит там"
+        },
+        {
+          "type": 14,
+          "divider": true,
+          "spacing": 1
+        },
+        {
+          "type": 1,
+          "components": [
+            {
+              "type": 2,
+              "style": 5,
+              "disabled": false,
+              "label": "Открыть тикеты",
+              "url": "https://discord.com/channels/1196165488565289012/555000111222333452"
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

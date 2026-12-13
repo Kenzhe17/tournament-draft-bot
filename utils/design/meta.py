@@ -182,6 +182,11 @@ def meta_from_interaction(interaction: discord.Interaction) -> dict | None:
         )
     if not name:
         return None
+    # Permanent server panels must not get the invoking administrator's avatar
+    # or a command timestamp/footer. Other interactive cards retain their metadata.
+    if name in {"softinstall", "d8panel", "socialpanel", "info publish", "info update",
+                "server role", "cardrepair repair"}:
+        return None
     no_avatar = name.split()[-1] in _NO_AVATAR_COMMANDS
     client = getattr(interaction,"client", None)
     bot_user = getattr(client,"user", None)

@@ -108,7 +108,13 @@ async def collect_profile_data(guild: discord.Guild,
         "xp": stats.xp,
         "xp_to_next_level": stats.xp_to_next_level,
         "elo": stats.elo,
-        "last_elo_change": stats.last_elo_change or 0,
+        # История матчей отсортирована от новых к старым в store.
+        # После reverse() последний элемент — самый свежий матч; он
+        # надёжнее legacy-поля last_elo_change (в старых записях оно
+        # могло содержать накопленное значение).
+        "last_elo_change": (int(history[-1].elo_change)
+                            if history else int(stats.last_elo_change or 0)),
+        "last_match_date": (history[-1].date if history else None),
         "skill_rating": round(stats.skill_rating, 1),
         "matches": games,
         "wins": wins,
