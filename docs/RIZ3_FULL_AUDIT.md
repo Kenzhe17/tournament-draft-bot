@@ -306,3 +306,20 @@ sync → exact-ID delete → cleanup journal. Commit `5a41534c`.
 - Regression tests added: `test_reissue_recovers_when_cas_succeeded_but_journal_finish_failed` and `test_reissue_cas_conflict_never_deletes_old_message`.
 - Verification status: source and test changes committed to `feat/riz3-panel-reissue`; these new tests have not been executed in this session. Await CI on the updated PR head; do not report them as passing until CI confirms.
 - Safety: no merge, deploy, Production, Railway, or Discord action.
+
+
+### I-9 integration — PR #131 reissue onto PR #129 base (2026-12-10)
+
+- Integration branch `feat/i9-integrate-131-onto-129`, worktree `tdb-i9-integration`, based on PR #129 head `63cc92a6` (`feat/soft-ui-recreate-v2`). Merge-base of the two PRs: `69accdb1`.
+- Transport method: cherry-pick of all 19 commits unique to `feat/riz3-panel-reissue` (`9442ddeb` head); 18 applied, `57ef2e6e` skipped as superseded (PR #129 already contains equivalent `config_objects` stub + fail-closed coverage in `test_social_tickets_pg.py`).
+- Conflict resolutions (owner's PR #129 work preserved):
+  - `services/d8_panels.py`, `cogs/social_tickets.py`: kept #129 CV2 ticket card (`ticket.webp`, `thumb=` param, legacy `TicketView` fallback, `_services.get(i.guild_id)` safe callback). Dropped #131 `ticket.png` draft and `TICKET_CARD_TEXT` — superseded by approved `ticket.webp` artwork; `assets/panels/ticket.png` and its manifest entry NOT ported.
+  - `services/owner_soft_install.py`: kept #129 `verify_ui_message`/`verify_ui_refresh` refactor and `owner_ui_recreate.recreate_all` path; ported reissue section with `_panel_content_ok` delegating to `verify_ui_message` (added `check_ticket_link` kwarg, default True — backward compatible).
+  - `Journal` gained `version=VERSION` param (same change as #131) so reissue journals under `soft-20261210-v2` separately; all existing callers unchanged.
+  - `tests/test_owner_native_design.py`: kept BOTH added tests (wallet gift label + economy bank help fix).
+  - `cogs/owner_soft_migration.py`: merged cleanly — #129 `audit` phase + #131 `reissue` phase coexist.
+- Preserved #131 guarantees: 9 REISSUE_SLOTS with all-slot preflight, journal intent before send, durable receipt, payload verify, CAS bind (`BindingConflict` contract unwrapped), TicketService `panel_message_id` sync, exact-snapshot-ID delete only, idempotent resume, `recover=send_or_adopt` uncertain-send handling (1 candidate → adopt, 0 in proven window → one resend, >1 → InstallBlocked, history error → InstallBlocked), `PUBLISHABLE_SLOTS` ticket_hub lockout (legacy binding/recovery kept via `ALL_SLOTS`).
+- Regenerated `docs/native_payloads/*` and `docs/d8_panels_preview.html` on the integrated tree (ticket_panel now shows `attachment://ticket.webp`).
+- Verification on integration HEAD: `test_owner_soft_install.py` 43 passed (all reissue failure-recovery scenarios), `test_social_tickets_pg`+`test_d8_panels`+`test_owner_native_design`+`test_owner_ui_recreate`+`test_owner_ui_audit` 53 passed, journal/migration/recovery files 32 passed. Full `pytest tests/` + CI pending at report time.
+- Artwork status: `ticket.webp` is the authoritative approved illustration (PR #129, commit `12878537`); `ticket.png` draft intentionally not carried over. Gojo/org art, 64 Discord IDs, case/badge pricing remain owner-pending.
+- Safety: no merge, no force-push, no Production/Railway/Discord actions; PR #129 work untouched (integration is a separate branch).
