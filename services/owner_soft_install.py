@@ -110,8 +110,8 @@ def pre_dispatch_limit(exc):
 
 class Journal:
     """Dedicated PG journal, separate from economy and user data."""
-    def __init__(self, conn, guild_id):
-        self.conn, self.guild_id = conn, guild_id
+    def __init__(self, conn, guild_id, version=VERSION):
+        self.conn, self.guild_id, self.version = conn, guild_id, version
 
     async def install(self):
         await self.conn.execute("""CREATE TABLE IF NOT EXISTS owner_soft_install (
@@ -127,13 +127,13 @@ class Journal:
         await self.conn.execute(
             """UPDATE owner_soft_install SET state='done', result=$4::jsonb, updated_at=now()
                WHERE guild_id=$1 AND version=$2 AND step=$3 AND state='intent'""",
-            self.guild_id, VERSION, step, json.dumps(result))
+            self.guild_id, self.version, step, json.dumps(result))
         return result
 
     async def once(self, step, action, verify, *, recover=None, retry_pre_dispatch=False, prepare_recovery=None):
         row = await self.conn.fetchrow(
             "SELECT state,result FROM owner_soft_install WHERE guild_id=$1 AND version=$2 AND step=$3",
-            self.guild_id, VERSION, step)
+            self.guild_id, self.version, step)
         if row:
             result = row["result"]
             if isinstance(result, str):
@@ -161,7 +161,7 @@ class Journal:
             await asyncio.sleep(delay)
         await self.conn.execute(
             "INSERT INTO owner_soft_install(guild_id,version,step,state) VALUES($1,$2,$3,'intent')",
-            self.guild_id, VERSION, step)
+            self.guild_id, self.version, step)
         return await self._run_action(step, action, verify,
                                       retry_pre_dispatch=retry_pre_dispatch)
 
@@ -178,7 +178,7 @@ class Journal:
         await self.conn.execute(
             """UPDATE owner_soft_install SET result=NULL, updated_at=now()
                WHERE guild_id=$1 AND version=$2 AND step=$3 AND state='intent'""",
-            self.guild_id, VERSION, step)
+            self.guild_id, self.version, step)
 
     async def _run_action(self, step, action, verify, *, retry_pre_dispatch=False, first_action=None):
         for attempt in range(8):
@@ -193,7 +193,7 @@ class Journal:
                 await self.conn.execute(
                     """UPDATE owner_soft_install SET result=$4::jsonb, updated_at=now()
                        WHERE guild_id=$1 AND version=$2 AND step=$3 AND state='intent'""",
-                    self.guild_id, VERSION, step, json.dumps(receipt))
+                    self.guild_id, self.version, step, json.dumps(receipt))
                 if attempt == 7:
                     raise InstallBlocked("Лимит Discord; безопасная пауза записана: " + step)
                 await self._wait_not_sent(step, receipt)
@@ -206,7 +206,7 @@ class Journal:
                WHERE guild_id=$1 AND version=$2 AND step='role:dawn'
                  AND state='intent' AND result IS NULL
                  AND updated_at BETWEEN $3 AND $4 RETURNING step""",
-            self.guild_id, VERSION,
+            self.guild_id, self.version,
             datetime(2026, 12, 7, 18, 27, 10, tzinfo=timezone.utc),
             datetime(2026, 12, 7, 18, 27, 20, tzinfo=timezone.utc))
         if claimed != "role:dawn":
@@ -219,7 +219,7 @@ class Journal:
                WHERE guild_id=$1 AND version=$2 AND step='panel:info'
                  AND state='intent' AND result IS NULL
                  AND updated_at BETWEEN $3 AND $4 RETURNING step""",
-            self.guild_id, VERSION,
+            self.guild_id, self.version,
             datetime(2026, 12, 8, 4, 24, 8, tzinfo=timezone.utc),
             datetime(2026, 12, 8, 4, 24, 11, tzinfo=timezone.utc))
         if claimed != "panel:info":
@@ -232,14 +232,14 @@ class Journal:
         await self.conn.execute(
             """UPDATE owner_soft_install SET result=$4::jsonb, updated_at=now()
                WHERE guild_id=$1 AND version=$2 AND step=$3 AND state='intent'""",
-            self.guild_id, VERSION, step, json.dumps(result))
+            self.guild_id, self.version, step, json.dumps(result))
         return await self._finish(step, result, verify)
 
     async def check_manual_binding(self, step, cid):
         """Reject conflicting/ambiguous create receipts before editing ACL."""
         row = await self.conn.fetchrow(
             "SELECT state,result FROM owner_soft_install WHERE guild_id=$1 AND version=$2 AND step=$3",
-            self.guild_id, VERSION, step)
+            self.guild_id, self.version, step)
         if row is None:
             return
         old = row["result"]
@@ -264,7 +264,7 @@ class Journal:
         await verify(receipt)
         row = await self.conn.fetchrow(
             "SELECT state,result FROM owner_soft_install WHERE guild_id=$1 AND version=$2 AND step=$3",
-            self.guild_id, VERSION, step)
+            self.guild_id, self.version, step)
         if row:
             old = row["result"]
             if isinstance(old, str):
@@ -283,13 +283,13 @@ class Journal:
                 """UPDATE owner_soft_install SET state='done', result=$4::jsonb, updated_at=now()
                    WHERE guild_id=$1 AND version=$2 AND step=$3 AND state='intent'
                      AND result=$5::jsonb RETURNING step""",
-                self.guild_id, VERSION, step, json.dumps(receipt), json.dumps(old))
+                self.guild_id, self.version, step, json.dumps(receipt), json.dumps(old))
         else:
             claimed = await self.conn.fetchval(
                 """INSERT INTO owner_soft_install(guild_id,version,step,state,result)
                    VALUES($1,$2,$3,'done',$4::jsonb)
                    ON CONFLICT DO NOTHING RETURNING step""",
-                self.guild_id, VERSION, step, json.dumps(receipt))
+                self.guild_id, self.version, step, json.dumps(receipt))
         if claimed != step:
             raise InstallBlocked("Журнал изменился; повтори проверку: " + step)
         return receipt
@@ -297,7 +297,7 @@ class Journal:
     async def confirmed_result(self, step):
         row = await self.conn.fetchrow(
             "SELECT state,result FROM owner_soft_install WHERE guild_id=$1 AND version=$2 AND step=$3",
-            self.guild_id, VERSION, step)
+            self.guild_id, self.version, step)
         if not row or row["state"] != "done" or row["result"] is None:
             raise InstallBlocked("Не подтверждена резервная копия: " + step)
         value = row["result"]
@@ -306,12 +306,12 @@ class Journal:
     async def completed(self, step):
         return bool(await self.conn.fetchval(
             "SELECT state='done' FROM owner_soft_install WHERE guild_id=$1 AND version=$2 AND step=$3",
-            self.guild_id, VERSION, step))
+            self.guild_id, self.version, step))
 
     async def status(self):
         return await self.conn.fetch(
             "SELECT step,state,result FROM owner_soft_install WHERE guild_id=$1 AND version=$2 ORDER BY step",
-            self.guild_id, VERSION)
+            self.guild_id, self.version)
 
 
 def require_guild(guild):

@@ -10,14 +10,14 @@
           "components": [
             {
               "type": 10,
-              "content": "◜ нужна помощь?\nСоздай тикет, если хочешь обратиться к администрации."
+              "content": "**◜ нужна помощь?**\n-# Создай тикет, если хочешь\n-# обратиться к администрации."
             }
           ],
           "accessory": {
             "type": 11,
             "spoiler": false,
             "media": {
-              "url": "attachment://ticket.png"
+              "url": "attachment://ticket.webp"
             },
             "description": null
           }
@@ -27,7 +27,7 @@
           "components": [
             {
               "type": 2,
-              "style": 1,
+              "style": 2,
               "disabled": false,
               "label": "Создать тикет",
               "custom_id": "rz3:ticket:v1:create"

@@ -35,21 +35,21 @@
               "style": 2,
               "disabled": false,
               "label": "Коллекция",
-              "custom_id": "639b0b7de330303f314ea9b199e2882a"
+              "custom_id": "7527883261a38ea0b1c50e7d31fe23f5"
             },
             {
               "type": 2,
               "style": 2,
               "disabled": false,
               "label": "Архив",
-              "custom_id": "2097bea99214dc46da17e93c0e978ec3"
+              "custom_id": "0815e7c5e2c3c542c2ece4a31a8ba020"
             },
             {
               "type": 2,
               "style": 2,
               "disabled": false,
               "label": "Избранное",
-              "custom_id": "17ce1610fb42a1911cb484a1fe655119"
+              "custom_id": "ca89a3c4ec9c08848bf7d35630803464"
             }
           ]
         },
@@ -61,14 +61,14 @@
               "style": 2,
               "disabled": false,
               "label": "В магазин",
-              "custom_id": "883defd8bb6d0ddb3cd26953f1221c0e"
+              "custom_id": "44b50ade702f3d3116d1aadd820203fa"
             },
             {
               "type": 2,
               "style": 2,
               "disabled": false,
               "label": "История",
-              "custom_id": "7711a743fe691eaef07c490c99a07fa3"
+              "custom_id": "1d516682763f267a9316f3c54c6353cc"
             }
           ]
         }

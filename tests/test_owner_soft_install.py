@@ -469,10 +469,10 @@ def _reissue_fakes(monkeypatch, *, slot="profile_hub", send_error=None,
                 self.components = [
                     NS(type=discord.ComponentType.thumbnail,
                        media=NS(attachment_id=mid,
-                                url=f"https://cdn.discordapp.com/attachments/{CID}/{mid}/ticket.png")),
-                    NS(content=d8.TICKET_CARD_TEXT),
+                                url=f"https://cdn.discordapp.com/attachments/{CID}/{mid}/ticket.webp")),
+                    NS(content="Создай тикет, если хочешь обратиться к администрации."),
                     NS(custom_id="rz3:ticket:v1:create")]
-                self.attachments = [NS(filename="ticket.png")]
+                self.attachments = [NS(filename="ticket.webp")]
             else:
                 self.components = [NS(
                     type=discord.ComponentType.thumbnail,
