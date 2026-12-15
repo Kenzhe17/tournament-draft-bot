@@ -134,19 +134,6 @@ async def _on_select(
     values = [v for v in values if v != "__none__"]
     expected = _KIND_GROUPS.get(kind)
 
-    # «выбрать все» в селекте уведомлений — служебное значение,
-    # раскрывается в полный список настроенных notification-ролей.
-    if kind == "notif" and "__all__" in values:
-        rmap = role_catalog.role_map(gid)
-        values = [
-            a.id for a in role_catalog.by_group(
-                role_catalog.GROUP_NOTIFICATION)
-            if a.self_assign and a.id in rmap
-        ]
-        if not values:
-            await _deny(interaction, "Нет доступных ролей уведомлений.")
-            return
-
     # Пустой выбор = «убрать роли этого списка».
     if not values:
         try:
