@@ -21,6 +21,11 @@ from config import INFO_CHANNEL_ID, WELCOME_CHANNEL_ID
 
 _ACCENT = 0x44444B  # левая кромка карточки из утверждённого макета
 
+# Утверждённые кастомные эмодзи Welcome Card (не переименовывать).
+_EMOJI_RULES = "<:002_mwhite:1582518913646723133>"
+_EMOJI_HEART = "<:002_aheart:1582518881442988194>"
+_EMOJI_INVITE = "<:002_white_swirl:1582519223421378730>"
+
 
 def _channel_url(guild_id: int, channel_id: int | None) -> str | None:
     if not channel_id:
@@ -39,7 +44,6 @@ def build_welcome_view(
 ) -> discord.ui.LayoutView:
     """CV2-view приветствия — второй референс: заголовок с числом
     участников и иконкой бота, компактная нижняя строка с датой."""
-    from utils.design import social_style
     import time
 
     guild = member.guild
@@ -53,9 +57,9 @@ def build_welcome_view(
     roles_ref = (
         f"<#{roles_channel_id}>" if roles_channel_id else "#роли")
 
-    flower = social_style.icon("flower", guild=guild)
-    heart = social_style.icon("heart", guild=guild)
-    invite = social_style.icon("invite", guild=guild)
+    flower = _EMOJI_RULES
+    heart = _EMOJI_HEART
+    invite = _EMOJI_INVITE
 
     # Иконка бота — display_avatar; Components V2 кладёт изображение
     # только справа от текста (Section accessory), «слева» имитируем
