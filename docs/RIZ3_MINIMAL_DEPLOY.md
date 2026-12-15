@@ -20,6 +20,12 @@ Dockerfile и start.sh менять НЕ нужно — точка входа т
 | `STATUS_CHANNEL_ID` | канал `#статусы` для карточки активностей |
 | `INFO_CHANNEL_ID` | канал Info Card (0 = авто-поиск/параметр) |
 | `PRESENCE_SERVICE_URL`, `PRESENCE_INTERNAL_TOKEN` | presence-сервис |
+
+Presence-сервис (`presence/`) деплоится отдельно. Его
+`PRESENCE_PUBLIC_URL` должен быть публичным **HTTPS** URL:
+бот отклоняет каталог, если `image` активностей не https —
+иначе «Статус» не работает. `DATABASE_URL` presence-сервиса —
+отдельная БД (таблицы `presence_*`).
 | `DATA_DIR` | `/app/data` (volume) |
 | `ADMIN_USER_IDS` | csv id админов (опц.) |
 | `BOT_OWNER_ID` | id владельца (deleteall, org reset) |

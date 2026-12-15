@@ -34,6 +34,12 @@ uvicorn presence.app.main:app --port 8081
 Бот: `PRESENCE_SERVICE_URL=http://localhost:8081`,
 `PRESENCE_INTERNAL_TOKEN=<тот же>`.
 
+ВАЖНО: `PRESENCE_PUBLIC_URL` у presence-сервиса обязан быть
+публичным **HTTPS** URL — бот валидирует `image` каждой активности
+как https (`validate_catalog`), иначе весь каталог отклоняется и
+Status Card/меню покажут «сервис недоступен». Для staging подойдёт
+туннель (cloudflared/ngrok) на тот же порт.
+
 ## 3. Команды для проверки
 
 - [ ] Первый запуск: `python bot.py` — лог `Minimal mode`, 6 cogs,
