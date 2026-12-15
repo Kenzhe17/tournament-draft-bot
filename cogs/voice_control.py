@@ -35,6 +35,16 @@ from utils.design.layouts import DesignView
 log = logging.getLogger(__name__)
 
 PANEL_TTL = 14 * 60          # ephemeral interaction token живёт ~15 мин
+# Единый заголовок — как у остальных карточек r!z3 (## 🪽 ) … // name).
+_VC_HEADING = "## 🪽 ) ノライズ // voice control"
+
+
+def _vc_view(timeout: float | None) -> DesignView:
+    """DesignView с общим заголовком Voice Control."""
+    view = DesignView(timeout=timeout)
+    view.text(_VC_HEADING)
+    view.sep()
+    return view
 VOICE_DEBOUNCE = 1.0         # debounce voice_state_update
 PANEL_REFRESH_DEBOUNCE = 3.0
 CHANNELS_PER_PAGE = 25
@@ -433,8 +443,7 @@ class VoiceControlCog(commands.Cog):
         """Зарегистрированный persistent view публичной карточки.
         Контент не используется — discord.py диспетчеризует
         callback'и по статическим custom_id."""
-        view = DesignView(
-            title="r!z3 | Voice Control", timeout=None)
+        view = _vc_view(timeout=None)
         self._public_buttons(view)
         return view
 
@@ -486,7 +495,7 @@ class VoiceControlCog(commands.Cog):
         sig += "|" + ",".join(
             f"{i['channel'].id}:{i['channel'].name}"
             for i in chan_list)
-        view = DesignView(title="r!z3 | Voice Control", timeout=None)
+        view = _vc_view(timeout=None)
         view.text("\n".join(lines))
         self._public_buttons(view)
         return view, sig
@@ -1395,7 +1404,7 @@ class VoiceControlCog(commands.Cog):
     # ------------------------------------------------------------------
     async def _render(self, panel: PanelState) -> DesignView:
         guild = self.bot.get_guild(panel.guild_id)
-        view = DesignView(title="r!z3 | Voice Control", timeout=PANEL_TTL)
+        view = _vc_view(timeout=PANEL_TTL)
         if guild is None:
             view.text("Сервер недоступен.")
             return view
