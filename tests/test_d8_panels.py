@@ -32,6 +32,7 @@ CID = 555000111222333444
 RID = 555000111222333445
 ROLES_CID = 555000111222333446
 CHAT_CID = 555000111222333447
+STATUS_CID = 555000111222333448
 MID = 999000111222333444
 UID = 777000111222333444
 
@@ -203,6 +204,7 @@ def _route_map(gid, route, **kw):
     return {
         "info": CID, "roles": ROLES_CID, "bots": CID, "tickets": CID,
         "ratings": CID, "org": CID, "rules": RID, "chat": CHAT_CID,
+        "status": STATUS_CID,
     }.get(route, 0)
 
 
@@ -223,8 +225,24 @@ async def test_info_view_builds_links(monkeypatch):
         "info", _guild(), CID)
     assert reason is None and view is not None
     text = str(view.to_components())
-    assert f"/channels/{GID}/{RID}" in text  # правила — реальная ссылка
-    assert f"/channels/{GID}/{ROLES_CID}" in text  # роли — реальная ссылка
+    # Ровно три кнопки: Правила (ephemeral), Роли и Статус (каналы).
+    assert f"/channels/{GID}/{ROLES_CID}" in text
+    assert f"/channels/{GID}/{STATUS_CID}" in text
+    assert "rz3:hub:v2:" in text and ":info:rules" in text
+    assert ":info:faq" not in text
+
+
+async def test_info_view_requires_status_channel(monkeypatch):
+    def no_status(gid, route, **kw):
+        if route == "status":
+            return 0
+        return _route_map(gid, route, **kw)
+
+    monkeypatch.setattr(
+        d8_panels.channel_routing, "configured_id", no_status)
+    view, reason = await d8_panels.build_slot_view(
+        "info", _guild(), CID)
+    assert view is None and reason == "no_status_channel"
 
 
 # ---------------------------------------------------------------- publish

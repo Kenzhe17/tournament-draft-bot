@@ -7,8 +7,9 @@
 0/не настроено → publish fail-closed.
 
 Слоты:
-  info           — инфо-панель (build_info): описание, правила,
-                   FAQ (ephemeral), VAC без лестницы, ссылки на каналы
+  info           — инфо-панель (build_info): описание, VAC без
+                   лестницы, кнопки Правила (ephemeral) / Роли /
+                   Статус (ссылки на каналы)
   roles          — панель ролей (build_roles): все select disabled
   profile_hub    — карточка «профиль»: Мой профиль / Статистика
   shop_hub       — карточка «магазин»: Магазин / Кошелёк /
@@ -34,7 +35,7 @@ from services import (
     social_panel_style,
     social_private_hub,
 )
-from services.social_panel_style import channel_url, message_url
+from services.social_panel_style import channel_url
 from storage import ui_bindings_store
 
 logger = logging.getLogger(__name__)
@@ -120,17 +121,23 @@ def _buttons_for(slot: str, surface: str, pairs, *, guild_id: int,
 
 
 async def build_info_view(guild: discord.Guild, channel_id: int):
-    """Инфо-панель: реальное описание + ссылки на каналы настроек.
+    """Info Card: описание + ровно три кнопки — Правила (ephemeral),
+    Роли и Статус (ссылки на настроенные каналы).
 
     Возвращает (view, reason|None). reason — почему нельзя публиковать.
     """
     gid = guild.id
     rules_id = channel_routing.configured_id(gid, "rules")
     roles_id = channel_routing.configured_id(gid, "roles")
+    from config import STATUS_CHANNEL_ID
+    status_id = channel_routing.configured_id(
+        gid, "status", default=STATUS_CHANNEL_ID)
     if not rules_id:
         return None, "no_rules_channel"
     if not roles_id:
         return None, "no_roles_channel"
+    if not status_id:
+        return None, "no_status_channel"
 
     from services.settings_service import settings_service
     try:
@@ -146,37 +153,24 @@ async def build_info_view(guild: discord.Guild, channel_id: int):
         "временный запрет на участие в турнирах."
     )
 
-    faq_btn = social_private_hub.private_button(
-        "FAQ", "faq",
+    rules_btn = social_private_hub.private_button(
+        "Правила", "rules",
         guild_id=gid, channel_id=channel_id,
         surface="info",
         factories=panel_factories.FACTORIES["info"],
         authorize=_authorize("info"),
     )
-    rules_btn = discord.ui.Button(
-        label="Правила", url=channel_url(gid, rules_id))
-
-    # «Тикет» — только реальная ссылка на опубликованную карточку
-    # тикетов (ui_panel_bindings), без выдуманных message id.
-    ticket_ids = None
-    try:
-        tb = await ui_bindings_store.get(gid, "ticket_hub")
-        if tb and tb.active:
-            ticket_ids = (tb.channel_id, tb.message_id)
-    except Exception:  # noqa: BLE001
-        ticket_ids = None
+    roles_btn = discord.ui.Button(
+        label="Роли", url=channel_url(gid, roles_id))
+    status_btn = discord.ui.Button(
+        label="Статус", url=channel_url(gid, status_id))
 
     nonce = f"info:{gid}"
     return (
         social_panel_style.build_info(
-            rules_btn, faq_btn,
-            guild_id=gid, roles_id=roles_id,
+            rules_btn, roles_btn, status_btn,
             description=description,
             art=_art_ref("info.webp"), nonce=nonce,
-            ticket_channel_id=(
-                ticket_ids[0] if ticket_ids else None),
-            ticket_message_id=(
-                ticket_ids[1] if ticket_ids else None),
         ),
         None,
     )

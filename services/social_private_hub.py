@@ -7,7 +7,7 @@ from collections.abc import Mapping
 
 ROUTES={'bots':('profile','stats','shop','wallet','inventory'),
         'social':('status','rep','birthdays','relationships'),
-        'info':('faq',),
+        'info':('faq','rules'),
         'tickets':('open',)}
 
 async def open_private(interaction, *, guild_id, channel_id, route, surface, factories, authorize, mentions):
