@@ -193,10 +193,6 @@ class StatusView(discord.ui.LayoutView):
                     controls.append(self._button('Отключить','disable',self._disable))
                 controls.append(self._button('Доступ','manage',self._manage))
             c.add_item(self._row(*controls))
-            c.add_item(self._row(
-                self._button('Изменить','textedit',self._edit_text),
-                self._button('Очистить','textclear',self._clear_text,
-                             disabled=not bool((self.user or {}).get('status_text')))))
         self.add_item(c)
 
     async def _replace(self,i,**kw):
