@@ -560,6 +560,7 @@ for _pkey, _pdesc in (
     ("discord.rules_channel_id", "Канал правил — ссылка с инфо-панели"),
     ("discord.chat_channel_id", "Основной чат — ссылка с панели ролей"),
     ("discord.ticket_channel_id", "Канал тикетов — куда ведёт «Создать тикет»"),
+    ("discord.files_channel_id", "Файлы D8 — канал панели файлов для участников"),
 ):
     _reg(key=_pkey, type="int", default=0,
          module="discord", min=0, permission="discord.manage",

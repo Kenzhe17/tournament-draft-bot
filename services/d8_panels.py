@@ -274,6 +274,38 @@ async def build_roles_view(guild: discord.Guild, channel_id: int):
     )
 
 
+# Файлы для участников — утверждённый список (порядок как в ТЗ).
+# None → «ссылка скоро», без URL.
+_FILES_ENTRIES: tuple[tuple[str, str | None], ...] = (
+    ("FF V7A", None),
+    ("MSI 5.22", None),
+    ("MSI 5.12", "https://drive.google.com/file/d/"
+                "1VALkeSoa3ppZv1TYnzek1D4-Zy0w9l-s/view?usp=sharing"),
+    ("MSI 5.9", "https://drive.google.com/file/d/"
+               "1FRx0ejQd5MjOFdPYbGlc33VWDxwExF9X/view?usp=sharing"),
+    ("BS Tweaker", "https://drive.google.com/file/d/"
+                   "1qlE78laPSgumlBVpJcBlmZCaP2jtC9yI/view?usp=sharing"),
+)
+
+
+async def build_files_view(guild: discord.Guild, channel_id: int):
+    """Панель файлов D8: статичный список ссылок, без контролов."""
+    lines = [
+        "## 🪽 ) ノライズ // файлы\n-# файлы для участников",
+        "",
+    ]
+    for name, url in _FILES_ENTRIES:
+        if url:
+            lines.append(f"**{name}** — [drive.google.com]({url})")
+        else:
+            lines.append(f"**{name}** — _ссылка скоро_")
+    container = discord.ui.Container()
+    container.add_item(discord.ui.TextDisplay(content="\n".join(lines)))
+    view = discord.ui.LayoutView(timeout=None)
+    view.add_item(container)
+    return view, None
+
+
 def _hub_view(slot: str, surface: str, kind: str, pairs,
               guild_id: int, channel_id: int):
     buttons = _buttons_for(slot, surface, pairs,
@@ -319,6 +351,7 @@ def _register():
     PANEL_BUILDERS.update({
         "info": {"route": "info", "build": build_info_view},
         "roles": {"route": "roles", "build": build_roles_view},
+        "files": {"route": "files", "build": build_files_view},
     })
     for kind in ratings_board.KINDS:
         PANEL_BUILDERS[f"ratings_{kind}"] = {
