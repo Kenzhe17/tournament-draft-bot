@@ -7,15 +7,11 @@
 0/не настроено → publish fail-closed.
 
 Слоты:
-  info           — инфо-панель (build_info): описание, VAC без
-                   лестницы, кнопки Правила/Статус (ephemeral) и
-                   Роли (ссылка на канал)
-  roles          — панель ролей (build_roles): все select disabled
-  profile_hub    — карточка «профиль»: Мой профиль / Статистика
-  shop_hub       — карточка «магазин»: Магазин / Кошелёк /
-                   Инвентарь (R4.4/R4.6)
-  ticket_hub     — отдельная карточка тикетов
-  ratings_rep    — недельный заработанный REP (10/стр)
+  info           — Info Card (build_info_view): описание, VAC без
+                   лестницы, ровно три кнопки — Правила и Статус
+                   (ephemeral), Роли (ссылка на канал)
+  roles          — панель ролей (build_roles_view): селекты каталога
+                   ролей (color/boost/notif/gender)
   ratings_voice  — голосовая активность за неделю (10/стр)
   ratings_msgs   — сообщения за неделю (10/стр)
   org            — согласованная OrgPanelView (ORG-роли)
