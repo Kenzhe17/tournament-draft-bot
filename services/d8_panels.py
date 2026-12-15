@@ -125,10 +125,13 @@ async def build_info_view(guild: discord.Guild, channel_id: int):
     gid = guild.id
     rules_id = channel_routing.configured_id(gid, "rules")
     roles_id = channel_routing.configured_id(gid, "roles")
+    status_id = channel_routing.configured_id(gid, "status")
     if not rules_id:
         return None, "no_rules_channel"
     if not roles_id:
         return None, "no_roles_channel"
+    if not status_id:
+        return None, "no_status_channel"
 
     from services.settings_service import settings_service
     try:
@@ -138,12 +141,6 @@ async def build_info_view(guild: discord.Guild, channel_id: int):
     description = (custom or "").strip() or (guild.description or "").strip()
     if not description:
         return None, "no_description"
-    # VAC — только факт системы бана, без лестницы наказаний.
-    description += (
-        "\n\n⋅ За нарушения правил применяется VAC — "
-        "временный запрет на участие в турнирах."
-    )
-
     rules_btn = social_private_hub.private_button(
         "Правила", "rules",
         guild_id=gid, channel_id=channel_id,
@@ -151,30 +148,26 @@ async def build_info_view(guild: discord.Guild, channel_id: int):
         factories=panel_factories.FACTORIES["info"],
         authorize=_authorize("info"),
     )
-    status_btn = social_private_hub.private_button(
-        "Статус", "status",
-        guild_id=gid, channel_id=channel_id,
-        surface="info",
-        factories=panel_factories.FACTORIES["info"],
-        authorize=_authorize("info"),
-    )
+    status_btn = discord.ui.Button(
+        label="Статус", url=channel_url(gid, status_id))
     roles_btn = discord.ui.Button(
         label="Роли", url=channel_url(gid, roles_id))
 
-    nonce = f"info:{gid}"
     return (
         social_panel_style.build_info(
             rules_btn, roles_btn, status_btn,
             description=description,
-            art=_art_ref("info.webp"), nonce=nonce,
+            art=_art_ref("info.webp"),
         ),
         None,
     )
 
 
-def _role_options(guild_id: int, group: str, limit: int = 25):
+def _role_options(guild: discord.Guild, guild_id: int, group: str,
+                  limit: int = 25):
     """SelectOption для self-assign ролей группы, у которых задан
-    Discord role ID в discord.role_map. Без ID — fail-closed."""
+    Discord role ID в discord.role_map. Без ID — fail-closed.
+    Эмодзи опции — кастомный badge_*/role_menu_* гильдии."""
     from services import role_catalog
     rmap = role_catalog.role_map(guild_id)
     opts = []
@@ -184,8 +177,15 @@ def _role_options(guild_id: int, group: str, limit: int = 25):
         rid = rmap.get(asset.id)
         if rid is None:
             continue
+        emoji_name = (
+            f"badge_{asset.id}"
+            if group in (role_catalog.GROUP_REGULAR,
+                         role_catalog.GROUP_BOOSTER)
+            else f"role_menu_{asset.id}")
+        emoji = discord.utils.get(guild.emojis, name=emoji_name)
         opts.append(discord.SelectOption(
-            label=asset.name[:100], value=asset.id[:100]))
+            label=asset.name[:100], value=asset.id[:100],
+            emoji=emoji))
         if len(opts) >= limit:
             break
     return opts
@@ -215,16 +215,16 @@ async def build_roles_view(guild: discord.Guild, channel_id: int):
     from services import role_catalog
     configured = role_catalog.configured_keys(gid)
 
-    color_opts = _role_options(gid, role_catalog.GROUP_REGULAR)
+    color_opts = _role_options(guild, gid, role_catalog.GROUP_REGULAR)
     if color_opts:
         color_select = discord.ui.Select(
             placeholder="цвет", custom_id=f"rz3:roles:{gid}:color",
-            options=color_opts, min_values=1, max_values=1)
+            options=color_opts, min_values=0, max_values=1)
     else:
         color_select = _placeholder_select(
             "цвет", f"rz3:roles:{gid}:color")
 
-    notif_opts = _role_options(gid, role_catalog.GROUP_NOTIFICATION)
+    notif_opts = _role_options(guild, gid, role_catalog.GROUP_NOTIFICATION)
     if notif_opts:
         notif_select = discord.ui.Select(
             placeholder="уведомления",
@@ -236,7 +236,7 @@ async def build_roles_view(guild: discord.Guild, channel_id: int):
             "уведомления", f"rz3:roles:{gid}:notif")
 
     # пол — взаимоисключающая пара boy/girl (functional, self-assign)
-    gender_opts = _role_options(gid, role_catalog.GROUP_FUNCTIONAL)
+    gender_opts = _role_options(guild, gid, role_catalog.GROUP_FUNCTIONAL)
     gender_opts = [o for o in gender_opts
                    if o.value in role_catalog.GENDER_KEYS]
     gender_select = None
@@ -250,12 +250,12 @@ async def build_roles_view(guild: discord.Guild, channel_id: int):
     booster_select = None
     from config import BOOSTER_ROLE_ID
     booster = guild.get_role(BOOSTER_ROLE_ID)
-    boost_opts = _role_options(gid, role_catalog.GROUP_BOOSTER)
+    boost_opts = _role_options(guild, gid, role_catalog.GROUP_BOOSTER)
     if booster is not None and boost_opts:
         booster_select = discord.ui.Select(
             placeholder="цвет бустера",
             custom_id=f"rz3:roles:{gid}:boost",
-            options=boost_opts, min_values=1, max_values=1)
+            options=boost_opts, min_values=0, max_values=1)
 
     interactive = bool(color_opts)
     return social_panel_style.build_roles(
@@ -266,7 +266,6 @@ async def build_roles_view(guild: discord.Guild, channel_id: int):
         guild_id=gid, chat_id=chat_id,
         top=_art_ref("roles_top.webp"),
         bottom=_art_ref("roles_bottom.webp"),
-        nonce=f"roles:{gid}",
     )
 
 

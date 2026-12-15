@@ -103,6 +103,27 @@ async def _on_select(
     # каталога до обращения к назначению.
     values = [v for v in values if v != "__none__"]
     expected = _KIND_GROUPS.get(kind)
+
+    # Пустой выбор = «убрать роли этого списка».
+    if not values:
+        try:
+            from services import role_catalog as _rc
+            clear_map = {
+                "color": [a.id for a in _rc.by_group(_rc.GROUP_REGULAR)],
+                "boost": [a.id for a in _rc.by_group(_rc.GROUP_BOOSTER)],
+                "notif": [a.id for a in _rc.by_group(_rc.GROUP_NOTIFICATION)],
+                "gender": list(_rc.GENDER_KEYS),
+            }
+            await _rc.clear_keys(guild, member, clear_map.get(kind, ()))
+        except Exception:  # noqa: BLE001
+            logger.exception("role select clear failed gid=%s kind=%s",
+                             gid, kind)
+            await _deny(interaction, "Не удалось обновить роли. Попробуй позже.")
+            return
+        await interaction.response.send_message(
+            "Роли обновлены.", ephemeral=True,
+            allowed_mentions=discord.AllowedMentions.none())
+        return
     for v in values:
         asset = role_catalog.get(v)
         if asset is None:

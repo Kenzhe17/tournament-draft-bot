@@ -556,6 +556,7 @@ for _pkey, _pdesc in (
     ("discord.tickets_panel_channel_id", "Карточка тикетов D8"),
     ("discord.ratings_panel_channel_id", "Рейтинги D8 (REP/войс/сообщения)"),
     ("discord.org_panel_channel_id", "Панель организаторов D8"),
+    ("discord.status_channel_id", "Канал карточки статусов Presence"),
     ("discord.rules_channel_id", "Канал правил — ссылка с инфо-панели"),
     ("discord.chat_channel_id", "Основной чат — ссылка с панели ролей"),
     ("discord.ticket_channel_id", "Канал тикетов — куда ведёт «Создать тикет»"),

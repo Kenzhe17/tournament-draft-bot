@@ -321,6 +321,35 @@ async def assign_notifications(guild, member, keys: list[str]) -> tuple[bool, st
     return True, ""
 
 
+async def clear_keys(guild, member, keys) -> tuple[bool, str]:
+    """Снять все настроенные роли каталога из keys (self-service
+    «убрать роль» из селекта). Не трогает роли вне ключей."""
+    guild_id = guild.id
+    _check_bot(guild)
+    remove_ids = set()
+    for key in keys:
+        if get(key) is None:
+            continue
+        rid = role_id_for(guild_id, key)
+        if rid is not None:
+            remove_ids.add(rid)
+    bot_member = guild.me
+    warnings: list[str] = []
+    for rid in remove_ids:
+        role = guild.get_role(rid)
+        if role is None or not any(r.id == rid for r in member.roles):
+            continue
+        if role.position >= bot_member.top_role.position:
+            warnings.append(f"не удалось снять «{role.name}»")
+            continue
+        try:
+            await member.remove_roles(role)
+        except Exception:
+            warnings.append(f"ошибка снятия «{role.name}»")
+    warn = (" " + " ".join(warnings)) if warnings else ""
+    return True, warn
+
+
 async def assign_gender(guild, member, key: str) -> tuple[bool, str]:
     """boy/girl — взаимоисключающие роли пола."""
     guild_id = guild.id
