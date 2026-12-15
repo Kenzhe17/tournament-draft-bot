@@ -47,6 +47,8 @@ PANEL_ART_DIR = (
 PANEL_ART: dict[str, tuple[str, ...]] = {
     "info": ("info.webp",),
     "roles": ("roles_top.webp", "roles_bottom.webp"),
+    "ratings_voice": ("ratings_voice.jpg",),
+    "ratings_msgs": ("ratings_msgs.png",),
 }
 
 

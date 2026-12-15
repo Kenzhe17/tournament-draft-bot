@@ -168,7 +168,15 @@ async def render_card(
     if len(body) > 1900:
         body = body[:1900]
 
-    thumb = _thumb_url(guild, kind)
+    # Утверждённая иллюстрация из дизайн-превью (assets/panels).
+    # attachment:// резолвится из файлов, приложенных при publish_panel.
+    art = {"voice": "ratings_voice.jpg", "msgs": "ratings_msgs.png"}[kind]
+    art_path = (
+        __import__("pathlib").Path(__file__).resolve().parent.parent
+        / "assets" / "panels" / art
+    )
+    thumb = (f"attachment://{art}" if art_path.exists()
+             else _thumb_url(guild, kind))
     head_component = (
         discord.ui.Section(
             discord.ui.TextDisplay(content=body),

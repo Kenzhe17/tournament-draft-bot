@@ -15,12 +15,18 @@ import aiohttp
 import discord
 from discord.ext import commands, tasks
 from services.presence_status_policy import (validate_catalog, validate_state,
-    template_by_id, state_text, activity_heading, oauth_url, state_fingerprint)
+    template_by_id, activity_heading, oauth_url, state_fingerprint)
 
 logger = logging.getLogger(__name__)
 _SERVICE_URL = os.getenv('PRESENCE_SERVICE_URL','').rstrip('/')
 _INTERNAL_TOKEN = os.getenv('PRESENCE_INTERNAL_TOKEN','')
 _LOCKS = weakref.WeakValueDictionary()
+
+# Единый заголовок Status Card — как у рейтинговых карточек.
+STATUS_HEADING = '## 🪽 ) ノライズ // статусы'
+# Постоянная монохромная манга-иллюстрация (presence web assets).
+STATUS_ART_URL = (f'{_SERVICE_URL}/assets/manga_panel.png'
+                  if _SERVICE_URL else '')
 
 
 def _lock(uid):
@@ -93,7 +99,7 @@ class StatusTextModal(discord.ui.Modal):
         catalog=await _catalog() or v.catalog
         new=StatusView(v.discord_id,catalog,fresh if fresh is not None else v.user,
                        guild_id=v.guild_id,selected=v.selected,
-                       notice='Текст сохранён.' if ok else 'Не удалось сохранить текст.')
+                       notice='Статус обновлён.' if ok else 'Не удалось обновить статус.')
         try:
             await interaction.response.edit_message(view=new,allowed_mentions=discord.AllowedMentions.none())
         except Exception:
@@ -135,17 +141,27 @@ class StatusView(discord.ui.LayoutView):
 
     def _render(self):
         c=discord.ui.Container(accent_color=0x74747D)
-        def text(value): c.add_item(discord.ui.TextDisplay(content=value))
-        text(f'◜ статус ・ <@{self.discord_id}>\n-# оформление активности в Discord')
-        if self.notice: text(f'-# {self.notice}')
-        text('-# '+state_text(self.user,self.catalog))
-        note=(self.user or {}).get('status_text')
-        if note: text(f'-# твой текст\n> {note}')
-        upd=(self.user or {}).get('status_updated_at')
-        if upd: text(f'-# обновлено ・ <t:{int(upd)}:f>')
         tpl=template_by_id(self.catalog,self.selected)
+        # Текущая активность пользователя (установленная), иначе выбранная.
+        active_tpl=None
+        if self.user and self.user.get('template_id'):
+            active_tpl=template_by_id(self.catalog,self.user['template_id'])
+        activity=(active_tpl or tpl)['display_name']
+        head=f'{STATUS_HEADING}\n<@{self.discord_id}> — {activity}'
+        note=(self.user or {}).get('status_text')
+        if note: head+=f'\n> {note}'
+        upd=(self.user or {}).get('status_updated_at')
+        if upd: head+=f'\n-# обновлено <t:{int(upd)}:R>'
+        if STATUS_ART_URL:
+            c.add_item(discord.ui.Section(
+                discord.ui.TextDisplay(content=head),
+                accessory=discord.ui.Thumbnail(media=STATUS_ART_URL)))
+        else:
+            c.add_item(discord.ui.TextDisplay(content=head))
+        if self.notice: c.add_item(discord.ui.TextDisplay(content=f'-# {self.notice}'))
         kill=self.catalog['kill_switch']
-        if kill: text('-# Установка временно недоступна.')
+        if kill: c.add_item(discord.ui.TextDisplay(content='-# Установка временно недоступна.'))
+        def text(value): c.add_item(discord.ui.TextDisplay(content=value))
         if self.link:
             text('Подтверди доступ на официальной странице Discord. Затем вернись сюда.')
             c.add_item(self._row(discord.ui.Button(label='Авторизоваться в Discord',url=self.link['url']),
@@ -161,11 +177,8 @@ class StatusView(discord.ui.LayoutView):
         else:
             lines=[f'-# {activity_heading(tpl)}',f"**{tpl['details']}**"]
             if tpl.get('state'): lines.append(tpl['state'])
-            if tpl.get('timer')=='elapsed': lines.append('-# с таймером')
-            if 'users' in tpl: lines.append(f"-# Используют : {tpl['users']}")
             # URL is the existing server-hosted HTTPS image, not attachment://.
             c.add_item(discord.ui.Section(discord.ui.TextDisplay(content='\n'.join(lines)),accessory=discord.ui.Thumbnail(media=tpl['image'])))
-            if tpl.get('button_label'): text(f"-# Ссылка в активности : {tpl['button_label']} · r!z3")
             opts=[discord.SelectOption(label=t['display_name'],value=t['id'],default=t['id']==self.selected,
                     description=(f"Используют: {t['users']}" if 'users' in t else None)) for t in self.catalog['templates']]
             select=discord.ui.Select(placeholder='Выбери оформление',custom_id='st:v4:select',options=opts,min_values=1,max_values=1)
@@ -187,7 +200,6 @@ class StatusView(discord.ui.LayoutView):
                 self._button('Изменить','textedit',self._edit_text),
                 self._button('Очистить','textclear',self._clear_text,
                              disabled=not bool((self.user or {}).get('status_text')))))
-            text('-# Активность видна при разрешённом показе активности в Discord.')
         self.add_item(c)
 
     async def _replace(self,i,**kw):
@@ -222,7 +234,7 @@ class StatusView(discord.ui.LayoutView):
             ok=await _set_status_text(self.discord_id,'')
             fresh=await _status(self.discord_id)
             if fresh is not None: self.user=fresh
-            await self._replace(i,notice='Текст очищен.' if ok else 'Не удалось очистить текст.')
+            await self._replace(i,notice='Статус очищен.' if ok else 'Не удалось обновить статус.')
 
     async def _mutate(self,i,action):
         # Owner + guild enforced by interaction_check. Per-process serialization;
@@ -328,16 +340,18 @@ class StatusCardView(discord.ui.LayoutView):
     def __init__(self, catalog: dict):
         super().__init__(timeout=None)
         c=discord.ui.Container(accent_color=0x74747D)
-        c.add_item(discord.ui.TextDisplay(content='◜ статусы\n-# выбери оформление активности Discord'))
-        c.add_item(discord.ui.Separator(visible=True))
-        steps=('-# 1 · выбери оформление ниже — оно применится к твоему Discord\n'
-               '-# 2 · подключи Discord один раз\n'
-               '-# 3 · добавь свой текст кнопкой «Изменить»')
         with_users=[t for t in catalog['templates'] if 'users' in t]
+        head=f'{STATUS_HEADING}\n-# выбери оформление — оно применится к твоему Discord'
         if with_users:
             total=sum(int(t.get('users') or 0) for t in with_users)
-            steps+=f'\n-# участников с активностью: {total}'
-        c.add_item(discord.ui.TextDisplay(content=steps+'\n-# Переключение бесплатное.'))
+            head+=f'\n-# участников с активностью: {total}'
+        if STATUS_ART_URL:
+            c.add_item(discord.ui.Section(
+                discord.ui.TextDisplay(content=head),
+                accessory=discord.ui.Thumbnail(media=STATUS_ART_URL)))
+        else:
+            c.add_item(discord.ui.TextDisplay(content=head))
+        c.add_item(discord.ui.Separator(visible=True))
         row=discord.ui.ActionRow()
         row.add_item(StatusCardSelect(catalog))
         c.add_item(row)
