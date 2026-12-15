@@ -225,14 +225,16 @@ async def test_info_view_builds_links(monkeypatch):
         "info", _guild(), CID)
     assert reason is None and view is not None
     text = str(view.to_components())
-    # Ровно три кнопки: Правила (ephemeral), Роли и Статус (каналы).
+    # Ровно три кнопки: Правила и Статус (ephemeral), Роли (канал).
     assert f"/channels/{GID}/{ROLES_CID}" in text
-    assert f"/channels/{GID}/{STATUS_CID}" in text
-    assert "rz3:hub:v2:" in text and ":info:rules" in text
+    assert "rz3:hub:v2:" in text
+    assert ":info:rules" in text and ":info:status" in text
     assert ":info:faq" not in text
 
 
-async def test_info_view_requires_status_channel(monkeypatch):
+async def test_info_view_without_status_channel(monkeypatch):
+    """Status-кнопка открывает ephemeral-выбор активности —
+    канал статусов для публикации Info Card не нужен."""
     def no_status(gid, route, **kw):
         if route == "status":
             return 0
@@ -242,7 +244,8 @@ async def test_info_view_requires_status_channel(monkeypatch):
         d8_panels.channel_routing, "configured_id", no_status)
     view, reason = await d8_panels.build_slot_view(
         "info", _guild(), CID)
-    assert view is None and reason == "no_status_channel"
+    assert reason is None and view is not None
+    assert ":info:status" in str(view.to_components())
 
 
 # ---------------------------------------------------------------- publish

@@ -8,8 +8,8 @@
 
 Слоты:
   info           — инфо-панель (build_info): описание, VAC без
-                   лестницы, кнопки Правила (ephemeral) / Роли /
-                   Статус (ссылки на каналы)
+                   лестницы, кнопки Правила/Статус (ephemeral) и
+                   Роли (ссылка на канал)
   roles          — панель ролей (build_roles): все select disabled
   profile_hub    — карточка «профиль»: Мой профиль / Статистика
   shop_hub       — карточка «магазин»: Магазин / Кошелёк /
@@ -121,23 +121,18 @@ def _buttons_for(slot: str, surface: str, pairs, *, guild_id: int,
 
 
 async def build_info_view(guild: discord.Guild, channel_id: int):
-    """Info Card: описание + ровно три кнопки — Правила (ephemeral),
-    Роли и Статус (ссылки на настроенные каналы).
+    """Info Card: описание + ровно три кнопки — Правила и Статус
+    (ephemeral), Роли (ссылка на настроенный канал ролей).
 
     Возвращает (view, reason|None). reason — почему нельзя публиковать.
     """
     gid = guild.id
     rules_id = channel_routing.configured_id(gid, "rules")
     roles_id = channel_routing.configured_id(gid, "roles")
-    from config import STATUS_CHANNEL_ID
-    status_id = channel_routing.configured_id(
-        gid, "status", default=STATUS_CHANNEL_ID)
     if not rules_id:
         return None, "no_rules_channel"
     if not roles_id:
         return None, "no_roles_channel"
-    if not status_id:
-        return None, "no_status_channel"
 
     from services.settings_service import settings_service
     try:
@@ -160,10 +155,15 @@ async def build_info_view(guild: discord.Guild, channel_id: int):
         factories=panel_factories.FACTORIES["info"],
         authorize=_authorize("info"),
     )
+    status_btn = social_private_hub.private_button(
+        "Статус", "status",
+        guild_id=gid, channel_id=channel_id,
+        surface="info",
+        factories=panel_factories.FACTORIES["info"],
+        authorize=_authorize("info"),
+    )
     roles_btn = discord.ui.Button(
         label="Роли", url=channel_url(gid, roles_id))
-    status_btn = discord.ui.Button(
-        label="Статус", url=channel_url(gid, status_id))
 
     nonce = f"info:{gid}"
     return (

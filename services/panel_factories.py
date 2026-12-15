@@ -312,6 +312,14 @@ async def factory_rules(interaction: discord.Interaction) -> dict[str, Any]:
     return {"view": view}
 
 
+async def factory_status(interaction: discord.Interaction) -> dict[str, Any]:
+    """Выбор Discord Presence-активности ephemeral — тот же
+    интерфейс, что и карточка #статусы (15 активностей, бесплатно)."""
+    from cogs.presence import status_message_kwargs
+
+    return await status_message_kwargs(interaction)
+
+
 # ---------------------------------------------------------------- tickets
 
 
@@ -359,6 +367,7 @@ FACTORIES: dict[str, dict[str, Any]] = {
         "wallet": factory_wallet,
         "inventory": factory_inventory,
     },
-    "info": {"faq": factory_faq, "rules": factory_rules},
+    "info": {"faq": factory_faq, "rules": factory_rules,
+             "status": factory_status},
     "tickets": {"open": factory_ticket_open},
 }
