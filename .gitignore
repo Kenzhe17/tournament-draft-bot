@@ -11,3 +11,15 @@ backups/
 # smoke harness runtime artifacts
 tools/cc_smoke/uvicorn.log
 .i8_7_review/
+
+# local session/scratch artifacts (не коммитить)
+nul
+ssh_err.txt
+%TEMP%files.txt
+.devin_sessions/
+.session_specs/
+shots/
+deploy_backups/
+riz3_sessions_*/
+br_snapshot_predeploy.json
+.ci-data/
