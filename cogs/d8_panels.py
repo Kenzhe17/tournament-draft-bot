@@ -26,6 +26,10 @@ logger = logging.getLogger(__name__)
 DB_ENABLED = bool(DATABASE_URL)
 
 _FLUSH_SECONDS = 60
+# Автообновление карточек рейтингов: свежие данные + сброс на 1-ю
+# страницу (publish_panel пересобирает view с page=0).
+_RATINGS_REFRESH_SECONDS = 600
+_RATINGS_SLOTS = ("ratings_voice", "ratings_msgs")
 
 
 class D8PanelsCog(commands.Cog):
@@ -62,9 +66,11 @@ class D8PanelsCog(commands.Cog):
             await self._register_guild_views(guild)
         if DB_ENABLED:
             self._msg_flush_loop.start()
+        self._ratings_refresh_loop.start()
 
     async def cog_unload(self) -> None:
         self._msg_flush_loop.cancel()
+        self._ratings_refresh_loop.cancel()
         # Не терять накопленное за последнюю минуту при остановке.
         try:
             await self._flush_messages()
@@ -103,6 +109,33 @@ class D8PanelsCog(commands.Cog):
                 logger.warning("panel view registration failed "
                                "guild=%s slot=%s", guild.id, slot,
                                exc_info=True)
+
+    @tasks.loop(seconds=_RATINGS_REFRESH_SECONDS)
+    async def _ratings_refresh_loop(self) -> None:
+        """Раз в 10 минут актуализировать карточки voice/msgs рейтингов.
+
+        publish_panel редактирует существующее сообщение на месте
+        (иллюстрации уже приложены — дополняет только недостающие),
+        CAS-привязка и репаблиш при потере сообщения сохраняются.
+        """
+        for guild in self.bot.guilds:
+            for slot in _RATINGS_SLOTS:
+                try:
+                    status = await d8_panels.publish_panel(
+                        self.bot, guild, slot)
+                    if status not in ("updated", "not_publishable",
+                                      "no_channel", "unknown_slot"):
+                        logger.info(
+                            "ratings refresh slot=%s guild=%s -> %s",
+                            slot, guild.id, status)
+                except Exception:  # noqa: BLE001
+                    logger.exception(
+                        "ratings refresh failed slot=%s guild=%s",
+                        slot, guild.id)
+
+    @_ratings_refresh_loop.before_loop
+    async def _before_ratings_refresh(self) -> None:
+        await self.bot.wait_until_ready()
 
     # ---------------------------------------------------------- commands
 
