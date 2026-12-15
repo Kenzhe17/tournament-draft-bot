@@ -424,11 +424,22 @@ class PresenceCog(commands.Cog):
                 except Exception:
                     existing=None
             if existing is not None:
+                fresh_view=StatusCardView(catalog)
                 try:
-                    self.bot.add_view(StatusCardView(catalog),message_id=existing.id)
+                    await existing.edit(
+                        view=fresh_view,
+                        allowed_mentions=discord.AllowedMentions.none())
                 except Exception:
-                    pass
-                return
+                    # Edit не прошёл — сообщение удалено или прав нет;
+                    # проваливаемся в репаблиш ниже.
+                    existing=None
+                else:
+                    try:
+                        self.bot.add_view(
+                            fresh_view,message_id=existing.id)
+                    except Exception:
+                        pass
+                    return
             # Сообщение потеряно/удалено — публикуем заново и запоминаем id.
             # add_view без message_id: custom_id view подхватится при
             # следующем fetch; message_id известен только после send.
