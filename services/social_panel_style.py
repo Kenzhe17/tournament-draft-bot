@@ -73,25 +73,6 @@ def _button_row(buttons, labels):
     return row
 
 
-def _clear_row(container, select):
-    """Строка с persistent-кнопкой «очистить» под селектом ролей.
-
-    custom_id ``{select.custom_id}:clear`` обрабатывает
-    services.role_selects.RoleClearButton (rz3:roles:{gid}:{kind}:clear).
-    Селекты без роли-диспетчера (нет префикса rz3:roles:) кнопки не получают.
-    """
-    import discord
-    cid = getattr(select, 'custom_id', '') or ''
-    if not cid.startswith('rz3:roles:'):
-        return
-    row = discord.ui.ActionRow()
-    row.add_item(discord.ui.Button(
-        label='очистить', style=discord.ButtonStyle.secondary,
-        custom_id=f'{cid}:clear',
-        disabled=bool(getattr(select, 'disabled', False))))
-    container.add_item(row)
-
-
 def _gallery(media):
     import discord
     return discord.ui.MediaGallery(discord.MediaGalleryItem(media=_asset(media)))
@@ -164,12 +145,10 @@ def build_roles(color_select, notification_select, *, booster_select=None, guild
         c.add_item(discord.ui.Separator())
         c.add_item(discord.ui.TextDisplay(content=f'◜ {title}\n-# {desc}'))
         row=discord.ui.ActionRow();row.add_item(item);c.add_item(row)
-        _clear_row(c,item)
     c.add_item(discord.ui.Separator())
     c.add_item(discord.ui.TextDisplay(content='◜ роли бустеров\n-# доступны только бустерам сервера'))
     if booster_select is not None:
         row=discord.ui.ActionRow();row.add_item(booster_select);c.add_item(row)
-        _clear_row(c,booster_select)
     else:
         c.add_item(discord.ui.TextDisplay(content='-# роли пока не настроены'))
     if bottom: c.add_item(discord.ui.Separator());c.add_item(_gallery(bottom))

@@ -22,9 +22,6 @@ logger = logging.getLogger(__name__)
 
 _ROLES_RE = re.compile(
     r"rz3:roles:(?P<gid>\d+):(?P<kind>color|boost|notif|gender)\Z")
-_ROLES_CLEAR_RE = re.compile(
-    r"rz3:roles:(?P<gid>\d+):(?P<kind>color|boost|notif|gender)"
-    r":clear\Z")
 
 _KIND_GROUPS = {
     "color": "regular",
@@ -62,33 +59,6 @@ class RoleSelectItem(
 
         select.callback = callback
         return cls(select)
-
-
-class RoleClearButton(
-    discord.ui.DynamicItem[discord.ui.Button], template=_ROLES_CLEAR_RE
-):
-    """Persistent кнопка «очистить» под каждым селектом панели ролей.
-
-    custom_id ``rz3:roles:{guild_id}:{kind}:clear`` — снимает только
-    роли той группы, которую назначает соответствующий селект.
-    """
-
-    @classmethod
-    async def from_custom_id(cls, interaction, item, match):
-        gid = int(match.group("gid"))
-        kind = match.group("kind")
-        button = discord.ui.Button(
-            label=item.label or "очистить",
-            style=item.style or discord.ButtonStyle.secondary,
-            custom_id=item.custom_id,
-            disabled=item.disabled,
-        )
-
-        async def callback(inter: discord.Interaction) -> None:
-            await _on_select(inter, gid, kind, [])
-
-        button.callback = callback
-        return cls(button)
 
 
 async def _deny(interaction: discord.Interaction, text: str = "Недоступно."):
