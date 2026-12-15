@@ -25,20 +25,18 @@ logger = logging.getLogger(__name__)
 
 PAGE_SIZE = 10
 
-KINDS = ("rep", "voice", "msgs")
+KINDS = ("voice", "msgs")
 SLOT_BY_KIND = {k: f"ratings_{k}" for k in KINDS}
 TITLE_BY_KIND = {
-    "rep": "недельный REP",
     "voice": "голосовая активность",
     "msgs": "сообщения",
 }
 _VALUE_FMT = {
-    "rep": lambda v: f"{v} REP",
     "voice": lambda v: _fmt_hours(v),
     "msgs": lambda v: f"{v} сообщ.",
 }
 
-_RT_RE = r"rz3:rt:(?P<kind>rep|voice|msgs):(?P<page>\d+)"
+_RT_RE = r"rz3:rt:(?P<kind>voice|msgs):(?P<page>\d+)"
 
 
 def _almaty_tz():
@@ -69,38 +67,6 @@ async def _rows(kind: str, guild_id: int, start: date,
                 limit: int, offset: int) -> tuple[list[tuple[int, int]], int]:
     """(user_id, score) страница + total. Реальные источники только."""
     from storage.db import get_pool
-
-    if kind == "rep":
-        # Неделя — по created_at UTC, граница = понедельник 00:00 Almaty.
-        tz = _almaty_tz()
-        start_utc = datetime.combine(start, time.min, tzinfo=tz).astimezone(
-            timezone.utc)
-        pool = await get_pool()
-        async with pool.acquire() as conn:
-            rows = await conn.fetch(
-                """
-                SELECT user_id, SUM(amount)::int AS total
-                FROM reputation_transactions
-                WHERE guild_id = $1 AND amount > 0 AND created_at >= $2
-                GROUP BY user_id
-                ORDER BY total DESC, user_id ASC
-                LIMIT $3 OFFSET $4
-                """,
-                guild_id, start_utc, limit, offset,
-            )
-            total = await conn.fetchval(
-                """
-                SELECT COUNT(*) FROM (
-                    SELECT user_id FROM reputation_transactions
-                    WHERE guild_id = $1 AND amount > 0
-                      AND created_at >= $2
-                    GROUP BY user_id
-                ) t
-                """,
-                guild_id, start_utc,
-            )
-        return ([(int(r["user_id"]), int(r["total"])) for r in rows],
-                int(total or 0))
 
     if kind == "voice":
         pool = await get_pool()
@@ -153,7 +119,7 @@ def _display_name(guild: discord.Guild | None, user_id: int) -> str:
 async def render_card(
     kind: str, guild: discord.Guild, page: int = 0
 ) -> discord.ui.LayoutView:
-    """CV2-карточка рейтинга. kind ∈ rep|voice|msgs."""
+    """CV2-карточка рейтинга. kind ∈ voice|msgs."""
     if kind not in KINDS:
         raise ValueError(f"unknown rating kind: {kind}")
     start = week_start_almaty()

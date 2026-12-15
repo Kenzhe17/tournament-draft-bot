@@ -571,71 +571,6 @@ def team_roster_mentions(tournament: Tournament, team_data: dict) -> str:
         else:
             parts.append(name)
     return " ".join(parts)
-
-
-async def _add_betting_section_to_embed(embed: discord.Embed, tournament: Tournament, matches: list[tuple[int, int]], match_type: str) -> None:
-    """Добавить секцию ставок в embed с детальной информацией."""
-    # MM/тестовые турниры: ставки отключены — не засоряем карточку
-    # строками коэффициентов.
-    if getattr(tournament, "is_test", False):
-        return
-    # Check if betting is open for this phase
-    is_open = tournament.is_betting_open() and tournament.betting_phase == match_type
-
-    bet_lines: list[str] = []
-    stats_by_uid = None  # ленивая загрузка — только если нужен fallback
-    for i, (team_a, team_b) in enumerate(matches):
-        # Get team names
-        team_a_data = tournament.teams[team_a] if team_a < len(tournament.teams) else {}
-        team_b_data = tournament.teams[team_b] if team_b < len(tournament.teams) else {}
-        captain_a = team_a_data.get("captain", f"П{team_a + 1}")
-        captain_b = team_b_data.get("captain", f"П{team_b + 1}")
-        name_a = tournament.team_names.get(team_a, captain_a)
-        name_b = tournament.team_names.get(team_b, captain_b)
-
-        # Get current odds from bet_store (dynamic odds system)
-        match_id = f"{tournament.id}_{match_type}_{i}"
-        current_odds = await bet_store.get_current_odds_sync(match_id)
-
-        if current_odds:
-            odds_a = current_odds.team_a_odds
-            odds_b = current_odds.team_b_odds
-        else:
-            # Fallback to skill-based calculation if odds not initialized
-            if stats_by_uid is None:
-                stats_by_uid = await _tournament_stats_map(tournament)
-            avg_skill_a = await get_team_avg_skill(
-                team_a_data, tournament, stats_by_uid=stats_by_uid
-            )
-            avg_skill_b = await get_team_avg_skill(
-                team_b_data, tournament, stats_by_uid=stats_by_uid
-            )
-            skill_diff = avg_skill_b - avg_skill_a
-            # 1.0 skill difference = 0.1x odds difference
-            odds_diff = skill_diff * 0.1
-            base_odds = 1.9
-
-            if skill_diff >= 0:
-                # Team B has higher skill -> Team B gets lower odds
-                odds_a = base_odds + odds_diff
-                odds_b = base_odds - odds_diff
-            else:
-                # Team A has higher skill -> Team A gets lower odds
-                odds_a = base_odds + odds_diff  # odds_diff is negative
-                odds_b = base_odds - odds_diff
-
-            odds_a = max(1.1, min(2.7, odds_a))
-            odds_b = max(1.1, min(2.7, odds_b))
-
-        # Inline line — не заголовок-поле (иначе CV2 рисует 'Игра #N' шапкой)
-        bet_lines.append(
-            f" **Игра #{i + 1}:**  **{name_a}** {odds_a:.2f}x vs **{name_b}** {odds_b:.2f}x"
-        )
-
-    if bet_lines:
-        embed.description = (embed.description or "") + "\n\n" + "\n".join(bet_lines)
-
-
 async def _add_teams_block_to_embed(embed: discord.Embed, guild: discord.Guild, tournament: Tournament) -> None:
     """Вспомогательная функция для сквозного отображения команд красивым списком."""
     if not tournament.teams:
@@ -919,10 +854,6 @@ async def build_qualifiers_embed(
 
     # Build footer
     footer = ""
-    if tournament.is_betting_open() and tournament.betting_phase == "qualifiers":
-        footer = "СТАВКИ ОТКРЫТЫ\nУ вас есть 3 минуты на ставку"
-    elif tournament.betting_phase == "qualifiers":
-        footer = "СТАВКИ ЗАКРЫТЫ"
 
     description = (
         f" **Организатор:** {organizer_mention}\n\n"
@@ -956,12 +887,6 @@ async def build_qualifiers_embed(
         + "\n\n **Участники команд:**\n"
         + "\n".join(team_lines)
     )
-
-    # Add empty field for gap before betting section
-    embed.add_field(name="\u200b", value="\u200b", inline=False)
-
-    # Add betting section with detailed info AFTER teams
-    await _add_betting_section_to_embed(embed, tournament, tournament.qualifier_matches, "qualifiers")
 
     return embed
 
@@ -1020,10 +945,6 @@ async def build_semifinals_embed(
 
     # Build footer
     footer = ""
-    if tournament.is_betting_open() and tournament.betting_phase == "semifinal":
-        footer = "СТАВКИ ОТКРЫТЫ\nУ вас есть 3 минуты на ставку"
-    elif tournament.betting_phase == "semifinal":
-        footer = "СТАВКИ ЗАКРЫТЫ"
 
     description = (
         f" **Организатор:** {organizer_mention}\n\n"
@@ -1057,12 +978,6 @@ async def build_semifinals_embed(
         + "\n\n **Участники команд:**\n"
         + "\n".join(team_lines)
     )
-
-    # Add empty field for gap before betting section
-    embed.add_field(name="\u200b", value="\u200b", inline=False)
-
-    # Add betting section with detailed info AFTER teams
-    await _add_betting_section_to_embed(embed, tournament, tournament.semifinal_matches, "semifinal")
 
     return embed
 
@@ -1111,10 +1026,6 @@ async def build_final_embed(
 
     # Build footer
     footer = ""
-    if tournament.is_betting_open() and tournament.betting_phase == "final":
-        footer = "СТАВКИ ОТКРЫТЫ\nУ вас есть 3 минуты на ставку"
-    elif tournament.betting_phase == "final":
-        footer = "СТАВКИ ЗАКРЫТЫ"
 
     description = (
         f" **Организатор:** {organizer_mention}\n\n"
@@ -1151,12 +1062,7 @@ async def build_final_embed(
         + "\n".join(final_team_lines)
     )
 
-    # Add empty field for gap before betting section
-    embed.add_field(name="\u200b", value="\u200b", inline=False)
-
-    # Add betting section with detailed info AFTER teams
     final_matches = [(team_a, team_b)]
-    await _add_betting_section_to_embed(embed, tournament, final_matches, "final")
 
     return embed
 
@@ -1198,136 +1104,6 @@ async def build_winner_embed(
 
     # Get captain name (no mention)
     captain_name = winning_team.get("captain", f"П{idx + 1}")
-
-    # Calculate real tournament statistics
-    total_kills = 0
-    total_deaths = 0
-    total_matches = 0
-    total_rounds = 0
-    best_kd_player = ""
-    best_kd = 0
-    best_kills_player = ""
-    best_kills = 0
-    best_avg_player = ""
-    best_avg = 0
-    max_payout_player = ""
-    max_payout = 0
-
-    # Get all player stats from this tournament
-    from storage.bet_store import bet_store
-
-    # Track player stats across all matches for overall calculations
-    player_total_kills = {}
-    player_total_deaths = {}
-    player_match_count = {}
-
-    # Calculate from tournament match stats using temp_match_stats
-    for match_idx in range(len(tournament.qualifier_matches)):
-        match_stats = tournament.temp_match_stats.get(f"{tournament.id}_qualifier_{match_idx}", {})
-        if match_stats:
-            total_matches += 1
-            for player_name, stat in match_stats.items():
-                # Track for overall stats
-                if player_name not in player_total_kills:
-                    player_total_kills[player_name] = 0
-                    player_total_deaths[player_name] = 0
-                    player_match_count[player_name] = 0
-                player_total_kills[player_name] += stat.get('kills', 0)
-                player_total_deaths[player_name] += stat.get('deaths', 0)
-                player_match_count[player_name] += 1
-
-                # Max kills in a single match
-                if stat.get('kills', 0) > best_kills:
-                    best_kills = stat.get('kills', 0)
-                    best_kills_player = player_name
-
-    for match_idx in range(len(tournament.semifinal_matches)):
-        match_stats = tournament.temp_match_stats.get(f"{tournament.id}_semifinal_{match_idx}", {})
-        if match_stats:
-            total_matches += 1
-            for player_name, stat in match_stats.items():
-                # Track for overall stats
-                if player_name not in player_total_kills:
-                    player_total_kills[player_name] = 0
-                    player_total_deaths[player_name] = 0
-                    player_match_count[player_name] = 0
-                player_total_kills[player_name] += stat.get('kills', 0)
-                player_total_deaths[player_name] += stat.get('deaths', 0)
-                player_match_count[player_name] += 1
-
-                # Max kills in a single match
-                if stat.get('kills', 0) > best_kills:
-                    best_kills = stat.get('kills', 0)
-                    best_kills_player = player_name
-
-    # Get final match stats from temp_match_stats
-    final_stats = tournament.temp_match_stats.get(f"{tournament.id}_final_0", {})
-    if final_stats:
-        total_matches += 1
-        for player_name, stat in final_stats.items():
-            # Track for overall stats
-            if player_name not in player_total_kills:
-                player_total_kills[player_name] = 0
-                player_total_deaths[player_name] = 0
-                player_match_count[player_name] = 0
-            player_total_kills[player_name] += stat.get('kills', 0)
-            player_total_deaths[player_name] += stat.get('deaths', 0)
-            player_match_count[player_name] += 1
-
-            # Max kills in a single match
-            if stat.get('kills', 0) > best_kills:
-                best_kills = stat.get('kills', 0)
-                best_kills_player = player_name
-
-    # Calculate best K/D (overall across all matches)
-    for player_name in player_total_kills:
-        kills = player_total_kills[player_name]
-        deaths = player_total_deaths[player_name]
-        kd = kills / deaths if deaths > 0 else kills
-        if kd > best_kd:
-            best_kd = kd
-            best_kd_player = player_name
-
-    # Calculate best AVG (average kills per match)
-    for player_name in player_total_kills:
-        kills = player_total_kills[player_name]
-        matches = player_match_count[player_name]
-        if matches > 0:
-            avg = kills / matches
-            if avg > best_avg:
-                best_avg = avg
-                best_avg_player = player_name
-
-    # Calculate max actual payout from betting results for this tournament
-    # Use tournament.betting_results which stores actual payouts from resolved matches
-    for user_name, payout in tournament.betting_results.items():
-        if payout > max_payout:
-            max_payout = payout
-            max_payout_player = user_name
-
-    # Build team list
-    team_list = ""
-    for team_idx, team_data in enumerate(tournament.teams):
-        captain = team_data.get("captain", f"П{team_idx + 1}")
-        team_name = tournament.team_names.get(team_idx) or clean_tournament_nickname(captain)
-        players = []
-        for circle in range(1, 5):
-            player = team_data.get(f"circle{circle}", "")
-            if player:
-                user_id = tournament.player_user_ids.get(player, 0)
-                if user_id:
-                    formatted_name = format_player_name(guild.id, user_id, player)
-                else:
-                    formatted_name = player
-                players.append(formatted_name)
-        if players:
-            team_list += f" **{team_name}:** {', '.join(players)}\n"
-
-    # Calculate display values for stats
-    best_kd_display = f"{best_kd:.2f}" if best_kd > 0 else "0.00"
-    best_avg_display = f"{best_avg:.1f}" if best_avg > 0 else "0.0"
-    best_kills_display = str(best_kills) if best_kills > 0 else "0"
-    max_payout_display = f"{max_payout:,}" if max_payout > 0 else "0"
 
     description = (
         f" **Организатор:** {organizer_mention}\n\n"

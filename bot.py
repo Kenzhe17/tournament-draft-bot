@@ -1451,7 +1451,11 @@ def main() -> None:
         )
         sys.exit(1)
 
-    bot = TournamentBot()
+    # Минимальная утверждённая версия: MinimalBot загружает только
+    # активный набор cogs/команд (экономика/REP/игры удалены из
+    # активной загрузки; полная версия — в archive-ветке).
+    from bot_minimal import MinimalBot
+    bot = MinimalBot()
     bot.run(DISCORD_TOKEN)
 
 

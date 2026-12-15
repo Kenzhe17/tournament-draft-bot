@@ -3,8 +3,13 @@
 import discord
 from discord import app_commands
 
-from config import ADMIN_USER_IDS, BOT_OWNER_ID, ORG_1_ROLE_ID, ORG_2_ROLE_ID, ORG_3_ROLE_ID
+from config import ADMIN_USER_IDS, BOT_OWNER_ID, ORG_1_ROLE_ID, ORG_2_ROLE_ID
 from storage.organizer_store import organizer_store
+
+
+def _org_role_ids() -> list[int]:
+    """Активные слоты организаторов: ORG-1 и ORG-2 (ORG-3 удалён)."""
+    return [rid for rid in (ORG_1_ROLE_ID, ORG_2_ROLE_ID) if rid]
 
 
 def is_admin() -> app_commands.check:
@@ -21,15 +26,14 @@ def is_admin() -> app_commands.check:
             if org_role and org_role in interaction.user.roles:
                 return True
 
-            # Check for ORG-1, ORG-2, ORG-3 roles
-            org_role_ids = [ORG_1_ROLE_ID, ORG_2_ROLE_ID, ORG_3_ROLE_ID]
-            for role_id in org_role_ids:
+            # Check for ORG-1, ORG-2 roles
+            for role_id in _org_role_ids():
                 role = interaction.guild.get_role(role_id)
                 if role and role in interaction.user.roles:
                     return True
 
         raise app_commands.CheckFailure(
-            "Эта команда доступна только администраторам или организаторам (роль 'org', ORG-1/2/3)."
+            "Эта команда доступна только администраторам или организаторам (роль 'org', ORG-1/2)."
         )
 
     return app_commands.check(predicate)
@@ -49,15 +53,14 @@ def is_org() -> app_commands.check:
             if org_role and org_role in interaction.user.roles:
                 return True
 
-            # Check for ORG-1, ORG-2, ORG-3 roles
-            org_role_ids = [ORG_1_ROLE_ID, ORG_2_ROLE_ID, ORG_3_ROLE_ID]
-            for role_id in org_role_ids:
+            # Check for ORG-1, ORG-2 roles
+            for role_id in _org_role_ids():
                 role = interaction.guild.get_role(role_id)
                 if role and role in interaction.user.roles:
                     return True
 
         raise app_commands.CheckFailure(
-            "Эта команда доступна только организаторам (роль 'org', ORG-1/2/3) или администраторам."
+            "Эта команда доступна только организаторам (роль 'org', ORG-1/2) или администраторам."
         )
 
     return app_commands.check(predicate)
@@ -73,9 +76,8 @@ def is_admin_check(user: discord.Member, guild: discord.Guild) -> bool:
     if org_role and org_role in user.roles:
         return True
 
-    # Check for ORG-1, ORG-2, ORG-3 roles
-    org_role_ids = [ORG_1_ROLE_ID, ORG_2_ROLE_ID, ORG_3_ROLE_ID]
-    for role_id in org_role_ids:
+    # Check for ORG-1, ORG-2 roles
+    for role_id in _org_role_ids():
         role = guild.get_role(role_id)
         if role and role in user.roles:
             return True
@@ -84,7 +86,7 @@ def is_admin_check(user: discord.Member, guild: discord.Guild) -> bool:
 
 
 def is_org_check(user: discord.Member, guild: discord.Guild) -> bool:
-    """Проверка: является ли пользователь организатором (роль 'org', ORG-1/2/3) или администратором."""
+    """Проверка: является ли пользователь организатором (роль 'org', ORG-1/2) или администратором."""
     if user.guild_permissions.administrator or user.id == BOT_OWNER_ID or user.id in ADMIN_USER_IDS:
         return True
 
@@ -93,9 +95,8 @@ def is_org_check(user: discord.Member, guild: discord.Guild) -> bool:
     if org_role and org_role in user.roles:
         return True
 
-    # Check for ORG-1, ORG-2, ORG-3 roles
-    org_role_ids = [ORG_1_ROLE_ID, ORG_2_ROLE_ID, ORG_3_ROLE_ID]
-    for role_id in org_role_ids:
+    # Check for ORG-1, ORG-2 roles
+    for role_id in _org_role_ids():
         role = guild.get_role(role_id)
         if role and role in user.roles:
             return True

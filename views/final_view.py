@@ -101,22 +101,7 @@ class FinalView(discord.ui.View):
         #     from views.matches_view import TeamNameButton
         #     self.add_item(TeamNameButton(guild_id, tournament))
 
-        # Ставки на финал
-        from views.bet_views import BetButton, ViewBetsButton
-        final_matches = [(final_teams[0], final_teams[1])]
-        self.add_item(BetButton(guild_id, channel_id, tournament, final_matches, "final"))
-        self.add_item(ViewBetsButton(guild_id, channel_id, tournament, final_matches, "final"))
-
-        # Кнопки капитанов «Заполнить K/D» — пока команда не внесла статистику
-        from views.match_stats_view import CaptainFillButton
-        if tournament.phase == TournamentPhase.FINAL:
-            match_id = f"{tournament.id}_final_0"
-            if not _team_stats_filled(tournament, match_id, final_teams[0]):
-                self.add_item(CaptainFillButton(
-                    guild_id, channel_id, tournament, "final", 0, final_teams[0]))
-            if not _team_stats_filled(tournament, match_id, final_teams[1]):
-                self.add_item(CaptainFillButton(
-                    guild_id, channel_id, tournament, "final", 0, final_teams[1]))
+    
 
         # Данные комнат (ID/пароль Free Fire) — участники и организаторы
         from views.room_view import room_buttons

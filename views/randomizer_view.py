@@ -1,0 +1,274 @@
+"""Randomizer — карточка регистрации и распределения.
+
+Утилита, не турнир: без записи в tournament store, без победителя,
+без истории турниров, без REP/экономики.
+"""
+from __future__ import annotations
+
+import logging
+import random
+
+import discord
+
+from storage.randomizer_store import randomizer_store
+from utils.design import compose
+
+logger = logging.getLogger(__name__)
+
+_ACCENT = 0x74747D
+
+
+def _mentions(guild: discord.Guild | None, user_ids: list[int]) -> str:
+    if not user_ids:
+        return "-# пока никого"
+    out = []
+    for uid in user_ids:
+        member = guild.get_member(uid) if guild else None
+        out.append(member.mention if member else f"<@{uid}>")
+    return " ".join(out)
+
+
+def _teams_text(state: dict) -> str:
+    teams = state.get("teams_result") or []
+    if not teams:
+        return ""
+    lines = ["**Команды:**"]
+    per = int(state.get("players") or 0)
+    for i, members in enumerate(teams, 1):
+        lines.append(f"**{i}.** {_mentions(None, members)}")
+    return "\n".join(lines)
+
+
+def card_text(state: dict, guild: discord.Guild | None = None) -> str:
+    name = state.get("name") or "Randomizer"
+    teams = int(state.get("teams") or 0)
+    per = int(state.get("players") or 0)
+    cap = int(state.get("capacity") or teams * per)
+    parts = [int(u) for u in state.get("participants") or []]
+    if state.get("finished"):
+        status = "**Завершён**"
+    elif state.get("closed"):
+        status = "**Регистрация закрыта**"
+    else:
+        status = "**Регистрация открыта**"
+    lines = [
+        f"### {name}",
+        f"{teams} команд × {per} игрока · {status}",
+        f"Участники: **{len(parts)}/{cap}**",
+        "",
+        _mentions(guild, parts),
+    ]
+    if state.get("finished") and state.get("teams_result"):
+        lines += ["", _teams_text(state)]
+    lines += ["", "-# Randomizer — случайное распределение, не турнир."]
+    return "\n".join(lines)
+
+
+def _can_manage(user: discord.Member, guild: discord.Guild, state: dict) -> bool:
+    from utils.permissions import is_admin_check
+    return user.id == int(state.get("organizer_id") or 0) or is_admin_check(user, guild)
+
+
+class _JoinButton(discord.ui.Button):
+    def __init__(self, rid: str, state: dict):
+        closed = bool(state.get("closed") or state.get("finished"))
+        full = len(state.get("participants") or []) >= int(state.get("capacity") or 0)
+        super().__init__(
+            label="Участвовать" if not closed else ("Завершён" if state.get("finished") else "Закрыто"),
+            style=discord.ButtonStyle.primary,
+            custom_id=f"rz3rnd:join:{rid}",
+            disabled=closed or full,
+        )
+        self.rid = rid
+
+    async def callback(self, interaction: discord.Interaction) -> None:
+        ok, reason = await randomizer_store.join(self.rid, interaction.user.id)
+        state = await randomizer_store.get(self.rid)
+        if state is None:
+            await interaction.response.send_message(
+                "Randomizer не найден.", ephemeral=True)
+            return
+        if ok:
+            await _edit_card(interaction, state,
+                             f"Ты в списке · {len(state['participants'])}/{state['capacity']}")
+        else:
+            msgs = {
+                "duplicate": "Ты уже в списке.",
+                "closed": "Регистрация закрыта.",
+                "finished": "Randomizer завершён.",
+                "full_closed": "Мест нет — регистрация закрыта.",
+                "not_found": "Randomizer не найден.",
+            }
+            await interaction.response.send_message(
+                msgs.get(reason, "Не удалось записаться."), ephemeral=True)
+
+
+class _OrgButton(discord.ui.Button):
+    def __init__(self, rid: str, action: str, label: str,
+                 style: discord.ButtonStyle, state: dict):
+        finished = bool(state.get("finished"))
+        disabled = finished or (
+            action == "close" and state.get("closed"))
+        super().__init__(
+            label=label, style=style,
+            custom_id=f"rz3rnd:{action}:{rid}", disabled=disabled)
+        self.rid = rid
+        self.action = action
+
+    async def callback(self, interaction: discord.Interaction) -> None:
+        state = await randomizer_store.get(self.rid)
+        if state is None:
+            await interaction.response.send_message(
+                "Randomizer не найден.", ephemeral=True)
+            return
+        if not _can_manage(interaction.user, interaction.guild, state):
+            await interaction.response.send_message(
+                "Только организатор или администратор.", ephemeral=True)
+            return
+        parts = [int(u) for u in state.get("participants") or []]
+        teams_n = int(state.get("teams") or 0)
+
+        if self.action == "close":
+            state = await randomizer_store.update(
+                self.rid, closed=True) or state
+            await _edit_card(interaction, state, "Регистрация закрыта.")
+            return
+
+        if self.action == "shuffle" and state.get("closed") and parts:
+            shuffled = _distribute(parts, teams_n, int(state.get("players") or 0))
+            state = await randomizer_store.update(
+                self.rid, teams_result=shuffled) or state
+            await _edit_card(interaction, state, "Команды перемешаны.")
+            return
+
+        if self.action == "finish":
+            if not state.get("closed"):
+                # Закрываем и проверяем равномерность.
+                state = await randomizer_store.update(
+                    self.rid, closed=True) or state
+            parts = [int(u) for u in state.get("participants") or []]
+            if not parts:
+                await interaction.response.send_message(
+                    "Нет участников.", ephemeral=True)
+                return
+            uneven = len(parts) % teams_n != 0
+            if uneven and not state.get("teams_result"):
+                # Неполная регистрация → явное подтверждение.
+                confirm = discord.ui.View(timeout=60)
+                confirm.add_item(_ConfirmButton(self.rid))
+                confirm.add_item(_CancelButton(self.rid))
+                await interaction.response.send_message(
+                    compose(text=(
+                        "### Подтверждение\n"
+                        f"Участников {len(parts)} — команды получатся "
+                        "неравными. Распределить?"), view=confirm),
+                    ephemeral=True)
+                return
+            if not state.get("teams_result"):
+                shuffled = _distribute(
+                    parts, teams_n, int(state.get("players") or 0))
+                state = await randomizer_store.update(
+                    self.rid, teams_result=shuffled,
+                    finished=True) or state
+            else:
+                state = await randomizer_store.update(
+                    self.rid, finished=True) or state
+            await _edit_card(interaction, state, "Randomizer завершён.")
+            return
+
+        await interaction.response.send_message(
+            "Действие недоступно.", ephemeral=True)
+
+
+class _ConfirmButton(discord.ui.Button):
+    def __init__(self, rid: str):
+        super().__init__(label="Распределить", style=discord.ButtonStyle.success,
+                         custom_id=f"rz3rnd:ok:{rid}")
+        self.rid = rid
+
+    async def callback(self, interaction: discord.Interaction) -> None:
+        state = await randomizer_store.get(self.rid)
+        if state is None or not _can_manage(
+                interaction.user, interaction.guild, state):
+            await interaction.response.send_message(
+                "Нет прав.", ephemeral=True)
+            return
+        parts = [int(u) for u in state.get("participants") or []]
+        shuffled = _distribute(parts, int(state.get("teams") or 0),
+                               int(state.get("players") or 0))
+        state = await randomizer_store.update(
+            self.rid, teams_result=shuffled, finished=True) or state
+        await _edit_card(interaction, state, "Randomizer завершён.")
+
+
+class _CancelButton(discord.ui.Button):
+    def __init__(self, rid: str):
+        super().__init__(label="Отмена", style=discord.ButtonStyle.secondary,
+                         custom_id=f"rz3rnd:no:{rid}")
+        self.rid = rid
+
+    async def callback(self, interaction: discord.Interaction) -> None:
+        await interaction.response.edit_message(
+            content="Отменено.")
+
+
+def _distribute(parts: list[int], teams_n: int, per: int) -> list[list[int]]:
+    """Случайное распределение на teams_n команд.
+    При полной регистрации — ровно per игроков в команде;
+    при неполной (подтверждённой) — команды получаются неравными."""
+    shuffled = list(parts)
+    random.shuffle(shuffled)
+    n_teams = max(1, teams_n)
+    n = len(shuffled)
+    base, rem = divmod(n, n_teams)
+    out: list[list[int]] = []
+    idx = 0
+    for i in range(n_teams):
+        size = base + (1 if i < rem else 0)
+        out.append(shuffled[idx:idx + size])
+        idx += size
+    return out
+
+
+async def _edit_card(interaction: discord.Interaction,
+                     state: dict, note: str = "") -> None:
+    view = RandomizerView(state)
+    try:
+        if interaction.response.is_done():
+            await interaction.edit_original_response(
+                view=compose(text=card_text(state, interaction.guild), view=view),
+                allowed_mentions=discord.AllowedMentions.none())
+        else:
+            await interaction.response.edit_message(
+                view=compose(text=card_text(state, interaction.guild), view=view),
+                allowed_mentions=discord.AllowedMentions.none())
+    except Exception:
+        logger.exception("randomizer card edit failed")
+        if note:
+            try:
+                await interaction.followup.send(note, ephemeral=True)
+            except Exception:
+                pass
+        return
+    if note:
+        try:
+            await interaction.followup.send(note, ephemeral=True)
+        except Exception:
+            pass
+
+
+class RandomizerView(discord.ui.View):
+    """Persistent view карточки randomizer (timeout=None)."""
+
+    def __init__(self, state: dict):
+        super().__init__(timeout=None)
+        rid = str(state.get("id") or "")
+        self.add_item(_JoinButton(rid, state))
+        row = discord.ui.ActionRow()
+        row.add_item(_OrgButton(rid, "close", "Закрыть регистрацию",
+                                discord.ButtonStyle.secondary, state))
+        row.add_item(_OrgButton(rid, "shuffle", "Перемешать",
+                                discord.ButtonStyle.primary, state))
+        row.add_item(_OrgButton(rid, "finish", "Завершить",
+                                discord.ButtonStyle.success, state))
+        self.add_item(row)

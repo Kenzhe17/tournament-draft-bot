@@ -13,11 +13,8 @@ from utils.design import compose, text_card
 
 from models.tournament import TournamentPhase, TournamentSize, FormationMode, TournamentStateError
 from storage.json_store import store
-from storage.bet_store import bet_store
-from storage.user_balance_store import user_balance_store
 from utils.embeds import build_embed_for_phase
 from utils.permissions import can_manage_channel_tournament
-from views.bet_views import BetButton, ViewBetsButton
 
 
 def team_roster_names(tournament, team_index: int) -> list[str]:
@@ -513,30 +510,6 @@ class ConfirmFinalWinnerButton(discord.ui.Button):
                 return
 
         store.set(tournament)
-
-        # Resolve bets for this match
-        match_id = f"{self.tournament.id}_{self.match_type}_{self.match_index}"
-        team_a_data = tournament.teams[self.match[0]] if self.match[0] < len(tournament.teams) else {}
-        team_b_data = tournament.teams[self.match[1]] if self.match[1] < len(tournament.teams) else {}
-        team_a_name = tournament.team_names.get(self.match[0], team_a_data.get("captain", f"Team {self.match[0]}"))
-        team_b_name = tournament.team_names.get(self.match[1], team_b_data.get("captain", f"Team {self.match[1]}"))
-        winning_team_name = team_a_name if self.team_index == self.match[0] else team_b_name
-        winning_team_index = 0 if self.team_index == self.match[0] else 1
-
-        import logging
-        logging.info(f"Resolving bets: tournament_id={tournament.id}, match_id={match_id}, team_a_name='{team_a_name}', team_b_name='{team_b_name}', winning_team_name='{winning_team_name}', winning_team_index={winning_team_index}")
-
-        try:
-            # Выплата выигрышей выполняется атомарно внутри
-            # resolve_match_bets — здесь только учёт для статистики.
-            _, payouts_by_name = await bet_store.resolve_match_bets(self.guild_id, tournament.id, match_id, winning_team_name, winning_team_index)
-            # Store payouts in tournament for max payout calculation
-            for user_name, payout in payouts_by_name.items():
-                if payout > 0:
-                    tournament.betting_results[user_name] = tournament.betting_results.get(user_name, 0) + payout
-        except Exception as e:
-            import logging
-            logging.error(f"Error resolving bets: {e}", exc_info=True)
 
         # Аудит подтверждения результата (дедупликация по match_id —
         # повторное нажатие/рестарт не создаёт вторую запись).
@@ -1161,63 +1134,6 @@ class GenerateMatchesButton(discord.ui.Button):
             except Exception:
                 pass
 
-            # Initialize betting odds for all matches
-            from storage.bet_store import bet_store
-            from utils.embeds import get_team_avg_skill
-
-            if tournament.size == TournamentSize.EIGHT:
-                # Final match
-                match_id = f"{tournament.id}_final_0"
-                team_a_data = tournament.teams[0] if 0 < len(tournament.teams) else {}
-                team_b_data = tournament.teams[1] if 1 < len(tournament.teams) else {}
-                avg_skill_a = await get_team_avg_skill(team_a_data, tournament)
-                avg_skill_b = await get_team_avg_skill(team_b_data, tournament)
-                captain_a = team_a_data.get("captain", f"П1")
-                captain_b = team_b_data.get("captain", f"П2")
-                name_a = tournament.team_names.get(0, captain_a)
-                name_b = tournament.team_names.get(1, captain_b)
-                await bet_store.initialize_match_odds_db(match_id, name_a, name_b, avg_skill_a, avg_skill_b)
-            elif tournament.size == TournamentSize.SIXTEEN:
-                # Semifinals + final
-                for i, (team_a, team_b) in enumerate(tournament.semifinal_matches):
-                    match_id = f"{tournament.id}_semifinal_{i}"
-                    team_a_data = tournament.teams[team_a] if team_a < len(tournament.teams) else {}
-                    team_b_data = tournament.teams[team_b] if team_b < len(tournament.teams) else {}
-                    avg_skill_a = await get_team_avg_skill(team_a_data, tournament)
-                    avg_skill_b = await get_team_avg_skill(team_b_data, tournament)
-                    captain_a = team_a_data.get("captain", f"П{team_a + 1}")
-                    captain_b = team_b_data.get("captain", f"П{team_b + 1}")
-                    name_a = tournament.team_names.get(team_a, captain_a)
-                    name_b = tournament.team_names.get(team_b, captain_b)
-                    await bet_store.initialize_match_odds_db(match_id, name_a, name_b, avg_skill_a, avg_skill_b)
-                # Final match (will be initialized when semifinals complete)
-            elif tournament.size == TournamentSize.THIRTY_TWO:
-                # Qualifiers
-                for i, (team_a, team_b) in enumerate(tournament.qualifier_matches):
-                    match_id = f"{tournament.id}_qualifier_{i}"
-                    team_a_data = tournament.teams[team_a] if team_a < len(tournament.teams) else {}
-                    team_b_data = tournament.teams[team_b] if team_b < len(tournament.teams) else {}
-                    avg_skill_a = await get_team_avg_skill(team_a_data, tournament)
-                    avg_skill_b = await get_team_avg_skill(team_b_data, tournament)
-                    captain_a = team_a_data.get("captain", f"П{team_a + 1}")
-                    captain_b = team_b_data.get("captain", f"П{team_b + 1}")
-                    name_a = tournament.team_names.get(team_a, captain_a)
-                    name_b = tournament.team_names.get(team_b, captain_b)
-                    await bet_store.initialize_match_odds_db(match_id, name_a, name_b, avg_skill_a, avg_skill_b)
-
-            # Update games for all players (tournament started)
-            from storage.player_stats_store import player_stats_store
-            from storage.user_balance_store import user_balance_store
-            for team in tournament.teams:
-                for circle in range(1, 5):
-                    player = team.get(f"circle{circle}")
-                    if player:
-                        # Get user_id from tournament's player_user_ids
-                        user_id = tournament.player_user_ids.get(player, 0)
-                        await player_stats_store.update_player(tournament.guild_id, user_id, player, result="none", count_game=False)
-                        # Give participation reward
-                        await user_balance_store.add_balance(tournament.guild_id, user_id, 20)
-
             bot: TournamentBot = interaction.client  # type: ignore[assignment]
             await bot.update_tournament_message(interaction.guild, tournament)
         except Exception as e:
@@ -1645,21 +1561,6 @@ class QualifiersView(discord.ui.View):
 
         self.add_item(AdminPanelSelect(guild_id, channel_id, tournament, "qualifier"))
 
-        self.add_item(BetButton(guild_id, self.channel_id, tournament, matches, "qualifiers"))
-        self.add_item(ViewBetsButton(guild_id, self.channel_id, tournament, matches, "qualifiers"))
-
-        # Кнопки капитанов «Заполнить K/D» для незавершённых матчей
-        from views.match_stats_view import CaptainFillButton
-        for i, winner in enumerate(tournament.qualifier_winners):
-            if winner is not None:
-                continue
-            match = matches[i]
-            match_id = f"{tournament.id}_qualifier_{i}"
-            for team_idx in match:
-                if not team_match_stats_filled(tournament, match_id, team_idx):
-                    self.add_item(CaptainFillButton(
-                        guild_id, channel_id, tournament, "qualifier", i, team_idx
-                    ))
 
         # Данные комнат (ID/пароль Free Fire) — участники и организаторы
         from views.room_view import room_buttons
@@ -1679,19 +1580,6 @@ class SemifinalsView(discord.ui.View):
 
         self.add_item(AdminPanelSelect(guild_id, channel_id, tournament, "semifinal"))
 
-        self.add_item(BetButton(guild_id, self.channel_id, tournament, matches, "semifinal"))
-        self.add_item(ViewBetsButton(guild_id, self.channel_id, tournament, matches, "semifinal"))
-
-        from views.match_stats_view import CaptainFillButton
-        for i, match in enumerate(matches):
-            if tournament.semifinal_winners[i] is not None:
-                continue
-            match_id = f"{tournament.id}_semifinal_{i}"
-            for team_idx in match:
-                if not team_match_stats_filled(tournament, match_id, team_idx):
-                    self.add_item(CaptainFillButton(
-                        guild_id, channel_id, tournament, "semifinal", i, team_idx
-                    ))
 
         # Данные комнат (ID/пароль Free Fire) — участники и организаторы
         from views.room_view import room_buttons

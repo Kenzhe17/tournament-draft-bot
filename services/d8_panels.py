@@ -320,41 +320,11 @@ PANEL_BUILDERS: dict[str, dict[str, Any]] = {}
 
 
 def _register():
+    # Минимальная версия: только утверждённые карточки —
+    # info, roles, org и два рейтинга активности (voice/msgs).
     PANEL_BUILDERS.update({
         "info": {"route": "info", "build": build_info_view},
         "roles": {"route": "roles", "build": build_roles_view},
-        "profile_hub": {
-            "route": "bots",
-            "build": lambda g, c: _hub_view(
-                "profile_hub", "bots",
-                "profile",
-                (("profile", "Мой профиль"), ("stats", "Статистика")),
-                g.id, c),
-        },
-        "shop_hub": {
-            "route": "bots",
-            "build": lambda g, c: _hub_view(
-                "shop_hub", "bots",
-                "shop",
-                (("shop", "Магазин"), ("wallet", "Кошелёк"),
-                 ("inventory", "Инвентарь")),
-                g.id, c),
-        },
-        "ticket_hub": {
-            "route": "tickets",
-            "build": lambda g, c: _hub_view(
-                "ticket_hub", "tickets",
-                "tickets",
-                (("open", "Создать тикет"),),
-                g.id, c),
-        },
-        # Функциональная карточка тикетов (cogs/social_tickets):
-        # публикуется только при полностью настроенном TicketService —
-        # иначе build вернет reason, publish fail-closed.
-        "ticket_panel": {
-            "route": "tickets",
-            "build": _build_ticket_panel,
-        },
     })
     for kind in ratings_board.KINDS:
         PANEL_BUILDERS[f"ratings_{kind}"] = {

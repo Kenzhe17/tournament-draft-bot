@@ -1,19 +1,21 @@
-"""Presence shared private UI for /status and D8 social navigation.
-Candidate for guarded replacement at 24aa6db5; no backend mutation changes."""
+"""Presence shared private UI + постоянная карточка статусов (#статусы).
+
+Система Discord Presence activities: 15 шаблонов из presence-сервиса.
+Переключение бесплатное — вся экономика/REP-логика удалена.
+Кнопка `/status` удалена; вход — через постоянную карточку в канале
+статусов (StatusCardView) и D8-навигацию (status_message_kwargs).
+"""
 from __future__ import annotations
 import asyncio
 import logging
 import os
 import weakref
-from typing import Any
 
 import aiohttp
 import discord
-from discord import app_commands
 from discord.ext import commands, tasks
 from services.presence_status_policy import (validate_catalog, validate_state,
-    template_by_id, state_text, activity_heading, oauth_url, state_fingerprint,
-    install_cost, is_current_install, INSTALL_COST_REP)
+    template_by_id, state_text, activity_heading, oauth_url, state_fingerprint)
 
 logger = logging.getLogger(__name__)
 _SERVICE_URL = os.getenv('PRESENCE_SERVICE_URL','').rstrip('/')
@@ -64,23 +66,10 @@ def _ok(result):
     return bool(result and result[0]==200 and result[1].get('ok') is True)
 
 
-async def _rep_balance(guild_id, user_id):
-    """Текущий REP-баланс; None при недоступности — UI без ложных нулей."""
-    if not guild_id:
-        return None
-    try:
-        from storage.rep_balance_store import rep_balance_store
-        info = await rep_balance_store.get_info(guild_id, user_id)
-        return int(info.get('balance', 0))
-    except Exception:
-        logger.debug('rep balance unavailable')
-        return None
-
-
 class StatusView(discord.ui.LayoutView):
+    """Ephemeral per-user presence UI. Бесплатное переключение активностей."""
     def __init__(self, discord_id:int, catalog:dict, user:dict|None, *, guild_id=None,
-                 selected=None, notice=None, manage=False, confirm_revoke=False, link=None,
-                 rep_balance=None, confirm_cost=False):
+                 selected=None, notice=None, manage=False, confirm_revoke=False, link=None):
         super().__init__(timeout=600)
         self.discord_id=discord_id
         self.guild_id=guild_id
@@ -91,11 +80,6 @@ class StatusView(discord.ui.LayoutView):
         self.manage=manage
         self.confirm_revoke=confirm_revoke
         self.link=link
-        self.rep_balance=rep_balance
-        self.confirm_cost=confirm_cost
-        # Цена, показанная пользователю при рендере — ожидание для
-        # commit_install: фактическая выше → требуется новое подтверждение.
-        self.shown_cost=install_cost(user,self.selected) if user and user.get('linked') else 0
         self._render()
 
     async def interaction_check(self, interaction):
@@ -105,7 +89,7 @@ class StatusView(discord.ui.LayoutView):
         return True
 
     def _button(self,label,cid,callback,*,style=None,disabled=False):
-        btn=discord.ui.Button(label=label,custom_id=f'st:v3:{cid}',style=style or discord.ButtonStyle.secondary,disabled=disabled)
+        btn=discord.ui.Button(label=label,custom_id=f'st:v4:{cid}',style=style or discord.ButtonStyle.secondary,disabled=disabled)
         btn.callback=callback
         return btn
 
@@ -117,7 +101,7 @@ class StatusView(discord.ui.LayoutView):
     def _render(self):
         c=discord.ui.Container(accent_color=0x74747D)
         def text(value): c.add_item(discord.ui.TextDisplay(content=value))
-        text('◜ статус\n-# бесплатное оформление активности в Discord')
+        text('◜ статус\n-# оформление активности в Discord')
         if self.notice: text(f'-# {self.notice}')
         text('-# '+state_text(self.user,self.catalog))
         tpl=template_by_id(self.catalog,self.selected)
@@ -145,42 +129,26 @@ class StatusView(discord.ui.LayoutView):
             if tpl.get('button_label'): text(f"-# Ссылка в активности : {tpl['button_label']} · r!z3")
             opts=[discord.SelectOption(label=t['display_name'],value=t['id'],default=t['id']==self.selected,
                     description=(f"Используют: {t['users']}" if 'users' in t else None)) for t in self.catalog['templates']]
-            select=discord.ui.Select(placeholder='Выбери оформление',custom_id='st:v3:select',options=opts,min_values=1,max_values=1)
+            select=discord.ui.Select(placeholder='Выбери оформление',custom_id='st:v4:select',options=opts,min_values=1,max_values=1)
             select.callback=self._select
             c.add_item(self._row(select))
             linked=bool(self.user and self.user['linked'])
-            cost=install_cost(self.user,self.selected) if linked else 0
-            current=is_current_install(self.user,self.selected) if linked else False
-            poor=bool(linked and cost and self.rep_balance is not None and self.rep_balance<cost)
-            if self.confirm_cost and linked and cost and not poor and not current:
-                after=(self.rep_balance-cost) if self.rep_balance is not None else None
-                bal_line=f' · баланс: {self.rep_balance} → {after}' if self.rep_balance is not None else ''
-                text(f'◜ подтверждение\n-# Смена оформления · {cost} REP{bal_line}')
-                c.add_item(self._row(
-                    self._button(f'Подтвердить · {cost} REP','confirm',self._install,style=discord.ButtonStyle.success),
-                    self._button('Отмена','cancel',self._back)))
+            current=is_current=self.user is not None and self.user.get('template_id')==self.selected
+            if current:
+                install_btn=self._button('Установлено','installed',self._install,style=discord.ButtonStyle.success,disabled=True)
             else:
-                if linked and self.rep_balance is not None:
-                    text(f'-# REP: {self.rep_balance}')
-                if current:
-                    install_btn=self._button('Установлено','installed',self._install,style=discord.ButtonStyle.success,disabled=True)
-                elif poor:
-                    install_btn=self._button('Недостаточно репутации','poor',self._install,style=discord.ButtonStyle.success,disabled=True)
-                elif cost:
-                    install_btn=self._button(f'Установить · {cost} REP','install',self._install,style=discord.ButtonStyle.success,disabled=kill or self.user is None)
-                else:
-                    install_btn=self._button('Установить · Бесплатно' if linked else 'Подключить Discord','install' if linked else 'auth',self._install if linked else self._auth_start,style=discord.ButtonStyle.success,disabled=kill or self.user is None)
-                controls=[install_btn]
-                if linked:
-                    if self.user.get('enabled'):
-                        controls.append(self._button('Отключить','disable',self._disable))
-                    controls.append(self._button('Доступ','manage',self._manage))
-                c.add_item(self._row(*controls))
+                install_btn=self._button('Установить бесплатно' if linked else 'Подключить Discord','install' if linked else 'auth',self._install if linked else self._auth_start,style=discord.ButtonStyle.success,disabled=kill or self.user is None)
+            controls=[install_btn]
+            if linked:
+                if self.user.get('enabled'):
+                    controls.append(self._button('Отключить','disable',self._disable))
+                controls.append(self._button('Доступ','manage',self._manage))
+            c.add_item(self._row(*controls))
             text('-# Активность видна при разрешённом показе активности в Discord.')
         self.add_item(c)
 
     async def _replace(self,i,**kw):
-        args=dict(guild_id=self.guild_id,selected=self.selected,rep_balance=self.rep_balance)
+        args=dict(guild_id=self.guild_id,selected=self.selected)
         args.update(kw)
         view=StatusView(self.discord_id,self.catalog,self.user,**args)
         if i.response.is_done():
@@ -241,57 +209,7 @@ class StatusView(discord.ui.LayoutView):
             if not fresh['linked']:
                 await self._replace(i,notice='Сначала подключи Discord.');return
             if action=='install':
-                # Подтверждение показываем до любых списаний; финальную
-                # цену авторитетно пересчитывает commit_install внутри
-                # транзакции (row-lock presence.users, все процессы).
-                cost=install_cost(fresh,self.selected)
-                if cost and not self.confirm_cost:
-                    self.user=fresh
-                    self.rep_balance=await _rep_balance(self.guild_id,self.discord_id)
-                    await self._replace(i,confirm_cost=True);return
-                # Deployment gate: платные переключения требуют API с
-                # install_ops — иначе recovery не отличит успешную
-                # установку и может вернуть REP за неё.
-                if (cost or self.shown_cost) and not (
-                    (self.catalog.get('features') or {}).get('install_ops')
-                ):
-                    await self._replace(i,notice='Платные переключения временно недоступны.');return
-                if self.guild_id is None:
-                    await self._replace(i,notice='Оплата недоступна вне сервера.');return
-                from storage import presence_cost_store
-                op_id=presence_cost_store.new_op_id()
-                try:
-                    res=await presence_cost_store.commit_install(
-                        op_id=op_id,guild_id=self.guild_id,user_id=self.discord_id,
-                        discord_id=str(self.discord_id),template_id=self.selected,
-                        expected_cost=self.shown_cost)
-                except Exception:
-                    logger.exception('presence rep commit failed')
-                    await self._replace(i,notice='Не удалось проверить оплату. Повтори позже.');return
-                st=res.get('status')
-                if st=='changed':
-                    self.user=fresh
-                    self.rep_balance=await _rep_balance(self.guild_id,self.discord_id)
-                    await self._replace(i,notice='Условия изменились · проверь и подтверди заново.');return
-                if st=='insufficient_rep':
-                    self.rep_balance=res.get('balance')
-                    await self._replace(i,notice='Недостаточно репутации.');return
-                if st=='not_connected':
-                    await self._replace(i,notice='Сначала подключи Discord.');return
-                if st!='charged':
-                    await self._replace(i,notice='Не удалось проверить оплату. Повтори позже.');return
-                cost=res['cost']; claimed=res['claimed_first']
-                r=await _api('POST','/publish',{**body,'template_id':self.selected,'op_id':op_id})
-                try:
-                    if _ok(r):
-                        await presence_cost_store.settle(op_id,self.selected)
-                    else:
-                        await presence_cost_store.fail_install(
-                            op_id=op_id,guild_id=self.guild_id,user_id=self.discord_id,
-                            discord_id=str(self.discord_id),cost=cost,claimed_first=claimed)
-                except Exception:
-                    logger.exception('presence rep settle/fail failed op=%s',op_id)
-                self.rep_balance=await _rep_balance(self.guild_id,self.discord_id)
+                r=await _api('POST','/publish',{**body,'template_id':self.selected})
             elif action=='disable':
                 r=await _api('POST','/toggle',{**body,'enabled':False})
             elif action=='revoke' and self.confirm_revoke:
@@ -301,7 +219,7 @@ class StatusView(discord.ui.LayoutView):
             self.user=await _status(self.discord_id)
             confirmed=_ok(r) and self.user is not None
             if action=='install' and confirmed and self.user.get('connected') and self.user.get('template_id')==self.selected:
-                notice='Сервис подтвердил публикацию · проверь профиль Discord.'
+                notice='Активность установлена · проверь профиль Discord.'
             elif action=='disable' and confirmed and self.user.get('enabled') is False:
                 notice='Активность отключена в сервисе.'
             elif action=='revoke' and confirmed and self.user['linked'] is False:
@@ -317,86 +235,129 @@ class StatusView(discord.ui.LayoutView):
     async def _revoke(self,i): await self._mutate(i,'revoke')
 
 
-async def status_message_kwargs(interaction):
-    """Read-only factory for D8 private hub AND slash command. No send/defer here."""
+async def status_message_kwargs(interaction, selected=None):
+    """Read-only factory для карточки статусов и D8-навигации. No send/defer."""
     if interaction.guild_id is None:
         return {'content':'Статус доступен на сервере r!z3.'}
     catalog=await _catalog()
     if catalog is None:
         return {'content':'Сервис статусов временно недоступен.'}
     user=await _status(interaction.user.id)
-    rep_balance=await _rep_balance(interaction.guild_id,interaction.user.id) if user and user.get('linked') else None
-    return {'view':StatusView(interaction.user.id,catalog,user,guild_id=interaction.guild_id,rep_balance=rep_balance)}
+    return {'view':StatusView(interaction.user.id,catalog,user,guild_id=interaction.guild_id,selected=selected)}
+
+
+class StatusCardSelect(discord.ui.Select):
+    """Постоянное меню из 15 активностей на карточке #статусы."""
+    def __init__(self, catalog: dict):
+        opts=[discord.SelectOption(label=t['display_name'],value=t['id'],
+                description=(f"Используют: {t['users']}" if 'users' in t else None))
+              for t in catalog['templates']]
+        super().__init__(placeholder='Выбери оформление активности',custom_id='st:card:select',options=opts,min_values=1,max_values=1)
+
+    async def callback(self, interaction: discord.Interaction):
+        values=(interaction.data or {}).get('values') or []
+        if not values:
+            await interaction.response.send_message('Оформление недоступно.',ephemeral=True);return
+        kwargs=await status_message_kwargs(interaction,selected=values[0])
+        view=kwargs.get('view')
+        if view is None:
+            await interaction.response.send_message(kwargs.get('content','Сервис статусов временно недоступен.'),ephemeral=True)
+            return
+        await interaction.response.send_message(view=view,ephemeral=True,allowed_mentions=discord.AllowedMentions.none())
+
+
+class StatusCardView(discord.ui.LayoutView):
+    """Постоянная карточка управления статусами (одна на канал)."""
+    def __init__(self, catalog: dict):
+        super().__init__(timeout=None)
+        c=discord.ui.Container(accent_color=0x74747D)
+        c.add_item(discord.ui.TextDisplay(content='◜ статусы\n-# выбери оформление активности Discord'))
+        c.add_item(discord.ui.Separator(visible=True))
+        c.add_item(discord.ui.TextDisplay(content='-# Переключение бесплатное. Выбор применяется к твоему профилю Discord.'))
+        row=discord.ui.ActionRow()
+        row.add_item(StatusCardSelect(catalog))
+        c.add_item(row)
+        self.add_item(c)
 
 
 class PresenceCog(commands.Cog):
+    """Фоновая задача: публикация/восстановление карточки статусов."""
+    CARD_CUSTOM_ID='status_card_v1'
+
     def __init__(self,bot): self.bot=bot
 
     async def cog_load(self):
-        # Периодическое восстановление брошенных REP-операций:
-        # cog_load (после рестарта) + каждые 10 минут. Идемпотентно.
-        self._rep_recovery = tasks.loop(minutes=10)(self._rep_recovery_once)
-        self._rep_recovery.start()
-        await self._rep_recovery_once()
+        from config import STATUS_CHANNEL_ID
+        self._status_card = tasks.loop(seconds=60)(self._status_card_once)
+        self._status_card.start()
+        await self._status_card_once(STATUS_CHANNEL_ID)
 
     async def cog_unload(self):
-        task=getattr(self,'_rep_recovery',None)
+        task=getattr(self,'_status_card',None)
         if task is not None:
             task.cancel()
 
-    async def _rep_recovery_once(self):
+    @staticmethod
+    def _state_path():
+        import os
+        from config import DATA_DIR
+        return os.path.join(DATA_DIR,'status_card.json')
+
+    @staticmethod
+    def _load_state():
+        import json
         try:
-            from storage import presence_cost_store
-            stats=await presence_cost_store.recover_stale()
-            if any(stats.values()):
-                logger.info('presence rep recovery: %s',stats)
+            with open(PresenceCog._state_path(),encoding='utf-8') as f:
+                return json.load(f)
         except Exception:
-            logger.warning('presence rep recovery failed',exc_info=True)
+            return {}
 
-    @app_commands.command(name='presenceops',description='Неопределённые REP-операции Presence')
-    @app_commands.default_permissions(administrator=True)
-    async def presenceops(self,interaction:discord.Interaction):
-        await interaction.response.defer(ephemeral=True,thinking=True)
+    @staticmethod
+    def _save_state(data):
+        import json,os
+        path=PresenceCog._state_path()
+        os.makedirs(os.path.dirname(path),exist_ok=True)
+        tmp=path+'.tmp'
+        with open(tmp,'w',encoding='utf-8') as f:
+            json.dump(data,f)
+        os.replace(tmp,path)
+
+    async def _status_card_once(self, channel_id=None):
+        """Публикует ровно одну карточку в #статусы; при рестарте
+        переиспользует существующее сообщение (state-файл + persistent view)."""
         try:
-            from storage import presence_cost_store
-            ops=await presence_cost_store.list_unknown()
+            from config import STATUS_CHANNEL_ID
+            cid=channel_id or STATUS_CHANNEL_ID
+            if not cid:
+                return
+            channel=self.bot.get_channel(cid)
+            if channel is None:
+                channel=await self.bot.fetch_channel(cid)
+            catalog=await _catalog()
+            if catalog is None:
+                return
+            state=self._load_state()
+            msg_id=int(state.get('message_id') or 0)
+            existing=None
+            if msg_id and int(state.get('channel_id') or 0)==cid:
+                try:
+                    existing=await channel.fetch_message(msg_id)
+                except Exception:
+                    existing=None
+            if existing is not None:
+                try:
+                    self.bot.add_view(StatusCardView(catalog),message_id=existing.id)
+                except Exception:
+                    pass
+                return
+            # Сообщение потеряно/удалено — публикуем заново и запоминаем id.
+            # add_view без message_id: custom_id view подхватится при
+            # следующем fetch; message_id известен только после send.
+            msg=await channel.send(view=StatusCardView(catalog),allowed_mentions=discord.AllowedMentions.none())
+            self._save_state({'channel_id':cid,'message_id':msg.id})
+            try:
+                self.bot.add_view(StatusCardView(catalog),message_id=msg.id)
+            except Exception:
+                pass
         except Exception:
-            logger.exception('presence ops list failed')
-            ops=None
-        if ops is None:
-            await interaction.followup.send('Не удалось получить операции.',ephemeral=True,allowed_mentions=discord.AllowedMentions.none());return
-        if not ops:
-            await interaction.followup.send('Неопределённых операций нет.',ephemeral=True,allowed_mentions=discord.AllowedMentions.none());return
-        lines=[f'`{o["op_id"]}` · {o["status"]} · install:{o["install_op"] or "—"} · {o["template_id"]} · {o["rep_amount"]} REP' for o in ops]
-        await interaction.followup.send('◜ операции Presence\n'+'\n'.join(lines[:15]),ephemeral=True,allowed_mentions=discord.AllowedMentions.none())
-
-    @app_commands.command(name='presenceopresolve',description='Разрешить неопределённую REP-операцию Presence')
-    @app_commands.describe(op_id='ID операции из /presenceops',action='refund — вернуть REP; settle — подтвердить установку')
-    @app_commands.choices(action=[app_commands.Choice(name='refund',value='refund'),app_commands.Choice(name='settle',value='settle')])
-    @app_commands.default_permissions(administrator=True)
-    async def presenceopresolve(self,interaction:discord.Interaction,op_id:str,action:str):
-        await interaction.response.defer(ephemeral=True,thinking=True)
-        try:
-            from storage import presence_cost_store
-            res=await presence_cost_store.resolve_op(op_id,action,actor_id=interaction.user.id)
-        except Exception:
-            logger.exception('presence op resolve failed')
-            res={'ok':False}
-        if res.get('ok'):
-            extra=f' · возвращено {res["rep_repaid"]} REP' if action=='refund' else ''
-            await interaction.followup.send(f'Операция {op_id}: {action} — выполнено{extra}.',ephemeral=True,allowed_mentions=discord.AllowedMentions.none())
-        else:
-            await interaction.followup.send(f'Операция {op_id}: {res.get("reason","недоступна")}.',ephemeral=True,allowed_mentions=discord.AllowedMentions.none())
-
-    @app_commands.command(name='status',description='Оформление активности в Discord')
-    async def status_cmd(self,interaction:discord.Interaction):
-        await interaction.response.defer(ephemeral=True,thinking=True)
-        try:
-            kwargs=await status_message_kwargs(interaction)
-        except Exception:
-            logger.exception('Presence UI failed')
-            kwargs={'content':'Не удалось открыть статус.'}
-        await interaction.followup.send(**kwargs,ephemeral=True,allowed_mentions=discord.AllowedMentions.none())
-
-
-async def setup(bot): await bot.add_cog(PresenceCog(bot))
+            logger.exception('status card publish failed')
