@@ -670,11 +670,26 @@ class TournamentCog(commands.Cog):
                 skipped_completed += 1
                 continue
             try:
-                if t.message_id:
-                    msg = await self.bot.fetch_message(t.message_id)
-                    await msg.delete()
-            except Exception:
+                if t.message_id and t.channel_id:
+                    # Удаляем ТОЛЬКО карточку этого турнира:
+                    # канал — из записи турнира, сообщение — её id.
+                    channel = self.bot.get_channel(t.channel_id)
+                    if channel is None:
+                        try:
+                            channel = await self.bot.fetch_channel(
+                                t.channel_id)
+                        except Exception:
+                            channel = None
+                    if channel is not None:
+                        msg = await channel.fetch_message(t.message_id)
+                        if msg.author.id == self.bot.user.id:
+                            await msg.delete()
+            except discord.NotFound:
                 pass
+            except Exception:
+                logger.warning(
+                    "deleteall: card delete failed guild=%s channel=%s "
+                    "msg=%s", t.guild_id, t.channel_id, t.message_id)
             try:
                 store.delete(t.guild_id, t.channel_id)
                 deleted += 1

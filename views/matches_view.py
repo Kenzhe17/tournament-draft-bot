@@ -80,7 +80,7 @@ class ConfirmFinalWinnerButton(discord.ui.Button):
             return
 
         # Идемпотентность: завершённый турнир нельзя «подтвердить»
-        # повторно — иначе ELO/история/ставки обработались бы дважды.
+        # повторно — иначе история/подтверждение обработались бы дважды.
         if fresh.phase == TournamentPhase.COMPLETE:
             await interaction.response.send_message(
                 replace_emojis("Результат турнира уже подтверждён."),
@@ -88,6 +88,42 @@ class ConfirmFinalWinnerButton(discord.ui.Button):
             )
             return
 
+        # Идемпотентность per match для ВСЕХ фаз: повторный
+        # interaction (двойной клик/гонка) не должен дублировать
+        # match history и повторно менять состояние (eliminate,
+        # генерация следующей фазы). Маркер ставится синхронно —
+        # до первого await — поэтому параллельный второй вызов
+        # уже увидит processed match_id.
+        match_id = f"{fresh.id}_{self.match_type}_{self.match_index}"
+        if match_id in fresh.processed_elo_matches:
+            await interaction.response.send_message(
+                replace_emojis("Результат этого матча уже подтверждён."),
+                ephemeral=True
+            )
+            return
+        fresh.processed_elo_matches.add(match_id)
+        try:
+            store.set(fresh)
+        except Exception:
+            # Хранилище недоступно — не помечаем match обработанным
+            # в памяти без персиста: лучше повторная безопасная
+            # попытка, чем потерянный маркер после рестарта.
+            fresh.processed_elo_matches.discard(match_id)
+            raise
+        try:
+            await self._confirm_impl(interaction, fresh, match_id)
+        except Exception:
+            # Сбой до завершения — снимаем claim, чтобы организатор
+            # мог повторить; параллельный дубль при этом уже отсечён
+            # синхронным маркером.
+            fresh.processed_elo_matches.discard(match_id)
+            try:
+                store.set(fresh)
+            except Exception:
+                pass
+            raise
+
+    async def _confirm_impl(self, interaction, fresh, match_id):
         # Get match teams
         if self.match_type == "qualifier":
             match = self.tournament.qualifier_matches[self.match_index]
@@ -891,8 +927,8 @@ class AdminPanelSelect(discord.ui.Select):
 
 
 class QualifiersView(discord.ui.View):
-    """View с кнопками отборочных матчей (классика: админ-панель,
-    ставки, кнопки капитанов K/D)."""
+    """View с кнопками отборочных матчей (админ-панель выбора
+    победителя, кнопки комнат)."""
 
     def __init__(self, guild_id: int, channel_id: int, matches: list[tuple[int, int]], winners: list, tournament):
         super().__init__(timeout=None)
@@ -910,8 +946,8 @@ class QualifiersView(discord.ui.View):
 
 
 class SemifinalsView(discord.ui.View):
-    """View с кнопками полуфиналов (классика: админ-панель,
-    ставки, кнопки капитанов K/D)."""
+    """View с кнопками полуфиналов (админ-панель выбора
+    победителя, кнопки комнат)."""
 
     def __init__(self, guild_id: int, channel_id: int, matches: list[tuple[int, int]], winners: list, tournament):
         super().__init__(timeout=None)

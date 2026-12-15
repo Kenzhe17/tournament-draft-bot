@@ -119,6 +119,42 @@ class RandomizerStore:
             self._save()
             return True, "joined"
 
+    async def leave(self, rid: str, user_id: int) -> tuple[bool, str]:
+        """(ok, reason). Участник может выйти только пока регистрация
+        открыта; чужого участника удалить нельзя — удаляется только
+        сам вызвавший."""
+        async with self._ensure_lock():
+            self._load()
+            st = self._cache.get(rid)
+            if st is None:
+                return False, "not_found"
+            if st.get("finished"):
+                return False, "finished"
+            if st.get("closed"):
+                return False, "closed"
+            parts = st.get("participants") or []
+            if user_id not in parts:
+                return False, "not_participant"
+            parts.remove(user_id)
+            st["participants"] = parts
+            self._save()
+            return True, "left"
+
+    async def finish(self, rid: str, *,
+                     teams_result: list | None = None) -> dict[str, Any] | None:
+        """Атомарно завершить randomizer. None — уже завершён
+        (повторное подтверждение не перезаписывает распределение)."""
+        async with self._ensure_lock():
+            self._load()
+            st = self._cache.get(rid)
+            if st is None or st.get("finished"):
+                return None
+            st["finished"] = True
+            if teams_result is not None:
+                st["teams_result"] = teams_result
+            self._save()
+            return dict(st)
+
     async def list_open(self) -> list[dict[str, Any]]:
         async with self._ensure_lock():
             self._load()

@@ -13,7 +13,7 @@ def _org_role_ids() -> list[int]:
 
 
 def is_admin() -> app_commands.check:
-    """Декоратор: только администратор сервера, роль 'org', ORG-1/2/3 или создатель бота."""
+    """Декоратор: только администратор сервера, роль 'org', ORG-1/2 или создатель бота."""
 
     async def predicate(interaction: discord.Interaction) -> bool:
         # Проверяем права админа ИЛИ ваш конкретный Discord ID
@@ -40,7 +40,7 @@ def is_admin() -> app_commands.check:
 
 
 def is_org() -> app_commands.check:
-    """Декоратор: только роль 'org', ORG-1/2/3 или администратор сервера или создатель бота."""
+    """Декоратор: только роль 'org', ORG-1/2 или администратор сервера или создатель бота."""
 
     async def predicate(interaction: discord.Interaction) -> bool:
         # Проверяем права админа ИЛИ ваш конкретный Discord ID
@@ -67,7 +67,7 @@ def is_org() -> app_commands.check:
 
 
 def is_admin_check(user: discord.Member, guild: discord.Guild) -> bool:
-    """Проверка: является ли пользователь администратором или имеет роль 'org', ORG-1/2/3."""
+    """Проверка: является ли пользователь администратором или имеет роль 'org', ORG-1/2."""
     if user.guild_permissions.administrator or user.id == BOT_OWNER_ID or user.id in ADMIN_USER_IDS:
         return True
 
@@ -109,7 +109,7 @@ def can_manage_tournament(user, guild: discord.Guild, tournament) -> bool:
 
     Разрешено:
     - владельцу бота, администраторам сервера, ADMIN_USER_IDS;
-    - глобальной роли 'org' и ролям ORG-1/2/3 (is_org_check);
+    - глобальной роли 'org' и ролям ORG-1/2 (is_org_check);
     - создателю турнира (tournament.organizer_id);
     - основному и дополнительным организаторам канала этого
       турнира (organizer_store), при этом organizer_store.tournament_id

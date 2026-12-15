@@ -72,6 +72,78 @@ async def test_finished_rejects_join(store):
 
 
 @pytest.mark.asyncio
+async def test_leave_before_close(store):
+    st = await _create(store, teams=2, players=2)
+    rid = st["id"]
+    await store.join(rid, 1)
+    await store.join(rid, 2)
+
+    ok, reason = await store.leave(rid, 1)
+    assert (ok, reason) == (True, "left")
+    cur = await store.get(rid)
+    assert cur["participants"] == [2]
+
+    # Повторный выход — безопасно.
+    ok, reason = await store.leave(rid, 1)
+    assert (ok, reason) == (False, "not_participant")
+    # Нельзя удалить чужого участника — leave всегда про caller.
+    ok, reason = await store.leave(rid, 999)
+    assert (ok, reason) == (False, "not_participant")
+    cur = await store.get(rid)
+    assert cur["participants"] == [2]
+
+
+@pytest.mark.asyncio
+async def test_leave_after_close_and_finished(store):
+    st = await _create(store, teams=1, players=1)
+    rid = st["id"]
+    await store.join(rid, 1)   # capacity=1
+    await store.join(rid, 2)   # → full_closed
+    ok, reason = await store.leave(rid, 1)
+    assert (ok, reason) == (False, "closed")
+    await store.update(rid, finished=True)
+    ok, reason = await store.leave(rid, 1)
+    assert (ok, reason) == (False, "finished")
+
+
+@pytest.mark.asyncio
+async def test_parallel_join_leave(store):
+    import asyncio
+    st = await _create(store, teams=2, players=5)  # capacity=10
+    rid = st["id"]
+    users = list(range(100, 130))
+    results = await asyncio.gather(*(
+        store.join(rid, u) for u in users))
+    joined = sum(1 for ok, _ in results if ok)
+    assert joined == 10  # capacity, автозакрытие
+    cur = await store.get(rid)
+    assert cur["closed"] is True
+    assert len(cur["participants"]) == 10
+
+    # leave после закрытия запрещён — список стабилен.
+    leaves = await asyncio.gather(*(
+        store.leave(rid, u) for u in users[:5]))
+    assert all(not ok for ok, _ in leaves)
+    cur = await store.get(rid)
+    assert len(cur["participants"]) == 10
+
+
+@pytest.mark.asyncio
+async def test_finish_is_atomic_and_idempotent(store):
+    st = await _create(store)
+    rid = st["id"]
+    await store.join(rid, 1)
+    first = await store.finish(rid, teams_result=[[1]])
+    assert first is not None and first["finished"] is True
+    assert first["teams_result"] == [[1]]
+    # Повторный finish не перезаписывает распределение.
+    second = await store.finish(rid, teams_result=[[9, 9]])
+    assert second is None
+    cur = await store.get(rid)
+    assert cur["teams_result"] == [[1]]
+
+
+@pytest.mark.asyncio
 async def test_randomizer_is_not_a_tournament(store):
     """Randomizer не создаёт турнирных записей и не трогает store турниров."""
     st = await _create(store)

@@ -103,6 +103,38 @@ class _JoinButton(discord.ui.Button):
                 msgs.get(reason, "Не удалось записаться."), ephemeral=True)
 
 
+class _LeaveButton(discord.ui.Button):
+    """Участник выходит только сам и только до закрытия регистрации."""
+
+    def __init__(self, rid: str, state: dict):
+        closed = bool(state.get("closed") or state.get("finished"))
+        super().__init__(
+            label="Выйти", style=discord.ButtonStyle.secondary,
+            custom_id=f"rz3rnd:leave:{rid}", disabled=closed)
+        self.rid = rid
+
+    async def callback(self, interaction: discord.Interaction) -> None:
+        ok, reason = await randomizer_store.leave(
+            self.rid, interaction.user.id)
+        state = await randomizer_store.get(self.rid)
+        if state is None:
+            await interaction.response.send_message(
+                "Randomizer не найден.", ephemeral=True)
+            return
+        if ok:
+            await _edit_card(interaction, state,
+                             f"Ты вышел · {len(state['participants'])}/{state['capacity']}")
+        else:
+            msgs = {
+                "closed": "Регистрация закрыта — выйти нельзя.",
+                "finished": "Randomizer завершён.",
+                "not_participant": "Ты не в списке участников.",
+                "not_found": "Randomizer не найден.",
+            }
+            await interaction.response.send_message(
+                msgs.get(reason, "Не удалось выйти."), ephemeral=True)
+
+
 class _OrgButton(discord.ui.Button):
     def __init__(self, rid: str, action: str, label: str,
                  style: discord.ButtonStyle, state: dict):
@@ -167,17 +199,47 @@ class _OrgButton(discord.ui.Button):
             if not state.get("teams_result"):
                 shuffled = _distribute(
                     parts, teams_n, int(state.get("players") or 0))
-                state = await randomizer_store.update(
-                    self.rid, teams_result=shuffled,
-                    finished=True) or state
+                await randomizer_store.finish(
+                    self.rid, teams_result=shuffled)
             else:
-                state = await randomizer_store.update(
-                    self.rid, finished=True) or state
+                await randomizer_store.finish(self.rid)
+            state = await randomizer_store.get(self.rid) or state
+            if not state.get("finished"):
+                await interaction.response.send_message(
+                    "Randomizer уже завершён.", ephemeral=True)
+                return
             await _edit_card(interaction, state, "Randomizer завершён.")
             return
 
         await interaction.response.send_message(
             "Действие недоступно.", ephemeral=True)
+
+
+async def _refresh_public_card(interaction: discord.Interaction,
+                               state: dict) -> bool:
+    """Обновить публичную карточку по сохранённым channel_id/message_id.
+
+    Для кнопок на ephemeral-подтверждении interaction.response.
+    edit_message редактирует ephemeral, а не карточку — поэтому
+    карточка всегда обновляется через channel/message из store.
+    """
+    try:
+        channel = interaction.client.get_channel(
+            int(state.get("channel_id") or 0))
+        if channel is None:
+            channel = await interaction.client.fetch_channel(
+                int(state.get("channel_id") or 0))
+        msg = await channel.fetch_message(int(state.get("message_id") or 0))
+        if msg.author.id != interaction.client.user.id:
+            return False
+        await msg.edit(
+            view=compose(text=card_text(state, interaction.guild),
+                         view=RandomizerView(state)),
+            allowed_mentions=discord.AllowedMentions.none())
+        return True
+    except Exception:
+        logger.exception("randomizer public card refresh failed")
+        return False
 
 
 class _ConfirmButton(discord.ui.Button):
@@ -193,12 +255,37 @@ class _ConfirmButton(discord.ui.Button):
             await interaction.response.send_message(
                 "Нет прав.", ephemeral=True)
             return
+        if state.get("finished"):
+            # Повторное нажатие — без повторного распределения;
+            # карточку всё равно актуализируем на случай рассинхрона.
+            await _refresh_public_card(interaction, state)
+            await interaction.response.send_message(
+                "Randomizer уже завершён.", ephemeral=True)
+            return
         parts = [int(u) for u in state.get("participants") or []]
+        if not parts:
+            await interaction.response.send_message(
+                "Нет участников.", ephemeral=True)
+            return
         shuffled = _distribute(parts, int(state.get("teams") or 0),
                                int(state.get("players") or 0))
-        state = await randomizer_store.update(
-            self.rid, teams_result=shuffled, finished=True) or state
-        await _edit_card(interaction, state, "Randomizer завершён.")
+        state = await randomizer_store.finish(
+            self.rid, teams_result=shuffled)
+        if state is None:
+            # Параллельное завершение успело раньше — не перезаписываем.
+            state = await randomizer_store.get(self.rid) or {}
+        ok = await _refresh_public_card(interaction, state)
+        note = ("Randomizer завершён." if ok
+                else "Распределено, но карточку обновить не удалось — "
+                     "попроси организатора переиздать /randomizer.")
+        try:
+            if interaction.response.is_done():
+                await interaction.followup.send(note, ephemeral=True)
+            else:
+                await interaction.response.send_message(
+                    note, ephemeral=True)
+        except Exception:
+            pass
 
 
 class _CancelButton(discord.ui.Button):
@@ -263,12 +350,13 @@ class RandomizerView(discord.ui.View):
     def __init__(self, state: dict):
         super().__init__(timeout=None)
         rid = str(state.get("id") or "")
+        # discord.ui.View раскладывает Button-children по строкам
+        # сам — ActionRow как child обычного View запрещён (V2).
         self.add_item(_JoinButton(rid, state))
-        row = discord.ui.ActionRow()
-        row.add_item(_OrgButton(rid, "close", "Закрыть регистрацию",
-                                discord.ButtonStyle.secondary, state))
-        row.add_item(_OrgButton(rid, "shuffle", "Перемешать",
-                                discord.ButtonStyle.primary, state))
-        row.add_item(_OrgButton(rid, "finish", "Завершить",
-                                discord.ButtonStyle.success, state))
-        self.add_item(row)
+        self.add_item(_LeaveButton(rid, state))
+        self.add_item(_OrgButton(rid, "close", "Закрыть регистрацию",
+                                 discord.ButtonStyle.secondary, state))
+        self.add_item(_OrgButton(rid, "shuffle", "Перемешать",
+                                 discord.ButtonStyle.primary, state))
+        self.add_item(_OrgButton(rid, "finish", "Завершить",
+                                 discord.ButtonStyle.success, state))
