@@ -231,6 +231,12 @@ async def build_roles_view(guild: discord.Guild, channel_id: int):
 
     notif_opts = _role_options(guild, gid, role_catalog.GROUP_NOTIFICATION)
     if notif_opts:
+        notif_opts = [
+            discord.SelectOption(
+                label="все уведомления", value="__all__",
+                description="назначить все роли уведомлений"),
+            *notif_opts,
+        ]
         notif_select = discord.ui.Select(
             placeholder="уведомления",
             custom_id=f"rz3:roles:{gid}:notif",

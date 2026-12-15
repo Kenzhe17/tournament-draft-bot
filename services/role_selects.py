@@ -22,6 +22,9 @@ logger = logging.getLogger(__name__)
 
 _ROLES_RE = re.compile(
     r"rz3:roles:(?P<gid>\d+):(?P<kind>color|boost|notif|gender)\Z")
+_ROLES_CLEAR_RE = re.compile(
+    r"rz3:roles:(?P<gid>\d+):(?P<kind>color|boost|notif|gender)"
+    r":clear\Z")
 
 _KIND_GROUPS = {
     "color": "regular",
@@ -59,6 +62,33 @@ class RoleSelectItem(
 
         select.callback = callback
         return cls(select)
+
+
+class RoleClearButton(
+    discord.ui.DynamicItem[discord.ui.Button], template=_ROLES_CLEAR_RE
+):
+    """Persistent кнопка «очистить» под каждым селектом панели ролей.
+
+    custom_id ``rz3:roles:{guild_id}:{kind}:clear`` — снимает только
+    роли той группы, которую назначает соответствующий селект.
+    """
+
+    @classmethod
+    async def from_custom_id(cls, interaction, item, match):
+        gid = int(match.group("gid"))
+        kind = match.group("kind")
+        button = discord.ui.Button(
+            label=item.label or "очистить",
+            style=item.style or discord.ButtonStyle.secondary,
+            custom_id=item.custom_id,
+            disabled=item.disabled,
+        )
+
+        async def callback(inter: discord.Interaction) -> None:
+            await _on_select(inter, gid, kind, [])
+
+        button.callback = callback
+        return cls(button)
 
 
 async def _deny(interaction: discord.Interaction, text: str = "Недоступно."):
@@ -103,6 +133,19 @@ async def _on_select(
     # каталога до обращения к назначению.
     values = [v for v in values if v != "__none__"]
     expected = _KIND_GROUPS.get(kind)
+
+    # «выбрать все» в селекте уведомлений — служебное значение,
+    # раскрывается в полный список настроенных notification-ролей.
+    if kind == "notif" and "__all__" in values:
+        rmap = role_catalog.role_map(gid)
+        values = [
+            a.id for a in role_catalog.by_group(
+                role_catalog.GROUP_NOTIFICATION)
+            if a.self_assign and a.id in rmap
+        ]
+        if not values:
+            await _deny(interaction, "Нет доступных ролей уведомлений.")
+            return
 
     # Пустой выбор = «убрать роли этого списка».
     if not values:

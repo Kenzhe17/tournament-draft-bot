@@ -135,7 +135,12 @@ def _collect_selects(view):
                     walk(val)
 
     walk(view.to_components())
-    return found
+    # Только селекты (type 3); кнопки «очистить» (type 2) с тем же
+    # префиксом custom_id не считаем.
+    return [
+        s for s in found
+        if not isinstance(s, dict) or s.get("type") == 3
+    ]
 
 
 def _is_disabled(item) -> bool:
