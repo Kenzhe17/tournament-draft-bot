@@ -20,14 +20,10 @@ from config import DATABASE_URL, DISCORD_TOKEN, GUILD_ID, guild_allowed, replace
 from models.tournament import Tournament, TournamentPhase
 from storage.json_store import store
 from storage.player_stats_store import player_stats_store
-from storage.user_balance_store import user_balance_store
-from storage.bet_store import bet_store
-from storage.betting_stats_store import betting_stats_store
 from utils.design import compose
 from utils.embeds import build_embed_for_phase
 from views.draft_view import build_draft_view
 from views.final_view import FinalView
-from views.leaderboard_view import LeaderboardView
 from views.matches_view import QualifiersView, SemifinalsView, TeamsView
 from views.setup_view import build_setup_view
 
@@ -214,12 +210,8 @@ class TournamentBot(commands.Bot):
         if DATABASE_URL:
             try:
                 from storage.db import init_db
-                from storage.bet_store import bet_store
                 await init_db()
                 player_stats_store.enable_db()
-                user_balance_store.enable_db()
-                bet_store.enable_db()
-                betting_stats_store.enable_db()
                 logger.info("Database initialized and enabled")
 
                 # Sync games from config to database
@@ -396,13 +388,6 @@ class TournamentBot(commands.Bot):
         # Load teams from PostgreSQL after extensions are loaded
         from storage.team_store import team_store
         await team_store.load_from_postgres()
-
-        # Load betting odds from PostgreSQL after extensions are loaded
-        try:
-            from storage.bet_store import bet_store
-            await bet_store.load_from_db()
-        except Exception as e:
-            logger.error(f"Failed to load betting odds from DB: {e}", exc_info=True)
 
         # Startup-валидация серверной конфигурации.
         # Обязательные переменные → feature отключена без них.
@@ -791,16 +776,6 @@ class TournamentBot(commands.Bot):
                 view = self.build_view_for_tournament(
                     tournament, journal_url=journal_url)
                 self._register_view(view)
-                if (
-                    tournament.phase == TournamentPhase.DRAFT
-                    and view is not None
-                    and hasattr(view, "enrich_with_sr")
-                ):
-                    try:
-                        await view.enrich_with_sr(guild.id)
-                    except Exception:
-                        logger.debug(
-                            "draft SR enrich failed", exc_info=True)
                 payload = compose(embed, view)
                 sig = _message_signature(embed, payload)
 
@@ -1451,7 +1426,11 @@ def main() -> None:
         )
         sys.exit(1)
 
-    bot = TournamentBot()
+    # Минимальная утверждённая версия: MinimalBot загружает только
+    # активный набор cogs/команд (экономика/REP/игры удалены из
+    # активной загрузки; полная версия — в archive-ветке).
+    from bot_minimal import MinimalBot
+    bot = MinimalBot()
     bot.run(DISCORD_TOKEN)
 
 

@@ -17,7 +17,6 @@ ROOT = Path(__file__).resolve().parents[1]
 
 # Файлы, где режим no_ruin НЕ должен встречаться в активном коде
 NO_RUIN_FREE_FILES = [
-    "cogs/mm.py",
     "views/mm_search_view.py",
     "models/mm_search.py",
     "models/ready_check.py",
@@ -26,7 +25,6 @@ NO_RUIN_FREE_FILES = [
     "services/match_announcer.py",
     "views/history_view.py",
     "views/matches_view.py",
-    "views/match_stats_view.py",
 ]
 
 

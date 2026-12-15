@@ -32,6 +32,7 @@ CID = 555000111222333444
 RID = 555000111222333445
 ROLES_CID = 555000111222333446
 CHAT_CID = 555000111222333447
+STATUS_CID = 555000111222333448
 MID = 999000111222333444
 UID = 777000111222333444
 
@@ -84,11 +85,10 @@ async def pg(pg_uri, monkeypatch):
 
 async def test_all_slots_registered():
     expected = {
-        "info", "roles", "profile_hub", "shop_hub", "ticket_hub",
-        "ratings_rep", "ratings_voice", "ratings_msgs", "org",
+        "info", "roles", "ratings_voice", "ratings_msgs", "org",
     }
     assert expected <= set(d8_panels.ALL_SLOTS)
-    for slot in ("ratings_rep", "ratings_voice", "ratings_msgs"):
+    for slot in ("ratings_voice", "ratings_msgs"):
         assert d8_panels.PANEL_BUILDERS[slot]["route"] == "ratings"
     assert d8_panels.PANEL_BUILDERS["org"]["route"] == "org"
 
@@ -204,6 +204,7 @@ def _route_map(gid, route, **kw):
     return {
         "info": CID, "roles": ROLES_CID, "bots": CID, "tickets": CID,
         "ratings": CID, "org": CID, "rules": RID, "chat": CHAT_CID,
+        "status": STATUS_CID,
     }.get(route, 0)
 
 
@@ -224,8 +225,27 @@ async def test_info_view_builds_links(monkeypatch):
         "info", _guild(), CID)
     assert reason is None and view is not None
     text = str(view.to_components())
-    assert f"/channels/{GID}/{RID}" in text  # правила — реальная ссылка
-    assert f"/channels/{GID}/{ROLES_CID}" in text  # роли — реальная ссылка
+    # Ровно три кнопки: Правила и Статус (ephemeral), Роли (канал).
+    assert f"/channels/{GID}/{ROLES_CID}" in text
+    assert "rz3:hub:v2:" in text
+    assert ":info:rules" in text and ":info:status" in text
+    assert ":info:faq" not in text
+
+
+async def test_info_view_without_status_channel(monkeypatch):
+    """Status-кнопка открывает ephemeral-выбор активности —
+    канал статусов для публикации Info Card не нужен."""
+    def no_status(gid, route, **kw):
+        if route == "status":
+            return 0
+        return _route_map(gid, route, **kw)
+
+    monkeypatch.setattr(
+        d8_panels.channel_routing, "configured_id", no_status)
+    view, reason = await d8_panels.build_slot_view(
+        "info", _guild(), CID)
+    assert reason is None and view is not None
+    assert ":info:status" in str(view.to_components())
 
 
 # ---------------------------------------------------------------- publish
@@ -296,12 +316,12 @@ async def test_publish_no_channel_fail_closed(pg, monkeypatch):
 async def test_publish_ratings_binds_and_paginates(pg, monkeypatch):
     sent = {}
     _patch_channel(monkeypatch, sent)
-    status = await d8_panels.publish_panel(_bot(), _guild(), "ratings_rep")
+    status = await d8_panels.publish_panel(_bot(), _guild(), "ratings_voice")
     assert status == "published"
-    b = await bindings.get(GID, "ratings_rep")
+    b = await bindings.get(GID, "ratings_voice")
     assert b.active and b.channel_id == CID
     comps = str(sent["view"].to_components())
-    assert "rz3:rt:rep:" in comps
+    assert "rz3:rt:voice:" in comps
 
 
 async def test_publish_unknown_slot(pg, monkeypatch):
@@ -326,26 +346,6 @@ async def test_ratings_week_start_almaty():
     d = ratings_board.week_start_almaty(
         datetime(2025, 10, 15, 12, 0, tzinfo=timezone.utc))
     assert d == date(2025, 10, 13)
-
-
-async def test_ratings_rep_weekly_real_source(pg):
-    pool = await dbmod.get_pool()
-    async with pool.acquire() as conn:
-        await conn.execute(
-            "INSERT INTO reputation_transactions"
-            " (guild_id, user_id, source, amount, event_key, created_at)"
-            " VALUES ($1,$2,'MANUAL',50,'k1', now()),"
-            "        ($1,$2,'BOOST',30,'k2', now()),"
-            "        ($1,$3,'MANUAL',-10,'k3', now()),"
-            "        ($1,$3,'MANUAL',999,'k4',"
-            "          now() - interval '30 days')",
-            GID, UID, UID + 1,
-        )
-    view = await ratings_board.render_card("rep", _rating_guild(), 0)
-    text = str(view.to_components())
-    assert "80 REP" in text          # только положительные за неделю
-    assert "999" not in text         # старые начисления не входят
-    assert "-10" not in text
 
 
 async def test_ratings_voice_and_msgs(pg):

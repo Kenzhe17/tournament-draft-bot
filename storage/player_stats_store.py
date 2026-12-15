@@ -365,20 +365,10 @@ class PlayerStatsStore:
 
     async def update_player(self, guild_id: int, user_id: int, name: str, result: str = "none", count_game: bool = False, set_elo: int | None = None) -> None:
         """Обновить статистику игрока.
-        
-        Note: The old ELO calculation logic has been removed. ELO is now calculated
-        through the new rating system in utils/rating_calculator.py based on:
-        - Circle (1-4)
-        - Position within team (1-4)
-        - Team result (win/loss)
-        - Individual K/D performance
-        
-        This method now only handles basic operations:
-        - set_elo: Directly set ELO to a specific value
-        - count_game: Increment games counter
-        - result: Only used for legacy compatibility, no ELO changes
-        
-        For new rating system, use process_match_result() in views/kd_input_view.py
+
+        ELO/игровая статистика удалены из минимальной версии —
+        метод оставлен для совместимости со старыми вызовами
+        (имена, user_id, базовые счётчики).
         """
         key = f"{guild_id}:{user_id}"
 

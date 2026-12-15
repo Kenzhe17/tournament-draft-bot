@@ -1,0 +1,55 @@
+name: r!z3 minimal CI
+
+on:
+  pull_request:
+    branches:
+      - main
+      - feat/riz3-minimal
+  push:
+    branches:
+      - feat/riz3-minimal
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  python-smoke:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: pip
+      - name: Install dependencies
+        run: pip install -r requirements.txt
+      - name: Minimal bot smoke check
+        env:
+          DATA_DIR: /tmp/riz3-ci-data
+          DISCORD_TOKEN: ""
+          DATABASE_URL: ""
+        run: python scripts/ci_minimal_check.py
+
+  docker-build:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+      - name: Build image
+        run: docker build -t riz3-minimal:ci .
+      - name: bot.py exits cleanly without DISCORD_TOKEN
+        run: |
+          set +e
+          docker run --rm riz3-minimal:ci python bot.py > /tmp/bot.out 2>&1
+          code=$?
+          cat /tmp/bot.out
+          if [ "$code" -ne 1 ]; then
+            echo "FAIL: expected exit 1 (missing DISCORD_TOKEN), got $code"
+            exit 1
+          fi
+          grep -q "DISCORD_TOKEN" /tmp/bot.out
+      - name: Image contains required modules
+        run: |
+          docker run --rm riz3-minimal:ci python -c "import bot_minimal, cogs.riz3, cogs.info, cogs.vac, cogs.voice_control, cogs.presence, cogs.d8_panels; print('imports OK')"

@@ -112,11 +112,10 @@ def test_can_manage_global_org_role(orgs):
     assert permissions.can_manage_tournament(user, guild, t)
 
 
-@pytest.mark.parametrize("role_name", ["ORG-1", "ORG-2", "ORG-3"])
+@pytest.mark.parametrize("role_name", ["ORG-1", "ORG-2"])
 def test_can_manage_org_numbered_roles(orgs, monkeypatch, role_name):
-    role_id = {"ORG-1": 101, "ORG-2": 102, "ORG-3": 103}[role_name]
-    cfg_name = {"ORG-1": "ORG_1_ROLE_ID", "ORG-2": "ORG_2_ROLE_ID",
-                "ORG-3": "ORG_3_ROLE_ID"}[role_name]
+    role_id = {"ORG-1": 101, "ORG-2": 102}[role_name]
+    cfg_name = {"ORG-1": "ORG_1_ROLE_ID", "ORG-2": "ORG_2_ROLE_ID"}[role_name]
     monkeypatch.setattr(permissions, cfg_name, role_id)
     role = SimpleNamespace(id=role_id, name=role_name)
     guild = _guild(roles=[role])

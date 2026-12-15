@@ -11,7 +11,6 @@ PLAN = {
     "views/freefire_stats_view.py": ["Закрыть"],
     "views/games_view.py": ["Назад", "Вперёд"],
     "views/history_view.py": ["Назад", "Вперёд", "Назад", "Вперёд"],
-    "views/leaderboard_view.py": ["Назад", "Вперёд", "Назад", "Вперёд"],
     "views/setup_view.py": ["Назад", "Вперёд"],
     "cogs/pet.py": ["Назад", "Вперёд", "Назад", "Вперёд", "Назад", "Вперёд"],
 }

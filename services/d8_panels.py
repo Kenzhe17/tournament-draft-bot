@@ -7,14 +7,11 @@
 0/не настроено → publish fail-closed.
 
 Слоты:
-  info           — инфо-панель (build_info): описание, правила,
-                   FAQ (ephemeral), VAC без лестницы, ссылки на каналы
-  roles          — панель ролей (build_roles): все select disabled
-  profile_hub    — карточка «профиль»: Мой профиль / Статистика
-  shop_hub       — карточка «магазин»: Магазин / Кошелёк /
-                   Инвентарь (R4.4/R4.6)
-  ticket_hub     — отдельная карточка тикетов
-  ratings_rep    — недельный заработанный REP (10/стр)
+  info           — Info Card (build_info_view): описание, VAC без
+                   лестницы, ровно три кнопки — Правила и Статус
+                   (ephemeral), Роли (ссылка на канал)
+  roles          — панель ролей (build_roles_view): селекты каталога
+                   ролей (color/boost/notif/gender)
   ratings_voice  — голосовая активность за неделю (10/стр)
   ratings_msgs   — сообщения за неделю (10/стр)
   org            — согласованная OrgPanelView (ORG-роли)
@@ -34,7 +31,7 @@ from services import (
     social_panel_style,
     social_private_hub,
 )
-from services.social_panel_style import channel_url, message_url
+from services.social_panel_style import channel_url
 from storage import ui_bindings_store
 
 logger = logging.getLogger(__name__)
@@ -120,7 +117,8 @@ def _buttons_for(slot: str, surface: str, pairs, *, guild_id: int,
 
 
 async def build_info_view(guild: discord.Guild, channel_id: int):
-    """Инфо-панель: реальное описание + ссылки на каналы настроек.
+    """Info Card: описание + ровно три кнопки — Правила и Статус
+    (ephemeral), Роли (ссылка на настроенный канал ролей).
 
     Возвращает (view, reason|None). reason — почему нельзя публиковать.
     """
@@ -146,37 +144,29 @@ async def build_info_view(guild: discord.Guild, channel_id: int):
         "временный запрет на участие в турнирах."
     )
 
-    faq_btn = social_private_hub.private_button(
-        "FAQ", "faq",
+    rules_btn = social_private_hub.private_button(
+        "Правила", "rules",
         guild_id=gid, channel_id=channel_id,
         surface="info",
         factories=panel_factories.FACTORIES["info"],
         authorize=_authorize("info"),
     )
-    rules_btn = discord.ui.Button(
-        label="Правила", url=channel_url(gid, rules_id))
-
-    # «Тикет» — только реальная ссылка на опубликованную карточку
-    # тикетов (ui_panel_bindings), без выдуманных message id.
-    ticket_ids = None
-    try:
-        tb = await ui_bindings_store.get(gid, "ticket_hub")
-        if tb and tb.active:
-            ticket_ids = (tb.channel_id, tb.message_id)
-    except Exception:  # noqa: BLE001
-        ticket_ids = None
+    status_btn = social_private_hub.private_button(
+        "Статус", "status",
+        guild_id=gid, channel_id=channel_id,
+        surface="info",
+        factories=panel_factories.FACTORIES["info"],
+        authorize=_authorize("info"),
+    )
+    roles_btn = discord.ui.Button(
+        label="Роли", url=channel_url(gid, roles_id))
 
     nonce = f"info:{gid}"
     return (
         social_panel_style.build_info(
-            rules_btn, faq_btn,
-            guild_id=gid, roles_id=roles_id,
+            rules_btn, roles_btn, status_btn,
             description=description,
             art=_art_ref("info.webp"), nonce=nonce,
-            ticket_channel_id=(
-                ticket_ids[0] if ticket_ids else None),
-            ticket_message_id=(
-                ticket_ids[1] if ticket_ids else None),
         ),
         None,
     )
@@ -320,41 +310,11 @@ PANEL_BUILDERS: dict[str, dict[str, Any]] = {}
 
 
 def _register():
+    # Минимальная версия: только утверждённые карточки —
+    # info, roles, org и два рейтинга активности (voice/msgs).
     PANEL_BUILDERS.update({
         "info": {"route": "info", "build": build_info_view},
         "roles": {"route": "roles", "build": build_roles_view},
-        "profile_hub": {
-            "route": "bots",
-            "build": lambda g, c: _hub_view(
-                "profile_hub", "bots",
-                "profile",
-                (("profile", "Мой профиль"), ("stats", "Статистика")),
-                g.id, c),
-        },
-        "shop_hub": {
-            "route": "bots",
-            "build": lambda g, c: _hub_view(
-                "shop_hub", "bots",
-                "shop",
-                (("shop", "Магазин"), ("wallet", "Кошелёк"),
-                 ("inventory", "Инвентарь")),
-                g.id, c),
-        },
-        "ticket_hub": {
-            "route": "tickets",
-            "build": lambda g, c: _hub_view(
-                "ticket_hub", "tickets",
-                "tickets",
-                (("open", "Создать тикет"),),
-                g.id, c),
-        },
-        # Функциональная карточка тикетов (cogs/social_tickets):
-        # публикуется только при полностью настроенном TicketService —
-        # иначе build вернет reason, publish fail-closed.
-        "ticket_panel": {
-            "route": "tickets",
-            "build": _build_ticket_panel,
-        },
     })
     for kind in ratings_board.KINDS:
         PANEL_BUILDERS[f"ratings_{kind}"] = {

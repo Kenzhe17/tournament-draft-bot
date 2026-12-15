@@ -1,4 +1,4 @@
-"""Панель организатора — единое CV2-сообщение с ролями ORG-1/2/3.
+"""Панель организатора — единое CV2-сообщение с ролями ORG-1/2.
 
 Одна постоянная панель: баннер (MediaGallery) + статусы ролей +
 динамические кнопки «Взять/Сдать» + «Сбросить роли» (с подтверждением).
@@ -51,11 +51,10 @@ _ORG_ROLES = None  # lazy: (role_id, "ORG-N") из config
 def _org_roles() -> list[tuple[int, str]]:
     global _ORG_ROLES
     if _ORG_ROLES is None:
-        from config import ORG_1_ROLE_ID, ORG_2_ROLE_ID, ORG_3_ROLE_ID
+        from config import ORG_1_ROLE_ID, ORG_2_ROLE_ID
         _ORG_ROLES = [
             (ORG_1_ROLE_ID, "ORG-1"),
             (ORG_2_ROLE_ID, "ORG-2"),
-            (ORG_3_ROLE_ID, "ORG-3"),
         ]
     return _ORG_ROLES
 
@@ -187,7 +186,7 @@ def has_access_role(member) -> bool:
 def _can_reset(user, guild: discord.Guild | None) -> bool:
     """Права на «Сбросить роли»: владелец/админы/менеджер-сервер.
 
-    ORG-1/2/3 держатели сбрасывать чужие роли не могут — для этого
+    ORG-1/2 держатели сбрасывать чужие роли не могут — для этого
     есть кнопка «Сдать» у владельца роли.
     """
     uid = getattr(user, "id", 0)
@@ -334,7 +333,7 @@ async def _handle_role_button(
                     ephemeral=True,
                 )
                 return
-            # Роль «Доступ» обязательна для получения ORG-1/2/3 —
+            # Роль «Доступ» обязательна для получения ORG-1/2 —
             # даже при прямом вызове кнопки по ссылке на сообщение.
             if not has_access_role(member):
                 await interaction.response.send_message(
@@ -459,7 +458,7 @@ class _ResetRolesButton(discord.ui.Button):
         confirm.add_item(_ResetConfirmButton())
         confirm.add_item(_ResetCancelButton())
         await interaction.response.send_message(
-            "Сбросить все организаторские роли (ORG-1/2/3) "
+            "Сбросить все организаторские роли (ORG-1/2) "
             "у всех пользователей?",
             view=confirm,
             ephemeral=True,
@@ -849,7 +848,7 @@ class OrgPanelView(discord.ui.LayoutView):
     """Единая CV2-панель организатора (persistent, timeout=None).
 
     Структура: MediaGallery(баннер) → заголовок/описание →
-    статусы ORG-1/2/3 → ряд кнопок ролей → «Сбросить роли».
+    статусы ORG-1/2 → ряд кнопок ролей → «Сбросить роли».
     """
 
     def __init__(

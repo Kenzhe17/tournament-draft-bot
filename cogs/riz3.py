@@ -1,0 +1,135 @@
+"""r!z3 minimal — утверждённый набор команд.
+
+/create draft|random — делегирует существующей турнирной логике
+  (TournamentCog) без перерегистрации её команд.
+/tournament delete|deleteall|log — управление и журнал турнира.
+/randomizer — самостоятельная утилита случайного распределения.
+"""
+from __future__ import annotations
+
+import logging
+from typing import TYPE_CHECKING, Literal
+
+import discord
+from discord import app_commands
+from discord.ext import commands
+
+from config import replace_emojis
+from storage.randomizer_store import randomizer_store
+from utils.design import compose
+from utils.permissions import is_org, is_channel_organizer_decorator
+from views.randomizer_view import RandomizerView, card_text
+
+if TYPE_CHECKING:
+    from bot import TournamentBot
+
+logger = logging.getLogger(__name__)
+
+
+class Riz3Cog(commands.Cog):
+    def __init__(self, bot: "TournamentBot"):
+        self.bot = bot
+        # Переиспользуем существующую турнирную логику, не регистрируя
+        # её команды: вызываем методы напрямую с теми же проверками.
+        from cogs.tournament import TournamentCog
+        self._tc = TournamentCog(bot)
+
+    # ---------------------------------------------------------- /create
+
+    create_group = app_commands.Group(
+        name="create", description="Создать турнир")
+
+    @create_group.command(name="draft", description="Турнир с драфтом капитанами")
+    @app_commands.describe(size="Размер турнира: 8, 16 или 32 игрока")
+    @is_org()
+    async def create_draft(
+        self, interaction: discord.Interaction, size: str = "16",
+    ) -> None:
+        await self._tc.tournament_create(interaction, size, "draft")
+
+    @create_group.command(name="random", description="Турнир со случайными командами")
+    @app_commands.describe(size="Размер турнира: 8, 16 или 32 игрока")
+    @is_org()
+    async def create_random(
+        self, interaction: discord.Interaction, size: str = "16",
+    ) -> None:
+        await self._tc.tournament_create(interaction, size, "random")
+
+    # ------------------------------------------------------- /tournament
+
+    tournament_group = app_commands.Group(
+        name="tournament", description="Управление турнирами")
+
+    @tournament_group.command(name="delete", description="Удалить активный турнир")
+    @is_channel_organizer_decorator()
+    async def tournament_delete(self, interaction: discord.Interaction) -> None:
+        await self._tc.tournament_delete(interaction)
+
+    @tournament_group.command(
+        name="deleteall", description="Удалить все активные турниры (только владелец бота)")
+    async def tournament_deleteall(self, interaction: discord.Interaction) -> None:
+        await self._tc.tournament_deleteall(interaction)
+
+    @tournament_group.command(name="log", description="Журнал действий турнира")
+    async def tournament_log(self, interaction: discord.Interaction) -> None:
+        await self._tc.tournament_log(interaction)
+
+    # -------------------------------------------------------- /randomizer
+
+    @app_commands.command(
+        name="randomizer",
+        description="Случайное распределение участников по командам")
+    @app_commands.describe(
+        teams="Количество команд",
+        players="Игроков в команде",
+        name="Название рандомайзера",
+    )
+    @is_org()
+    async def randomizer(
+        self,
+        interaction: discord.Interaction,
+        teams: app_commands.Range[int, 2, 64],
+        players: app_commands.Range[int, 1, 16],
+        name: app_commands.Range[str, 1, 80],
+    ) -> None:
+        if interaction.guild is None:
+            await interaction.response.send_message(
+                "Только на сервере.", ephemeral=True)
+            return
+        if teams * players > 500:
+            await interaction.response.send_message(
+                "Слишком много участников (максимум 500).", ephemeral=True)
+            return
+        state = await randomizer_store.create(
+            guild_id=interaction.guild_id,
+            channel_id=interaction.channel_id,
+            organizer_id=interaction.user.id,
+            name=name.strip(),
+            teams=teams,
+            players=players,
+        )
+        view = RandomizerView(state)
+        msg = await interaction.channel.send(
+            view=compose(text=card_text(state, interaction.guild), view=view),
+            allowed_mentions=discord.AllowedMentions.none(),
+        )
+        await randomizer_store.update(state["id"], message_id=msg.id)
+        self.bot.add_view(view, message_id=msg.id)
+        await interaction.response.send_message(
+            replace_emojis("Randomizer опубликован."), ephemeral=True)
+
+    # ---------------------------------------------------------- lifecycle
+
+    async def cog_load(self) -> None:
+        # Восстановление persistent views после рестарта.
+        for st in await randomizer_store.list_open():
+            try:
+                self.bot.add_view(RandomizerView(st),
+                                  message_id=int(st.get("message_id") or 0))
+            except Exception:
+                logger.warning("randomizer view restore failed %s",
+                               st.get("id"))
+
+
+async def setup(bot):
+    await bot.add_cog(Riz3Cog(bot))

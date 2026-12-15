@@ -26,9 +26,6 @@ from models.tournament import (
 )
 from storage.json_store import store
 from storage.player_stats_store import player_stats_store
-from storage.user_balance_store import user_balance_store
-from storage.user_bank_store import user_bank_store
-from storage.betting_stats_store import betting_stats_store
 from utils.embeds import build_setup_embed
 from utils.permissions import is_admin, is_org, is_bot_owner, is_channel_organizer_decorator
 from config import BOT_OWNER_ID, replace_emojis, get_emoji, WELCOME_BANNER_URL
@@ -252,17 +249,6 @@ async def _perform_tournament_delete(
         dedup_key=f"tdelete:{tournament.id}",
     )
 
-    # Разблокировать канал если он был заблокирован поиском
-    if hasattr(bot, 'mm_cog'):
-        from cogs.mm import LOCKED_CHANNELS
-        if channel_id in LOCKED_CHANNELS:
-            del LOCKED_CHANNELS[channel_id]
-            logger.info(f"Channel {channel_id} unlocked after tournament deletion")
-
-    # Сбросить лимит поиска если освободился турнир
-    if hasattr(bot, 'mm_cog'):
-        await bot.mm_cog.reset_search_limit(guild.id)
-
     # Update organizer setup embed if it exists
     from storage.organizer_store import organizer_store as org_store
     from services.discord_cfg import channel_ids as _dc_ids
@@ -379,23 +365,6 @@ class TournamentCog(commands.Cog):
                 return
         except Exception:
             pass
-        # Проверить если канал заблокирован поиском (только если есть активные игроки)
-        from cogs.mm import LOCKED_CHANNELS
-        if interaction.channel_id in LOCKED_CHANNELS:
-            # Проверить если поиск действительно активен (есть игроки)
-            from storage.mm_search_store import mm_search_store
-            search_channel_id = LOCKED_CHANNELS[interaction.channel_id]
-            search = mm_search_store.get(interaction.guild_id, search_channel_id)
-            if search and search.players:
-                await interaction.response.send_message(
-                    "Этот канал заблокирован для поиска MM. Используйте другой канал или дождитесь завершения поиска.",
-                    ephemeral=True
-                )
-                return
-            else:
-                # Поиск пустой, разблокировать канал
-                del LOCKED_CHANNELS[interaction.channel_id]
-
         # Валидация аргументов и состояния — до архивации и до defer:
         # невалидный ввод не должен архивировать предыдущий турнир
         # или занимать слот канала.
@@ -701,11 +670,26 @@ class TournamentCog(commands.Cog):
                 skipped_completed += 1
                 continue
             try:
-                if t.message_id:
-                    msg = await self.bot.fetch_message(t.message_id)
-                    await msg.delete()
-            except Exception:
+                if t.message_id and t.channel_id:
+                    # Удаляем ТОЛЬКО карточку этого турнира:
+                    # канал — из записи турнира, сообщение — её id.
+                    channel = self.bot.get_channel(t.channel_id)
+                    if channel is None:
+                        try:
+                            channel = await self.bot.fetch_channel(
+                                t.channel_id)
+                        except Exception:
+                            channel = None
+                    if channel is not None:
+                        msg = await channel.fetch_message(t.message_id)
+                        if msg.author.id == self.bot.user.id:
+                            await msg.delete()
+            except discord.NotFound:
                 pass
+            except Exception:
+                logger.warning(
+                    "deleteall: card delete failed guild=%s channel=%s "
+                    "msg=%s", t.guild_id, t.channel_id, t.message_id)
             try:
                 store.delete(t.guild_id, t.channel_id)
                 deleted += 1
@@ -1007,23 +991,6 @@ class TournamentCog(commands.Cog):
         asyncio.create_task(_delete_ephemeral_later(interaction))
 
         await self.bot.update_tournament_message(interaction.guild, tournament)
-
-    @app_commands.command(name="top", description="Показать таблицу лидеров")
-    async def top(self, interaction: discord.Interaction) -> None:
-        """Показать таблицу лидеров сервера."""
-        from utils.embeds import build_leaderboard_embed
-        from views.leaderboard_view import UniversalLeaderboardView
-
-        view = UniversalLeaderboardView(interaction.guild_id, interaction.user.id, "elo")
-        await view.initialize()
-
-        embed = await build_leaderboard_embed(interaction.guild_id, page=1, leaderboard_type="elo", user_id=interaction.user.id)
-
-        try:
-            await interaction.response.send_message( view=compose(embed, view))
-        except discord.NotFound:
-            # Interaction expired, use followup
-            await interaction.followup.send( view=compose(embed, view))
 
     @app_commands.command(name="help", description="Показать справку по командам")
     async def help_command(self, interaction: discord.Interaction) -> None:
@@ -2962,6 +2929,8 @@ class TournamentCog(commands.Cog):
     @is_bot_owner()
     async def reset(self, interaction: discord.Interaction, user: discord.Member) -> None:
         """Сбросить статистику игрока (только для владельца бота)."""
+        from storage.user_balance_store import user_balance_store
+        from storage.betting_stats_store import betting_stats_store
 
         guild_id = interaction.guild_id
         user_id = user.id
