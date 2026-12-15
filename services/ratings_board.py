@@ -28,15 +28,24 @@ PAGE_SIZE = 10
 KINDS = ("voice", "msgs")
 SLOT_BY_KIND = {k: f"ratings_{k}" for k in KINDS}
 TITLE_BY_KIND = {
-    "voice": "голосовая активность",
-    "msgs": "сообщения",
+    "voice": "топ голосовых",
+    "msgs": "топ сообщений",
 }
+SUB_BY_KIND = {
+    "voice": "время в голосовых",
+    "msgs": "активность в чате",
+}
+INFO_BY_KIND = {
+    "voice": "Время, зачтённое за неделю в голосовых каналах.",
+    "msgs": "Количество зачтённых сообщений за неделю.",
+}
+_THUMB_EMOJI = {"voice": "voice", "msgs": "chat"}
 _VALUE_FMT = {
     "voice": lambda v: _fmt_hours(v),
-    "msgs": lambda v: f"{v} сообщ.",
+    "msgs": lambda v: f"{v:,}".replace(",", " "),
 }
 
-_RT_RE = r"rz3:rt:(?P<kind>voice|msgs):(?P<page>\d+)"
+_RT_RE = r"rz3:rt:(?P<kind>voice|msgs):(?P<page>\d+|i)"
 
 
 def _almaty_tz():
@@ -108,12 +117,16 @@ async def _rows(kind: str, guild_id: int, start: date,
     raise ValueError(f"unknown rating kind: {kind}")
 
 
-def _display_name(guild: discord.Guild | None, user_id: int) -> str:
-    if guild is not None:
-        member = guild.get_member(user_id)
-        if member is not None:
-            return member.display_name
-    return f"user {user_id}"
+def _thumb_url(guild: discord.Guild | None, kind: str) -> str | None:
+    """Эмблема рейтинга — CDN URL кастомного эмодзи гильдии."""
+    name = _THUMB_EMOJI.get(kind)
+    guild_emojis = getattr(guild, "emojis", None)
+    if guild_emojis is None or not name:
+        return None
+    emoji = discord.utils.get(guild_emojis, name=name)
+    if emoji is None:
+        return None
+    return f"https://cdn.discordapp.com/emojis/{emoji.id}.png"
 
 
 async def render_card(
@@ -128,50 +141,42 @@ async def render_card(
     pages = max(1, (total + PAGE_SIZE - 1) // PAGE_SIZE)
     page = max(0, min(page, pages - 1))
 
-    lines = [
-        social_style.line(
-            f"неделя с {start.strftime('%d.%m')} · "
-            f"участников: {total}",
-            social_style.icon("sparkle", guild=guild),
-        )
-    ]
+    head = (
+        f"-# {SUB_BY_KIND[kind]}\n"
+        f"-# неделя с {start.strftime('%d.%m')} ・ "
+        f"участников: {total:,}".replace(",", " ")
+    )
     if rows:
-        for i, (uid, score) in enumerate(rows, start=page * PAGE_SIZE + 1):
-            name = _display_name(guild, uid)
-            lines.append(
-                social_style.line(
-                    f"{i}. {_esc(name)} — "
-                    f"**{_VALUE_FMT[kind](score)}**",
-                )
-            )
+        lines = [
+            f"{i}. <@{uid}> ・ **{_VALUE_FMT[kind](score)}**"
+            for i, (uid, score) in enumerate(
+                rows, start=page * PAGE_SIZE + 1)
+        ]
+        body = head + "\n\n" + "\n".join(lines)
     else:
-        lines.append(social_style.line("пока нет данных за неделю"))
-
-    body = "\n".join(lines)
+        body = head + "\n\nза эту неделю пока нет записей"
     if len(body) > 1900:
         body = body[:1900]
 
     nav = discord.ui.ActionRow()
-    prev_btn = discord.ui.Button(
-        label="‹", style=discord.ButtonStyle.secondary,
-        custom_id=f"rz3:rt:{kind}:{page - 1}", disabled=page <= 0)
-    next_btn = discord.ui.Button(
-        label="›", style=discord.ButtonStyle.secondary,
+    nav.add_item(discord.ui.Button(
+        label=social_style.PREVIOUS, style=discord.ButtonStyle.secondary,
+        custom_id=f"rz3:rt:{kind}:{page - 1}", disabled=page <= 0))
+    nav.add_item(discord.ui.Button(
+        label=social_style.NEXT, style=discord.ButtonStyle.secondary,
         custom_id=f"rz3:rt:{kind}:{page + 1}",
-        disabled=page >= pages - 1)
-    nav.add_item(prev_btn)
-    nav.add_item(next_btn)
+        disabled=page >= pages - 1))
+    nav.add_item(discord.ui.Button(
+        label="ⓘ", style=discord.ButtonStyle.secondary,
+        custom_id=f"rz3:rt:{kind}:i"))
 
     return social_style.compact_view(
         TITLE_BY_KIND[kind], body,
-        footer=f"страница {page + 1}/{pages}",
+        footer=f"страница {page + 1}/{pages} ・ r!z3",
+        thumbnail=_thumb_url(guild, kind),
         rows=[nav], timeout=None,
     )
 
-
-def _esc(text: str) -> str:
-    import discord.utils
-    return discord.utils.escape_markdown(str(text))
 
 
 class RatingPageButton(
@@ -182,7 +187,8 @@ class RatingPageButton(
     @classmethod
     async def from_custom_id(cls, interaction, item, match):
         kind = match.group("kind")
-        page = int(match.group("page"))
+        token = match.group("page")
+        page = -1 if token == "i" else int(token)
         button = discord.ui.Button(
             label=item.label or "•",
             style=discord.ButtonStyle.secondary,
@@ -215,6 +221,11 @@ async def _on_page(
     if not ok:
         await interaction.response.send_message(
             "Недоступно.", ephemeral=True,
+            allowed_mentions=discord.AllowedMentions.none())
+        return
+    if page == -1:
+        await interaction.response.send_message(
+            INFO_BY_KIND[kind], ephemeral=True,
             allowed_mentions=discord.AllowedMentions.none())
         return
     if page < 0:

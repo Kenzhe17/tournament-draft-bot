@@ -182,7 +182,10 @@ def _role_options(guild: discord.Guild, guild_id: int, group: str,
             if group in (role_catalog.GROUP_REGULAR,
                          role_catalog.GROUP_BOOSTER)
             else f"role_menu_{asset.id}")
-        emoji = discord.utils.get(guild.emojis, name=emoji_name)
+        emoji = None
+        guild_emojis = getattr(guild, "emojis", None)
+        if guild_emojis is not None:
+            emoji = discord.utils.get(guild_emojis, name=emoji_name)
         opts.append(discord.SelectOption(
             label=asset.name[:100], value=asset.id[:100],
             emoji=emoji))

@@ -1,7 +1,8 @@
 """Welcome-карточка Components V2 для новых участников.
 
-Структура: приветствие → Separator → информация → Separator →
-финальная строка. Без картинок, кнопок и эмодзи-UI.
+Утверждённый макет (I1): строка «welcome @участник!» → карточка
+с аватаром, счётчиком участников, ссылками на правила/роли,
+приглашением и кнопками-ссылками на каналы.
 
 send_welcome_message() — полная логика отправки: проверка настройки,
 поиск канала WELCOME_CHANNEL_ID (env). Используется и on_member_join,
@@ -18,29 +19,91 @@ logger = logging.getLogger(__name__)
 
 from config import INFO_CHANNEL_ID, WELCOME_CHANNEL_ID
 
+_ACCENT = 0x44444B  # левая кромка карточки из утверждённого макета
+
+
+def _channel_url(guild_id: int, channel_id: int | None) -> str | None:
+    if not channel_id:
+        return None
+    return f"https://discord.com/channels/{guild_id}/{channel_id}"
+
 
 def build_welcome_view(
-    member_number: int,
     member: discord.Member,
-    info_channel_id: int | None = None,
+    *,
+    member_count: int | None = None,
+    rules_channel_id: int | None = None,
+    roles_channel_id: int | None = None,
+    chat_channel_id: int | None = None,
+    social_channel_id: int | None = None,
 ) -> discord.ui.LayoutView:
-    """Собрать V2-view приветствия с баннером welcome.png."""
-    from services.social.common import BANNER_WELCOME, social_view
+    """CV2-view приветствия по утверждённому макету I1."""
+    from utils.design import social_style
 
-    info_ref = f"<#{info_channel_id}>" if info_channel_id else "#информация"
-    view = social_view(BANNER_WELCOME, timeout=None)
-    view.text(
-        "**Добро пожаловать на сервер**, "
-        f"{member.mention}!\n\n"
-        f"Ты стал(а) нашим **{member_number}-м** участником"
+    guild = member.guild
+    gid = guild.id if guild else 0
+    count = member_count if member_count is not None else (
+        getattr(guild, "member_count", None) or 0)
+    count_text = f"{max(1, count):,}".replace(",", " ")
+
+    rules_ref = (
+        f"<#{rules_channel_id}>" if rules_channel_id else "#правила")
+    roles_ref = (
+        f"<#{roles_channel_id}>" if roles_channel_id else "#роли")
+
+    flower = social_style.icon("flower", guild=guild)
+    heart = social_style.icon("heart", guild=guild)
+    invite = social_style.icon("invite", guild=guild)
+
+    card_text = (
+        f"**нас уже {count_text}!**\n\n"
+        f"{flower} ・ прочитай {rules_ref}\n"
+        f"{heart} ・ выбери {roles_ref}\n"
+        f"{invite} ・ пригласи друзей!"
     )
-    view.sep()
-    view.text(
-        "Рады видеть тебя среди нас. Ознакомься с информацией и "
-        f"правилами в {info_ref}."
+
+    avatar = getattr(member, "display_avatar", None)
+    accessory = (
+        discord.ui.Thumbnail(media=avatar.url)
+        if avatar is not None else None
     )
-    view.sep()
-    view.text("୨୧ надеемся, тебе у нас понравится ୨୧")
+    section_children = [discord.ui.TextDisplay(card_text)]
+    section = (
+        discord.ui.Section(*section_children, accessory=accessory)
+        if accessory is not None
+        else discord.ui.TextDisplay(card_text)
+    )
+
+    view = discord.ui.LayoutView(timeout=None)
+    view.add_item(discord.ui.TextDisplay(
+        f"welcome {member.mention}!"))
+    container = discord.ui.Container(
+        section, accent_color=_ACCENT)
+    container.add_item(discord.ui.Separator(
+        spacing=discord.SeparatorSpacing.small))
+    container.add_item(discord.ui.TextDisplay(
+        f"-# рады видеть тебя здесь {heart}"))
+
+    # Кнопки-ссылки на каналы; дубли URL не показываем.
+    links: list[tuple[str, str]] = []
+    seen: set[str] = set()
+    for label, cid in (
+        ("социальное", social_channel_id),
+        ("чат", chat_channel_id),
+    ):
+        url = _channel_url(gid, cid)
+        if url and url not in seen:
+            seen.add(url)
+            links.append((label, url))
+    if links:
+        row = discord.ui.ActionRow()
+        for label, url in links[:5]:
+            row.add_item(discord.ui.Button(
+                label=label, url=url,
+                style=discord.ButtonStyle.link))
+        container.add_item(row)
+
+    view.add_item(container)
     return view
 
 
@@ -95,10 +158,19 @@ async def send_welcome_message(
             f"{[g.id for g in client.guilds]})")
         return False
 
-    # N = текущее количество участников + 1
-    number = max(1, (member.guild.member_count or 0) + 1)
-
-    info_channel_id = INFO_CHANNEL_ID or None
+    guild = member.guild
+    from services import channel_routing
+    rules_id = (
+        channel_routing.configured_id(guild.id, "rules")
+        or channel_routing.configured_id(guild.id, "info")
+        or INFO_CHANNEL_ID or None)
+    roles_id = (
+        channel_routing.configured_id(guild.id, "roles") or None)
+    chat_id = (
+        channel_routing.configured_id(guild.id, "chat") or None)
+    social_id = (
+        channel_routing.configured_id(guild.id, "social")
+        or chat_id)
 
     # Control Center template override: admin_templates['welcome.card']
     # (guild → global). Если шаблон есть и валиден — используем его
@@ -107,7 +179,7 @@ async def send_welcome_message(
     try:
         from services.cv2_templates import render_template
         from storage import admin_config_store as _cfg_store
-        tpl = await _cfg_store.get_template(member.guild.id, "welcome.card") \
+        tpl = await _cfg_store.get_template(guild.id, "welcome.card") \
             or await _cfg_store.get_template(0, "welcome.card")
         if tpl:
             custom_view = render_template(tpl["payload"])
@@ -119,9 +191,15 @@ async def send_welcome_message(
         if custom_view is not None:
             await channel.send(view=custom_view)
         else:
-            from services.social.common import BANNER_WELCOME, banner_file
-            view = build_welcome_view(number, member, info_channel_id)
-            await channel.send(view=view, file=banner_file(BANNER_WELCOME))
+            view = build_welcome_view(
+                member,
+                member_count=guild.member_count,
+                rules_channel_id=rules_id,
+                roles_channel_id=roles_id,
+                chat_channel_id=chat_id,
+                social_channel_id=social_id,
+            )
+            await channel.send(view=view)
         logger.info(
             f"Welcome sent to {channel.id} in guild "
             f"{channel_guild.id if channel_guild else '?'} "

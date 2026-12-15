@@ -225,16 +225,16 @@ async def test_info_view_builds_links(monkeypatch):
         "info", _guild(), CID)
     assert reason is None and view is not None
     text = str(view.to_components())
-    # Ровно три кнопки: Правила и Статус (ephemeral), Роли (канал).
+    # Три кнопки: Правила (ephemeral), Статус и Роли — ссылки на каналы.
     assert f"/channels/{GID}/{ROLES_CID}" in text
+    assert f"/channels/{GID}/{STATUS_CID}" in text
     assert "rz3:hub:v2:" in text
-    assert ":info:rules" in text and ":info:status" in text
+    assert ":info:rules" in text and ":info:status" not in text
     assert ":info:faq" not in text
 
 
 async def test_info_view_without_status_channel(monkeypatch):
-    """Status-кнопка открывает ephemeral-выбор активности —
-    канал статусов для публикации Info Card не нужен."""
+    """Без status-канала Info Card не публикуется (fail-closed)."""
     def no_status(gid, route, **kw):
         if route == "status":
             return 0
@@ -244,8 +244,7 @@ async def test_info_view_without_status_channel(monkeypatch):
         d8_panels.channel_routing, "configured_id", no_status)
     view, reason = await d8_panels.build_slot_view(
         "info", _guild(), CID)
-    assert reason is None and view is not None
-    assert ":info:status" in str(view.to_components())
+    assert view is None and reason == "no_status_channel"
 
 
 # ---------------------------------------------------------------- publish
@@ -368,8 +367,8 @@ async def test_ratings_voice_and_msgs(pg):
     assert "1 ч 30 мин" in str(voice.to_components())
     msgs = await ratings_board.render_card("msgs", _rating_guild(), 0)
     mtext = str(msgs.to_components())
-    assert "7 сообщ." in mtext
-    assert "100 сообщ." not in mtext  # прошлая неделя не считается
+    assert "**7**" in mtext
+    assert "**100**" not in mtext  # прошлая неделя не считается
 
 
 async def test_ratings_pagination_bounds(pg):
