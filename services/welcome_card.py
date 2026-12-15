@@ -26,6 +26,9 @@ _EMOJI_RULES = "<:002_mwhite:1582518913646723133>"
 _EMOJI_HEART = "<:002_aheart:1582518881442988194>"
 _EMOJI_INVITE = "<:002_white_swirl:1582519223421378730>"
 
+# Канал «🔊・перекинуть» — целевой для кнопки voice.
+VOICE_LINK_CHANNEL_ID = 1575514732302172344
+
 
 def _channel_url(guild_id: int, channel_id: int | None) -> str | None:
     if not channel_id:
@@ -41,6 +44,8 @@ def build_welcome_view(
     roles_channel_id: int | None = None,
     chat_channel_id: int | None = None,
     social_channel_id: int | None = None,
+    info_channel_id: int | None = None,
+    voice_channel_id: int | None = VOICE_LINK_CHANNEL_ID,
 ) -> discord.ui.LayoutView:
     """CV2-view приветствия — второй референс: заголовок с числом
     участников и иконкой бота, компактная нижняя строка с датой."""
@@ -93,10 +98,18 @@ def build_welcome_view(
         f"-# рады видеть тебя здесь ! • "
         f"<t:{int(time.time())}:f> {heart}"))
 
-    # Одна кнопка-ссылка на чат; «социальное» не добавляем.
+    view = discord.ui.LayoutView(timeout=None)
+    view.add_item(container)
+
+    # Три кнопки-ссылки под карточкой: info / voice / chat.
+    # У button label нет кастомных эмодзи — только unicode.
     links: list[tuple[str, str]] = []
     seen: set[str] = set()
-    for label, cid in (("чат", chat_channel_id),):
+    for label, cid in (
+        ("🪐 info", info_channel_id),
+        ("🔊 voice", voice_channel_id),
+        ("💬 chat", chat_channel_id),
+    ):
         url = _channel_url(gid, cid)
         if url and url not in seen:
             seen.add(url)
@@ -107,10 +120,8 @@ def build_welcome_view(
             row.add_item(discord.ui.Button(
                 label=label, url=url,
                 style=discord.ButtonStyle.link))
-        container.add_item(row)
+        view.add_item(row)
 
-    view = discord.ui.LayoutView(timeout=None)
-    view.add_item(container)
     return view
 
 
@@ -175,6 +186,9 @@ async def send_welcome_message(
         channel_routing.configured_id(guild.id, "roles") or None)
     chat_id = (
         channel_routing.configured_id(guild.id, "chat") or None)
+    info_id = (
+        channel_routing.configured_id(guild.id, "info")
+        or rules_id)
     social_id = (
         channel_routing.configured_id(guild.id, "social")
         or chat_id)
@@ -205,6 +219,7 @@ async def send_welcome_message(
                 roles_channel_id=roles_id,
                 chat_channel_id=chat_id,
                 social_channel_id=social_id,
+                info_channel_id=info_id,
             )
             await channel.send(view=view)
         logger.info(
