@@ -37,8 +37,10 @@ def build_welcome_view(
     chat_channel_id: int | None = None,
     social_channel_id: int | None = None,
 ) -> discord.ui.LayoutView:
-    """CV2-view приветствия по утверждённому макету I1."""
+    """CV2-view приветствия — второй референс: заголовок с числом
+    участников и иконкой бота, компактная нижняя строка с датой."""
     from utils.design import social_style
+    import time
 
     guild = member.guild
     gid = guild.id if guild else 0
@@ -55,17 +57,22 @@ def build_welcome_view(
     heart = social_style.icon("heart", guild=guild)
     invite = social_style.icon("invite", guild=guild)
 
+    # Иконка бота — display_avatar; Components V2 кладёт изображение
+    # только справа от текста (Section accessory), «слева» имитируем
+    # положением иконки у заголовка.
+    me = getattr(guild, "me", None)
+    bot_avatar = getattr(me, "display_avatar", None) if me else None
+    accessory = (
+        discord.ui.Thumbnail(media=bot_avatar.url)
+        if bot_avatar is not None else None
+    )
+
     card_text = (
-        f"**нас уже {count_text}!**\n\n"
+        f"we now have {count_text} members!\n"
+        f"welcome {member.mention}!\n\n"
         f"{flower} ・ прочитай {rules_ref}\n"
         f"{heart} ・ выбери {roles_ref}\n"
         f"{invite} ・ пригласи друзей!"
-    )
-
-    avatar = getattr(member, "display_avatar", None)
-    accessory = (
-        discord.ui.Thumbnail(media=avatar.url)
-        if avatar is not None else None
     )
     section_children = [discord.ui.TextDisplay(card_text)]
     section = (
@@ -74,23 +81,18 @@ def build_welcome_view(
         else discord.ui.TextDisplay(card_text)
     )
 
-    view = discord.ui.LayoutView(timeout=None)
-    view.add_item(discord.ui.TextDisplay(
-        f"welcome {member.mention}!"))
     container = discord.ui.Container(
         section, accent_color=_ACCENT)
     container.add_item(discord.ui.Separator(
         spacing=discord.SeparatorSpacing.small))
     container.add_item(discord.ui.TextDisplay(
-        f"-# рады видеть тебя здесь {heart}"))
+        f"-# рады видеть тебя здесь ! • "
+        f"<t:{int(time.time())}:f> {heart}"))
 
-    # Кнопки-ссылки на каналы; дубли URL не показываем.
+    # Одна кнопка-ссылка на чат; «социальное» не добавляем.
     links: list[tuple[str, str]] = []
     seen: set[str] = set()
-    for label, cid in (
-        ("социальное", social_channel_id),
-        ("чат", chat_channel_id),
-    ):
+    for label, cid in (("чат", chat_channel_id),):
         url = _channel_url(gid, cid)
         if url and url not in seen:
             seen.add(url)
@@ -103,6 +105,7 @@ def build_welcome_view(
                 style=discord.ButtonStyle.link))
         container.add_item(row)
 
+    view = discord.ui.LayoutView(timeout=None)
     view.add_item(container)
     return view
 
