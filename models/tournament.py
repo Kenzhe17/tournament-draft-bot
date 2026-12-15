@@ -1508,32 +1508,6 @@ class Tournament:
         self.winner_team_index = team_index
         self.phase = TournamentPhase.COMPLETE
 
-        # Unlock MM search channel if this tournament was created from MM
-        if self.mm_search_channel_id > 0:
-            try:
-                bot = get_bot_instance()
-                if bot and hasattr(bot, 'mm_cog'):
-                    from cogs.mm import LOCKED_CHANNELS
-                    if self.channel_id in LOCKED_CHANNELS:
-                        del LOCKED_CHANNELS[self.channel_id]
-                        import logging
-                        logging.info(f"Channel {self.channel_id} unlocked after tournament completion")
-            except Exception as e:
-                import logging
-                logging.warning(f"Error unlocking MM channel: {e}")
-
-        # Reset MM search if this tournament was created from MM
-        if self.mm_search_channel_id > 0:
-            try:
-                from storage.mm_search_store import mm_search_store
-                search = mm_search_store.get(self.guild_id, self.mm_search_channel_id)
-                if search:
-                    # Search is already cleared, but we can verify
-                    pass
-            except Exception as e:
-                import logging
-                logging.warning(f"Error resetting MM search: {e}")
-
         # Update organizer setup embed if it exists
         try:
             from config import TOURNAMENT_CHANNELS

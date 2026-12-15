@@ -18,19 +18,6 @@ from models.tournament import FormationMode, RegistrationState, Tournament, Tour
 FORBIDDEN = ("Скриншот", "скриншот", "16:9", "Правила матча")
 
 
-class _FakeStatsStore:
-    async def get(self, guild_id, user_id):
-        return None
-
-    async def get_many(self, guild_id, user_ids):
-        return {}
-
-
-@pytest.fixture(autouse=True)
-def _patch_stores(monkeypatch):
-    monkeypatch.setattr(embeds, "player_stats_store", _FakeStatsStore())
-
-
 def _guild():
     return SimpleNamespace(id=1)
 

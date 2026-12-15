@@ -6,83 +6,10 @@ from __future__ import annotations
 from config import replace_emojis
 
 import logging
-from typing import TYPE_CHECKING
 
 import discord
 
-from models.tournament import TournamentPhase
-from storage.json_store import store
-from storage.player_stats_store import player_stats_store
-from utils.embeds import build_embed_for_phase
-from utils.permissions import can_manage_channel_tournament
-
-if TYPE_CHECKING:
-    from bot import TournamentBot
-
 logger = logging.getLogger(__name__)
-
-
-def _team_stats_filled(tournament, match_id: str, team_index: int) -> bool:
-    """Все игроки команды внесли K/D в temp_match_stats."""
-    from views.matches_view import team_roster_names
-
-    stats = tournament.temp_match_stats.get(match_id, {})
-    roster = team_roster_names(tournament, team_index)
-    return bool(roster) and all(p in stats for p in roster)
-
-
-class FinalWinnerButton(discord.ui.Button):
-    """Кнопка выбора победителя финала."""
-
-    def __init__(self, guild_id: int, channel_id: int, team_index: int, label: str):
-        super().__init__(
-            label=label,
-            style=discord.ButtonStyle.danger,
-            custom_id=f"final_win:{guild_id}:{channel_id}:{team_index}",
-        )
-        self.guild_id = guild_id
-        self.channel_id = channel_id
-        self.team_index = team_index
-
-    async def callback(self, interaction: discord.Interaction) -> None:
-        if not can_manage_channel_tournament(interaction.user, interaction.guild, self.channel_id):
-            await interaction.response.send_message(
-                replace_emojis("Только организаторы (роль 'org') могут фиксировать результаты."),
-                ephemeral=True,
-            )
-            return
-
-        tournament = store.get(self.guild_id, self.channel_id)
-        if not tournament or tournament.phase != TournamentPhase.FINAL:
-            await interaction.response.send_message(
-                replace_emojis("Финал не активен."),
-                ephemeral=True,
-            )
-            return
-
-        if self.team_index not in tournament.final_teams:
-            await interaction.response.send_message(
-                replace_emojis("Неверная команда."),
-                ephemeral=True,
-            )
-            return
-
-        if tournament.final_pending_winner is not None:
-            await interaction.response.send_message(
-                replace_emojis("Результат финала уже выбран. Ожидается заполнение статистики."),
-                ephemeral=True,
-            )
-            return
-
-        tournament.set_final_winner(self.team_index)
-        store.set(tournament)
-
-        bot: TournamentBot = interaction.client  # type: ignore[assignment]
-        await bot.update_tournament_message(interaction.guild, tournament)
-        await interaction.response.send_message(
-            replace_emojis("Победитель выбран. Капитаны команд могут заполнить статистику."),
-            ephemeral=True,
-        )
 
 
 class FinalView(discord.ui.View):

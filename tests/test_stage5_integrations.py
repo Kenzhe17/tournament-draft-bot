@@ -32,28 +32,6 @@ def patched_settings(monkeypatch):
     return values
 
 
-def test_rating_base_change_defaults(patched_settings):
-    from utils.rating_calculator import get_base_elo_change
-    assert get_base_elo_change(1, True) == 10
-    assert get_base_elo_change(4, False) == -10
-
-
-def test_rating_base_change_override(patched_settings):
-    from utils.rating_calculator import get_base_elo_change
-    patched_settings[(None, "rating.base_win_change")] = 15
-    patched_settings[(None, "rating.base_loss_change")] = -12
-    assert get_base_elo_change(1, True) == 15
-    assert get_base_elo_change(4, False) == -12
-
-
-def test_rating_kd_bonus_weights(patched_settings):
-    from utils.rating_calculator import calculate_kd_bonus
-    assert calculate_kd_bonus(10, 5) == 15  # 10*2 - 5*1
-    patched_settings[(None, "rating.kill_weight")] = 3
-    patched_settings[(None, "rating.death_weight")] = 2
-    assert calculate_kd_bonus(10, 5) == 20  # 10*3 - 5*2
-
-
 def test_smart_balance_weights(patched_settings):
     from utils.smart_balance import _cfg_weights
     w = _cfg_weights()

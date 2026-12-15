@@ -1,7 +1,6 @@
 """Тесты удаления игровой REP (r!z3 reputation cleanup).
 
 Проверяет:
-- update_player_stats_from_match НЕ меняет reputation (win/loss);
 - player_stats_store.set/set_many не перезаписывают reputation
   устаревшим объектом (JSON-fallback и PG-путь);
 - services.rep_cleanup: план списания, disputed-список,
@@ -21,41 +20,10 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
 from models.player_stats import PlayerStats
 from services import rep_cleanup
-from utils.rating_calculator import update_player_stats_from_match
 
 
 def _stats(rep: int = 0, **kw) -> PlayerStats:
     return PlayerStats(guild_id=1, user_id=42, name="P", reputation=rep, **kw)
-
-
-# ------------------------------------------------------------------ матч
-
-class TestMatchDoesNotTouchRep:
-    def test_win_no_rep_change(self):
-        stats = _stats(rep=17)
-        update_player_stats_from_match(
-            stats, kills=5, deaths=1, elo_change=12, team_won=True
-        )
-        assert stats.reputation == 17
-        assert stats.wins == 1
-        assert stats.elo == 1012
-
-    def test_loss_no_rep_change(self):
-        stats = _stats(rep=17)
-        update_player_stats_from_match(
-            stats, kills=1, deaths=5, elo_change=-10, team_won=False
-        )
-        assert stats.reputation == 17
-        assert stats.wins == 0
-
-    def test_repeat_finalize_no_rep_change(self):
-        stats = _stats(rep=3)
-        for _ in range(3):
-            update_player_stats_from_match(
-                stats, kills=2, deaths=2, elo_change=5, team_won=True
-            )
-        assert stats.reputation == 3
-        assert stats.wins == 3
 
 
 # ------------------------------------------------- store: JSON fallback

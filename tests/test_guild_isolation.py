@@ -158,7 +158,7 @@ class TestIsolationBehavior:
             "1561707634938351728", "1196165488565289012",
         }
         files = [
-            "bot.py", "cogs/mm.py",
+            "bot.py",
             "cogs/coin_drop.py", "cogs/ultimatum.py",
             "views/br_view.py", "views/games_view.py",
             "views/ultimatum_view.py", "ultimatum/service.py",

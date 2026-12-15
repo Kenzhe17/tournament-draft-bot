@@ -11,9 +11,8 @@ from typing import TYPE_CHECKING
 import discord
 from utils.design import compose, text_card
 
-from models.tournament import TournamentPhase, TournamentSize, FormationMode, TournamentStateError
+from models.tournament import TournamentPhase, FormationMode, TournamentStateError
 from storage.json_store import store
-from utils.embeds import build_embed_for_phase
 from utils.permissions import can_manage_channel_tournament
 
 
@@ -31,12 +30,6 @@ def team_roster_names(tournament, team_index: int) -> list[str]:
     ]
 
 
-def team_match_stats_filled(tournament, match_id: str, team_index: int) -> bool:
-    """Все игроки команды внесли K/D в temp_match_stats."""
-    stats = tournament.temp_match_stats.get(match_id, {})
-    roster = team_roster_names(tournament, team_index)
-    return bool(roster) and all(p in stats for p in roster)
-
 if TYPE_CHECKING:
     from bot import TournamentBot
 
@@ -50,233 +43,6 @@ def _team_display_name(tournament, team_index: int) -> str:
     )
     captain = team_data.get("captain", f"П{team_index + 1}")
     return tournament.team_names.get(team_index, captain)
-
-
-async def _open_admin_stats_match(
-    interaction: discord.Interaction,
-    guild_id: int,
-    channel_id: int,
-    tournament,
-    match_type: str,
-    match_index: int,
-    match: list,
-) -> None:
-    """Общая логика «выбран матч» для админ-статистики:
-    обе команды заполнены → подтверждение, иначе → выбор команды."""
-    match_id = f"{tournament.id}_{match_type}_{match_index}"
-
-    team_a_filled = any(
-        tournament.teams[match[0]].get(f"circle{c}")
-        in tournament.temp_match_stats.get(match_id, {})
-        for c in range(1, 5)
-    )
-    team_b_filled = any(
-        tournament.teams[match[1]].get(f"circle{c}")
-        in tournament.temp_match_stats.get(match_id, {})
-        for c in range(1, 5)
-    )
-
-    if team_a_filled and team_b_filled:
-        try:
-            view = AdminStatsConfirmView(
-                guild_id, channel_id, tournament,
-                match_type, match_index, match)
-            embed = _build_admin_stats_embed(tournament, match_type, match_index, match)
-            await interaction.response.send_message(
-                view=compose(embed, view), ephemeral=True)
-        except Exception as e:
-            logger.error(f"Error creating AdminConfirmView: {e}", exc_info=True)
-            await interaction.response.send_message(
-                replace_emojis(f"Ошибка при создании окна подтверждения: {e}"),
-                ephemeral=True
-            )
-    else:
-        team_view = AdminStatsTeamSelectView(
-            guild_id, channel_id, tournament,
-            match_type, match_index, match)
-        embed = discord.Embed(
-            title=replace_emojis("Выберите команду"),
-            description="Выберите команду для заполнения статистики:",
-            color=discord.Color.gold()
-        )
-        await interaction.response.send_message(
-            view=compose(embed, team_view), ephemeral=True)
-
-
-def _build_admin_stats_embed(tournament, match_type: str, match_index: int, match: list) -> discord.Embed:
-    """Embed со статистикой обеих команд матча."""
-    match_id = f"{tournament.id}_{match_type}_{match_index}"
-    stats = tournament.temp_match_stats.get(match_id, {})
-
-    team_a_data = tournament.teams[match[0]] if match[0] < len(tournament.teams) else {}
-    team_b_data = tournament.teams[match[1]] if match[1] < len(tournament.teams) else {}
-    team_a_name = tournament.team_names.get(match[0], team_a_data.get("captain", f"Team {match[0]}"))
-    team_b_name = tournament.team_names.get(match[1], team_b_data.get("captain", f"Team {match[1]}"))
-
-    def _lines(team_data):
-        out = []
-        for c in range(1, 5):
-            player = team_data.get(f"circle{c}")
-            if player and player in stats:
-                s = stats[player]
-                out.append(f"{player}: {s.get('kills', 0)}/{s.get('deaths', 0)}")
-        return out
-
-    embed = discord.Embed(
-        title=replace_emojis("Статистика матча"),
-        description=f"**{team_a_name}** vs **{team_b_name}**",
-        color=discord.Color.gold()
-    )
-    embed.add_field(name=team_a_name, value="\n".join(_lines(team_a_data)) or "Нет данных", inline=True)
-    embed.add_field(name=team_b_name, value="\n".join(_lines(team_b_data)) or "Нет данных", inline=True)
-    return embed
-
-
-class AdminStatsMatchSelectView(discord.ui.View):
-    """Выбор матча для админ-статистики — один Select вместо ряда кнопок."""
-
-    def __init__(self, guild_id: int, channel_id: int, tournament, match_type: str):
-        super().__init__(timeout=None)
-        self.guild_id = guild_id
-        self.channel_id = channel_id
-        self.tournament = tournament
-        self.match_type = match_type
-
-        if match_type == "qualifier":
-            matches = tournament.qualifier_matches
-        elif match_type == "semifinal":
-            matches = tournament.semifinal_matches
-        elif match_type == "final":
-            matches = [tournament.final_teams]
-        else:
-            return
-
-        options = []
-        for i, match in enumerate(matches[:25]):
-            name_a = _team_display_name(tournament, match[0])
-            name_b = _team_display_name(tournament, match[1])
-            options.append(discord.SelectOption(
-                label=f"Матч #{i + 1} — {name_a} vs {name_b}"[:100],
-                value=str(i),
-                description=f"{name_a[:45]} vs {name_b[:45]}",
-            ))
-        if options:
-            select = discord.ui.Select(
-                placeholder="Выберите матч",
-                options=options,
-                custom_id=f"admin_stats_match:{guild_id}:{channel_id}:{match_type}",
-                min_values=1,
-                max_values=1,
-            )
-            async def _cb(interaction, _s=select):
-                await self._on_select(interaction, _s)
-            select.callback = _cb
-            self.add_item(select)
-
-    async def _on_select(self, interaction: discord.Interaction,
-                         select: discord.ui.Select) -> None:
-        if not can_manage_channel_tournament(interaction.user, interaction.guild, self.channel_id):
-            await interaction.response.send_message(
-                replace_emojis("У вас нет прав для использования админ-панели!"),
-                ephemeral=True
-            )
-            return
-
-        try:
-            idx = int(select.values[0])
-        except (ValueError, IndexError):
-            await interaction.response.send_message(
-                replace_emojis("Некорректный выбор."), ephemeral=True)
-            return
-
-        if self.match_type == "qualifier":
-            matches = self.tournament.qualifier_matches
-        elif self.match_type == "semifinal":
-            matches = self.tournament.semifinal_matches
-        elif self.match_type == "final":
-            matches = [self.tournament.final_teams]
-        else:
-            return
-        if idx >= len(matches):
-            await interaction.response.send_message(
-                replace_emojis("Матч не найден."), ephemeral=True)
-            return
-
-        await _open_admin_stats_match(
-            interaction, self.guild_id, self.channel_id,
-            self.tournament, self.match_type, idx, matches[idx])
-
-
-class AdminStatsMatchButton(discord.ui.Button):
-    """Button to select a match and show team selection."""
-
-    def __init__(self, guild_id: int, channel_id: int, tournament: Tournament, match_type: str, match_index: int, label: str, match: list):
-        super().__init__(
-            label=label,
-            style=discord.ButtonStyle.primary,
-            custom_id=f"admin_stats_match:{guild_id}:{channel_id}:{match_type}:{match_index}"
-        )
-        self.guild_id = guild_id
-        self.channel_id = channel_id
-        self.tournament = tournament
-        self.match_type = match_type
-        self.match_index = match_index
-        self.match = match
-
-    async def callback(self, interaction: discord.Interaction) -> None:
-        import logging
-        logging.info(f"AdminStatsMatchButton callback: match_type={self.match_type}, match_index={self.match_index}")
-
-        # Check permissions
-        if not can_manage_channel_tournament(interaction.user, interaction.guild, self.channel_id):
-            await interaction.response.send_message(
-                replace_emojis("У вас нет прав для использования админ-панели!"),
-                ephemeral=True
-            )
-            return
-
-        await _open_admin_stats_match(
-            interaction, self.guild_id, self.channel_id,
-            self.tournament, self.match_type, self.match_index, self.match)
-
-    def _build_stats_embed(self) -> discord.Embed:
-        """Build embed showing stats for both teams."""
-        return _build_admin_stats_embed(
-            self.tournament, self.match_type, self.match_index, self.match)
-
-
-class AdminStatsConfirmView(discord.ui.View):
-    """View for admin to view and edit stats only (no winner selection here)."""
-
-    def __init__(self, guild_id: int, channel_id: int, tournament: Tournament, match_type: str, match_index: int, match: list):
-        super().__init__(timeout=None)
-        self.guild_id = guild_id
-        self.channel_id = channel_id
-        self.tournament = tournament
-        self.match_type = match_type
-        self.match_index = match_index
-        self.match = match
-
-        # Add only edit button (winner selection is done via "Выбрать победителя" panel)
-        self.add_item(AdminEditStatsButton(guild_id, channel_id, tournament, match_type, match_index, match))
-
-
-class WinnerConfirmationView(discord.ui.View):
-    """View for final winner confirmation with stats display."""
-
-    def __init__(self, guild_id: int, channel_id: int, tournament: Tournament, match_type: str, match_index: int, team_index: int, team_name: str, match: tuple):
-        super().__init__(timeout=None)
-        self.guild_id = guild_id
-        self.channel_id = channel_id
-        self.tournament = tournament
-        self.match_type = match_type
-        self.match_index = match_index
-        self.team_index = team_index
-        self.team_name = team_name
-        self.match = match
-
-        self.add_item(ConfirmFinalWinnerButton(guild_id, channel_id, tournament, match_type, match_index, team_index, team_name, match))
-        self.add_item(CancelWinnerButton(guild_id, channel_id, tournament, match_type, match_index, match))
 
 
 class ConfirmFinalWinnerButton(discord.ui.Button):
@@ -332,21 +98,19 @@ class ConfirmFinalWinnerButton(discord.ui.Button):
 
         team_a_index, team_b_index = match
 
-        # Минимальная версия: статистика K/D не требуется —
-        # победитель подтверждается без её заполнения.
+        # Минимальная версия: статистика K/D и ELO удалены —
+        # победитель подтверждается без их заполнения. Здесь только
+        # маркер идемпотентности и очистка временных данных матча.
         match_id = f"{self.tournament.id}_{self.match_type}_{self.match_index}"
         temp_stats = self.tournament.temp_match_stats.get(match_id, {})
 
-        from views.kd_input_view import process_match_result
-        await process_match_result(self.guild_id, self.tournament, {
-            "match_type": self.match_type,
-            "match_index": self.match_index,
-            "winning_team_index": self.team_index,
-            "team1_index": team_a_index,
-            "team2_index": team_b_index,
-            "temp_kd_data": temp_stats,
-            "finalize_match_id": match_id,
-        }, None)
+        if match_id not in self.tournament.processed_elo_matches:
+            self.tournament.processed_elo_matches.add(match_id)
+        self.tournament.temp_match_stats.setdefault(match_id, temp_stats)
+        if hasattr(self.tournament, "temp_kd_data"):
+            self.tournament.temp_kd_data = {}
+        if hasattr(self.tournament, "pending_match_result"):
+            self.tournament.pending_match_result = None
 
         # Save match to history for all players
         from storage.match_history_store import match_history_store
@@ -621,267 +385,23 @@ class CancelWinnerButton(discord.ui.Button):
             )
         except Exception:
             pass
-        temp_stats = self.tournament.temp_match_stats.get(match_id, {})
-        
         team_a_index, team_b_index = self.match
         team_a_data = self.tournament.teams[team_a_index] if team_a_index < len(self.tournament.teams) else {}
         team_b_data = self.tournament.teams[team_b_index] if team_b_index < len(self.tournament.teams) else {}
         team_a_name = self.tournament.team_names.get(team_a_index, team_a_data.get("captain", f"Team {team_a_index}"))
         team_b_name = self.tournament.team_names.get(team_b_index, team_b_data.get("captain", f"Team {team_b_index}"))
-        
+
         embed = discord.Embed(
-            title="Статистика матча",
+            title="Выбор победителя",
             description=f"{team_a_name} vs {team_b_name}",
             color=discord.Color.blue()
         )
-        
-        if temp_stats:
-            # Add team A stats
-            team_a_stats_lines = []
-            for circle in range(1, 5):
-                player = team_a_data.get(f"circle{circle}")
-                if player and player in temp_stats:
-                    kd = temp_stats[player]
-                    team_a_stats_lines.append(f"{player}: {kd.get('kills', 0)}/{kd.get('deaths', 0)}")
-            if team_a_stats_lines:
-                embed.add_field(name=team_a_name, value="\n".join(team_a_stats_lines), inline=False)
-            
-            # Add team B stats
-            team_b_stats_lines = []
-            for circle in range(1, 5):
-                player = team_b_data.get(f"circle{circle}")
-                if player and player in temp_stats:
-                    kd = temp_stats[player]
-                    team_b_stats_lines.append(f"{player}: {kd.get('kills', 0)}/{kd.get('deaths', 0)}")
-            if team_b_stats_lines:
-                embed.add_field(name=team_b_name, value="\n".join(team_b_stats_lines), inline=False)
-        
+
         # Create view with winner selection buttons
         teams = [(team_a_index, team_a_name), (team_b_index, team_b_name)]
         team_view = TeamWinnerSelectView(self.guild_id, self.channel_id, self.tournament, self.match_type, self.match_index, teams, self.match)
 
         await interaction.response.edit_message( view=compose(embed, team_view))
-
-
-class AdminEditStatsButton(discord.ui.Button):
-    """Button to edit stats instead of confirming."""
-
-    def __init__(self, guild_id: int, channel_id: int, tournament: Tournament, match_type: str, match_index: int, match: list):
-        super().__init__(
-            label="Изменить статистику",
-            style=discord.ButtonStyle.secondary,
-            custom_id=f"edit_stats:{guild_id}:{channel_id}:{match_type}:{match_index}"
-        )
-        self.guild_id = guild_id
-        self.channel_id = channel_id
-        self.tournament = tournament
-        self.match_type = match_type
-        self.match_index = match_index
-        self.match = match
-
-    async def callback(self, interaction: discord.Interaction) -> None:
-        # Show team selection for editing
-        team_view = AdminStatsTeamSelectView(self.guild_id, self.channel_id, self.tournament, self.match_type, self.match_index, self.match)
-        embed = discord.Embed(
-            title="Выберите команду для редактирования",
-            color=discord.Color.gold()
-        )
-        await interaction.response.edit_message( view=compose(embed, team_view))
-
-
-class AdminStatsTeamSelectView(discord.ui.View):
-    """View for admin to select a team to fill stats for."""
-
-    def __init__(self, guild_id: int, channel_id: int, tournament: Tournament, match_type: str, match_index: int, match: list):
-        super().__init__(timeout=None)
-        self.guild_id = guild_id
-        self.channel_id = channel_id
-        self.tournament = tournament
-        self.match_type = match_type
-        self.match_index = match_index
-        self.match = match
-
-        # Add buttons for each team
-        for team_index in match:
-            team_data = tournament.teams[team_index] if team_index < len(tournament.teams) else {}
-            captain = team_data.get("captain", f"П{team_index + 1}")
-            team_name = tournament.team_names.get(team_index, captain)
-            self.add_item(AdminStatsTeamButton(guild_id, channel_id, tournament, match_type, match_index, team_index, team_name))
-
-
-class AdminStatsTeamButton(discord.ui.Button):
-    """Button to select a team and open modal for that team's players."""
-
-    def __init__(self, guild_id: int, channel_id: int, tournament: Tournament, match_type: str, match_index: int, team_index: int, team_name: str):
-        super().__init__(
-            label=team_name,
-            style=discord.ButtonStyle.secondary,
-            custom_id=f"admin_stats_team:{guild_id}:{channel_id}:{match_type}:{match_index}:{team_index}"
-        )
-        self.guild_id = guild_id
-        self.channel_id = channel_id
-        self.tournament = tournament
-        self.match_type = match_type
-        self.match_index = match_index
-        self.team_index = team_index
-        self.team_name = team_name
-
-    async def callback(self, interaction: discord.Interaction) -> None:
-        # Get players for this team
-        team_data = self.tournament.teams[self.team_index] if self.team_index < len(self.tournament.teams) else {}
-        players = []
-
-        if self.tournament.formation_mode in (
-            FormationMode.RANDOM, FormationMode.RANDOM_AUTO,
-            FormationMode.BALANCED_SR,
-        ):
-            # Random/auto/balanced режимы: teams.players
-            players = [p for p in team_data.get("players", []) if p]
-        else:
-            # ELO/SKILL/draft режимы: circles
-            for circle in range(1, 5):
-                player = team_data.get(f"circle{circle}")
-                if player:
-                    players.append(player)
-
-        if not players:
-            await interaction.response.send_message("Нет игроков в команде.", ephemeral=True)
-            return
-
-        # Open modal with K/D fields for this team's players
-        modal = AdminStatsModal(self.guild_id, self.channel_id, self.tournament, self.match_type, self.match_index, self.team_index, self.team_name, players)
-        await interaction.response.send_modal(modal)
-
-
-class AdminStatsModal(discord.ui.Modal, title="Статистика команды"):
-    """Modal for admin to fill K/D for 4 players in a team."""
-
-    def __init__(self, guild_id: int, channel_id: int, tournament, match_type: str, match_index: int, team_index: int, team_name: str, players: list):
-        super().__init__(title=f"Статистика: {team_name}")
-        self.guild_id = guild_id
-        self.channel_id = channel_id
-        self.tournament = tournament
-        self.match_type = match_type
-        self.match_index = match_index
-        self.team_index = team_index
-        self.team_name = team_name
-        self.players = players
-
-        # Check if stats already filled by captains
-        match_id = f"{tournament.id}_{match_type}_{match_index}"
-        existing_stats = tournament.temp_match_stats.get(match_id, {})
-
-        # Create input fields for each player (max 4 for a team)
-        for i, player_name in enumerate(players):
-            existing_kd = ""
-            if player_name in existing_stats:
-                stats = existing_stats[player_name]
-                existing_kd = (
-                    f"{stats.get('kills', 0)}/{stats.get('deaths', 0)}"
-                )
-
-            kd_input = discord.ui.TextInput(
-                label=f"K/D {player_name}",
-                placeholder="7/4",
-                required=True,
-                max_length=12,
-                default=existing_kd if existing_kd else None
-            )
-            setattr(self, f"kd_{i}", kd_input)
-            self.add_item(kd_input)
-
-    async def on_submit(self, interaction: discord.Interaction) -> None:
-        from storage.json_store import store
-
-        # Defer to avoid timeout. thinking=True: приватный ответ —
-        # иначе defer() на modal_submit — DEFERRED_MESSAGE_UPDATE
-        # в сообщение-источник модалки (может быть публичной
-        # карточкой матча).
-        await interaction.response.defer(
-            ephemeral=True, thinking=True)
-
-        # Parse and validate statistics
-        match_id = f"{self.tournament.id}_{self.match_type}_{self.match_index}"
-        stats = {}
-
-        from utils import kd_stat
-
-        for i, player_name in enumerate(self.players):
-            kd_field = getattr(self, f"kd_{i}")
-
-            parsed = kd_stat.parse_kd(kd_field.value)
-            if parsed is None:
-                await interaction.followup.send(
-                    replace_emojis(
-                        f"Некорректный формат K/D у {player_name}! "
-                        "Введите два целых неотрицательных числа через `/`. "
-                        "Пример: 7/4"
-                    ),
-                    ephemeral=True
-                )
-                return
-
-            stats[player_name] = {
-                "kills": parsed[0],
-                "deaths": parsed[1],
-            }
-
-        # Store in tournament temp stats
-        tournament = store.get(self.guild_id, self.channel_id)
-        if not tournament:
-            await interaction.followup.send(replace_emojis("Турнир не найден."), ephemeral=True)
-            return
-
-        if match_id not in tournament.temp_match_stats:
-            tournament.temp_match_stats[match_id] = {}
-
-        # Update only this team's stats (remove old stats for this team first)
-        team_players = set(self.players)
-        prev_team_stats = {
-            p: tournament.temp_match_stats.get(match_id, {}).get(p)
-            for p in self.players
-        }
-        tournament.temp_match_stats[match_id] = {
-            k: v for k, v in tournament.temp_match_stats[match_id].items()
-            if k not in team_players
-        }
-        tournament.temp_match_stats[match_id].update(stats)
-        store.set(tournament)
-
-        # Аудит исправления K/D организатором: до/после по игрокам.
-        try:
-            from services import tournament_audit_service as audit_svc
-            _kd = lambda d: (
-                f"{d.get('kills', 0)}/{d.get('deaths', 0)}"
-                if isinstance(d, dict) else None
-            )
-            await audit_svc.record_interaction(
-                interaction,
-                tournament_id=str(tournament.id),
-                match_id=match_id,
-                action=audit_svc.A.KD_ADMIN_EDIT,
-                before={
-                    p: _kd(v) for p, v in prev_team_stats.items() if v
-                },
-                after={p: _kd(stats[p]) for p in stats},
-            )
-        except Exception as _exc:
-            logger.warning("audit kd_edit failed: %s", _exc)
-
-        # Update tournament message and view
-        try:
-            from bot import TournamentBot
-            bot = interaction.client  # type: ignore[assignment]
-            await bot.update_tournament_message(interaction.guild, tournament)
-
-            # Refresh the view to hide captain buttons for filled teams
-            await interaction.followup.send(
-                replace_emojis("Статистика заполнена. Кнопка капитана для этой команды исчезла."),
-                ephemeral=True
-            )
-        except Exception as e:
-            import logging
-            logging.error(f"Error updating tournament message after stats: {e}", exc_info=True)
 
 
 class WinnerConfirmationView(discord.ui.View):
@@ -900,160 +420,6 @@ class WinnerConfirmationView(discord.ui.View):
 
         self.add_item(ConfirmFinalWinnerButton(guild_id, channel_id, tournament, match_type, match_index, team_index, team_name, match))
         self.add_item(CancelWinnerButton(guild_id, channel_id, tournament, match_type, match_index, match))
-
-
-class ConfirmWinnerButton(discord.ui.Button):
-    """Button to confirm winner selection."""
-
-    def __init__(self, guild_id: int, channel_id: int, tournament: Tournament, match_type: str, match_index: int, team_index: int, team_name: str):
-        super().__init__(
-            label=f"Подтвердить победу {team_name}",
-            style=discord.ButtonStyle.success,
-            custom_id=f"confirm_winner:{guild_id}:{channel_id}:{match_type}:{match_index}:{team_index}"
-        )
-        self.guild_id = guild_id
-        self.channel_id = channel_id
-        self.tournament = tournament
-        self.match_type = match_type
-        self.match_index = match_index
-        self.team_index = team_index
-        self.team_name = team_name
-
-    async def callback(self, interaction: discord.Interaction) -> None:
-        import logging
-        logging.info(f"ConfirmWinnerButton callback: match_type={self.match_type}, match_index={self.match_index}, team_index={self.team_index}")
-
-        # Check permissions
-        if not can_manage_channel_tournament(interaction.user, interaction.guild, self.channel_id):
-            await interaction.response.send_message(
-                replace_emojis("У вас нет прав для использования админ-панели!"),
-                ephemeral=True
-            )
-            return
-
-        # Finalize winner selection
-        tournament = store.get(self.guild_id, self.channel_id)
-        if not tournament:
-            await interaction.response.send_message(replace_emojis("Турнир не найден."), ephemeral=True)
-            return
-
-        # Check if winner already set to prevent duplicate finalization
-        if self.match_type == "qualifier":
-            if tournament.qualifier_winners[self.match_index] is not None:
-                await interaction.response.send_message(
-                    replace_emojis("Результат этого матча уже зафиксирован."),
-                    ephemeral=True
-                )
-                return
-        elif self.match_type == "semifinal":
-            if tournament.semifinal_pending_winners[self.match_index] is not None:
-                await interaction.response.send_message(
-                    replace_emojis("Результат этого матча уже зафиксирован."),
-                    ephemeral=True
-                )
-                return
-        elif self.match_type == "final":
-            if tournament.final_pending_winner is not None:
-                await interaction.response.send_message(
-                    replace_emojis("Результат этого матча уже зафиксирован."),
-                    ephemeral=True
-                )
-                return
-
-        # Get match teams
-        if self.match_type == "qualifier":
-            match = tournament.qualifier_matches[self.match_index]
-        elif self.match_type == "semifinal":
-            match = tournament.semifinal_matches[self.match_index]
-        else:  # final
-            match = (tournament.final_teams[0], tournament.final_teams[1])
-
-        team_a_index, team_b_index = match
-
-        # Минимальная версия: статистика не обязательна —
-        # победитель фиксируется без K/D.
-        match_id = f"{self.tournament.id}_{self.match_type}_{self.match_index}"
-        temp_stats = tournament.temp_match_stats.get(match_id, {})
-
-        logging.info(f"ConfirmWinnerButton: match_id={match_id}, stats_present={bool(temp_stats)}")
-
-        from views.kd_input_view import process_match_result
-        await process_match_result(self.guild_id, tournament, {
-            "match_type": self.match_type,
-            "match_index": self.match_index,
-            "winning_team_index": self.team_index,
-            "team1_index": team_a_index,
-            "team2_index": team_b_index,
-            "temp_kd_data": temp_stats,
-            "finalize_match_id": match_id,
-        }, interaction)
-        logging.info("Stats processed successfully")
-
-        # Фиксируем предыдущее pending-значение для аудита
-        # «изменение результата до подтверждения».
-        if self.match_type == "qualifier":
-            _prev_winner = (
-                tournament.qualifier_winners[self.match_index]
-                if self.match_index < len(tournament.qualifier_winners)
-                else None
-            )
-        elif self.match_type == "semifinal":
-            _pend = getattr(tournament, "semifinal_pending_winners", [])
-            _prev_winner = (
-                _pend[self.match_index]
-                if self.match_index < len(_pend) else None
-            )
-        else:
-            _prev_winner = getattr(tournament, "final_pending_winner", None)
-
-        # Call the appropriate winner setter based on match type (pending)
-        if self.match_type == "qualifier":
-            tournament.set_qualifier_winner(self.match_index, self.team_index)
-        elif self.match_type == "semifinal":
-            tournament.set_semifinal_winner(self.match_index, self.team_index)
-        elif self.match_type == "final":
-            tournament.set_final_winner(self.team_index)
-
-        store.set(tournament)
-
-        try:
-            from services import tournament_audit_service as audit_svc
-            _changed = (
-                _prev_winner is not None
-                and _prev_winner != self.team_index
-            )
-            await audit_svc.record_interaction(
-                interaction,
-                tournament_id=str(tournament.id),
-                match_id=match_id,
-                action=(
-                    audit_svc.A.WINNER_CHANGE if _changed
-                    else audit_svc.A.WINNER_SELECT
-                ),
-                before={"winner_team_index": _prev_winner}
-                if _prev_winner is not None else None,
-                after={
-                    "winner_team_index": self.team_index,
-                    "team": self.team_name,
-                    "pending": True,
-                },
-            )
-        except Exception as _exc:
-            logger.warning("audit winner_select failed: %s", _exc)
-
-        # Update tournament message
-        try:
-            from bot import TournamentBot
-            bot = interaction.client  # type: ignore[assignment]
-            await bot.update_tournament_message(interaction.guild, tournament)
-        except Exception as e:
-            import logging
-            logging.error(f"Error updating tournament message after winner selection: {e}", exc_info=True)
-
-        await interaction.response.edit_message( view=text_card(f"Победитель Игра #{self.match_index + 1} ({self.team_name}) успешно зафиксирован!")
-        )
-
-
 
 
 class GenerateMatchesButton(discord.ui.Button):
