@@ -50,7 +50,6 @@ VAC и голосовое управление. Минимальная утве�
 | `/tournament deleteall` | удалить все турниры (владелец бота) |
 | `/tournament log` | журнал действий турнира |
 | `/randomizer` | случайное распределение по командам |
-| `/info publish\|update\|status\|validate` | информационный центр (8 разделов) |
 | `/vac` `/unvac` `/vacs` | VAC-баны |
 | `/voice` `/voice_emergency` | Voice Control |
 | `/d8panel info\|roles\|org\|ratings_voice\|ratings_msgs` | публикация карточек |
@@ -85,7 +84,7 @@ Presence-сервис (`presence/`, FastAPI) деплоится отдельно
 | `PRESENCE_SERVICE_URL`, `PRESENCE_INTERNAL_TOKEN` | presence-сервис |
 | `TOURNAMENT_CHANNELS`, `ORG_ROLE_MAP`, `ORG_1_ROLE_ID`, `ORG_2_ROLE_ID` | права каналов/организаторов |
 | `ADMIN_USER_IDS`, `BOT_OWNER_ID` | админы / владелец |
-| `INFO_CHANNEL_ID` | канал инфо-центра `/info` |
+| `INFO_CHANNEL_ID` | канал инфо-центра (ссылки разделов D8) |
 
 Полный список — `.env.example` и `docs/RIZ3_MINIMAL_DEPLOY.md`.
 

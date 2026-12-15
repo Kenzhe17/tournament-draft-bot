@@ -28,13 +28,13 @@ PAGE_SIZE = 10
 KINDS = ("voice", "msgs")
 SLOT_BY_KIND = {k: f"ratings_{k}" for k in KINDS}
 TITLE_BY_KIND = {
-    "voice": "топ голосовых",
-    "msgs": "топ сообщений",
+    "voice": "голосовые",
+    "msgs": "сообщения",
 }
-SUB_BY_KIND = {
-    "voice": "время в голосовых",
-    "msgs": "активность в чате",
-}
+_HEADING_ICON = {"voice": "🪽", "msgs": "💬"}
+_FOOTER_NAME = {"voice": "голосовые", "msgs": "сообщения"}
+# Кастомная монохромная корона для первого места (эмодзи гильдии).
+_CROWN = "<:black_crown:1562782580984782848>"
 INFO_BY_KIND = {
     "voice": "Время, зачтённое за неделю в голосовых каналах.",
     "msgs": "Количество зачтённых сообщений за неделю.",
@@ -129,6 +129,15 @@ def _thumb_url(guild: discord.Guild | None, kind: str) -> str | None:
     return f"https://cdn.discordapp.com/emojis/{emoji.id}.png"
 
 
+def _next_reset_ts() -> int:
+    """Epoch следующего сброса рейтинга — понедельник 00:00 Asia/Almaty."""
+    start = week_start_almaty()
+    from datetime import datetime as _dt
+    nxt = _dt.combine(start + timedelta(days=7), time.min,
+                      tzinfo=_almaty_tz())
+    return int(nxt.timestamp())
+
+
 async def render_card(
     kind: str, guild: discord.Guild, page: int = 0
 ) -> discord.ui.LayoutView:
@@ -142,21 +151,30 @@ async def render_card(
     page = max(0, min(page, pages - 1))
 
     head = (
-        f"-# {SUB_BY_KIND[kind]}\n"
-        f"-# неделя с {start.strftime('%d.%m')} ・ "
-        f"участников: {total:,}".replace(",", " ")
+        f"## {_HEADING_ICON[kind]} ) ノライズ // {TITLE_BY_KIND[kind]}\n"
+        f"Сброс <t:{_next_reset_ts()}:R> 🔄"
     )
     if rows:
-        lines = [
-            f"{i}. <@{uid}> ・ **{_VALUE_FMT[kind](score)}**"
-            for i, (uid, score) in enumerate(
-                rows, start=page * PAGE_SIZE + 1)
-        ]
+        lines = []
+        for rank, (uid, score) in enumerate(
+                rows, start=page * PAGE_SIZE + 1):
+            crown = f" {_CROWN}" if rank == 1 else ""
+            lines.append(
+                f"`{rank}.` <@{uid}>{crown} — "
+                f"**{_VALUE_FMT[kind](score)}**")
         body = head + "\n\n" + "\n".join(lines)
     else:
         body = head + "\n\nза эту неделю пока нет записей"
     if len(body) > 1900:
         body = body[:1900]
+
+    thumb = _thumb_url(guild, kind)
+    head_component = (
+        discord.ui.Section(
+            discord.ui.TextDisplay(content=body),
+            accessory=discord.ui.Thumbnail(media=thumb))
+        if thumb else discord.ui.TextDisplay(content=body)
+    )
 
     nav = discord.ui.ActionRow()
     nav.add_item(discord.ui.Button(
@@ -170,12 +188,16 @@ async def render_card(
         label="ⓘ", style=discord.ButtonStyle.secondary,
         custom_id=f"rz3:rt:{kind}:i"))
 
-    return social_style.compact_view(
-        TITLE_BY_KIND[kind], body,
-        footer=f"страница {page + 1}/{pages} ・ r!z3",
-        thumbnail=_thumb_url(guild, kind),
-        rows=[nav], timeout=None,
-    )
+    view = discord.ui.LayoutView(timeout=None)
+    container = discord.ui.Container()
+    container.add_item(head_component)
+    container.add_item(discord.ui.Separator())
+    container.add_item(discord.ui.TextDisplay(
+        content=f"-# страница {page + 1}/{pages} · райз // "
+                f"{_FOOTER_NAME[kind]}"))
+    container.add_item(social_style.style_action_row(nav))
+    view.add_item(container)
+    return view
 
 
 

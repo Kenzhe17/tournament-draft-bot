@@ -66,6 +66,41 @@ def _ok(result):
     return bool(result and result[0]==200 and result[1].get('ok') is True)
 
 
+async def _set_status_text(discord_id, text):
+    result=await _api('POST','/status-text',{'discord_id':str(discord_id),'text':text})
+    return _ok(result)
+
+
+class StatusTextModal(discord.ui.Modal):
+    """Modal редактирования пользовательского текста статус-карточки."""
+    def __init__(self, view:'StatusView'):
+        super().__init__(title='Текст статуса',custom_id='st:text:modal')
+        self.view=view
+        self.text_input=discord.ui.TextInput(
+            label='Твой статус',
+            placeholder='Например: ищу команду на турнир',
+            default=(view.user or {}).get('status_text') or '',
+            max_length=140,required=False,style=discord.TextStyle.paragraph)
+        self.add_item(self.text_input)
+
+    async def on_submit(self, interaction):
+        v=self.view
+        if interaction.user.id!=v.discord_id or interaction.guild_id!=v.guild_id:
+            await interaction.response.send_message('Это не твоя карточка.',ephemeral=True,allowed_mentions=discord.AllowedMentions.none())
+            return
+        ok=await _set_status_text(v.discord_id,(self.text_input.value or '').strip())
+        fresh=await _status(v.discord_id)
+        catalog=await _catalog() or v.catalog
+        new=StatusView(v.discord_id,catalog,fresh if fresh is not None else v.user,
+                       guild_id=v.guild_id,selected=v.selected,
+                       notice='Текст сохранён.' if ok else 'Не удалось сохранить текст.')
+        try:
+            await interaction.response.edit_message(view=new,allowed_mentions=discord.AllowedMentions.none())
+        except Exception:
+            await interaction.response.send_message(view=new,ephemeral=True,allowed_mentions=discord.AllowedMentions.none())
+        v.stop()
+
+
 class StatusView(discord.ui.LayoutView):
     """Ephemeral per-user presence UI. Бесплатное переключение активностей."""
     def __init__(self, discord_id:int, catalog:dict, user:dict|None, *, guild_id=None,
@@ -101,9 +136,13 @@ class StatusView(discord.ui.LayoutView):
     def _render(self):
         c=discord.ui.Container(accent_color=0x74747D)
         def text(value): c.add_item(discord.ui.TextDisplay(content=value))
-        text('◜ статус\n-# оформление активности в Discord')
+        text(f'◜ статус ・ <@{self.discord_id}>\n-# оформление активности в Discord')
         if self.notice: text(f'-# {self.notice}')
         text('-# '+state_text(self.user,self.catalog))
+        note=(self.user or {}).get('status_text')
+        if note: text(f'-# твой текст\n> {note}')
+        upd=(self.user or {}).get('status_updated_at')
+        if upd: text(f'-# обновлено ・ <t:{int(upd)}:f>')
         tpl=template_by_id(self.catalog,self.selected)
         kill=self.catalog['kill_switch']
         if kill: text('-# Установка временно недоступна.')
@@ -144,6 +183,10 @@ class StatusView(discord.ui.LayoutView):
                     controls.append(self._button('Отключить','disable',self._disable))
                 controls.append(self._button('Доступ','manage',self._manage))
             c.add_item(self._row(*controls))
+            c.add_item(self._row(
+                self._button('Изменить','textedit',self._edit_text),
+                self._button('Очистить','textclear',self._clear_text,
+                             disabled=not bool((self.user or {}).get('status_text')))))
             text('-# Активность видна при разрешённом показе активности в Discord.')
         self.add_item(c)
 
@@ -166,6 +209,20 @@ class StatusView(discord.ui.LayoutView):
     async def _manage(self,i): await self._replace(i,manage=True)
     async def _confirm(self,i): await self._replace(i,manage=True,confirm_revoke=True)
     async def _back(self,i): await self._replace(i)
+
+    async def _edit_text(self,i):
+        await i.response.send_modal(StatusTextModal(self))
+
+    async def _clear_text(self,i):
+        lock=_lock(self.discord_id)
+        if lock.locked():
+            await i.response.send_message('Дождись окончания предыдущего действия.',ephemeral=True);return
+        async with lock:
+            await i.response.defer()
+            ok=await _set_status_text(self.discord_id,'')
+            fresh=await _status(self.discord_id)
+            if fresh is not None: self.user=fresh
+            await self._replace(i,notice='Текст очищен.' if ok else 'Не удалось очистить текст.')
 
     async def _mutate(self,i,action):
         # Owner + guild enforced by interaction_check. Per-process serialization;
@@ -273,7 +330,14 @@ class StatusCardView(discord.ui.LayoutView):
         c=discord.ui.Container(accent_color=0x74747D)
         c.add_item(discord.ui.TextDisplay(content='◜ статусы\n-# выбери оформление активности Discord'))
         c.add_item(discord.ui.Separator(visible=True))
-        c.add_item(discord.ui.TextDisplay(content='-# Переключение бесплатное. Выбор применяется к твоему профилю Discord.'))
+        steps=('-# 1 · выбери оформление ниже — оно применится к твоему Discord\n'
+               '-# 2 · подключи Discord один раз\n'
+               '-# 3 · добавь свой текст кнопкой «Изменить»')
+        with_users=[t for t in catalog['templates'] if 'users' in t]
+        if with_users:
+            total=sum(int(t.get('users') or 0) for t in with_users)
+            steps+=f'\n-# участников с активностью: {total}'
+        c.add_item(discord.ui.TextDisplay(content=steps+'\n-# Переключение бесплатное.'))
         row=discord.ui.ActionRow()
         row.add_item(StatusCardSelect(catalog))
         c.add_item(row)

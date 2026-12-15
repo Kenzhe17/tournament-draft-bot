@@ -132,6 +132,15 @@ CREATE TABLE IF NOT EXISTS presence.install_ops (
 );
 CREATE INDEX IF NOT EXISTS presence_install_ops_user_idx
     ON presence.install_ops (discord_id, created_at);
+
+-- Пользовательский текст статус-карточки (display-only): правится
+-- через Modal на карточке #статусы, не влияет на механику Presence.
+-- status_updated_at — время последнего изменения статуса
+-- (текст, установка или отключение оформления).
+ALTER TABLE presence.users
+    ADD COLUMN IF NOT EXISTS status_text text;
+ALTER TABLE presence.users
+    ADD COLUMN IF NOT EXISTS status_updated_at timestamptz;
 """
 
 

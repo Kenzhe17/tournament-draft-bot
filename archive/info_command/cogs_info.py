@@ -21,7 +21,7 @@ from services.info_content import (
     BANNERS_DIR, SECTIONS, InfoSection, content_version,
     parse_blocks, section_by_key, validate as validate_content,
 )
-from services.info_renderer import build_info_view
+from services.info_renderer import build_info_view, build_text_view
 from storage.info_store import info_store
 from utils.design import compose
 from utils.permissions import is_admin
@@ -80,21 +80,30 @@ class InfoCog(commands.Cog):
         if version == "missing" or not parse_blocks(section):
             return f"{section.key}: нет контента — пропущен"
 
-        banner_path = BANNERS_DIR / section.banner
-        if not banner_path.exists():
+        banner_path = (
+            BANNERS_DIR / section.banner if section.banner else None
+        )
+        if banner_path is not None and not banner_path.exists():
             return f"{section.key}: нет баннера {section.banner} — пропущен"
+        has_banner = banner_path is not None
 
         msgs = await info_store.get_messages(guild.id)
         rec = msgs.get(section.key) or {}
         mid = rec.get("message_id")
 
-        view = build_info_view(section)
+        view = (
+            build_info_view(section) if has_banner
+            else build_text_view(section)
+        )
 
         # 1) Есть сохранённый message_id — пробуем отредактировать
         if mid and (force or rec.get("version") != version):
             try:
                 msg = await channel.fetch_message(int(mid))
-                await msg.edit(view=view)
+                if has_banner:
+                    await msg.edit(view=view)
+                else:
+                    await msg.edit(view=view, attachments=[])
                 await info_store.set_message(
                     guild.id, section.key, int(mid), version
                 )
@@ -108,7 +117,10 @@ class InfoCog(commands.Cog):
             return f"{section.key}: актуально (#{mid})"
 
         # 2) Нет сообщения или edit не удался — отправляем новое
-        file = discord.File(banner_path, filename=section.banner)
+        file = (
+            discord.File(banner_path, filename=section.banner)
+            if has_banner else None
+        )
         msg = await channel.send(
             view=view,
             file=file,

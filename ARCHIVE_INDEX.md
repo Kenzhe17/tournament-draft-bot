@@ -26,10 +26,11 @@ git checkout feat/riz3-minimal -- <path>   # точечное восстанов
 | `/status` slash-команда, REP-стоимость Presence | `cogs/presence.py` (старая версия), `storage/presence_cost_store.py` | `cogs/presence.py` переписан: бесплатное переключение, карточка `#статусы` |
 | ORG-3 | `views/org_role_view.py`, `utils/permissions.py` | удалён слот; остались ORG-1/ORG-2 |
 | Прочие команды/петли | `bot.py` setup_hook (betting/birthday/shop loops, economy bridge, ~30 extensions) | `bot_minimal.py` — минимальный setup_hook |
+| Slash-команда `/info` (инфо-центр, publish/update/status/validate) | `archive/info_command/cogs_info.py` (копия `cogs/info.py`), `cogs/groups.py` (`info_group` — не регистрируется) | удалена из дерева; Info Card и кнопка «Правила» живут в `cogs.d8_panels` + `services/info_*` |
 
 ## Сохранённые функции
 
-- Info Card: `cogs/info.py`, `services/info_*`, `storage/info_store.py`
+- Info Card: `cogs/d8_panels.py` (`/d8panel info`), `services/info_*` (контент/рендер), `storage/info_store.py`; slash `/info` — в `archive/info_command/`
 - Role Card: `services/role_catalog.py`, `services/role_selects.py`, D8 slot `roles`
 - Status Card: `cogs/presence.py` (новый), presence-сервис `presence/`, канал `STATUS_CHANNEL_ID`
 - Welcome Card: `services/welcome_card.py`, `on_member_join` в `bot.py`

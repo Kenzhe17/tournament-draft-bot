@@ -21,7 +21,6 @@ sys.path.insert(0, ROOT)
 
 EXPECTED_EXTENSIONS = {
     "cogs.riz3",
-    "cogs.info",
     "cogs.vac",
     "cogs.voice_control",
     "cogs.presence",
@@ -40,13 +39,14 @@ EXPECTED_COMMANDS = {
     "d8panel",
 }
 
-# /info — app_commands-группа, добавляется в setup_hook.
-EXPECTED_GROUPS = {"info"}
+# /info slash-команда архивирована (archive/info_command/) —
+# в активном дереве групп нет.
+EXPECTED_GROUPS: set[str] = set()
 
 FORBIDDEN_COMMANDS = {
     "status", "top", "help", "balance", "daily", "shop", "inventory",
     "rob", "sell", "bank", "quiz", "bet", "leaderboard", "elo",
-    "br", "cashcup", "ultimatum", "mm", "ticket",
+    "br", "cashcup", "ultimatum", "mm", "ticket", "info",
 }
 
 
@@ -86,10 +86,6 @@ async def check_minimal_bot() -> None:
             f"  loaded:   {sorted(loaded)}")
     print(f"OK  MinimalBot extensions ({len(loaded)}): {sorted(loaded)}")
 
-    # /info — группа регистрируется в setup_hook, не в load_extension.
-    from cogs.groups import info_group
-    bot.tree.add_command(info_group)
-
     top_names = {c.name for c in bot.tree.get_commands()}
     names = {c.name for c in bot.tree.walk_commands()}
     groups = {c.name for c in bot.tree.get_commands()
@@ -110,8 +106,7 @@ async def check_minimal_bot() -> None:
         for sub in getattr(group, "commands", []):
             sub_names.add(f"{group.name} {sub.name}")
     expected_subs = {"tournament delete", "tournament deleteall",
-                     "tournament log", "info publish", "info update",
-                     "info status", "info validate"}
+                     "tournament log"}
     missing_subs = expected_subs - sub_names
     if missing_subs:
         raise SystemExit(

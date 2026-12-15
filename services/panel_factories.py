@@ -282,9 +282,7 @@ async def factory_rules(interaction: discord.Interaction) -> dict[str, Any]:
     from services.info_content import (
         BANNERS_DIR, parse_blocks, section_by_key,
     )
-    from services.info_renderer import build_info_view
-    from utils.design.layouts import DesignView
-    from utils.design.containers import separator
+    from services.info_renderer import build_info_view, build_text_view
 
     section = section_by_key("pravila")
     blocks = parse_blocks(section) if section is not None else []
@@ -296,19 +294,15 @@ async def factory_rules(interaction: discord.Interaction) -> dict[str, Any]:
             timeout=180.0)
         return {"view": view}
 
-    banner = BANNERS_DIR / section.banner
-    if banner.exists():
+    banner = BANNERS_DIR / section.banner if section.banner else None
+    if banner is not None and banner.exists():
         view = build_info_view(section)
         return {
             "view": view,
             "file": discord.File(banner, filename=section.banner),
         }
 
-    view = DesignView(timeout=180.0)
-    for heading, body in blocks:
-        view.text(f"> ## {heading[:80]}")
-        view.text(body)
-        view.container.add_item(separator())
+    view = build_text_view(section)
     return {"view": view}
 
 

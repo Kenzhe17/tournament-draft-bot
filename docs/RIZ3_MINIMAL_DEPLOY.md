@@ -58,6 +58,6 @@ Presence-сервис (`presence/`) деплоится отдельно. Его
 - `/create random` → то же.
 - `/randomizer` → join/close/shuffle/finish.
 - `/d8panel info|roles|org|ratings_voice|ratings_msgs`.
-- `/vac`, `/voice`, `/info publish`.
+- `/vac`, `/voice`.
 - #статусы: карточка с 15 активностями, бесплатное переключение.
 - Отсутствие старых команд в Discord (sync лог в Railway).

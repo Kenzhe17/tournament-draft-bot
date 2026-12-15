@@ -53,6 +53,11 @@ class IdBody(BaseModel):
     discord_id: str = Field(min_length=5, max_length=30)
 
 
+class StatusTextBody(BaseModel):
+    discord_id: str = Field(min_length=5, max_length=30)
+    text: str | None = Field(default=None, max_length=140)
+
+
 class KillBody(BaseModel):
     enabled: bool
 
@@ -71,6 +76,12 @@ def _user_state(row) -> dict:
         # сервис остаётся авторитетным источником факта установки.
         "first_install_used": bool(row["first_install_used"]),
         "last_installed_template_id": row["last_installed_template_id"],
+        "status_text": row["status_text"],
+        "status_updated_at": (
+            row["status_updated_at"].timestamp()
+            if row["status_updated_at"] is not None
+            else None
+        ),
     }
 
 
@@ -276,7 +287,7 @@ async def publish(body: PublishBody) -> dict:
             # Под замком и только для прошедших проверку операций —
             # отклонённый publish не должен менять template_id.
             await lock_conn.execute(
-                "UPDATE presence.users SET template_id = $2, enabled = true, updated_at = now() WHERE discord_id = $1",
+                "UPDATE presence.users SET template_id = $2, enabled = true, updated_at = now(), status_updated_at = now() WHERE discord_id = $1",
                 body.discord_id,
                 body.template_id,
             )
@@ -317,7 +328,7 @@ async def toggle(body: ToggleBody) -> dict:
         if row is None or not row["template_id"]:
             raise HTTPException(status_code=409, detail="no_template")
         await db.execute(
-            "UPDATE presence.users SET enabled = true, updated_at = now() WHERE discord_id = $1",
+            "UPDATE presence.users SET enabled = true, updated_at = now(), status_updated_at = now() WHERE discord_id = $1",
             body.discord_id,
         )
         user = dict(await db.fetch_one(
@@ -326,6 +337,34 @@ async def toggle(body: ToggleBody) -> dict:
         result = await presence.publish_user(user, SETTINGS.public_url, invite_url=await _refresh_invite_link())
         return {"ok": result["ok"], "error": result["error"]}
     await presence.disable_user(body.discord_id)
+    await db.execute(
+        "UPDATE presence.users SET status_updated_at = now() WHERE discord_id = $1",
+        body.discord_id,
+    )
+    return {"ok": True}
+
+
+@router.post("/status-text", dependencies=[Depends(require_internal)])
+async def status_text(body: StatusTextBody) -> dict:
+    """Пользовательский текст статус-карточки (display-only).
+
+    Пустой/пробельный текст очищает поле. Не влияет на сессию,
+    активность и механику Presence.
+    """
+    text = (body.text or "").strip()
+    row = await db.fetch_one(
+        "SELECT discord_id FROM presence.users WHERE discord_id = $1",
+        body.discord_id,
+    )
+    if row is None:
+        raise HTTPException(status_code=409, detail="not_connected")
+    await db.execute(
+        """UPDATE presence.users
+           SET status_text = $2, status_updated_at = now()
+           WHERE discord_id = $1""",
+        body.discord_id,
+        text or None,
+    )
     return {"ok": True}
 
 

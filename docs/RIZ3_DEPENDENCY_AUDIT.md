@@ -7,7 +7,7 @@
 | Extension | Команды | Назначение |
 |---|---|---|
 | `cogs.riz3` | `/create draft`, `/create random`, `/tournament delete`, `/tournament deleteall`, `/tournament log`, `/randomizer` | Турнир + Randomizer |
-| `cogs.info` (+`info_group` в дереве) | `/info publish|update|status|validate` | Info Card (admin) |
+| ~~`cogs.info`~~ → `archive/info_command/` | `/info` архивирована; Info Card живёт в `cogs.d8_panels` | `/d8panel info` |
 | `cogs.vac` | `/vac`, `/unvac`, `/vacs` | VAC-блокировка участия |
 | `cogs.voice_control` | `/voice`, `/voice_emergency` | Voice Control Center (owner) |
 | `cogs.presence` | — (карточка в #статусы) | Status Card, 15 активностей |
