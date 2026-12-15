@@ -24,10 +24,9 @@ _LOCKS = weakref.WeakValueDictionary()
 
 # Единый заголовок Status Card — как у рейтинговых карточек.
 STATUS_HEADING = '## 🪽 ) ノライズ // статусы'
-# Горизонтальный манга-баннер для постоянной карточки статусов
-# (presence web assets); в ephemeral-карточке иллюстраций нет.
-STATUS_BANNER_URL = (f'{_SERVICE_URL}/assets/status_banner.jpg'
-                     if _SERVICE_URL else '')
+# Постоянная монохромная манга-иллюстрация (presence web assets).
+STATUS_ART_URL = (f'{_SERVICE_URL}/assets/manga_panel.png'
+                  if _SERVICE_URL else '')
 
 
 def _lock(uid):
@@ -155,7 +154,6 @@ class StatusView(discord.ui.LayoutView):
         if note: head+=f'\n> {note}'
         upd=(self.user or {}).get('status_updated_at')
         if upd: head+=f'\n-# обновлено <t:{int(upd)}:R>'
-        # Ephemeral-карточка без декоративной иллюстрации.
         c.add_item(discord.ui.TextDisplay(content=head))
         if self.notice: c.add_item(discord.ui.TextDisplay(content=f'-# {self.notice}'))
         kill=self.catalog['kill_switch']
@@ -348,11 +346,12 @@ class StatusCardView(discord.ui.LayoutView):
         if with_users:
             total=sum(int(t.get('users') or 0) for t in with_users)
             head+=f'\n-# участников с активностью: {total}'
-        # Баннер сверху, как в остальных карточках r!z3.
-        if STATUS_BANNER_URL:
-            c.add_item(discord.ui.MediaGallery(
-                discord.MediaGalleryItem(media=STATUS_BANNER_URL)))
-        c.add_item(discord.ui.TextDisplay(content=head))
+        if STATUS_ART_URL:
+            c.add_item(discord.ui.Section(
+                discord.ui.TextDisplay(content=head),
+                accessory=discord.ui.Thumbnail(media=STATUS_ART_URL)))
+        else:
+            c.add_item(discord.ui.TextDisplay(content=head))
         c.add_item(discord.ui.Separator(visible=True))
         row=discord.ui.ActionRow()
         row.add_item(StatusCardSelect(catalog))

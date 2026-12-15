@@ -21,12 +21,6 @@ from config import (
     DATA_DIR,
     MANAGER_ROLE_ID,
 )
-from utils.banner import (
-    MEDIA as BANNER_MEDIA,
-    available as banner_available,
-    banner_file,
-    edit_attachments as banner_edit_attachments,
-)
 
 if TYPE_CHECKING:
     from bot import TournamentBot
@@ -214,14 +208,10 @@ async def _refresh_public_panel(
         channel = guild.get_channel(channel_id) or interaction.channel
         if channel is not None and state.message_id:
             message = await channel.fetch_message(state.message_id)
-            att = banner_edit_attachments(message)
-            edit_kwargs = {}
-            if att is not None:
-                edit_kwargs["attachments"] = att
             await message.edit(
                 view=new_view,
+                attachments=[],
                 allowed_mentions=_NO_MENTIONS,
-                **edit_kwargs,
             )
     except Exception:
         logger.exception("org panel refresh failed")
@@ -393,15 +383,11 @@ async def _handle_role_button(
         except Exception:
             pass
 
-    att = banner_edit_attachments(interaction.message)
-    edit_kwargs = {}
-    if att is not None:
-        edit_kwargs["attachments"] = att
     try:
         await interaction.response.edit_message(
             view=new_view,
+            attachments=[],
             allowed_mentions=_NO_MENTIONS,
-            **edit_kwargs,
         )
     except Exception:
         logger.exception("org panel edit failed")
@@ -865,14 +851,6 @@ class OrgPanelView(discord.ui.LayoutView):
 
         container = discord.ui.Container()
 
-        if banner_available():
-            container.add_item(
-                discord.ui.MediaGallery(
-                    discord.MediaGalleryItem(media=BANNER_MEDIA)
-                )
-            )
-            container.add_item(_sep(large=True))
-
         container.add_item(
             discord.ui.TextDisplay(
                 content=(
@@ -953,7 +931,6 @@ async def setup_org_role_message(
 
     message = await channel.send(
         view=view,
-        file=banner_file(),
         allowed_mentions=_NO_MENTIONS,
     )
 

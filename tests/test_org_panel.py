@@ -190,8 +190,6 @@ class TestPanelStructure:
             c for c in view.children if isinstance(c, discord.ui.Container)
         ]
         assert len(containers) == 1
-        kids = containers[0].children
-        assert isinstance(kids[0], discord.ui.MediaGallery)
         texts = "\n".join(_texts(view))
         assert "организаторы" in texts
         assert "роли организаторов" in texts
