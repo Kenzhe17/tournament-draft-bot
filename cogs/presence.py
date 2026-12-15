@@ -361,3 +361,7 @@ class PresenceCog(commands.Cog):
                 pass
         except Exception:
             logger.exception('status card publish failed')
+
+
+async def setup(bot):
+    await bot.add_cog(PresenceCog(bot))

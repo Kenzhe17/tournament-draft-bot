@@ -332,19 +332,11 @@ class ConfirmFinalWinnerButton(discord.ui.Button):
 
         team_a_index, team_b_index = match
 
-        # Check if stats are filled
+        # Минимальная версия: статистика K/D не требуется —
+        # победитель подтверждается без её заполнения.
         match_id = f"{self.tournament.id}_{self.match_type}_{self.match_index}"
         temp_stats = self.tournament.temp_match_stats.get(match_id, {})
 
-        if not temp_stats:
-            # No stats - require stats to be filled first
-            await interaction.response.send_message(
-                replace_emojis("Сначала заполните статистику через 'Заполнить статистику', выберите матч, заполните данные для обеих команд"),
-                ephemeral=True
-            )
-            return
-
-        # Stats are filled - process match with stats
         from views.kd_input_view import process_match_result
         await process_match_result(self.guild_id, self.tournament, {
             "match_type": self.match_type,
@@ -381,18 +373,23 @@ class ConfirmFinalWinnerButton(discord.ui.Button):
         team_a_name = self.tournament.team_names.get(team_a_idx, team_a.get("captain", f"Team {team_a_idx}"))
         team_b_name = self.tournament.team_names.get(team_b_idx, team_b.get("captain", f"Team {team_b_idx}"))
 
-        # Prepare teammates and opponents with Kill/Death
+        # Prepare teammates and opponents (без K/D — статистика удалена)
         def prepare_players_data(team_data: dict, temp_stats: dict, user_ids: dict) -> list:
             players = []
-
-            # Use circles for both RANDOM and ELO/SKILL modes
-            for circle in range(1, 5):
-                player = team_data.get(f"circle{circle}")
-                if player:
-                    kd_data = temp_stats.get(player, {})
-                    kills = kd_data.get("kills", 0)
-                    deaths = kd_data.get("deaths", 0)
-                    players.append({"name": player, "kills": kills, "deaths": deaths, "user_id": user_ids.get(player)})
+            names = [p for p in (team_data.get("players") or []) if p]
+            if not names:
+                names = [
+                    team_data.get(f"circle{c}") for c in range(1, 5)
+                    if team_data.get(f"circle{c}")
+                ]
+            captain = team_data.get("captain")
+            if captain and captain not in names:
+                names.insert(0, captain)
+            for player in names:
+                kd_data = temp_stats.get(player, {})
+                kills = kd_data.get("kills", 0)
+                deaths = kd_data.get("deaths", 0)
+                players.append({"name": player, "kills": kills, "deaths": deaths, "user_id": user_ids.get(player)})
 
             return players
 
@@ -415,8 +412,11 @@ class ConfirmFinalWinnerButton(discord.ui.Button):
         else:
             winner_idx = self.team_index
 
-        # Save history for each player
-        for player_name, kd_data in temp_stats.items():
+        # Save history for each player — без K/D (статистика удалена);
+        # записи истории сохраняются для всех участников матча.
+        _roster_names = [p["name"] for p in team_a_players + team_b_players]
+        for player_name in _roster_names:
+            kd_data = {}
             logging.info(f"Processing history for player: {player_name}")
 
             # Find which team the player is on
@@ -970,22 +970,13 @@ class ConfirmWinnerButton(discord.ui.Button):
 
         team_a_index, team_b_index = match
 
-        # Check if stats are filled - REQUIRE stats for winner selection
+        # Минимальная версия: статистика не обязательна —
+        # победитель фиксируется без K/D.
         match_id = f"{self.tournament.id}_{self.match_type}_{self.match_index}"
         temp_stats = tournament.temp_match_stats.get(match_id, {})
 
-        logging.info(f"ConfirmWinnerButton: match_id={match_id}, temp_stats={temp_stats}")
+        logging.info(f"ConfirmWinnerButton: match_id={match_id}, stats_present={bool(temp_stats)}")
 
-        if not temp_stats:
-            # No stats - require stats to be filled first
-            logging.warning("No stats found, blocking winner selection")
-            await interaction.response.send_message(
-                replace_emojis("Сначала заполните статистику через 'Заполнить статистику', выберите матч, заполните данные для обеих команд"),
-                ephemeral=True
-            )
-            return
-
-        # Stats are filled - process match with stats
         from views.kd_input_view import process_match_result
         await process_match_result(self.guild_id, tournament, {
             "match_type": self.match_type,
@@ -1250,19 +1241,6 @@ async def _open_match_result_card(
     match_id = f"{tournament.id}_{match_type}_{match_index}"
     temp_stats = tournament.temp_match_stats.get(match_id, {})
 
-    if not temp_stats:
-        embed = discord.Embed(
-            title=replace_emojis("Статистика не заполнена"),
-            description=replace_emojis(
-                "Сначала заполните статистику через 'Заполнить статистику', "
-                "выберите этот матч, заполните данные для обеих команд.\n\n"
-                "После заполнения статистики возвращайтесь сюда для выбора победителя."
-            ),
-            color=discord.Color.orange()
-        )
-        await interaction.response.edit_message(view=compose(embed, None))
-        return
-
     team_a_index, team_b_index = match
     team_a_data = tournament.teams[team_a_index] if team_a_index < len(tournament.teams) else {}
     team_b_data = tournament.teams[team_b_index] if team_b_index < len(tournament.teams) else {}
@@ -1270,10 +1248,15 @@ async def _open_match_result_card(
     team_b_name = tournament.team_names.get(team_b_index, team_b_data.get("captain", f"Team {team_b_index}"))
 
     embed = discord.Embed(
-        title=replace_emojis("Статистика матча"),
+        title=replace_emojis("Результат матча"),
         description=f"{team_a_name} vs {team_b_name}",
         color=discord.Color.blue()
     )
+    if not temp_stats:
+        embed.description = (
+            f"{team_a_name} vs {team_b_name}\n\n"
+            "-# Статистика не ведётся — выберите победителя."
+        )
 
     def _stats_lines(team_data):
         lines = []
@@ -1497,11 +1480,6 @@ class AdminPanelSelect(discord.ui.Select):
                 value="select_winner",
                 description="Зафиксировать победителя матча",
             ),
-            discord.SelectOption(
-                label="Заполнить статистику",
-                value="fill_stats",
-                description="Внести/исправить K/D матча",
-            ),
         ]
         super().__init__(
             placeholder="Панель организатора...",
@@ -1537,14 +1515,11 @@ class AdminPanelSelect(discord.ui.Select):
                 ephemeral=True,
             )
         elif selected == "fill_stats":
-            match_view = AdminStatsMatchSelectView(
-                self.guild_id, self.channel_id, self.tournament, self.match_type
-            )
+            # Статистика K/D удалена из минимальной версии —
+            # ветка сохранена для совместимости со старыми
+            # persistent-сообщениями, но не предлагает действий.
             await interaction.response.send_message(
-                view=compose(
-                    text="**Выберите матч для внесения статистики:**",
-                    view=match_view,
-                ),
+                replace_emojis("Ввод статистики отключён в этой версии."),
                 ephemeral=True,
             )
 

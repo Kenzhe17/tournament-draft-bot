@@ -100,6 +100,13 @@ class MinimalBot(TournamentBot):
                 logger.error("Failed to load %s: %s", ext, exc,
                              exc_info=True)
 
+        # /info — группа регистрируется в корне дерева (bind в cog_load).
+        try:
+            from cogs.groups import info_group
+            self.tree.add_command(info_group)
+        except Exception as exc:
+            logger.warning("info_group register failed: %s", exc)
+
         # Components V2 design-meta (аватар/автор в командах).
         try:
             from utils.design import meta as _design_meta

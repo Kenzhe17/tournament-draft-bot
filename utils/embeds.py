@@ -492,11 +492,43 @@ def _player_display(
         from utils.cosmetics import display_name_for
         base = display_name_for(gid, uid, player_name)
         if gid:
-            return format_player_name(gid, uid, base)
+            formatted = format_player_name(gid, uid, base)
+            badge = role_badge_for(gid, uid)
+            return f"{badge} {formatted}" if badge else formatted
         return base
     if gid and user_id:
         return format_player_name(gid, user_id, player_name)
     return player_name
+
+
+def role_badge_for(guild_id: int, user_id: int) -> str:
+    """Значок роли из services/role_catalog (emoji badge_<key>).
+
+    Пустая строка — если у игрока нет каталоговой роли или эмодзи
+    не настроен. Fallback — обычный ник без значка.
+    """
+    try:
+        uid = int(user_id or 0)
+        if not guild_id or uid <= 0:
+            return ""
+        from models.tournament import get_bot_instance
+        bot = get_bot_instance()
+        guild = bot.get_guild(int(guild_id)) if bot else None
+        member = guild.get_member(uid) if guild else None
+        if member is None:
+            return ""
+        from config import get_badge_emoji
+        from services import role_catalog
+        inv = {rid: key for key, rid in role_catalog.role_map(guild.id).items()}
+        for role in member.roles:
+            key = inv.get(role.id)
+            if key:
+                emoji = get_badge_emoji(f"badge_{key}")
+                if emoji:
+                    return emoji
+        return ""
+    except Exception:
+        return ""
 
 
 def _circle_line(players: list[str], elo_dict: dict[str, int] | None = None, tournament: Tournament = None, guild_id: int = None) -> str:
@@ -565,9 +597,9 @@ def team_roster_mentions(tournament: Tournament, team_data: dict) -> str:
             uid = 0
         if uid > 0:
             base = display_name_for(tournament.guild_id, uid, name)
-            parts.append(
-                format_player_name(tournament.guild_id, uid, base)
-            )
+            badge = role_badge_for(tournament.guild_id, uid)
+            formatted = format_player_name(tournament.guild_id, uid, base)
+            parts.append(f"{badge} {formatted}" if badge else formatted)
         else:
             parts.append(name)
     return " ".join(parts)
@@ -626,33 +658,17 @@ async def build_setup_embed(
     organizer_id = tournament.organizer_id
     organizer_mention = f"<@{organizer_id}>" if organizer_id else "Не указан"
 
-    # Build ELO dictionary for all registered players — один
-    # пакетный запрос вместо N+1 get() на каждого игрока.
-    stats_by_uid = await _tournament_stats_map(tournament)
-    elo_dict = {}
-    for player_name, user_id in tournament.player_user_ids.items():
-        try:
-            stats = stats_by_uid.get(int(user_id))
-        except (TypeError, ValueError):
-            stats = None
-        if stats:
-            elo_dict[player_name] = int(stats.elo)
-
     # Build description based on formation mode
     if tournament.formation_mode == FormationMode.RANDOM:
         # RANDOM mode: show players pool
         current = len(tournament.players_pool)
         limit = int(tournament.size.value)
 
-        # Build player list with ELO
-        player_strings = []
-        for player_name in tournament.players_pool:
-            formatted_name = _player_display(tournament, player_name, guild.id)
-
-            if player_name in elo_dict:
-                player_strings.append(f"{formatted_name} ({int(elo_dict[player_name])} ELO)")
-            else:
-                player_strings.append(formatted_name)
+        # Build player list
+        player_strings = [
+            _player_display(tournament, player_name, guild.id)
+            for player_name in tournament.players_pool
+        ]
 
         players_text = ", ".join(player_strings) if player_strings else "*"
 
@@ -686,7 +702,7 @@ async def build_setup_embed(
             else:
                 limit_info = f" ({count}/∞)"
 
-            value = _circle_line(circle_list, elo_dict, tournament, guild.id) or "*"
+            value = _circle_line(circle_list, tournament=tournament, guild_id=guild.id) or "*"
             circle_sections.append(f" **{circle_name}{limit_info}:**\n {value}")
 
         description = (
@@ -806,8 +822,6 @@ async def build_qualifiers_embed(
     organizer_id = tournament.organizer_id
     organizer_mention = f"<@{organizer_id}>" if organizer_id else "Не указан"
 
-    # Пакетная загрузка статистики — один запрос на все матчи фазы.
-    stats_by_uid = await _tournament_stats_map(tournament)
 
     # Build matches section
     matches_section = []
@@ -819,14 +833,6 @@ async def build_qualifiers_embed(
         captain_b = team_b_data.get("captain", f"П{team_b + 1}")
         name_a = tournament.team_names.get(team_a, captain_a)
         name_b = tournament.team_names.get(team_b, captain_b)
-
-        # Get average skill rating for each team
-        avg_skill_a = await get_team_avg_skill(
-            team_a_data, tournament, stats_by_uid=stats_by_uid
-        )
-        avg_skill_b = await get_team_avg_skill(
-            team_b_data, tournament, stats_by_uid=stats_by_uid
-        )
 
         # Get room info
         # Not added to description anymore - will be added as embed fields later
@@ -899,8 +905,6 @@ async def build_semifinals_embed(
     organizer_id = tournament.organizer_id
     organizer_mention = f"<@{organizer_id}>" if organizer_id else "Не указан"
 
-    # Пакетная загрузка статистики — один запрос на все матчи фазы.
-    stats_by_uid = await _tournament_stats_map(tournament)
 
     # Build matches section
     matches_section = []
@@ -912,14 +916,6 @@ async def build_semifinals_embed(
         captain_b = team_b_data.get("captain", f"П{team_b + 1}")
         name_a = tournament.team_names.get(team_a, captain_a)
         name_b = tournament.team_names.get(team_b, captain_b)
-
-        # Get average skill rating for each team
-        avg_skill_a = await get_team_avg_skill(
-            team_a_data, tournament, stats_by_uid=stats_by_uid
-        )
-        avg_skill_b = await get_team_avg_skill(
-            team_b_data, tournament, stats_by_uid=stats_by_uid
-        )
 
         # Get room info
         # Not added to description anymore - will be added as embed fields later
@@ -993,8 +989,6 @@ async def build_final_embed(
     team_a = tournament.final_teams[0]
     team_b = tournament.final_teams[1]
 
-    # Пакетная загрузка статистики финалистов — один запрос.
-    stats_by_uid = await _tournament_stats_map(tournament)
 
     # Get team names or default to captain names
     team_a_data = tournament.teams[team_a] if team_a < len(tournament.teams) else {}
@@ -1003,14 +997,6 @@ async def build_final_embed(
     captain_b = team_b_data.get("captain", f"П{team_b + 1}")
     name_a = tournament.team_names.get(team_a, captain_a)
     name_b = tournament.team_names.get(team_b, captain_b)
-
-    # Get average skill rating for each team
-    avg_skill_a = await get_team_avg_skill(
-        team_a_data, tournament, stats_by_uid=stats_by_uid
-    )
-    avg_skill_b = await get_team_avg_skill(
-        team_b_data, tournament, stats_by_uid=stats_by_uid
-    )
 
     # Get room info (not displayed in embed, only sent via DM)
     room_data = tournament.final_room

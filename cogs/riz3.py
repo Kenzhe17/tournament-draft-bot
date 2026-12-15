@@ -129,3 +129,7 @@ class Riz3Cog(commands.Cog):
             except Exception:
                 logger.warning("randomizer view restore failed %s",
                                st.get("id"))
+
+
+async def setup(bot):
+    await bot.add_cog(Riz3Cog(bot))
