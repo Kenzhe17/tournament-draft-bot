@@ -100,11 +100,13 @@ class StatusTextModal(discord.ui.Modal):
         new=StatusView(v.discord_id,catalog,fresh if fresh is not None else v.user,
                        guild_id=v.guild_id,selected=v.selected,
                        notice='Статус обновлён.' if ok else 'Не удалось обновить статус.')
+        # stop() до edit — иначе remove_view сносит dispatch нового view
+        # (те же custom_id), см. StatusView._replace.
+        v.stop()
         try:
             await interaction.response.edit_message(view=new,allowed_mentions=discord.AllowedMentions.none())
         except Exception:
             await interaction.response.send_message(view=new,ephemeral=True,allowed_mentions=discord.AllowedMentions.none())
-        v.stop()
 
 
 class StatusView(discord.ui.LayoutView):
@@ -206,11 +208,15 @@ class StatusView(discord.ui.LayoutView):
         args=dict(guild_id=self.guild_id,selected=self.selected)
         args.update(kw)
         view=StatusView(self.discord_id,self.catalog,self.user,**args)
+        # stop() ДО edit: remove_view старого view сносит dispatch-записи
+        # по тем же custom_id — если остановить после edit_message,
+        # только что зарегистрированный новый view теряет обработчики
+        # и следующее нажатие уходит в «приложение не отвечает».
+        self.stop()
         if i.response.is_done():
             await i.edit_original_response(view=view,allowed_mentions=discord.AllowedMentions.none())
         else:
             await i.response.edit_message(view=view,allowed_mentions=discord.AllowedMentions.none())
-        self.stop()
 
     async def _select(self,i):
         values=(i.data or {}).get('values') or []

@@ -1,7 +1,7 @@
 """r!z3 minimal — утверждённый набор команд.
 
-/create draft|random — делегирует существующей турнирной логике
-  (TournamentCog) без перерегистрации её команд.
+/create — создание турнира (выбор режима: рандом или драфт),
+  делегирует существующей турнирной логике (TournamentCog).
 /tournament delete|deleteall|log — управление и журнал турнира.
 /randomizer — самостоятельная утилита случайного распределения.
 """
@@ -34,26 +34,39 @@ class Riz3Cog(commands.Cog):
         from cogs.tournament import TournamentCog
         self._tc = TournamentCog(bot)
 
+    async def _call_tc(self, name: str, *args, **kwargs):
+        """Вызов метода TournamentCog в обход app_commands-обёртки.
+
+        ``self._tc.<name>`` — это ``app_commands.Command``, а не
+        bound-метод: прямой вызов давал TypeError «'Command' object
+        is not callable» и ломал /create и /tournament *. Проверки
+        прав продублированы декораторами Riz3Cog и внутри методов.
+        """
+        cmd = getattr(self._tc, name)
+        callback = getattr(cmd, "callback", None)
+        if callback is None:
+            raise TypeError(f"TournamentCog.{name} is not a command")
+        return await callback(self._tc, *args, **kwargs)
+
     # ---------------------------------------------------------- /create
 
-    create_group = app_commands.Group(
-        name="create", description="Создать турнир")
-
-    @create_group.command(name="draft", description="Турнир с драфтом капитанами")
-    @app_commands.describe(size="Размер турнира: 8, 16 или 32 игрока")
+    @app_commands.command(name="create", description="Создать турнир")
+    @app_commands.describe(
+        size="Размер турнира: 8, 16 или 32 игрока",
+        mode="Режим формирования команд")
+    @app_commands.choices(mode=[
+        app_commands.Choice(name="рандом", value="random"),
+        app_commands.Choice(name="драфт", value="draft"),
+    ])
     @is_org()
-    async def create_draft(
-        self, interaction: discord.Interaction, size: str = "16",
+    async def create(
+        self,
+        interaction: discord.Interaction,
+        mode: app_commands.Choice[str],
+        size: str = "16",
     ) -> None:
-        await self._tc.tournament_create(interaction, size, "draft")
-
-    @create_group.command(name="random", description="Турнир со случайными командами")
-    @app_commands.describe(size="Размер турнира: 8, 16 или 32 игрока")
-    @is_org()
-    async def create_random(
-        self, interaction: discord.Interaction, size: str = "16",
-    ) -> None:
-        await self._tc.tournament_create(interaction, size, "random")
+        await self._call_tc(
+            "tournament_create", interaction, size, mode.value)
 
     # ------------------------------------------------------- /tournament
 
@@ -63,16 +76,16 @@ class Riz3Cog(commands.Cog):
     @tournament_group.command(name="delete", description="Удалить активный турнир")
     @is_channel_organizer_decorator()
     async def tournament_delete(self, interaction: discord.Interaction) -> None:
-        await self._tc.tournament_delete(interaction)
+        await self._call_tc("tournament_delete", interaction)
 
     @tournament_group.command(
         name="deleteall", description="Удалить все активные турниры (только владелец бота)")
     async def tournament_deleteall(self, interaction: discord.Interaction) -> None:
-        await self._tc.tournament_deleteall(interaction)
+        await self._call_tc("tournament_deleteall", interaction)
 
     @tournament_group.command(name="log", description="Журнал действий турнира")
     async def tournament_log(self, interaction: discord.Interaction) -> None:
-        await self._tc.tournament_log(interaction)
+        await self._call_tc("tournament_log", interaction)
 
     # -------------------------------------------------------- /randomizer
 
