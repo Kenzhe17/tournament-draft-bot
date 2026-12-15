@@ -876,8 +876,8 @@ class OrgPanelView(discord.ui.LayoutView):
         container.add_item(
             discord.ui.TextDisplay(
                 content=(
-                    "**ПАНЕЛЬ ОРГАНИЗАТОРА**\n"
-                    "Управление организаторскими ролями сервера."
+                    "## 🪽 ) ノрайз // организаторы\n"
+                    "-# получи доступ и займи свободную роль"
                 )
             )
         )
@@ -896,12 +896,12 @@ class OrgPanelView(discord.ui.LayoutView):
                 )
             else:
                 status_lines.append(
-                    f"`{role_name}` — Свободна · "
+                    f"`{role_name}` — свободна · "
                     f"0/{MAX_ORG_ROLE_HOLDERS}"
                 )
         container.add_item(
             discord.ui.TextDisplay(
-                content="**ОРГАНИЗАТОРСКИЕ РОЛИ**\n"
+                content="◜ роли организаторов\n"
                 + "\n".join(status_lines)
             )
         )
@@ -909,7 +909,7 @@ class OrgPanelView(discord.ui.LayoutView):
         container.add_item(
             discord.ui.TextDisplay(
                 content=(
-                    "Выберите свободную роль. "
+                    "-# Выберите свободную роль. "
                     "После завершения работы сдайте её."
                 )
             )
