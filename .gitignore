@@ -23,3 +23,7 @@ deploy_backups/
 riz3_sessions_*/
 br_snapshot_predeploy.json
 .ci-data/
+
+# WIP events-модуль (Session 04): не импортируется нигде, вне scope
+# r!z3 Minimal — живёт в events-ветках, файл остаётся на диске.
+services/plot_guess.py
