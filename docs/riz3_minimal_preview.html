@@ -1,0 +1,74 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<title>r!z3 — минимальная версия · превью</title>
+<style>
+  :root{--bg:#1e1f22;--card:#2b2d31;--txt:#dbdee1;--mut:#949ba4;--acc:#5865f2;--line:#3f4147}
+  *{box-sizing:border-box;margin:0;padding:0}
+  body{background:var(--bg);color:var(--txt);font:14px/1.5 "Segoe UI",system-ui,sans-serif;padding:32px}
+  h1{font-size:20px;margin-bottom:4px}
+  h2{font-size:15px;color:var(--mut);text-transform:uppercase;letter-spacing:.08em;margin:28px 0 12px}
+  .sub{color:var(--mut);margin-bottom:24px}
+  .grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(340px,1fr));gap:16px}
+  .card{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:16px 18px}
+  .card h3{font-size:14px;margin-bottom:8px}
+  .card p{color:var(--mut);font-size:13px}
+  .cmd{display:inline-block;background:#1a1b1e;border:1px solid var(--line);border-radius:6px;padding:2px 8px;margin:2px 4px 2px 0;font-family:Consolas,monospace;font-size:12px}
+  .tag{display:inline-block;font-size:11px;color:var(--mut);border:1px solid var(--line);border-radius:10px;padding:1px 8px;margin-left:6px}
+  ul{list-style:none}
+  li{padding:3px 0;color:var(--mut);font-size:13px}
+  li b{color:var(--txt);font-weight:600}
+</style>
+</head>
+<body>
+<h1>r!z3 — минимальная утверждённая версия</h1>
+<p class="sub">Monochrome Soft Dark · ветка <code>feat/riz3-minimal</code> · архив <code>archive/pre-minimal-2026-12-15</code></p>
+
+<h2>Community Cards</h2>
+<div class="grid">
+  <div class="card"><h3>Info Card <span class="tag">/d8panel info · /info publish</span></h3><p>Информационный центр: правила, каналы, ссылки. Публикация — админ.</p></div>
+  <div class="card"><h3>Role Card <span class="tag">/d8panel roles</span></h3><p>Каталог ролей: 15 обычных + 5 booster + функциональные. Self-assign через селекты.</p></div>
+  <div class="card"><h3>Status Card <span class="tag">#статусы</span></h3><p>15 Discord Presence активностей. Бесплатное переключение, одна постоянная карточка, без /status.</p></div>
+  <div class="card"><h3>Welcome Card</h3><p>Приветствие новых участников (on_member_join).</p></div>
+</div>
+
+<h2>Tournament</h2>
+<div class="grid">
+  <div class="card"><h3>/create draft</h3><p>Драфт капитанами: регистрация → драфт → команды → отбор → финал → победитель.</p></div>
+  <div class="card"><h3>/create random</h3><p>Случайное формирование команд из зарегистрированных.</p></div>
+  <div class="card"><h3>Управление</h3><p><span class="cmd">/tournament delete</span><span class="cmd">/tournament deleteall</span><span class="cmd">/tournament log</span> — отмена, журнал, защита завершённых.</p></div>
+  <div class="card"><h3>Без статистики</h3><p>Победитель подтверждается без K/D. ELO/SR/AVG/ставки удалены. Значок роли рядом с ником.</p></div>
+</div>
+
+<h2>Randomizer</h2>
+<div class="grid">
+  <div class="card"><h3>/randomizer</h3><p><span class="cmd">teams</span><span class="cmd">players</span><span class="cmd">name</span> — регистрация кнопкой, автозакрытие, подтверждение при неравных командах, перемешать, завершить. Не турнир.</p></div>
+</div>
+
+<h2>Сервисные</h2>
+<div class="grid">
+  <div class="card"><h3>VAC</h3><p><span class="cmd">/vac</span><span class="cmd">/unvac</span><span class="cmd">/vacs</span></p></div>
+  <div class="card"><h3>Voice Control</h3><p><span class="cmd">/voice</span><span class="cmd">/voice_emergency</span> — голосовые комнаты и управление (owner).</p></div>
+  <div class="card"><h3>Рейтинги</h3><p>Voice Activity + Chat Activity — карточки через <span class="cmd">/d8panel ratings_voice|ratings_msgs</span>.</p></div>
+  <div class="card"><h3>Организаторы</h3><p>ORG-1 / ORG-2 (ORG-3 удалён). Панель — слот <span class="cmd">org</span> в /d8panel.</p></div>
+  <div class="card"><h3>Info publish</h3><p><span class="cmd">/info publish|update|status|validate</span> — админ.</p></div>
+</div>
+
+<h2>Slash-команды (полный список)</h2>
+<div class="card">
+<p>
+<span class="cmd">/create draft</span><span class="cmd">/create random</span>
+<span class="cmd">/tournament delete</span><span class="cmd">/tournament deleteall</span><span class="cmd">/tournament log</span>
+<span class="cmd">/randomizer</span>
+<span class="cmd">/info publish</span><span class="cmd">/info update</span><span class="cmd">/info status</span><span class="cmd">/info validate</span>
+<span class="cmd">/vac</span><span class="cmd">/unvac</span><span class="cmd">/vacs</span>
+<span class="cmd">/voice</span><span class="cmd">/voice_emergency</span>
+<span class="cmd">/d8panel</span>
+</p>
+</div>
+
+<h2>Удалено</h2>
+<div class="card"><p>Экономика, REP, магазин, инвентарь, bank/rob/sell, ставки, игры (blackjack, quiz, pets и др.), BR, CashCup, Ultimatum, MM, тикеты, соц-панели, /status, ORG-3, фоновые задачи экономики.</p></div>
+</body>
+</html>
