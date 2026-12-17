@@ -275,9 +275,8 @@ class Tournament:
     # Match IDs whose ELO was already awarded (idempotency guard)
     processed_elo_matches: set[str] = field(default_factory=set)
 
-    # Турнирные награды (distribute_earnings) уже начислены —
-    # защита от двойной выплаты при повторном подтверждении финала
-    # после рестарта между начислением и сохранением состояния.
+    # Турнирные награды уже начислены — защита от двойной
+    # выплаты при повторном подтверждении финала после рестарта.
     earnings_awarded: bool = False
 
     # OCR-сессии результатов матчей (скриншот → ручное сопоставление игроков)
@@ -1534,93 +1533,6 @@ class Tournament:
                                 pass
         except Exception:
             pass
-
-    def calculate_earnings(self, player_name: str, position: int) -> int:
-        """Рассчитать награды за турнир по позиции."""
-        # Base rewards
-        if position == 1:  # Winner
-            return 100
-        elif position == 2:  # 2nd place
-            return 50
-        elif position == 3:  # 3rd place
-            return 30
-        elif position <= 4:  # Finalist (4th place)
-            return 20
-        else:  # Participation
-            return 20
-
-    async def distribute_earnings(self, guild_id: int) -> dict[str, int]:
-        """Распределить награды всем участникам турнира. Возвращает словарь {player_name: earnings}."""
-        from storage.user_balance_store import user_balance_store
-        from storage.player_stats_store import player_stats_store
-        from datetime import datetime
-
-        earnings_map = {}
-        today = datetime.now().strftime("%Y-%m-%d")
-        DAILY_LIMIT = 500
-
-        # Distribute to all players based on their final position
-        for player_name, user_id in self.player_user_ids.items():
-            # Determine position based on winner and teams
-            position = 5  # Default: participation
-            if self.winner_team_index is not None:
-                # Check if player is on winning team
-                winner_team = self.teams[self.winner_team_index] if self.winner_team_index < len(self.teams) else {}
-                if player_name in winner_team.values():
-                    position = 1
-                else:
-                    # Check other teams for 2nd, 3rd, 4th place
-                    for team_idx, team in enumerate(self.teams):
-                        if team_idx != self.winner_team_index and player_name in team.values():
-                            position = team_idx + 2  # 2nd, 3rd, 4th place
-                            break
-
-            # Calculate earnings
-            earnings = self.calculate_earnings(player_name, position)
-            
-            # Check daily limit
-            stats = await player_stats_store.get(guild_id, user_id)
-            if stats:
-                # Reset daily counter if it's a new day
-                if stats.daily_coins_date != today:
-                    stats.daily_tournament_coins = 0
-                    stats.daily_coins_date = today
-                
-                # Calculate remaining allowance
-                remaining = DAILY_LIMIT - stats.daily_tournament_coins
-                if remaining <= 0:
-                    earnings = 0  # Already hit daily limit
-                elif earnings > remaining:
-                    earnings = remaining  # Cap at remaining allowance
-                
-                # Update daily counter
-                stats.daily_tournament_coins += earnings
-                await player_stats_store.set(stats)
-            
-            earnings_map[player_name] = earnings
-
-            # Add to balance (only if earnings > 0)
-            if earnings > 0:
-                await user_balance_store.add_balance(guild_id, user_id, earnings)
-
-            # Update player stats total earnings and XP
-            if stats:
-                stats.total_earnings += earnings
-                stats.tournament_participations += 1
-
-                # Add XP rewards
-                xp_reward = 50  # Base XP for tournament participation
-                if position == 1:  # Winner
-                    xp_reward += 100
-                elif position <= 3:  # Top 3
-                    xp_reward += 75
-                elif position <= 4:  # Finalist
-                    xp_reward += 50
-
-                stats.add_xp(xp_reward)
-                await player_stats_store.set(stats)
-
-        return earnings_map
 
     def is_player_active(self, user_id: int) -> bool:
         """Проверить активен ли игрок в этом турнире.

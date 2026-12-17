@@ -261,6 +261,94 @@ async def ensure_player_stats_schema(conn) -> None:
             f"ALTER TABLE player_stats DROP COLUMN IF EXISTS {_col}")
 
 
+# ---------------------------------------------------------------------------
+# Минимальная схема player_stats (clean core).
+#
+# Реально читаемые минимальным runtime колонки:
+#   guild_id, user_id — ключ и маппинг имя→Discord ID (matches_view);
+#   name              — отображение/поиск по нику;
+#   elo               — distribute_by_elo (views/setup_view);
+#   games             — порог «3+ катки» для SR (models/tournament);
+#   total_kills, total_deaths — Skill Rating (models/player_stats);
+#   last_elo_change   — дельта ELO в карточке матча (matches_view).
+#
+# НЕ создаются в minimal: wins/finals/streaks, xp/level/
+# xp_to_next_level, total_earnings, tournament_participations,
+# description, avatar_url, reputation, birthday, spouse_id,
+# daily_tournament_coins, daily_coins_date, best_match_kills,
+# total_elo_change — их нет в графе чтения minimal runtime
+# (записи в player_stats из minimal-пути отсутствуют вообще:
+# статистика матчей живёт в match_history/temp_match_stats).
+# Полная legacy-схема остаётся в ensure_player_stats_schema() → init_db().
+# ---------------------------------------------------------------------------
+
+PLAYER_STATS_MINIMAL_COLUMNS = (
+    "elo", "games", "total_kills", "total_deaths", "last_elo_change",
+)
+
+
+async def ensure_player_stats_minimal_schema(conn) -> None:
+    """Минимальная идемпотентная схема player_stats для clean core.
+
+    Создаёт таблицу только с колонками, которые читает minimal
+    runtime. На существующей БД (полная схема) ничего не удаляет —
+    только гарантирует наличие PK (guild_id, user_id) и минимальных
+    колонок. Повторный запуск безопасен.
+    """
+    table_exists = await conn.fetchval("""
+        SELECT EXISTS (
+            SELECT FROM information_schema.tables
+            WHERE table_name = 'player_stats'
+        )
+    """)
+
+    if not table_exists:
+        await conn.execute("""
+            CREATE TABLE player_stats (
+                guild_id BIGINT NOT NULL,
+                user_id BIGINT NOT NULL,
+                name TEXT NOT NULL,
+                elo INTEGER DEFAULT 1000,
+                games INTEGER DEFAULT 0,
+                total_kills INTEGER DEFAULT 0,
+                total_deaths INTEGER DEFAULT 0,
+                last_elo_change INTEGER DEFAULT 0,
+                PRIMARY KEY (guild_id, user_id)
+            )
+        """)
+        return
+
+    # Существующая таблица (любая схема): гарантируем PK и колонки.
+    user_id_exists = await conn.fetchval("""
+        SELECT EXISTS (
+            SELECT FROM information_schema.columns
+            WHERE table_name = 'player_stats'
+            AND column_name = 'user_id'
+        )
+    """)
+    if not user_id_exists:
+        await conn.execute(
+            "ALTER TABLE player_stats ADD COLUMN user_id BIGINT DEFAULT 0")
+
+    pk_info = await conn.fetchval("""
+        SELECT conname
+        FROM pg_constraint
+        WHERE conrelid = 'player_stats'::regclass
+        AND contype = 'p'
+    """)
+    if not pk_info or "user_id" not in str(pk_info):
+        await conn.execute(
+            "ALTER TABLE player_stats DROP CONSTRAINT IF EXISTS player_stats_pkey")
+        await conn.execute(
+            "ALTER TABLE player_stats ADD PRIMARY KEY (guild_id, user_id)")
+
+    for col in PLAYER_STATS_MINIMAL_COLUMNS:
+        default = "1000" if col == "elo" else "0"
+        await conn.execute(
+            "ALTER TABLE player_stats "
+            f"ADD COLUMN IF NOT EXISTS {col} INTEGER DEFAULT {default}")
+
+
 async def init_db() -> None:
     """Initialize database tables (полная legacy-схема)."""
     logger.info("init_db() called - starting database initialization")
@@ -1239,8 +1327,9 @@ async def init_minimal_db() -> None:
     """Минимальная инициализация БД для riz3-clean runtime.
 
     Создаёт ТОЛЬКО таблицы, нужные активным функциям:
-    - player_stats — SR/статистика/косметика в турнирных карточках
-      и draft-логике (player_stats_store).
+    - player_stats (минимальный набор колонок) — elo/SR/games
+      для распределения команд и дельта ELO в карточках матчей;
+      маппинг имя→user_id (matches_view).
 
     Остальные сторы minimal-рантайма устанавливают свои таблицы
     лениво при первом обращении (CREATE TABLE IF NOT EXISTS):
@@ -1256,5 +1345,5 @@ async def init_minimal_db() -> None:
     logger.info("init_minimal_db() called - minimal schema only")
     pool = await get_pool()
     async with pool.acquire() as conn:
-        await ensure_player_stats_schema(conn)
+        await ensure_player_stats_minimal_schema(conn)
     logger.info("init_minimal_db() done")

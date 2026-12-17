@@ -17,28 +17,24 @@
 
 from __future__ import annotations
 
-import importlib.util
 import logging
-import os
 
 import discord
 
-# bot.py нельзя импортировать как `bot` — в проекте есть пакет bot/,
-# который затеняет модуль. Загружаем файл явно.
-_spec = importlib.util.spec_from_file_location(
-    "_riz3_bot_main", os.path.join(os.path.dirname(__file__), "bot.py"))
-_bot_main = importlib.util.module_from_spec(_spec)
-_spec.loader.exec_module(_bot_main)
+# Минимальное ядро — bot_core.CoreBot: только нужные компоненты
+# (tournament store/views, update карточки, draft timer, recovery).
+# Полный классический TournamentBot из bot.py НЕ импортируется —
+# его legacy-системы не попадают в граф minimal runtime.
+from bot_core import CoreBot
+from storage.json_store import store
 
-TournamentBot = _bot_main.TournamentBot
-logger = _bot_main.logger
-store = _bot_main.store
+logger = logging.getLogger(__name__)
 
 from config import DATABASE_URL, GUILD_ID, guild_allowed
 
 
-class MinimalBot(TournamentBot):
-    """TournamentBot с минимальным набором cogs и фоновых задач."""
+class MinimalBot(CoreBot):
+    """CoreBot с минимальным набором cogs и фоновых задач."""
 
     async def setup_hook(self) -> None:
         # Perf-метрики (опционально).
@@ -203,82 +199,6 @@ class MinimalBot(TournamentBot):
             logger.warning("Room card view registration failed: %s", exc)
 
         self.tree.on_error = self.on_app_command_error
-
-    async def _recover_on_ready(self) -> None:
-        """Восстановление после рестарта — только активный набор:
-        турнирные карточки/комнаты, журнал, панель организаторов,
-        матч-карточки. BR/Ultimatum/Access/MM/economy recovery нет.
-        """
-        import os
-        commit = (
-            os.getenv("RAILWAY_GIT_COMMIT_SHA")
-            or os.getenv("GIT_COMMIT_SHA") or "unknown")
-        logger.info("Бот запущен (minimal) как %s (ID: %s), commit=%s",
-                    self.user, self.user.id, commit[:10])
-
-        # Довести отложенные публикации карточек комнат турниров.
-        try:
-            from services.room_publisher import retry_pending_rooms
-            resolved = await retry_pending_rooms(self)
-            if resolved:
-                logger.info("room publish recovery: %d", resolved)
-        except Exception as e:
-            logger.error("room publish recovery failed: %s", e)
-
-        # Журнал турниров: догнать pending, карточки, ссылки итогов.
-        try:
-            from services import tournament_journal
-            stats = await tournament_journal.recover(self)
-            if stats.get("scheduled"):
-                logger.info("tournament journal recovery: %s", stats)
-        except Exception as e:
-            logger.error("tournament journal recovery failed: %s", e)
-
-        # Панель организатора ORG-1/2.
-        try:
-            from views.org_role_view import load_state, OrgPanelView
-            from utils.banner import edit_attachments as _banner_att
-            state = load_state()
-            if state.message_id > 0 and state.channel_id > 0 \
-                    and state.guild_id > 0:
-                guild = self.get_guild(state.guild_id)
-                channel = guild.get_channel(state.channel_id) if guild else None
-                if channel:
-                    try:
-                        message = await channel.fetch_message(state.message_id)
-                        view = OrgPanelView(guild=guild, state=state)
-                        self.add_view(view, message_id=state.message_id)
-                        try:
-                            att = _banner_att(message)
-                            edit_kwargs = {}
-                            if att is not None:
-                                edit_kwargs["attachments"] = att
-                            await message.edit(
-                                view=view,
-                                allowed_mentions=discord.AllowedMentions.none(),
-                                **edit_kwargs)
-                        except Exception as exc:
-                            logger.warning("Org panel re-render failed: %s", exc)
-                        logger.info("Org role panel restored")
-                    except discord.NotFound:
-                        logger.warning("Org role message not found")
-        except Exception as e:
-            logger.error("Error restoring org role view: %s", e)
-
-        # Обновить карточки анонсов матчей (идемпотентно).
-        async def _refresh_match_cards() -> None:
-            try:
-                from services.match_announcer import refresh_announced_cards
-                await refresh_announced_cards(self)
-            except Exception as exc:
-                logger.warning("Match card refresh failed: %s", exc)
-
-        self._recovery_tasks.start("match_cards", _refresh_match_cards)
-
-        commands = list(self.tree.walk_commands())
-        logger.info("Зарегистрировано %d команд (minimal)", len(commands))
-        for cmd in commands:
-            logger.info("  - /%s", cmd.name)
 
 
 def main() -> None:

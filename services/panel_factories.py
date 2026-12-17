@@ -15,7 +15,6 @@ import discord
 
 from utils.design import social_style
 
-from services import profile_settings
 
 logger = logging.getLogger(__name__)
 
@@ -30,6 +29,7 @@ def _esc(text) -> str:
 class _BioModal(discord.ui.Modal, title="Описание профиля"):
     def __init__(self, guild_id: int, user_id: int, name: str):
         super().__init__()
+        from services import profile_settings
         self.guild_id = guild_id
         self.user_id = user_id
         self.name = name
@@ -42,6 +42,7 @@ class _BioModal(discord.ui.Modal, title="Описание профиля"):
         self.add_item(self.bio)
 
     async def on_submit(self, interaction: discord.Interaction) -> None:
+        from services import profile_settings
         ok, msg = await profile_settings.set_description(
             self.guild_id, self.user_id, self.name, self.bio.value)
         await interaction.response.send_message(
@@ -63,6 +64,7 @@ class _BirthdayModal(discord.ui.Modal, title="День рождения"):
         self.add_item(self.day)
 
     async def on_submit(self, interaction: discord.Interaction) -> None:
+        from services import profile_settings
         ok, msg = await profile_settings.set_birthday(
             self.guild_id, self.user_id, self.name, self.day.value)
         await interaction.response.send_message(
