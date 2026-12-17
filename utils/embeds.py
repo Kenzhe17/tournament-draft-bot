@@ -1,9 +1,9 @@
 """Построение Discord Embed-сообщений для турнира.
 
-Minimal Manga: единая карточка «ノ райз // турниры» —
-author-строка, заголовок «MODE #NNN», монохромная
-манга-иллюстрация стадии (utils/tournament_art) и
-текстовые блоки, которые compose() раскладывает по секциям.
+Minimal Manga: единая карточка «MODE #NNN» —
+заголовок, монохромная манга-иллюстрация стадии
+(utils/tournament_art) и текстовые блоки, которые
+compose() раскладывает по секциям.
 """
 
 from __future__ import annotations
@@ -78,7 +78,6 @@ def create_progress_bar(current: int, total: int, length: int = 10) -> str:
 # Minimal Manga: общая шапка карточки
 # ---------------------------------------------------------------------------
 
-_CARD_AUTHOR = "ノ райз // турниры"
 # Тёмный нейтральный цвет Embed — в CV2 цвет не даёт цветной полосы,
 # но сохраняет единый вид в классических клиентах/фолбэках.
 _CARD_COLOR = discord.Color.from_rgb(24, 24, 28)
@@ -146,9 +145,10 @@ def _base_card(
     tournament: Tournament,
     *,
     title: str | None = None,
-    with_author: bool = True,
 ) -> discord.Embed:
-    """Embed-карточка Minimal Manga: шапка + заголовок + иллюстрация."""
+    """Embed-карточка Minimal Manga: заголовок + иллюстрация.
+
+    Без author-строки — единый стандарт: только «MODE #NNN»."""
     embed = _MangaEmbed(
         title=title or _title(tournament),
         color=_CARD_COLOR,
@@ -156,8 +156,6 @@ def _base_card(
     # Minimal Manga: без '>'-полосок перед каждым блоком —
     # иерархия задаётся заголовками и разделителями.
     embed._no_quote_blocks = True
-    if with_author:
-        embed.set_author(name=_CARD_AUTHOR)
     media = tournament_art.media_for(tournament)
     if media:
         # compose() подхватывает _top_media/_top_media_inside и
@@ -167,19 +165,27 @@ def _base_card(
     return embed
 
 
-def _team_num(tournament: Tournament, index: int) -> str:
-    """Метка команды: номер (+ кастомное имя, если организатор
-    его переименовал). Единый формат «N» / «N · Имя»."""
-    label = str(index + 1)
+def _team_custom(tournament: Tournament, index: int) -> str:
+    """Кастомное имя команды — только после переименования
+    организатором (team_names_changed_teams)."""
     custom = tournament.team_names.get(index)
     if custom and index in tournament.team_names_changed_teams:
-        label = f"{label} · {custom}"
-    return label
+        return str(custom)
+    return ""
 
 
 def _team_label(tournament: Tournament, index: int) -> str:
-    """Метка команды для карточек — номер (совместимость имени)."""
-    return _team_num(tournament, index)
+    """Метка команды без markdown: «N» или «N · Имя»."""
+    custom = _team_custom(tournament, index)
+    return f"{index + 1} · {custom}" if custom else str(index + 1)
+
+
+def _team_tag(tournament: Tournament, index: int) -> str:
+    """Метка команды с markdown: номер — отдельное выделение,
+    имя команды не смешивается с номером: ``**N** · Имя``."""
+    custom = _team_custom(tournament, index)
+    tag = f"**{index + 1}**"
+    return f"{tag} · {custom}" if custom else tag
 
 
 def _team_line(
@@ -189,9 +195,9 @@ def _team_line(
     guild: discord.Guild | None = None,
 ) -> str:
     """Строка команды единого стандарта:
-    ``**N** · игрок1 игрок2 ...``."""
+    ``**N** · имя имя ...``."""
     return (
-        f"**{_team_num(tournament, index)}** · "
+        f"{_team_tag(tournament, index)} · "
         f"{team_roster_mentions(tournament, team)}"
     )
 
@@ -348,7 +354,7 @@ async def build_setup_embed(
     tournament: Tournament, guild: discord.Guild
 ) -> discord.Embed:
     """Embed регистрации — Minimal Manga."""
-    embed = _base_card(tournament, with_author=False)
+    embed = _base_card(tournament)
 
     if tournament.formation_mode == FormationMode.RANDOM:
         # RANDOM: единый пул участников.
@@ -502,12 +508,12 @@ def _bracket_block(
             if is_completed:
                 winner_info = (
                     f"\n  **Победитель:** "
-                    f"**{_team_label(tournament, winners[i])}**"
+                    f"{_team_tag(tournament, winners[i])}"
                 )
 
         matches_section.append(
-            f"**{i + 1}.** **{_team_label(tournament, team_a)}** vs "
-            f"**{_team_label(tournament, team_b)}**"
+            f"**{i + 1}.** {_team_tag(tournament, team_a)} vs "
+            f"{_team_tag(tournament, team_b)}"
             f"{winner_info}"
             f"{_room_status_suffix(tournament, phase_key, i)}"
         )
@@ -597,9 +603,11 @@ async def build_winner_embed(
     blocks: list[str] = ["Турнир завершён"]
 
     if idx is not None and 0 <= idx < len(tournament.teams or []):
+        # Кастомный эмодзи winner (EMOJI_WINNER), иначе unicode 🏆.
+        badge = get_emoji("winner") or "🏆"
         blocks += [
             "",
-            f":winner: - {_team_line(tournament, idx, tournament.teams[idx], guild)}",
+            f"{badge} - {_team_line(tournament, idx, tournament.teams[idx], guild)}",
         ]
 
     teams = _teams_text(tournament, guild)

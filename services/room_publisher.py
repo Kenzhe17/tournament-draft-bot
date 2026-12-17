@@ -54,10 +54,10 @@ T_ROOM_ID = re.compile(
 
 
 def _team_display_name(tournament: "Tournament", idx: int) -> str:
-    """«Команда N» (+ кастомное имя после переименования) —
-    та же нумерация, что в карточках турнира."""
-    from utils.embeds import _team_label
-    return _team_label(tournament, idx)
+    """Метка команды с markdown: ``**N**`` (+ `` · Имя`` после
+    переименования) — та же нумерация, что в карточках турнира."""
+    from utils.embeds import _team_tag
+    return _team_tag(tournament, idx)
 
 
 def _roster_mentions(
@@ -138,8 +138,8 @@ def build_room_card_view(
     view.text(f"### {_tournament_title(tournament)}")
     view.sep()
     view.text(_room_title(m))
-    view.text(f"**{name1}** · {_roster_mentions(tournament, t1)}")
-    view.text(f"**{name2}** · {_roster_mentions(tournament, t2)}")
+    view.text(f"{name1} · {_roster_mentions(tournament, t1)}")
+    view.text(f"{name2} · {_roster_mentions(tournament, t2)}")
     view.text(f"**Пароль:** `{room.get('password', '')}`")
     view.row(discord.ui.Button(
         style=discord.ButtonStyle.primary,
@@ -172,9 +172,8 @@ def build_room_notify_view(
     name2 = _team_display_name(tournament, m["teams"][1])
 
     lines = [
-        "-# ノ райз // комнаты",
         "**КОМНАТА ОТКРЫТА**",
-        f"**{name1}** vs **{name2}**",
+        f"{name1} vs {name2}",
         _roster_mentions(tournament, t1),
         _roster_mentions(tournament, t2),
     ]

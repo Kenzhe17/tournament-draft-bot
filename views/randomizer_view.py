@@ -17,7 +17,6 @@ from utils import tournament_art
 logger = logging.getLogger(__name__)
 
 _ACCENT = 0x74747D
-_CARD_AUTHOR = "ノ райз // randomizer"
 
 
 def _mentions(guild: discord.Guild | None, user_ids: list[int]) -> str:
@@ -58,7 +57,6 @@ def card_embed(state: dict, guild: discord.Guild | None = None) -> discord.Embed
 
     embed = _MangaEmbed(title=name, color=_ACCENT)
     embed._no_quote_blocks = True
-    embed.set_author(name=_CARD_AUTHOR)
 
     lines = [
         f"**{teams} команд × {per} игрока** · {status}",

@@ -119,7 +119,8 @@ def _state(**kw):
 
 def test_randomizer_card_embed_style():
     embed = rv.card_embed(_state())
-    assert embed.author and embed.author.name == "ノ райз // randomizer"
+    # Без author-строки — единый стандарт карточек.
+    assert not embed.author or not embed.author.name
     text = (embed.description or "") + (embed.title or "")
     assert "2 команд × 2 игрока" in text
     assert "4/4" in text

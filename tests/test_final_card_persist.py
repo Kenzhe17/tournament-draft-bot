@@ -127,7 +127,10 @@ class TestMangaCards:
         assert "Шторм" not in _embed_text(embed)
         t.team_names_changed_teams.add(0)
         embed = await embeds.build_teams_embed(t, _guild())
-        assert "1 · Шторм" in _embed_text(embed)
+        text = _embed_text(embed)
+        # Номер и имя — раздельные выделения: «**1** · Шторм».
+        assert "**1** · Шторм" in text
+        assert "**1 · Шторм**" not in text
 
     @pytest.mark.asyncio
     async def test_bracket_uses_numbering(self):
@@ -150,8 +153,11 @@ class TestMangaCards:
         assert "ИТОГИ" not in text
         assert "Турнир завершён" in text
         assert "**КОМАНДЫ**" in text
-        # Строка победителя отдельным блоком, все команды в общем списке.
-        assert ":winner: - **1** ·" in text
+        # Строка победителя отдельным блоком (эмодзи winner:
+        # кастомный <:winner:id> или fallback 🏆), все команды
+        # в общем списке.
+        assert ("🏆" in text or "winner" in text)
+        assert " - **1** ·" in text
         for i in range(1, 5):
             assert f"**{i}** ·" in text
         assert "★" not in text
