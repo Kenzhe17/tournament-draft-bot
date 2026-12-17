@@ -329,6 +329,9 @@ async def test_files_view_exact_list():
     assert "ノライズ // библиотека" in text
     assert "🪽" in text
     assert "хз какбута нужное чот" in text
+    # Пинг роли — в самом низу карточки (после последней ссылки).
+    assert text.index("<@&1268968155322257549>") > text.index(
+        "Windows 10/11 activation")
     # Три группы с заголовками //.
     for g in ("ФАЙЛЫ", "ЭМУЛЯТОРЫ", "ДЛЯ ПК"):
         assert f"// {g}" in text
