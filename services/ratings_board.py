@@ -395,8 +395,15 @@ async def _on_page(
                 ephemeral=True,
                 allowed_mentions=discord.AllowedMentions.none())
             return
-        rank, _score = rank_info
-        page = (rank - 1) // PAGE_SIZE
+        rank, score = rank_info
+        # «Моё место» — ephemeral с позицией нажавшего, карточка
+        # и её страница не переключаются.
+        await interaction.response.send_message(
+            f"Твоё место в рейтинге: **#{rank}** — "
+            f"{_VALUE_FMT[kind](score)}",
+            ephemeral=True,
+            allowed_mentions=discord.AllowedMentions.none())
+        return
     if page < 0:
         await interaction.response.send_message(
             "Недоступно.", ephemeral=True,
