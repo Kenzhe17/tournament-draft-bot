@@ -147,6 +147,16 @@ ALTER TABLE presence.users
 -- Сбрасывается при disable и при смене установленного шаблона.
 ALTER TABLE presence.users
     ADD COLUMN IF NOT EXISTS timer_started_at timestamptz;
+
+-- Online/offline-aware таймер: бот репортит gateway-статус.
+-- paused_at — начало текущей оффлайн-паузы (NULL = не на паузе),
+-- paused_seconds — сумма завершённых оффлайн-интервалов.
+-- Discord start = timer_started_at + paused_seconds + текущая пауза,
+-- т.е. минуты копятся только пока пользователь онлайн.
+ALTER TABLE presence.users
+    ADD COLUMN IF NOT EXISTS paused_seconds bigint NOT NULL DEFAULT 0;
+ALTER TABLE presence.users
+    ADD COLUMN IF NOT EXISTS paused_at timestamptz;
 """
 
 
