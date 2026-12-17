@@ -156,7 +156,6 @@ def _fallback_view(phase, reason=""):
     labels = {
         TournamentPhase.SETUP: ["Участвовать", "Участники"],
         TournamentPhase.DRAFT: ["Выбрать"],
-        TournamentPhase.TEAMS: ["К апруву"],
     }
     for lab in labels.get(phase, ["Действие"]):
         v.add_item(discord.ui.Button(
@@ -197,15 +196,29 @@ async def _states() -> list[tuple[str, str, object]]:
     _fill_draft_reg(t, fill=14)
     out.append(("3 · Регистрация заполнена — DRAFT", "real", await _card(t)))
 
-    # 4. Сформированные команды Draft
+    # 4. DRAFT — фаза драфта; по завершении команды
+    #    формируются автоматически и сразу открывается сетка
+    #    (промежуточной фазы «Команды сформированы» нет).
     _num["n"] = 4
-    t = _mk(mode=FormationMode.DRAFT, phase=TournamentPhase.TEAMS)
-    _fill_teams(t)
-    out.append(("4 · Команды сформированы — DRAFT", "real", await _card(t)))
+    t = _mk(mode=FormationMode.DRAFT, phase=TournamentPhase.DRAFT)
+    _fill_draft_reg(t, fill=14)
+    t.captains = _names("Капитан", t.captain_count)
+    t.captain_order = list(range(t.captain_count))
+    t.picks = {
+        str(pos): {"2": f"Игрок{pos * 4 + 1:02d}",
+                   "3": f"Игрок{pos * 4 + 2:02d}",
+                   "4": f"Игрок{pos * 4 + 3:02d}"}
+        for pos in range(t.captain_count)
+    }
+    t.current_circle = 2
+    t.available = {"2": _names("Игрок", 30)}
+    out.append(("4 · Драфт — выбор игроков (затем сразу сетка)",
+                "real", await _card(t)))
 
-    # 5. Сформированные команды Random
+    # 5. RANDOM — «Старт» сразу формирует команды и сетку:
+    #    показываем карточку финала с командами.
     _num["n"] = 5
-    t = _mk(mode=FormationMode.RANDOM, phase=TournamentPhase.TEAMS,
+    t = _mk(mode=FormationMode.RANDOM, phase=TournamentPhase.FINAL,
             size=TournamentSize.EIGHT)
     names = _names("Игрок", 8)
     _uid_map(t, names)
@@ -214,7 +227,9 @@ async def _states() -> list[tuple[str, str, object]]:
         {"captain": names[0], "players": names[:4]},
         {"captain": names[4], "players": names[4:]},
     ]
-    out.append(("5 · Команды сформированы — RANDOM", "real", await _card(t)))
+    t.final_teams = [0, 1]
+    out.append(("5 · RANDOM — после «Старт»: команды и финал",
+                "real", await _card(t)))
 
     # 6. Квалификационные матчи — отбор
     _num["n"] = 6

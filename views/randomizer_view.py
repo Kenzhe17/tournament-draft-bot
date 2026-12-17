@@ -387,6 +387,6 @@ class RandomizerView(discord.ui.View):
         self.add_item(_OrgButton(rid, "close", "Закрыть регистрацию",
                                  discord.ButtonStyle.secondary, state))
         self.add_item(_OrgButton(rid, "shuffle", "Перемешать",
-                                 discord.ButtonStyle.primary, state))
+                                 discord.ButtonStyle.secondary, state))
         self.add_item(_OrgButton(rid, "finish", "Завершить",
                                  discord.ButtonStyle.success, state))
