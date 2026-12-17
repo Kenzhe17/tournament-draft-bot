@@ -29,6 +29,15 @@ _EMOJI_INVITE = "<:002_white_swirl:1582519223421378730>"
 # Канал «🔊・перекинуть» — целевой для кнопки voice.
 VOICE_LINK_CHANNEL_ID = 1575514732302172344
 
+# Кастомные эмодзи кнопок info/voice/chat (ID из ТЗ). Эмодзи ищется
+# в кэше гильдии; если не найден — fallback на unicode в label.
+_BTN_EMOJI_IDS = {
+    "info": 1579554593912660020,
+    "voice": 1579554938214809640,
+    "chat": 1579554403512225882,
+}
+_BTN_FALLBACK = {"info": "🪐", "voice": "🔊", "chat": "💬"}
+
 
 def _channel_url(guild_id: int, channel_id: int | None) -> str | None:
     if not channel_id:
@@ -48,9 +57,7 @@ def build_welcome_view(
     voice_channel_id: int | None = VOICE_LINK_CHANNEL_ID,
 ) -> discord.ui.LayoutView:
     """CV2-view приветствия — второй референс: заголовок с числом
-    участников и иконкой бота, компактная нижняя строка с датой."""
-    import time
-
+    участников и иконкой бота."""
     guild = member.guild
     gid = guild.id if guild else 0
     count = member_count if member_count is not None else (
@@ -92,33 +99,35 @@ def build_welcome_view(
 
     container = discord.ui.Container(
         section, accent_color=_ACCENT)
-    container.add_item(discord.ui.Separator(
-        spacing=discord.SeparatorSpacing.small))
-    container.add_item(discord.ui.TextDisplay(
-        f"-# рады видеть тебя здесь ! • "
-        f"<t:{int(time.time())}:f> {heart}"))
 
     view = discord.ui.LayoutView(timeout=None)
     view.add_item(container)
 
     # Три кнопки-ссылки под карточкой: info / voice / chat.
-    # У button label нет кастомных эмодзи — только unicode.
-    links: list[tuple[str, str]] = []
+    # Иконки — утверждённые кастомные эмодзи гильдии.
+    links: list[tuple[str, str, int]] = []
     seen: set[str] = set()
-    for label, cid in (
-        ("🪐 info", info_channel_id),
-        ("🔊 voice", voice_channel_id),
-        ("💬 chat", chat_channel_id),
+    for key, cid in (
+        ("info", info_channel_id),
+        ("voice", voice_channel_id),
+        ("chat", chat_channel_id),
     ):
         url = _channel_url(gid, cid)
         if url and url not in seen:
             seen.add(url)
-            links.append((label, url))
+            links.append((key, url, _BTN_EMOJI_IDS[key]))
     if links:
         row = discord.ui.ActionRow()
-        for label, url in links[:5]:
+        guild_emojis = getattr(guild, "emojis", None)
+        for key, url, emoji_id in links[:5]:
+            emoji = (
+                discord.utils.get(guild_emojis, id=emoji_id)
+                if guild_emojis is not None else None
+            )
+            label = key if emoji is not None else (
+                f"{_BTN_FALLBACK[key]} {key}")
             row.add_item(discord.ui.Button(
-                label=label, url=url,
+                label=label, url=url, emoji=emoji,
                 style=discord.ButtonStyle.link))
         view.add_item(row)
 
