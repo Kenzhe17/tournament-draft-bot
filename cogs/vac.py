@@ -145,7 +145,13 @@ class VacCog(commands.Cog):
         self.bot = bot
 
     async def _eject_from_mm(self, guild_id: int, user_id: int) -> None:
-        """Вытеснить пользователя из активных MM-очередей и ready-check."""
+        """Вытеснить пользователя из активных MM-очередей и ready-check.
+
+        MM отсутствует в minimal runtime — если MMCog не загружен,
+        вытеснение не требуется (очередей и ready-check нет).
+        """
+        if self.bot.get_cog("MMCog") is None:
+            return
         try:
             from storage.mm_search_store import mm_search_store
             from storage.ready_check_store import ready_check_store

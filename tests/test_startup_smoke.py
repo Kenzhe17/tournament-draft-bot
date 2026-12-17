@@ -33,13 +33,22 @@ def _defines_setup(path: Path) -> bool:
 
 
 def _load_extension_modules() -> list[str]:
-    src = (REPO / "bot.py").read_text(encoding="utf-8")
-    return re.findall(r'load_extension\("([^"]+)"\)', src)
+    """Extensions минимального runtime.
+
+    Реальный entrypoint — bot.py → main() → MinimalBot
+    (bot_minimal.py). Полный TournamentBot в bot.py — мёртвый
+    legacy-класс, его setup_hook не выполняется; сканируем
+    кортеж ext в bot_minimal.setup_hook.
+    """
+    src = (REPO / "bot_minimal.py").read_text(encoding="utf-8")
+    m = re.search(r"for ext in \((.*?)\)\s*:", src, re.S)
+    assert m, "bot_minimal.py: кортеж ext не найден"
+    return re.findall(r'"([\w\.]+)"', m.group(1))
 
 
 def test_all_load_extension_modules_define_setup():
     modules = _load_extension_modules()
-    assert modules, "bot.py: вызовы load_extension не найдены"
+    assert modules, "bot_minimal.py: список extension не найден"
     missing = [m for m in modules if not _defines_setup(_module_file(m))]
     assert not missing, f"extensions без setup(): {missing}"
 
