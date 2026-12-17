@@ -222,8 +222,14 @@ def _with_clear_option(opts: list) -> list:
 
 def _clear_button(guild_id: int, kind: str, interactive: bool):
     """Persistent кнопка «Очистить» категории ролей."""
+    label = {
+        "color": "Очистить: цвет",
+        "notif": "Очистить: уведомл.",
+        "gender": "Очистить: пол",
+        "boost": "Очистить: буст",
+    }.get(kind, "Очистить")
     return discord.ui.Button(
-        label="Очистить", style=discord.ButtonStyle.secondary,
+        label=label, style=discord.ButtonStyle.secondary,
         custom_id=f"rz3:roles:{guild_id}:{kind}:clear",
         disabled=not interactive)
 

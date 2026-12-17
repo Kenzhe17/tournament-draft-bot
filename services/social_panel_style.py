@@ -144,28 +144,32 @@ def build_roles(color_select, notification_select, *, booster_select=None, guild
     sections=[('цвет ника','color',color_select),('уведомления','notif',notification_select)]
     if gender_select is not None:
         sections.append(('пол','gender',gender_select))
+    clear_row=discord.ui.ActionRow()
     for title,kind,item in sections:
         c.add_item(discord.ui.Separator())
         c.add_item(discord.ui.TextDisplay(content=f'◜ {title}'))
-        # Компактно: селект + «Очистить» в одной строке (select+button
-        # допустимы в одном ActionRow — лимит 5 компонентов).
+        # Селект один в ряду: select(3) + button(1) превышает
+        # max width CV2-ряда — Discord отклоняет всю карточку 50035.
         row=discord.ui.ActionRow();row.add_item(item)
+        c.add_item(row)
         clear=clears.get(kind)
         if clear is not None:
             _fresh(clear)
-            row.add_item(clear)
-        c.add_item(row)
+            clear_row.add_item(clear)
     c.add_item(discord.ui.Separator())
     c.add_item(discord.ui.TextDisplay(content='◜ роли бустеров'))
     if booster_select is not None:
         row=discord.ui.ActionRow();row.add_item(booster_select)
+        c.add_item(row)
         clear=clears.get('boost')
         if clear is not None:
             _fresh(clear)
-            row.add_item(clear)
-        c.add_item(row)
+            clear_row.add_item(clear)
     else:
         c.add_item(discord.ui.TextDisplay(content='-# роли пока не настроены'))
+    if len(clear_row.children):
+        c.add_item(discord.ui.Separator())
+        c.add_item(clear_row)
     if bottom: c.add_item(discord.ui.Separator());c.add_item(_gallery(bottom))
     c.add_item(discord.ui.Separator())
     hint=discord.ui.TextDisplay(content='-# <id:customize> — здесь тоже можно менять роли.')
