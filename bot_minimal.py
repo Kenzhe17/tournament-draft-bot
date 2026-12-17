@@ -180,6 +180,29 @@ class MinimalBot(TournamentBot):
         except Exception as exc:
             logger.warning("JSON store health check failed: %s", exc)
 
+        # Восстановление persistent views активных турниров
+        # (кнопки драфта/матчей/финала/admin-панели после рестарта).
+        for tournament in store.all():
+            view = self.build_view_for_tournament(tournament)
+            self._register_view(view)
+
+        # Кнопка «📜 Правила» в карточках анонсов матчей турнира.
+        try:
+            from services.match_announcer import MatchRulesView
+
+            self.add_view(MatchRulesView())
+        except Exception as exc:
+            logger.warning("Match rules view registration failed: %s", exc)
+
+        # Кнопка «ID» на карточках «КОМНАТА ОТКРЫТА» в канале
+        # данных комнат — persistent DynamicItem.
+        try:
+            from services.room_publisher import RoomCardTemplateView
+
+            self.add_view(RoomCardTemplateView())
+        except Exception as exc:
+            logger.warning("Room card view registration failed: %s", exc)
+
         self.tree.on_error = self.on_app_command_error
 
     async def _recover_on_ready(self) -> None:
