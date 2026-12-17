@@ -296,7 +296,10 @@ def _inject_layout(layout: discord.ui.LayoutView, meta: dict) -> None:
             if isinstance(child, discord.ui.ActionRow):
                 break # кнопки раньше текста — не лезем дальше
 
-    # 3) Footer «powered by <бот> • <время>» — в конец последнего контейнера
+    # 3) Footer «powered by <бот> • <время>» — в конец последнего контейнера.
+    # LayoutView может отказаться от футера (канонические карточки).
+    if getattr(layout, "_rz3_no_footer", False):
+        return
     last = containers[-1]
     last_children = list(last._children)
     if not _has_footer(last_children):

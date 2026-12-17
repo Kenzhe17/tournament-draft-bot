@@ -16,6 +16,8 @@
 
 from __future__ import annotations
 
+from utils.tournament_names import team_display
+
 import logging
 import time
 from typing import TYPE_CHECKING, Any
@@ -100,7 +102,7 @@ def _team_label(tournament: "Tournament", team_idx: int) -> str:
         else {}
     )
     captain = team.get("captain", f"П{team_idx + 1}")
-    return str(tournament.team_names.get(team_idx, captain))
+    return str(team_display(tournament, team_idx, captain))
 
 
 def _user_matches(

@@ -301,12 +301,31 @@ class DraftView(discord.ui.View):
         self.channel_id = channel_id
         self.available_players = list(available_players)
         self.player_user_ids = player_user_ids or {}
+        self._sr_by_uid: dict[int, float] = {}
         self._add_select()
 
     def _options(self) -> list[discord.SelectOption]:
+        from utils.tournament_names import short_nickname
+        from utils.cosmetics import display_name_for
         options = []
-        for p in self.available_players[:25]:
-            options.append(discord.SelectOption(label=p, value=p))
+
+        def label_for(p):
+            try:
+                uid = int(self.player_user_ids.get(p, 0) or 0)
+            except (TypeError, ValueError):
+                uid = 0
+            return short_nickname(display_name_for(self.guild_id, uid, p) if uid > 0 else p)
+
+        labels = [label_for(p) for p in self.available_players[:25]]
+        for p, label in zip(self.available_players[:25], labels):
+            sr = self._sr_by_uid.get(self.player_user_ids.get(p, 0))
+            description = f"SR {sr:.1f}" if sr is not None else None
+            if labels.count(label) > 1:
+                uid = self.player_user_ids.get(p, 0)
+                identity = f"ID {uid}" if uid else p
+                description = f"{description} ・ {identity}" if description else identity
+            options.append(discord.SelectOption(
+                label=label, value=p, description=description[:100] if description else None))
         return options
 
     def _add_select(self) -> None:
@@ -314,6 +333,29 @@ class DraftView(discord.ui.View):
         if options:
             self.add_item(PlayerSelect(
                 self.guild_id, self.channel_id, options))
+
+    async def enrich_with_sr(self, guild_id: int) -> None:
+        """Подтянуть SR игроков в description опций Select.
+
+        Вызывается из update_tournament_message (async) — View
+        остаётся синхронным для build_view_for_tournament.
+        """
+        try:
+            from storage.player_stats_store import player_stats_store
+            stats_list = await player_stats_store.get_all(guild_id)
+        except Exception:
+            return
+        self._sr_by_uid = {
+            s.user_id: float(getattr(s, "skill_rating", 0) or 0)
+            for s in stats_list
+            if getattr(s, "skill_rating", None)
+        }
+        # Пересобрать Select с обновлёнными описаниями
+        for item in list(self.children):
+            if isinstance(item, PlayerSelect):
+                self.remove_item(item)
+        self._add_select()
+
 
 def build_draft_view(tournament: Tournament) -> DraftView | None:
     """Создать View для текущего состояния драфта."""

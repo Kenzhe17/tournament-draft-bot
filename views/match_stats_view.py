@@ -1,0 +1,1236 @@
+
+"""Views for match statistics filling by captains and admins."""
+
+from __future__ import annotations
+
+from utils.tournament_names import short_nickname
+
+from config import replace_emojis, get_emoji
+
+from typing import TYPE_CHECKING
+
+import discord
+from utils.design import compose
+from discord.ui import Modal, TextInput, View, Button, button
+
+from models.tournament import TournamentPhase, TournamentStateError
+
+if TYPE_CHECKING:
+    from models.tournament import Tournament
+
+
+class CaptainFillButton(Button):
+    """Button for captains to fill match statistics."""
+
+    def __init__(self, guild_id: int, channel_id: int, tournament: Tournament, match_type: str, match_index: int, team_index: int):
+        team = tournament.teams[team_index] if team_index < len(tournament.teams) else {}
+        team_name = tournament.team_names.get(team_index, team.get("captain", f"Team {team_index}"))
+        super().__init__(
+            label=f"{team_name}",
+            style=discord.ButtonStyle.primary,
+            custom_id=f"captain_fill:{guild_id}:{channel_id}:{match_type}:{match_index}:{team_index}"
+        )
+        self.guild_id = guild_id
+        self.channel_id = channel_id
+        self.tournament = tournament
+        self.match_type = match_type
+        self.match_index = match_index
+        self.team_index = team_index
+
+    async def callback(self, interaction: discord.Interaction) -> None:
+        from storage.json_store import store
+        tournament = store.get(self.guild_id, self.channel_id)
+        if not tournament:
+            await interaction.response.send_message(replace_emojis("Турнир не найден."), ephemeral=True)
+            return
+
+        # Check if user is captain of this team — по Discord ID,
+        # с fallback на отображаемое имя (старые записи).
+        from utils.cosmetics import clean_nickname
+        user_name = clean_nickname(interaction.user.display_name)
+        team = tournament.teams[self.team_index] if self.team_index < len(tournament.teams) else {}
+        captain = team.get("captain")
+        captain_uid = tournament.player_user_ids.get(captain, 0) if captain else 0
+        is_captain = (
+            (captain_uid and captain_uid == interaction.user.id)
+            or captain == user_name
+        )
+        if not is_captain:
+            await interaction.response.send_message(replace_emojis("Только капитан может заполнять статистику."), ephemeral=True)
+            return
+
+        # Check if match is in active phase (allow stats filling during active phase)
+        match_active = False
+        if self.match_type == "qualifier" and tournament.phase.value == "qualifiers":
+            match_active = True
+        elif self.match_type == "semifinal" and tournament.phase.value == "semifinals":
+            match_active = True
+        elif self.match_type == "final" and tournament.phase.value == "final":
+            match_active = True
+
+        if not match_active:
+            await interaction.response.send_message(replace_emojis("Матч ещё не активен."), ephemeral=True)
+            return
+
+        # Check if this team already filled stats
+        match_id = f"{self.tournament.id}_{self.match_type}_{self.match_index}"
+        if match_id in tournament.temp_match_stats:
+            # Check if any player from this team has stats filled
+            team_filled = False
+            
+            if tournament.formation_mode == "random-auto":
+                # Random-auto mode: check players list
+                team = tournament.teams[self.team_index] if self.team_index < len(tournament.teams) else {}
+                players_list = team.get("players", [])
+                for player_name in players_list:
+                    if player_name in tournament.temp_match_stats[match_id]:
+                        team_filled = True
+                        break
+            else:
+                # Other modes: check circles
+                for player_name, circle in [(team.get(f"circle{c}"), c) for c in range(1, 5)]:
+                    if player_name and player_name in tournament.temp_match_stats[match_id]:
+                        team_filled = True
+                        break
+            
+            if team_filled:
+                await interaction.response.send_message(replace_emojis("Статистика вашей команды уже заполнена."), ephemeral=True)
+                return
+
+        # Open modal for captain to fill stats
+        modal = CaptainStatsModal(
+            self.guild_id,
+            self.channel_id,
+            tournament,
+            self.match_type,
+            self.match_index,
+            self.team_index
+        )
+        await interaction.response.send_modal(modal)
+
+
+class CaptainStatsModal(Modal, title="Статистика команды"):
+    """Modal for captain to fill team statistics."""
+
+    def __init__(self, guild_id: int, channel_id: int, tournament: Tournament, match_type: str, match_index: int, team_index: int):
+        super().__init__()
+        self.guild_id = guild_id
+        self.channel_id = channel_id
+        self.tournament = tournament
+        self.match_type = match_type
+        self.match_index = match_index
+        self.team_index = team_index
+        
+        # Get match teams for auto-confirmation
+        if match_type == "qualifier":
+            match = tournament.qualifier_matches[match_index]
+        elif match_type == "semifinal":
+            match = tournament.semifinal_matches[match_index]
+        else:  # final
+            match = (tournament.final_teams[0], tournament.final_teams[1])
+        
+        self.team_a_index, self.team_b_index = match
+
+        # Get team players
+        team = tournament.teams[team_index] if team_index < len(tournament.teams) else {}
+        self.players = []
+        
+        if tournament.formation_mode == "random-auto":
+            # Random-auto mode: use teams.players list
+            players_list = team.get("players", [])
+            for i, player_name in enumerate(players_list):
+                self.players.append((player_name, i + 1))  # Use 1-based index as circle
+        else:
+            # Other modes: use circles
+            for circle in range(1, 5):
+                player = team.get(f"circle{circle}")
+                if player:
+                    self.players.append((player, circle))
+
+        # Create input fields for each player — строгий формат K/D
+        for i, (player_name, circle) in enumerate(self.players):
+            kd_input = TextInput(
+                label=short_nickname(player_name),
+                placeholder="K/D (например: 7/4)",
+                required=True,
+                max_length=12
+            )
+            setattr(self, f"kd_{i}", kd_input)
+            self.add_item(kd_input)
+
+    async def on_submit(self, interaction: discord.Interaction) -> None:
+        from storage.json_store import store
+        from utils import kd_stat
+
+        await interaction.response.defer(
+            ephemeral=True, thinking=True)
+
+        try:
+            # Parse statistics — только строгий формат K/D
+            match_id = f"{self.tournament.id}_{self.match_type}_{self.match_index}"
+            stats = {}
+
+            for i, (player_name, circle) in enumerate(self.players):
+                kd_field = getattr(self, f"kd_{i}")
+
+                parsed = kd_stat.parse_kd(kd_field.value or "")
+                if parsed is None:
+                    await interaction.followup.send(
+                        replace_emojis(f"Некорректный формат K/D для {player_name}. Введите два целых неотрицательных числа через `/` (например: 7/4)"),
+                        ephemeral=True
+                    )
+                    return
+
+                stats[player_name] = {
+                    "kills": parsed[0],
+                    "deaths": parsed[1],
+                }
+
+            # Store in tournament temp stats
+            tournament = store.get(self.guild_id, self.channel_id)
+            if not tournament:
+                await interaction.followup.send(replace_emojis("Турнир не найден."), ephemeral=True)
+                return
+
+            if match_id not in tournament.temp_match_stats:
+                tournament.temp_match_stats[match_id] = {}
+
+            # Merge with existing stats (captain fills their team only)
+            prev_stats = dict(tournament.temp_match_stats.get(match_id, {}))
+            tournament.temp_match_stats[match_id].update(stats)
+            store.set(tournament)
+
+            # Ключи — Discord ID игроков (требование аудита:
+            # «K/D игрока 12/7 → 14/7» по user_id, не по нику).
+            _uid_map = getattr(tournament, "player_user_ids", {}) or {}
+
+            def _pk(name: str) -> str:
+                uid = _uid_map.get(name)
+                return str(uid) if uid else str(name)
+
+            try:
+                from services import tournament_audit_service as audit_svc
+                _kd = lambda d: (
+                    f"{d.get('kills', 0)}/{d.get('deaths', 0)}"
+                    if isinstance(d, dict) else None
+                )
+                await audit_svc.record_interaction(
+                    interaction,
+                    tournament_id=str(tournament.id),
+                    match_id=match_id,
+                    action=audit_svc.A.KD_CAPTAIN_SUBMIT,
+                    before={
+                        _pk(p): _kd(prev_stats.get(p))
+                        for p in stats if prev_stats.get(p)
+                    },
+                    after={_pk(p): _kd(stats[p]) for p in stats},
+                )
+                # «Начало матча» — при первой отправке K/D.
+                if not prev_stats:
+                    await audit_svc.record_interaction(
+                        interaction,
+                        tournament_id=str(tournament.id),
+                        match_id=match_id,
+                        action=audit_svc.A.MATCH_START,
+                        after={"phase": "stats"},
+                        dedup_key=f"mstart:{tournament.id}:{match_id}",
+                    )
+            except Exception:
+                pass
+
+            # Save match to history for captain's team players
+            # Note: This is preliminary - full history is saved when admin confirms
+            # But we can prepare partial data here
+
+            # Update tournament message to refresh view
+            from bot import TournamentBot
+            bot = interaction.client  # type: ignore[assignment]
+            await bot.update_tournament_message(interaction.guild, tournament)
+
+            # Обе команды заполнили K/D → ждём подтверждения
+            # организатором (автоматической финализации нет).
+            message = "Статистика заполнена. Кнопка капитана для вашей команды исчезла."
+            both_teams_filled = True
+            for team_idx in (self.team_a_index, self.team_b_index):
+                team = tournament.teams[team_idx] if team_idx < len(tournament.teams) else {}
+                roster = team.get("players") or [
+                    team.get(f"circle{c}") for c in range(1, 5)
+                ]
+                roster = [p for p in roster if p]
+                if roster and not all(
+                    p in tournament.temp_match_stats.get(match_id, {})
+                    for p in roster
+                ):
+                    both_teams_filled = False
+                    break
+            if both_teams_filled:
+                message += (
+                    " Статистика обеих команд заполнена — "
+                    "ожидается подтверждение результата организатором."
+                )
+
+
+            # Notify user that button will disappear
+            await interaction.followup.send(
+                replace_emojis(message),
+                ephemeral=True
+            )
+        except Exception as e:
+            import logging
+            logging.error(f"Error in CaptainStatsModal.on_submit: {e}", exc_info=True)
+            await interaction.followup.send(replace_emojis("Произошла ошибка при сохранении статистики."), ephemeral=True)
+
+
+class AdminFillButton(Button):
+    """Button for admin to fill/edit match statistics."""
+
+    def __init__(self, guild_id: int, tournament: Tournament):
+        super().__init__(
+            label="Заполнить статистику (Админ)",
+            style=discord.ButtonStyle.secondary,
+            custom_id=f"admin_fill:{guild_id}:{tournament.channel_id}"
+        )
+        self.guild_id = guild_id
+        self.channel_id = tournament.channel_id
+        self.tournament = tournament
+
+    async def callback(self, interaction: discord.Interaction) -> None:
+        from utils.permissions import can_manage_channel_tournament
+
+        if not can_manage_channel_tournament(interaction.user, interaction.guild, self.channel_id):
+            await interaction.response.send_message(replace_emojis("Только организаторы (роль 'org')."), ephemeral=True)
+            return
+
+        # Show match selection view
+        view = AdminMatchSelectView(self.guild_id, self.tournament)
+        await interaction.response.send_message(
+            view=compose(text="Выберите матч для заполнения статистики:", view=view),
+            ephemeral=True
+        )
+
+
+class AdminMatchSelectView(View):
+    """View for admin to select a match to fill statistics."""
+
+    def __init__(self, guild_id: int, tournament: Tournament):
+        super().__init__(timeout=None)
+        self.guild_id = guild_id
+        self.tournament = tournament
+
+        # Add buttons for pending matches
+        # Qualifiers (only for 32 player tournaments)
+        if tournament.size.value == "32" and tournament.phase.value in ["qualifiers", "semifinals", "final", "complete"]:
+            for i, winner in enumerate(tournament.qualifier_winners):
+                if winner is not None:
+                    match = tournament.qualifier_matches[i]
+                    team_a_data = tournament.teams[match[0]] if match[0] < len(tournament.teams) else {}
+                    team_b_data = tournament.teams[match[1]] if match[1] < len(tournament.teams) else {}
+                    team_a_name = tournament.team_names.get(match[0], team_a_data.get("captain", f"Team {match[0]}"))
+                    team_b_name = tournament.team_names.get(match[1], team_b_data.get("captain", f"Team {match[1]}"))
+                    btn = Button(
+                        label=f"Отборочный {i+1}: {team_a_name} vs {team_b_name}",
+                        style=discord.ButtonStyle.primary,
+                        custom_id=f"admin_match:qualifier:{i}"
+                    )
+                    btn.callback = self._create_callback("qualifier", i)
+                    self.add_item(btn)
+
+        # Semifinals
+        if tournament.phase.value in ["semifinals", "final", "complete"]:
+            for i, winner in enumerate(tournament.semifinal_pending_winners):
+                if winner is not None:
+                    match = tournament.semifinal_matches[i]
+                    team_a_data = tournament.teams[match[0]] if match[0] < len(tournament.teams) else {}
+                    team_b_data = tournament.teams[match[1]] if match[1] < len(tournament.teams) else {}
+                    team_a_name = tournament.team_names.get(match[0], team_a_data.get("captain", f"Team {match[0]}"))
+                    team_b_name = tournament.team_names.get(match[1], team_b_data.get("captain", f"Team {match[1]}"))
+                    btn = Button(
+                        label=f"Полуфинал {i+1}: {team_a_name} vs {team_b_name}",
+                        style=discord.ButtonStyle.primary,
+                        custom_id=f"admin_match:semifinal:{i}"
+                    )
+                    btn.callback = self._create_callback("semifinal", i)
+                    self.add_item(btn)
+
+        # Final - allow stats filling during final phase
+        if tournament.phase.value == "final":
+            team_a = tournament.final_teams[0]
+            team_b = tournament.final_teams[1]
+            team_a_data = tournament.teams[team_a] if team_a < len(tournament.teams) else {}
+            team_b_data = tournament.teams[team_b] if team_b < len(tournament.teams) else {}
+            team_a_name = tournament.team_names.get(team_a, team_a_data.get("captain", f"Team {team_a}"))
+            team_b_name = tournament.team_names.get(team_b, team_b_data.get("captain", f"Team {team_b}"))
+            btn = Button(
+                label=f"Финал: {team_a_name} vs {team_b_name}",
+                style=discord.ButtonStyle.primary,
+                custom_id=f"admin_match:final:0"
+            )
+            btn.callback = self._create_callback("final", 0)
+            self.add_item(btn)
+            team_b = tournament.final_teams[1]
+            team_a_data = tournament.teams[team_a] if team_a < len(tournament.teams) else {}
+            team_b_data = tournament.teams[team_b] if team_b < len(tournament.teams) else {}
+            team_a_name = tournament.team_names.get(team_a, team_a_data.get("captain", f"Team {team_a}"))
+            team_b_name = tournament.team_names.get(team_b, team_b_data.get("captain", f"Team {team_b}"))
+            btn = Button(
+                label=f"Финал: {team_a_name} vs {team_b_name}",
+                style=discord.ButtonStyle.primary,
+                custom_id=f"admin_match:final:0"
+            )
+            btn.callback = self._create_callback("final", 0)
+            self.add_item(btn)
+
+    def _create_callback(self, match_type: str, match_index: int):
+        async def callback(interaction: discord.Interaction) -> None:
+            # Show team selection for admin
+            view = AdminTeamSelectView(self.guild_id, self.tournament, match_type, match_index)
+            await interaction.response.send_message(
+                view=compose(text="Выберите команду для заполнения статистики:", view=view),
+                ephemeral=True
+            )
+        return callback
+
+
+class AdminTeamSelectView(View):
+    """View for admin to select which team to fill stats for."""
+
+    def __init__(self, guild_id: int, tournament: Tournament, match_type: str, match_index: int):
+        super().__init__(timeout=None)
+        self.guild_id = guild_id
+        self.tournament = tournament
+        self.match_type = match_type
+        self.match_index = match_index
+
+        # Get match teams
+        if match_type == "qualifier":
+            match = tournament.qualifier_matches[match_index]
+        elif match_type == "semifinal":
+            match = tournament.semifinal_matches[match_index]
+        else:  # final
+            match = (tournament.final_teams[0], tournament.final_teams[1])
+
+        team_a_index, team_b_index = match
+        team_a_data = tournament.teams[team_a_index] if team_a_index < len(tournament.teams) else {}
+        team_b_data = tournament.teams[team_b_index] if team_b_index < len(tournament.teams) else {}
+        team_a_name = tournament.team_names.get(team_a_index, team_a_data.get("captain", f"Team {team_a_index}"))
+        team_b_name = tournament.team_names.get(team_b_index, team_b_data.get("captain", f"Team {team_b_index}"))
+
+        # Add buttons for each team
+        team_a_btn = Button(label=team_a_name, style=discord.ButtonStyle.primary)
+        team_a_btn.callback = self._create_callback(team_a_index)
+        self.add_item(team_a_btn)
+
+        team_b_btn = Button(label=team_b_name, style=discord.ButtonStyle.primary)
+        team_b_btn.callback = self._create_callback(team_b_index)
+        self.add_item(team_b_btn)
+
+        # Add confirm button if both teams have stats
+        match_id = f"{match_type}_{match_index}"
+        temp_stats = tournament.temp_match_stats.get(match_id, {})
+        team_a = tournament.teams[team_a_index] if team_a_index < len(tournament.teams) else {}
+        team_b = tournament.teams[team_b_index] if team_b_index < len(tournament.teams) else {}
+
+        team_a_filled = any(team_a.get(f"circle{c}") in temp_stats for c in range(1, 5))
+        team_b_filled = any(team_b.get(f"circle{c}") in temp_stats for c in range(1, 5))
+
+        if team_a_filled and team_b_filled:
+            confirm_btn = Button(label="Подтвердить", style=discord.ButtonStyle.success)
+            confirm_btn.callback = self._create_confirm_callback()
+            self.add_item(confirm_btn)
+
+    def _create_callback(self, team_index: int):
+        async def callback(interaction: discord.Interaction) -> None:
+            modal = AdminStatsModal(self.guild_id, self.tournament, self.match_type, self.match_index, team_index)
+            await interaction.response.send_modal(modal)
+        return callback
+
+    def _create_confirm_callback(self):
+        async def callback(interaction: discord.Interaction) -> None:
+            # Remove this callback - winner selection will be done in a separate step
+            await interaction.response.send_message(
+                replace_emojis("Статистика команды сохранена."),
+                ephemeral=True
+            )
+        return callback
+
+
+class AdminStatsModal(Modal, title="Статистика команды (Админ)"):
+    """Modal for admin to fill statistics for a single team."""
+
+    def __init__(self, guild_id: int, tournament: Tournament, match_type: str, match_index: int, team_index: int):
+        super().__init__()
+        self.guild_id = guild_id
+        self.tournament = tournament
+        self.match_type = match_type
+        self.match_index = match_index
+        self.team_index = team_index
+
+        # Get team data
+        team = tournament.teams[team_index] if team_index < len(tournament.teams) else {}
+
+        # Get existing stats from captain submissions
+        match_id = f"{match_type}_{match_index}"
+        temp_stats = tournament.temp_match_stats.get(match_id, {})
+
+        # Collect players from this team
+        self.players = []
+        roster = team.get("players") or [
+            team.get(f"circle{c}") for c in range(1, 5)
+        ]
+        for i, player in enumerate([p for p in roster if p]):
+            self.players.append((player, i + 1))
+
+        # Create input fields for each player — строгий формат K/D
+        for i, (player_name, circle) in enumerate(self.players):
+            # Pre-fill with existing stats if available
+            existing_stat = temp_stats.get(player_name, {})
+            default_value = (
+                f"{existing_stat.get('kills', 0)}/{existing_stat.get('deaths', 0)}"
+                if existing_stat else ""
+            )
+
+            kd_input = TextInput(
+                label=short_nickname(player_name),
+                placeholder="K/D (например: 7/4)",
+                required=True,
+                max_length=12,
+                default=default_value
+            )
+            setattr(self, f"kd_{i}", kd_input)
+            self.add_item(kd_input)
+
+    async def on_submit(self, interaction: discord.Interaction) -> None:
+        import logging
+        from storage.json_store import store
+        from utils import kd_stat
+
+        await interaction.response.defer(
+            ephemeral=True, thinking=True)
+
+        logging.info(f"AdminStatsModal on_submit called: match_type={self.match_type}, match_index={self.match_index}, team_index={self.team_index}")
+
+        # Parse statistics — строгий формат K/D
+        match_id = f"{self.tournament.id}_{self.match_type}_{self.match_index}"
+        stats = {}
+
+        for i, (player_name, circle) in enumerate(self.players):
+            kd_field = getattr(self, f"kd_{i}")
+
+            parsed = kd_stat.parse_kd(kd_field.value or "")
+            if parsed is None:
+                await interaction.followup.send(
+                    replace_emojis(f"Некорректный формат K/D для {player_name}. Введите два целых неотрицательных числа через `/` (например: 7/4)"),
+                    ephemeral=True
+                )
+                return
+
+            stats[player_name] = {
+                "kills": parsed[0],
+                "deaths": parsed[1],
+            }
+
+        # Store in tournament temp stats — актуальная запись и
+        # повторная проверка прав перед изменением.
+        from utils.permissions import can_manage_tournament
+
+        tournament = store.get(self.guild_id, self.tournament.channel_id)
+        if not tournament:
+            await interaction.followup.send(replace_emojis("Турнир не найден."), ephemeral=True)
+            return
+        if tournament.phase == TournamentPhase.COMPLETE:
+            await interaction.followup.send(
+                replace_emojis("Турнир завершён — статистика недоступна."),
+                ephemeral=True)
+            return
+        if not can_manage_tournament(interaction.user, interaction.guild, tournament):
+            await interaction.followup.send(
+                replace_emojis("У вас нет прав управлять этим турниром."),
+                ephemeral=True)
+            return
+
+        # Merge with existing stats (admin fills one team at a time)
+        if match_id not in tournament.temp_match_stats:
+            tournament.temp_match_stats[match_id] = {}
+        prev_stats = dict(tournament.temp_match_stats[match_id])
+        tournament.temp_match_stats[match_id].update(stats)
+        store.set(tournament)
+
+        _uid_map = getattr(tournament, "player_user_ids", {}) or {}
+
+        def _pk(name: str) -> str:
+            uid = _uid_map.get(name)
+            return str(uid) if uid else str(name)
+
+        try:
+            from services import tournament_audit_service as audit_svc
+            _kd = lambda d: (
+                f"{d.get('kills', 0)}/{d.get('deaths', 0)}"
+                if isinstance(d, dict) else None
+            )
+            await audit_svc.record_interaction(
+                interaction,
+                tournament_id=str(tournament.id),
+                match_id=match_id,
+                action=audit_svc.A.KD_ADMIN_EDIT,
+                before={
+                    _pk(p): _kd(prev_stats.get(p))
+                    for p in stats if prev_stats.get(p)
+                },
+                after={_pk(p): _kd(stats[p]) for p in stats},
+            )
+            if not prev_stats:
+                await audit_svc.record_interaction(
+                    interaction,
+                    tournament_id=str(tournament.id),
+                    match_id=match_id,
+                    action=audit_svc.A.MATCH_START,
+                    after={"phase": "stats", "by": "admin"},
+                    dedup_key=f"mstart:{tournament.id}:{match_id}",
+                )
+        except Exception:
+            pass
+
+        # Update tournament message to refresh view
+        from bot import TournamentBot
+        bot = interaction.client  # type: ignore[assignment]
+        await bot.update_tournament_message(interaction.guild, tournament)
+
+        # Ask if admin wants to fill the other team or confirm
+        # Get match teams to check if both teams have stats
+        if self.match_type == "qualifier":
+            match = tournament.qualifier_matches[self.match_index]
+        elif self.match_type == "semifinal":
+            match = tournament.semifinal_matches[self.match_index]
+        else:  # final
+            match = (tournament.final_teams[0], tournament.final_teams[1])
+
+        team_a_index, team_b_index = match
+        team_a = tournament.teams[team_a_index] if team_a_index < len(tournament.teams) else {}
+        team_b = tournament.teams[team_b_index] if team_b_index < len(tournament.teams) else {}
+
+        # Check if other team has stats
+        other_team_index = team_b_index if self.team_index == team_a_index else team_a_index
+        other_team = tournament.teams[other_team_index] if other_team_index < len(tournament.teams) else {}
+        other_team_filled = any(
+            other_team.get(f"circle{c}") in tournament.temp_match_stats.get(match_id, {})
+            for c in range(1, 5)
+        )
+
+        if other_team_filled:
+            # Both teams filled, show stats with edit button
+            await self._show_stats_view(interaction, tournament)
+        else:
+            # Other team not filled, ask to fill it
+            other_team_name = tournament.team_names.get(other_team_index, f"Team {other_team_index}")
+            await interaction.response.send_message(
+                replace_emojis("Статистика команды сохранена."),
+                ephemeral=True
+            )
+
+    async def _show_stats_view(self, interaction: discord.Interaction, tournament):
+        """Show stats view with edit button only."""
+        from views.matches_view import AdminStatsConfirmView
+        
+        # Get match teams
+        if self.match_type == "qualifier":
+            match = tournament.qualifier_matches[self.match_index]
+        elif self.match_type == "semifinal":
+            match = tournament.semifinal_matches[self.match_index]
+        else:  # final
+            match = (tournament.final_teams[0], tournament.final_teams[1])
+        
+        # Build stats embed
+        embed = self._build_stats_embed(tournament, match)
+
+        # Create view with edit button only
+        view = AdminStatsConfirmView(self.guild_id, tournament, self.match_type, self.match_index, match)
+
+        await interaction.followup.send( view=compose(embed, view),
+            ephemeral=True
+        )
+    
+    def _build_stats_embed(self, tournament, match):
+        """Build embed displaying match statistics."""
+        match_id = f"{self.tournament.id}_{self.match_type}_{self.match_index}"
+        temp_stats = tournament.temp_match_stats.get(match_id, {})
+        
+        team_a_index, team_b_index = match
+        team_a_data = tournament.teams[team_a_index] if team_a_index < len(tournament.teams) else {}
+        team_b_data = tournament.teams[team_b_index] if team_b_index < len(tournament.teams) else {}
+        team_a_name = tournament.team_names.get(team_a_index, team_a_data.get("captain", f"Team {team_a_index}"))
+        team_b_name = tournament.team_names.get(team_b_index, team_b_data.get("captain", f"Team {team_b_index}"))
+        
+        embed = discord.Embed(
+            title="Статистика матча",
+            description=f"{team_a_name} vs {team_b_name}",
+            color=discord.Color.blue()
+        )
+        
+        # Add team A stats
+        team_a_stats_lines = []
+        for circle in range(1, 5):
+            player = team_a_data.get(f"circle{circle}")
+            if player and player in temp_stats:
+                kd = temp_stats[player]
+                team_a_stats_lines.append(f"{player}: {kd.get('kills', 0)}/{kd.get('deaths', 0)}")
+        if team_a_stats_lines:
+            embed.add_field(name=team_a_name, value="\n".join(team_a_stats_lines), inline=False)
+        
+        # Add team B stats
+        team_b_stats_lines = []
+        for circle in range(1, 5):
+            player = team_b_data.get(f"circle{circle}")
+            if player and player in temp_stats:
+                kd = temp_stats[player]
+                team_b_stats_lines.append(f"{player}: {kd.get('kills', 0)}/{kd.get('deaths', 0)}")
+        if team_b_stats_lines:
+            embed.add_field(name=team_b_name, value="\n".join(team_b_stats_lines), inline=False)
+        
+        return embed
+
+
+class AdminConfirmView(View):
+
+    def __init__(self, guild_id: int, tournament: Tournament, match_type: str, match_index: int, stats: dict):
+        import logging
+        logging.info(f"=== AdminConfirmView.__init__ START === match_type={match_type}, match_index={match_index}")
+        try:
+            super().__init__(timeout=None)
+            logging.info("super().__init__ called")
+        except Exception as e:
+            logging.error(f"Error in super().__init__: {e}", exc_info=True)
+            raise
+
+        self.guild_id = guild_id
+        self.tournament = tournament
+        self.match_type = match_type
+        self.match_index = match_index
+        self.stats = stats
+
+        logging.info(f"Basic attributes set, getting match teams")
+
+        # Get match teams for display
+        if match_type == "qualifier":
+            match = tournament.qualifier_matches[match_index]
+        elif match_type == "semifinal":
+            match = tournament.semifinal_matches[match_index]
+        else:  # final
+            match = (tournament.final_teams[0], tournament.final_teams[1])
+
+        self.team_a_index, self.team_b_index = match
+        logging.info(f"Match teams: team_a={self.team_a_index}, team_b={self.team_b_index}")
+
+        # Build stats display
+        self.embed = self._build_stats_embed()
+        logging.info("Stats embed built")
+
+        # Add only edit button (no winner selection - that's done via "Выбрать победителя" panel)
+        logging.info("Adding edit button to view")
+        edit_btn = Button(label="Изменить", style=discord.ButtonStyle.secondary)
+        edit_btn.callback = self.edit_callback
+        self.add_item(edit_btn)
+        logging.info("=== AdminConfirmView.__init__ END ===")
+
+    def _build_stats_embed(self) -> discord.Embed:
+        """Build embed displaying match statistics."""
+        match_name = {
+            "qualifier": "Отборочный",
+            "semifinal": "Полуфинал",
+            "final": "Финал"
+        }.get(self.match_type, "Матч")
+
+        embed = discord.Embed(
+            title=f"Статистика {match_name} #{self.match_index + 1}",
+            color=discord.Color.from_rgb(69, 69, 69)
+        )
+
+        # Group stats by actual team
+        team_a_stats = {}
+        team_b_stats = {}
+
+        # Get team data to identify which players belong to which team
+        team_a_data = self.tournament.teams[self.team_a_index] if self.team_a_index < len(self.tournament.teams) else {}
+        team_b_data = self.tournament.teams[self.team_b_index] if self.team_b_index < len(self.tournament.teams) else {}
+
+        team_a_players = set()
+        team_b_players = set()
+
+        for circle in range(1, 5):
+            player = team_a_data.get(f"circle{circle}")
+            if player:
+                team_a_players.add(player)
+            player = team_b_data.get(f"circle{circle}")
+            if player:
+                team_b_players.add(player)
+
+        # Group stats by team membership
+        for player_name, stat in self.stats.items():
+            if player_name in team_a_players:
+                team_a_stats[player_name] = stat
+            elif player_name in team_b_players:
+                team_b_stats[player_name] = stat
+
+        # Get team names
+        team_a_name = self.tournament.team_names.get(self.team_a_index, team_a_data.get("captain", f"Team {self.team_a_index}"))
+        team_b_name = self.tournament.team_names.get(self.team_b_index, team_b_data.get("captain", f"Team {self.team_b_index}"))
+
+        # Display team A stats
+        team_a_text = ""
+        for player_name, stat in team_a_stats.items():
+            team_a_text += f"{player_name}: {stat['kills']}/{stat['deaths']}\n"
+        if team_a_text:
+            embed.add_field(name=team_a_name, value=team_a_text or "Нет данных", inline=False)
+
+        # Display team B stats
+        team_b_text = ""
+        for player_name, stat in team_b_stats.items():
+            team_b_text += f"{player_name}: {stat['kills']}/{stat['deaths']}\n"
+        if team_b_text:
+            embed.add_field(name=team_b_name, value=team_b_text or "Нет данных", inline=False)
+
+        return embed
+
+    async def show_winner_confirmation(self, interaction: discord.Interaction) -> None:
+        """Show stats for confirmation first, then winner selection."""
+        import logging
+        logging.info(f"show_winner_confirmation called: match_type={self.match_type}, match_index={self.match_index}")
+
+        # Show stats for confirmation
+        await interaction.response.send_message(
+            view=compose(self.embed, self._create_confirm_view(), text="Проверьте статистику перед подтверждением:"),
+            ephemeral=True
+        )
+
+    def _create_confirm_view(self) -> discord.ui.View:
+        """Create view with confirm button that shows winner selection."""
+        import logging
+        logging.info("_create_confirm_view called, creating buttons")
+
+        view = discord.ui.View()
+
+        confirm_btn = Button(label="Подтвердить", style=discord.ButtonStyle.success)
+        confirm_btn.callback = self._show_winner_selection
+        view.add_item(confirm_btn)
+
+        edit_btn = Button(label="Изменить", style=discord.ButtonStyle.secondary)
+        edit_btn.callback = self.edit_callback
+        view.add_item(edit_btn)
+
+        logging.info("Buttons added to view")
+        return view
+
+    async def _show_winner_selection(self, interaction: discord.Interaction) -> None:
+        """Show winner selection buttons after confirmation."""
+        import logging
+        logging.info(f"_show_winner_selection called: team_a_index={self.team_a_index}, team_b_index={self.team_b_index}")
+
+        # Get team names
+        team_a_data = self.tournament.teams[self.team_a_index] if self.team_a_index < len(self.tournament.teams) else {}
+        team_b_data = self.tournament.teams[self.team_b_index] if self.team_b_index < len(self.tournament.teams) else {}
+        team_a_name = self.tournament.team_names.get(self.team_a_index, team_a_data.get("captain", f"Team {self.team_a_index}"))
+        team_b_name = self.tournament.team_names.get(self.team_b_index, team_b_data.get("captain", f"Team {self.team_b_index}"))
+
+        logging.info(f"show_winner_selection: team_a={team_a_name}, team_b={team_b_name}")
+
+        # Create view with winner selection buttons
+        view = discord.ui.View()
+
+        team_a_btn = Button(label=f"{team_a_name}", style=discord.ButtonStyle.success)
+        team_a_btn.callback = lambda interaction: self.confirm_callback(interaction, self.team_a_index)
+        view.add_item(team_a_btn)
+
+        team_b_btn = Button(label=f"{team_b_name}", style=discord.ButtonStyle.success)
+        team_b_btn.callback = lambda interaction: self.confirm_callback(interaction, self.team_b_index)
+        view.add_item(team_b_btn)
+
+        cancel_btn = Button(label="Отмена", style=discord.ButtonStyle.secondary)
+        cancel_btn.callback = self.edit_callback
+        view.add_item(cancel_btn)
+
+        embed = discord.Embed(
+            title="Выберите победителя",
+            description=f"{team_a_name} vs {team_b_name}",
+            color=discord.Color.gold()
+        )
+
+        await interaction.response.edit_message( view=compose(embed, view))
+
+    async def confirm_callback(self, interaction: discord.Interaction, winning_team_index: int) -> None:
+        import logging
+        from storage.json_store import store
+        from views.kd_input_view import process_match_result
+        from storage.player_stats_store import player_stats_store
+        # Minimum runtime: bet_store/user_balance (экономика) удалены.
+
+        logging.info(f"========== confirm_callback START ==========")
+        logging.info(f"match_type={self.match_type}, match_index={self.match_index}, winning_team_index={winning_team_index}")
+
+        await interaction.response.defer(
+            ephemeral=True, thinking=True)
+
+        try:
+            # Актуальный турнир + повторная проверка прав/фазы
+            # перед любыми начислениями.
+            from utils.permissions import can_manage_tournament
+
+            tournament = store.get(self.guild_id, self.tournament.channel_id)
+            if not tournament:
+                await interaction.followup.send(replace_emojis("Турнир не найден."), ephemeral=True)
+                return
+            if not can_manage_tournament(interaction.user, interaction.guild, tournament):
+                await interaction.followup.send(
+                    replace_emojis("У вас нет прав управлять этим турниром."),
+                    ephemeral=True)
+                return
+            # Идемпотентность: результат матча/финала не должен
+            # обрабатываться повторно (ELO защищён processed_elo_matches,
+            # но история матчей и distribute_earnings — нет).
+            if self.match_type == "final" and (
+                tournament.phase == TournamentPhase.COMPLETE
+                or tournament.winner_team_index is not None
+            ):
+                await interaction.followup.send(
+                    replace_emojis("Результат финала уже подтверждён."),
+                    ephemeral=True)
+                return
+            if self.match_type == "qualifier" and (
+                self.match_index < len(tournament.qualifier_winners)
+                and tournament.qualifier_winners[self.match_index] is not None
+            ):
+                await interaction.followup.send(
+                    replace_emojis("Результат этого матча уже зафиксирован."),
+                    ephemeral=True)
+                return
+            if self.match_type == "semifinal" and (
+                self.match_index < len(tournament.semifinal_pending_winners)
+                and tournament.semifinal_pending_winners[self.match_index] is not None
+            ):
+                await interaction.followup.send(
+                    replace_emojis("Результат этого матча уже зафиксирован."),
+                    ephemeral=True)
+                return
+
+            match_id = f"{self.tournament.id}_{self.match_type}_{self.match_index}"
+            temp_stats = tournament.temp_match_stats.get(match_id, {})
+
+            logging.info(f"Processing match result: match_id={match_id}, temp_stats={temp_stats}")
+
+            # Process the match with statistics (this applies ELO and stats immediately)
+            await process_match_result(self.guild_id, tournament, {
+                "match_type": self.match_type,
+                "match_index": self.match_index,
+                "winning_team_index": winning_team_index,
+                "team1_index": self.team_a_index,
+                "team2_index": self.team_b_index,
+                "temp_kd_data": temp_stats,
+                "finalize_match_id": match_id,
+            }, interaction)
+
+            logging.info("Match result processed, storing tournament")
+
+            # Save match to history for all players
+            from storage.match_history_store import match_history_store
+            from models.match_history import MatchHistory
+            from datetime import datetime
+            from storage.player_stats_store import player_stats_store
+
+            logging.info(f"Starting to save match history for {len(temp_stats)} players")
+
+            # Get match teams
+            if self.match_type == "qualifier":
+                match = tournament.qualifier_matches[self.match_index]
+            elif self.match_type == "semifinal":
+                match = tournament.semifinal_matches[self.match_index]
+            elif self.match_type == "final":
+                match = tournament.final_teams
+            else:
+                match = (0, 0)
+
+            team_a_idx, team_b_idx = match
+            team_a = tournament.teams[team_a_idx] if team_a_idx < len(tournament.teams) else {}
+            team_b = tournament.teams[team_b_idx] if team_b_idx < len(tournament.teams) else {}
+
+            team_a_name = tournament.team_names.get(team_a_idx, team_a.get("captain", f"Team {team_a_idx}"))
+            team_b_name = tournament.team_names.get(team_b_idx, team_b.get("captain", f"Team {team_b_idx}"))
+
+            # Prepare teammates and opponents with Kill/Death
+            def prepare_players_data(team_data: dict, temp_stats: dict, user_ids: dict) -> list:
+                players = []
+                captain = team_data.get("captain", "")
+                players_list = team_data.get("players", [])
+
+                # For random-auto mode, captain is the first player in players_list
+                if tournament.formation_mode == "random-auto" and players_list:
+                    captain = players_list[0]
+
+                # Add captain
+                if captain:
+                    kd_data = temp_stats.get(captain, {})
+                    kills = kd_data.get("kills", 0)
+                    deaths = kd_data.get("deaths", 0)
+                    players.append({"name": captain, "kills": kills, "deaths": deaths, "user_id": user_ids.get(captain)})
+
+                # Add other players
+                for player in players_list:
+                    if player != captain:  # Avoid duplicate captain
+                        kd_data = temp_stats.get(player, {})
+                        kills = kd_data.get("kills", 0)
+                        deaths = kd_data.get("deaths", 0)
+                        players.append({"name": player, "kills": kills, "deaths": deaths, "user_id": user_ids.get(player)})
+
+                return players
+
+            # Build user_id mapping for all players - combine tournament's player_user_ids with current player_stats
+            # This handles nickname changes: tournament has old names, player_stats has new names
+            user_ids = {}
+            user_ids.update(tournament.player_user_ids)  # Add old names from tournament structure
+            all_stats = await player_stats_store.get_all(self.guild_id)
+            for stat in all_stats:
+                user_ids[stat.name] = stat.user_id  # Add/update with current names from player_stats
+
+            team_a_players = prepare_players_data(team_a, temp_stats, user_ids)
+            team_b_players = prepare_players_data(team_b, temp_stats, user_ids)
+
+            # Determine winner
+            if self.match_type == "qualifier":
+                winner_idx = tournament.qualifier_winners[self.match_index]
+            elif self.match_type == "semifinal":
+                winner_idx = tournament.semifinal_pending_winners[self.match_index]
+            else:
+                winner_idx = winning_team_index
+
+            # Save history for each player
+            for player_name, kd_data in temp_stats.items():
+                logging.info(f"Processing history for player: {player_name}")
+
+                # Find which team the player is on
+                is_team_a = player_name in [p["name"] for p in team_a_players]
+                is_team_b = player_name in [p["name"] for p in team_b_players]
+
+                if not (is_team_a or is_team_b):
+                    logging.warning(f"Player {player_name} not found in either team")
+                    continue
+
+                # Get user_id from user_ids mapping (built from player_stats_store.get_all)
+                user_id = user_ids.get(player_name)
+                if not user_id:
+                    logging.warning(f"No user_id found for player {player_name}")
+                    continue
+
+                logging.info(f"Found user_id {user_id} for player {player_name}")
+
+                # Determine team and opponent
+                if is_team_a:
+                    my_team_idx = team_a_idx
+                    my_team_name = team_a_name
+                    my_teammates = team_a_players  # Включить всех игроков включая себя
+                    opp_team_idx = team_b_idx
+                    opp_team_name = team_b_name
+                    opponents = team_b_players
+                else:
+                    my_team_idx = team_b_idx
+                    my_team_name = team_b_name
+                    my_teammates = team_b_players  # Включить всех игроков включая себя
+                    opp_team_idx = team_a_idx
+                    opp_team_name = team_a_name
+                    opponents = team_a_players
+
+                # Determine result based on winning team
+                if my_team_idx == winner_idx:
+                    result = "win"
+                else:
+                    result = "loss"
+
+                # Get ELO change for player stats
+                player_stats = await player_stats_store.get(self.guild_id, user_id)
+                elo_change = player_stats.last_elo_change if player_stats and hasattr(player_stats, 'last_elo_change') else 0
+
+                # Create match history entry
+                match_entry = MatchHistory(
+                    guild_id=self.guild_id,
+                    user_id=user_id,
+                    match_id=f"{tournament.id}_{self.match_type}_{self.match_index}",
+                    tournament_id=tournament.id,
+                    date=datetime.now(),
+                    match_type=self.match_type,
+                    match_index=self.match_index,
+                    team_index=my_team_idx,
+                    team_name=my_team_name,
+                    teammates=my_teammates,
+                    opponent_team_index=opp_team_idx,
+                    opponent_team_name=opp_team_name,
+                    opponents=opponents,
+                    kills=kd_data.get("kills", 0),
+                    deaths=kd_data.get("deaths", 0),
+                    result=result,
+                    elo_change=elo_change
+                )
+
+                logging.info(f"Saving match history for {player_name}: result={result}, kills={match_entry.kills}, deaths={match_entry.deaths}")
+                await match_history_store.add(match_entry)
+                logging.info(f"Successfully saved match history for {player_name}")
+
+            # Store tournament after stats are processed
+            store.set(tournament)
+
+            # Resolve betting
+            # For qualifiers and semifinals, get the winning team index from tournament
+            # For final, use the winning_team_index parameter passed to confirm_callback
+            if self.match_type == "qualifier":
+                winning_team_index = tournament.qualifier_winners[self.match_index]
+            elif self.match_type == "semifinal":
+                winning_team_index = tournament.semifinal_pending_winners[self.match_index]
+            # For final, winning_team_index is already the correct parameter
+
+            import logging
+            logging.info(f"Confirming winner: match_type={self.match_type}, winning_team_index={winning_team_index}")
+
+            # Проверка на None для финала
+            if winning_team_index is None:
+                logging.error(f"Winning team index is None for match_type={self.match_type}")
+                await interaction.followup.send(replace_emojis("Ошибка: победитель не выбран."), ephemeral=True)
+                return
+
+            winning_team = tournament.teams[winning_team_index] if winning_team_index < len(tournament.teams) else {}
+            winning_team_name = tournament.team_names.get(winning_team_index, winning_team.get("captain", f"Team {winning_team_index}"))
+
+            # Calculate winning_team_index (0 or 1) based on match teams
+            if self.match_type == "qualifier":
+                match = tournament.qualifier_matches[self.match_index]
+            elif self.match_type == "semifinal":
+                match = tournament.semifinal_matches[self.match_index]
+            elif self.match_type == "final":
+                match = tournament.final_teams
+            else:
+                match = (0, 0)
+            
+            winning_team_index_resolved = 0 if winning_team_index == match[0] else 1
+
+            # Minimum runtime: resolve_match_bets/betting_results
+            # удалены вместе с модулем ставок.
+
+            # Confirm winner (this may trigger phase transition)
+            if self.match_type == "qualifier":
+                await tournament.confirm_qualifier_winner_async(self.match_index, winning_team_index)
+            elif self.match_type == "semifinal":
+                await tournament.confirm_semifinal_winner_async(self.match_index, winning_team_index)
+            else:  # final
+                logging.info(f"Confirming final winner: team_index={winning_team_index}")
+                try:
+                    await tournament.confirm_final_winner(winning_team_index)
+                    logging.info(f"Final winner confirmed, phase={tournament.phase.value}, winner_team_index={tournament.winner_team_index}")
+                except TournamentStateError as e:
+                    import logging
+                    logging.error(f"Inconsistent final state: {e}")
+                    try:
+                        if interaction.response.is_done():
+                            await interaction.followup.send(str(e), ephemeral=True)
+                        else:
+                            await interaction.response.send_message(str(e), ephemeral=True)
+                    except Exception:
+                        pass
+                    return
+                except Exception as e:
+                    import logging
+                    logging.error(f"Error confirming final winner: {e}", exc_info=True)
+                    raise
+
+                # COMPLETE фиксируем ДО начисления наград: рестарт
+                # между distribute_earnings и финальным store.set
+                # не должен позволить повторное подтверждение и
+                # двойные выплаты (guard earnings_awarded ниже).
+                store.set(tournament)
+
+                # Award coins for tournament participation based on placement
+                earnings_map: dict = {}
+                if not getattr(tournament, "earnings_awarded", False):
+                    try:
+                        earnings_map = await tournament.distribute_earnings(self.guild_id)
+                        tournament.earnings_awarded = True
+                        logging.info(f"Distributed tournament earnings: {earnings_map}")
+                    except Exception as e:
+                        import logging
+                        logging.error(f"Error awarding coins: {e}", exc_info=True)
+
+            # Clear temp stats
+            if match_id in tournament.temp_match_stats:
+                del tournament.temp_match_stats[match_id]
+
+            # Store tournament again after winner confirmation
+            store.set(tournament)
+
+            # Аудит подтверждения результата + перехода этапа +
+            # начисления наград (дедупликация по match_id).
+            try:
+                from services import tournament_audit_service as audit_svc
+                _is_final = self.match_type == "final" or (
+                    tournament.phase == TournamentPhase.COMPLETE)
+                await audit_svc.record_interaction(
+                    interaction,
+                    tournament_id=str(tournament.id),
+                    match_id=match_id,
+                    action=(
+                        audit_svc.A.FINAL_CONFIRM if _is_final
+                        else audit_svc.A.RESULT_CONFIRM
+                    ),
+                    after={
+                        "winning_team_index": winning_team_index,
+                        "winning_team": winning_team_name,
+                        "phase": tournament.phase.value,
+                    },
+                    dedup_key=(
+                        f"confirm:{tournament.id}:{self.match_type}"
+                        f":{self.match_index}"
+                    ),
+                )
+                if _is_final:
+                    await audit_svc.record_interaction(
+                        interaction,
+                        tournament_id=str(tournament.id),
+                        match_id=match_id,
+                        action=audit_svc.A.EARNINGS_AWARDED,
+                        after={
+                            "winner_team_index":
+                                tournament.winner_team_index,
+                            "earnings": {
+                                str(k): v for k, v in
+                                (locals().get("earnings_map") or {}).items()
+                            },
+                        },
+                        dedup_key=(
+                            f"earnings:{tournament.id}"
+                        ),
+                    )
+            except Exception as _exc:
+                logging.warning("audit confirm failed: %s", _exc)
+
+            try:
+                from bot import TournamentBot
+                bot = interaction.client  # type: ignore[assignment]
+                await bot.update_tournament_message(interaction.guild, tournament)
+            except Exception as e:
+                import logging
+                logging.error(f"Error updating tournament message: {e}", exc_info=True)
+
+            await interaction.followup.send(replace_emojis("Статистика сохранена и победитель подтверждён!"), ephemeral=True)
+        except Exception as e:
+            import logging
+            logging.error(f"Error in confirm_callback: {e}", exc_info=True)
+            await interaction.followup.send(replace_emojis("Произошла ошибка при подтверждении."), ephemeral=True)
+
+    async def edit_callback(self, interaction: discord.Interaction) -> None:
+        # Show team selection again for editing
+        view = AdminTeamSelectView(self.guild_id, self.tournament, self.match_type, self.match_index)
+        await interaction.response.send_message(
+            view=compose(text="Выберите команду для редактирования статистики:", view=view),
+            ephemeral=True
+        )
+
+    def _get_winning_team_index(self) -> int:
+        if self.match_type == "qualifier":
+            return self.tournament.qualifier_winners[self.match_index]
+        elif self.match_type == "semifinal":
+            return self.tournament.semifinal_pending_winners[self.match_index]
+        else:  # final
+            # For final, we need to get the winner from the tournament
+            return self.tournament.final_pending_winner
