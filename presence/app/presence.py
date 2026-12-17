@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import logging
 import time
+from datetime import datetime, timezone
 from typing import Any
 
 from . import catalog, crypto, db, discord_api
@@ -16,7 +17,8 @@ HEARTBEAT_EVERY = 14 * 60
 TOKEN_REFRESH_MARGIN = 300  # обновлять access token за 5 минут до истечения
 
 
-def build_activity(user: Any, public_url: str, invite_url: str | None) -> dict[str, Any]:
+def build_activity(user: Any, public_url: str, invite_url: str | None,
+                   start_ts: float | None = None) -> dict[str, Any]:
     """Rich Presence активность.
 
     Все ссылки ведут напрямую на инвайт сервера — без /go-редиректов,
@@ -49,8 +51,12 @@ def build_activity(user: Any, public_url: str, invite_url: str | None) -> dict[s
         if link:
             activity["state_url"] = link
     if tpl.timer == "elapsed":
-        # POC шлёт start строкой миллисекунд — Discord валидирует тип
-        activity["timestamps"] = {"start": str(int(time.time() * 1000))}
+        # POC шлёт start строкой миллисекунд — Discord валидирует тип.
+        # start_ts — стабильный старт из БД: heartbeat не обнуляет
+        # счётчик минут у пользователя.
+        activity["timestamps"] = {
+            "start": str(int((start_ts or time.time()) * 1000))
+        }
     return activity
 
 
@@ -144,7 +150,20 @@ async def publish_user(user: dict[str, Any], public_url: str, record: bool = Tru
         except RuntimeError:
             session_token = None
 
-    activity = _with_app_id(build_activity(user, public_url, invite_url))
+    # Elapsed-таймер: переиспользуем сохранённый старт, пока installed
+    # шаблон не менялся; иначе (первая установка/смена/старые записи)
+    # стартуем заново и персистим в успешном UPDATE ниже.
+    timer_started = user.get("timer_started_at")
+    if (timer_started is not None
+            and user.get("last_installed_template_id")
+            == user.get("template_id")):
+        start_ts = timer_started.timestamp()
+    else:
+        start_ts = time.time()
+    timer_started_dt = datetime.fromtimestamp(start_ts, tz=timezone.utc)
+
+    activity = _with_app_id(
+        build_activity(user, public_url, invite_url, start_ts=start_ts))
 
     refreshed = False
     recreated = False
@@ -157,12 +176,14 @@ async def publish_user(user: dict[str, Any], public_url: str, record: bool = Tru
                        last_error = NULL, status = 'active',
                        next_retry_at = NULL, updated_at = now(),
                        first_install_used = true,
+                       timer_started_at = $4,
                        last_installed_template_id =
                            COALESCE($3, last_installed_template_id)
                    WHERE discord_id = $1""",
                 discord_id,
                 crypto.encrypt(result.session_token or session_token or ""),
                 user.get("template_id"),
+                timer_started_dt,
             )
             if record:
                 await _event(discord_id, user["template_id"], "publish")
@@ -243,6 +264,7 @@ async def disable_user(discord_id: str) -> None:
     await db.execute(
         """UPDATE presence.users
            SET enabled = false, session_token = NULL, session_at = NULL,
+               timer_started_at = NULL,
                status = 'disabled', updated_at = now()
            WHERE discord_id = $1""",
         discord_id,
