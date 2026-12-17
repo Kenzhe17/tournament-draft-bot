@@ -356,3 +356,65 @@ async def test_catalog_usage_counts(pg):
     assert all("discord_id" not in t for t in cat["templates"])
     # кэш заполнен — повторный вызов не ходит в БД
     assert internal_router._usage_cache["data"] is not None
+
+
+async def test_presence_state_pause_resume_timer(pg, monkeypatch):
+    """Offline → сессия удаляется и ставится paused_at; online → пауза
+    закрывается в paused_seconds и publish сдвигает timestamps.start
+    на длительность оффлайна — elapsed считает только online-время."""
+    captured: dict = {}
+
+    async def fake_headless(access, activity, session_token):
+        captured["activity"] = activity
+        return discord_api.HeadlessResult(
+            ok=True, session_token="sess-1", status=200)
+
+    async def fake_delete(access, session_token):
+        captured["deleted"] = session_token
+        return True
+
+    _mock_discord(monkeypatch, DID_A)
+    monkeypatch.setattr(discord_api, "headless_session", fake_headless)
+    monkeypatch.setattr(discord_api, "headless_delete", fake_delete)
+
+    await pdb.execute(
+        """INSERT INTO presence.users
+             (discord_id, username, access_token, template_id, enabled, status)
+           VALUES ($1, 'u', $2, NULL, false, 'pending')""",
+        DID_A, crypto.encrypt("at-pause"),
+    )
+    await internal_router.publish(
+        PublishBody(discord_id=DID_A, template_id="only_you"))
+    row = await pdb.fetch_one(
+        "SELECT session_token, timer_started_at FROM presence.users "
+        "WHERE discord_id=$1", DID_A)
+    assert row["session_token"] is not None
+    start_online = int(captured["activity"]["timestamps"]["start"]) // 1000
+
+    # Оффлайн: пауза фиксируется, headless-сессия удаляется.
+    await internal_router._apply_online_state(DID_A, False)
+    row = await pdb.fetch_one(
+        "SELECT paused_at, session_token FROM presence.users "
+        "WHERE discord_id=$1", DID_A)
+    assert row["paused_at"] is not None
+    assert row["session_token"] is None
+    assert captured.get("deleted") == "sess-1"
+
+    # Минуты оффлайна «проходят»: отматываем paused_at на 10 минут.
+    await pdb.execute(
+        "UPDATE presence.users SET paused_at = now() - interval '10 minutes' "
+        "WHERE discord_id=$1", DID_A)
+
+    # Онлайн: пауза закрывается, publish репаблишит сессию.
+    await internal_router._apply_online_state(DID_A, True, republish=True)
+    row = await pdb.fetch_one(
+        "SELECT paused_at, paused_seconds, session_token FROM presence.users "
+        "WHERE discord_id=$1", DID_A)
+    assert row["paused_at"] is None
+    assert row["paused_seconds"] >= 590
+    assert row["session_token"] is not None
+
+    # timestamps.start сдвинулся вперёд на ~10 минут: Discord покажет
+    # elapsed = online-время, а не полное время с установки.
+    start_after = int(captured["activity"]["timestamps"]["start"]) // 1000
+    assert 560 <= start_after - start_online <= 700

@@ -150,17 +150,26 @@ async def publish_user(user: dict[str, Any], public_url: str, record: bool = Tru
         except RuntimeError:
             session_token = None
 
-    # Elapsed-таймер: переиспользуем сохранённый старт, пока installed
-    # шаблон не менялся; иначе (первая установка/смена/старые записи)
-    # стартуем заново и персистим в успешном UPDATE ниже.
+    # Elapsed-таймер: минуты копятся только пока пользователь онлайн.
+    # Базовый старт переиспользуем, пока installed шаблон не менялся;
+    # effective start сдвигается вперёд на сумму оффлайн-пауз
+    # (завершённых + текущей) — Discord показывает online-время.
     timer_started = user.get("timer_started_at")
     if (timer_started is not None
             and user.get("last_installed_template_id")
             == user.get("template_id")):
-        start_ts = timer_started.timestamp()
+        base_ts = timer_started.timestamp()
     else:
-        start_ts = time.time()
-    timer_started_dt = datetime.fromtimestamp(start_ts, tz=timezone.utc)
+        base_ts = time.time()
+    paused_total = int(user.get("paused_seconds") or 0)
+    paused_at = user.get("paused_at")
+    if paused_at is not None:
+        paused_at_ts = (
+            paused_at.timestamp() if hasattr(paused_at, "timestamp")
+            else float(paused_at))
+        paused_total += max(0, int(time.time() - paused_at_ts))
+    start_ts = base_ts + paused_total
+    timer_started_dt = datetime.fromtimestamp(base_ts, tz=timezone.utc)
 
     activity = _with_app_id(
         build_activity(user, public_url, invite_url, start_ts=start_ts))
@@ -177,6 +186,16 @@ async def publish_user(user: dict[str, Any], public_url: str, record: bool = Tru
                        next_retry_at = NULL, updated_at = now(),
                        first_install_used = true,
                        timer_started_at = $4,
+                       -- Смена шаблона = новый отсчёт: обнуляем
+                       -- накопленные оффлайн-паузы.
+                       paused_seconds = CASE
+                           WHEN $3::text IS NOT NULL
+                                AND $3::text IS DISTINCT FROM last_installed_template_id
+                           THEN 0 ELSE paused_seconds END,
+                       paused_at = CASE
+                           WHEN $3::text IS NOT NULL
+                                AND $3::text IS DISTINCT FROM last_installed_template_id
+                           THEN NULL ELSE paused_at END,
                        last_installed_template_id =
                            COALESCE($3, last_installed_template_id)
                    WHERE discord_id = $1""",
@@ -245,6 +264,34 @@ async def publish_user(user: dict[str, Any], public_url: str, record: bool = Tru
     return {"ok": False, "error": "unknown", "retry_after": 0}
 
 
+async def drop_session(user: dict[str, Any]) -> None:
+    """Удалить headless-сессию, не меняя enabled/template/status.
+
+    Используется оффлайн-паузой: активность пропадает, а при возврате
+    онлайн worker/endpoint публикует сессию заново.
+    """
+    discord_id = user["discord_id"]
+    session_enc = user.get("session_token") or ""
+    session_token = None
+    if session_enc:
+        try:
+            session_token = crypto.decrypt(session_enc)
+        except RuntimeError:
+            session_token = None
+    access = await ensure_fresh_token(dict(user))
+    if access and session_token:
+        try:
+            await discord_api.headless_delete(access, session_token)
+        except Exception:  # noqa: BLE001
+            logger.warning("session delete failed for %s", discord_id)
+    await db.execute(
+        """UPDATE presence.users
+           SET session_token = NULL, session_at = NULL, updated_at = now()
+           WHERE discord_id = $1""",
+        discord_id,
+    )
+
+
 async def disable_user(discord_id: str) -> None:
     """Отключить активность: удалить headless-сессию, оставить токены."""
     user = await db.fetch_one(
@@ -264,7 +311,7 @@ async def disable_user(discord_id: str) -> None:
     await db.execute(
         """UPDATE presence.users
            SET enabled = false, session_token = NULL, session_at = NULL,
-               timer_started_at = NULL,
+               timer_started_at = NULL, paused_seconds = 0, paused_at = NULL,
                status = 'disabled', updated_at = now()
            WHERE discord_id = $1""",
         discord_id,
