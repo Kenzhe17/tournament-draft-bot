@@ -362,7 +362,7 @@ async def build_files_view(guild: discord.Guild, channel_id: int):
     """
     guild_emojis = getattr(guild, "emojis", None)
     header = (
-        "## ノライズ // библиотека\n"
+        "## 🪽 ) ノライズ // библиотека\n"
         "-# программы, файлы и инструменты"
     )
     blocks = []
