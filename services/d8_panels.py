@@ -119,13 +119,8 @@ def _buttons_for(slot: str, surface: str, pairs, *, guild_id: int,
 # ---------------------------------------------------------------- builders
 
 
-# Утверждённый текст Info Card (основной текст без «powered by» —
-# футер отключён флагом _rz3_no_footer, см. utils/design/meta.py).
-_INFO_FALLBACK_TEXT = (
-    "Добро пожаловать в райз. Живой чат и войсы, "
-    "совместные игры и новая компания.\n\n"
-    "Нажми на кнопки, чтобы узнать подробнее."
-)
+# Info Card — только иллюстрация + три кнопки, без текста.
+# Опциональный текст может прийти из настройки discord.info_panel_text.
 
 
 async def build_info_view(guild: discord.Guild, channel_id: int):
@@ -150,7 +145,7 @@ async def build_info_view(guild: discord.Guild, channel_id: int):
         custom = settings_service.peek(gid, "discord.info_panel_text")
     except Exception:  # noqa: BLE001
         custom = None
-    description = (custom or "").strip() or _INFO_FALLBACK_TEXT
+    description = (custom or "").strip()
     rules_btn = social_private_hub.private_button(
         "Правила", "rules",
         guild_id=gid, channel_id=channel_id,
@@ -339,19 +334,14 @@ _FILES_ENTRIES: tuple[tuple[str, str | None], ...] = (
 async def build_files_view(guild: discord.Guild, channel_id: int):
     """Панель файлов D8: статичный список ссылок, без контролов."""
     lines = [
-        "## 🪽 ) ノライズ // файлы\n-# файлы для участников",
-        "",
+        f"[{name}]({url})" if url else f"**{name}** — _ссылка скоро_"
+        for name, url in _FILES_ENTRIES
     ]
-    for name, url in _FILES_ENTRIES:
-        if url:
-            lines.append(f"**{name}** — [drive.google.com]({url})")
-        else:
-            lines.append(f"**{name}** — _ссылка скоро_")
     container = discord.ui.Container()
     art = _art_ref("gojo_organizer_mock.jpg")
     if art:
         container.add_item(social_panel_style._gallery(art))
-    container.add_item(discord.ui.TextDisplay(content="\n".join(lines)))
+    container.add_item(discord.ui.TextDisplay(content="\n\n".join(lines)))
     view = discord.ui.LayoutView(timeout=None)
     view.add_item(container)
     return view, None

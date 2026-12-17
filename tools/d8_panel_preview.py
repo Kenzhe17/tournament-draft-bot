@@ -60,6 +60,17 @@ def _md(text: str) -> str:
     out = re.sub(
         r"\[([^\]]+)\]\((https://[^)\s]+)\)",
         r'<a href="\2">\1</a>', out)
+    # Кастомные эмодзи <:name:id> / <a:name:id> → реальные CDN-картинки.
+    # Анимированные (<a:>) — .gif, статические — .png с gif-fallback.
+    def _ce(m):
+        animated, _name, eid = m.group(1), m.group(2), m.group(3)
+        src = f"https://cdn.discordapp.com/emojis/{eid}."
+        if animated:
+            return (f'<img class="emoji" alt=":{_name}:" '
+                    f'src="{src}gif">')
+        return (f'<img class="emoji" alt=":{_name}:" '
+                f'src="{src}png" onerror="this.src=\'{src}gif\'">')
+    out = re.sub(r"&lt;(a?):([A-Za-z0-9_]+):(\d+)&gt;", _ce, out)
     lines = []
     for line in out.split("\n"):
         if line.startswith("-# "):
