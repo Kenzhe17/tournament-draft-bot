@@ -103,7 +103,8 @@ class _Guild:
 
 def _member(uid=999, name="Player"):
     return SimpleNamespace(
-        id=uid, mention=f"<{uid}>", display_name=name, guild=_Guild())
+        id=uid, mention=f"<{uid}>", display_name=name, guild=_Guild(),
+        display_avatar=_Avatar())
 
 
 def _routes(guild_id, route, *, default=0, **kw):
