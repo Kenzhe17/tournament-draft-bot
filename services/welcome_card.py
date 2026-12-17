@@ -73,19 +73,16 @@ def build_welcome_view(
     heart = _EMOJI_HEART
     invite = _EMOJI_INVITE
 
-    # Иконка бота — display_avatar; Components V2 кладёт изображение
-    # только справа от текста (Section accessory), «слева» имитируем
-    # положением иконки у заголовка.
-    me = getattr(guild, "me", None)
-    bot_avatar = getattr(me, "display_avatar", None) if me else None
+    # Thumbnail — аватар нового участника (display avatar; для
+    # пользователя без своего аватара Discord отдаёт дефолтный).
+    member_avatar = getattr(member, "display_avatar", None)
     accessory = (
-        discord.ui.Thumbnail(media=bot_avatar.url)
-        if bot_avatar is not None else None
+        discord.ui.Thumbnail(media=member_avatar.url)
+        if member_avatar is not None else None
     )
 
     card_text = (
-        f"we now have {count_text} members!\n"
-        f"welcome {member.mention}!\n\n"
+        f"we now have {count_text} members!\n\n"
         f"{flower} ・ прочитай {rules_ref}\n"
         f"{heart} ・ выбери {roles_ref}\n"
         f"{invite} ・ пригласи друзей!"
@@ -97,10 +94,13 @@ def build_welcome_view(
         else discord.ui.TextDisplay(card_text)
     )
 
+    view = discord.ui.LayoutView(timeout=None)
+    # Приветствие — отдельной строкой над карточкой в том же сообщении
+    # (не дублируется внутри Embed).
+    view.add_item(discord.ui.TextDisplay(
+        content=f"Welcome {member.mention}!"))
     container = discord.ui.Container(
         section, accent_color=_ACCENT)
-
-    view = discord.ui.LayoutView(timeout=None)
     view.add_item(container)
 
     # Три кнопки-ссылки под карточкой: info / voice / chat.
