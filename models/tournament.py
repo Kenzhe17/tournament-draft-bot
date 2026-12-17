@@ -1304,8 +1304,9 @@ class Tournament:
         # players_pool → random. Иначе FormationMode(...) упал бы.
         raw_mode = data.get("formation_mode", "draft")
         mode_alias = {
-            "elo": "draft", "skill": "draft", "random-auto": "draft",
-            "balanced-sr": "random",
+            "elo": "draft", "skill": "draft",
+            "random-auto": "draft", "random_auto": "draft",
+            "balanced-sr": "random", "balanced_sr": "random",
         }
         t = cls(
             guild_id=data["guild_id"],
