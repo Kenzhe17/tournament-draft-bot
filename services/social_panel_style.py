@@ -109,13 +109,15 @@ def build_welcome(member, *, count=None, rules_id=None, roles_id=None, social_id
                 allowed_mentions=discord.AllowedMentions(users=[member],roles=False,everyone=False,replied_user=False))
 
 
-def build_roles(color_select, notification_select, *, booster_select=None, guild_id=None, chat_id=None, top=None,bottom=None,nonce=None, gender_select=None, interactive=False):
+def build_roles(color_select, notification_select, *, booster_select=None, guild_id=None, chat_id=None, top=None,bottom=None,nonce=None, gender_select=None, interactive=False, clears=None):
     """Only render vetted selects. Mutual exclusion and allowlist handled outside.
     interactive=False (default) keeps the owner freeze — все select disabled.
     interactive=True разрешает клики: назначение ролей выполняет
     persistent dispatcher (services/role_catalog) с проверками прав
     при каждом взаимодействии. gender_select — взаимоисключающая
     пара пола, независима от цвета и уведомлений.
+    clears — {kind: Button} «Очистить» на категорию (color/notif/
+    gender/boost); кнопки уже persistent-bound снаружи.
     """
     import discord
     selects=(color_select,notification_select) + ((booster_select,) if booster_select is not None else ()) + ((gender_select,) if gender_select is not None else ())
@@ -136,19 +138,28 @@ def build_roles(color_select, notification_select, *, booster_select=None, guild
         if not 0<=gender_select.min_values<=gender_select.max_values<=len(gender_select.options):
             raise ValueError('invalid gender selection limits')
         _style().style_select(gender_select)
+    clears=clears or {}
     c=discord.ui.Container()
     if top: c.add_item(_gallery(top))
-    sections=[('цвет ника','один оттенок для твоего ника',color_select),('уведомления','выбери, о чём хочешь получать уведомления',notification_select)]
+    sections=[('цвет ника','color',color_select),('уведомления','notif',notification_select)]
     if gender_select is not None:
-        sections.append(('пол','укажи свой пол — роли взаимоисключающие',gender_select))
-    for title,desc,item in sections:
+        sections.append(('пол','gender',gender_select))
+    for title,kind,item in sections:
         c.add_item(discord.ui.Separator())
-        c.add_item(discord.ui.TextDisplay(content=f'◜ {title}\n-# {desc}'))
+        c.add_item(discord.ui.TextDisplay(content=f'◜ {title}'))
         row=discord.ui.ActionRow();row.add_item(item);c.add_item(row)
+        clear=clears.get(kind)
+        if clear is not None:
+            _fresh(clear)
+            crow=discord.ui.ActionRow();crow.add_item(clear);c.add_item(crow)
     c.add_item(discord.ui.Separator())
-    c.add_item(discord.ui.TextDisplay(content='◜ роли бустеров\n-# доступны только бустерам сервера'))
+    c.add_item(discord.ui.TextDisplay(content='◜ роли бустеров'))
     if booster_select is not None:
         row=discord.ui.ActionRow();row.add_item(booster_select);c.add_item(row)
+        clear=clears.get('boost')
+        if clear is not None:
+            _fresh(clear)
+            crow=discord.ui.ActionRow();crow.add_item(clear);c.add_item(crow)
     else:
         c.add_item(discord.ui.TextDisplay(content='-# роли пока не настроены'))
     if bottom: c.add_item(discord.ui.Separator());c.add_item(_gallery(bottom))

@@ -55,12 +55,21 @@ class D8PanelsCog(commands.Cog):
             logger.warning("rating dynamic items registration failed",
                            exc_info=True)
         # I8.8 — persistent селекты панели ролей (color/boost/
-        # notif/gender), stateless custom_id rz3:roles:{gid}:{kind}.
+        # notif/gender) + кнопки «Очистить», stateless custom_id
+        # rz3:roles:{gid}:{kind}[:clear].
         try:
-            from services.role_selects import RoleSelectItem
-            self.bot.add_dynamic_items(RoleSelectItem)
+            from services.role_selects import RoleClearButton, RoleSelectItem
+            self.bot.add_dynamic_items(RoleSelectItem, RoleClearButton)
         except Exception:  # noqa: BLE001
             logger.warning("role select dynamic items failed",
+                           exc_info=True)
+        # Приватные кнопки hub-панелей (rz3:hub:v2:*) — persistent
+        # DynamicItem: привязка проверяется по ui_panel_bindings.
+        try:
+            from services.social_private_hub import HubPrivateButton
+            self.bot.add_dynamic_items(HubPrivateButton)
+        except Exception:  # noqa: BLE001
+            logger.warning("hub private button dynamic items failed",
                            exc_info=True)
         for guild in self.bot.guilds:
             await self._register_guild_views(guild)

@@ -118,6 +118,15 @@ def _buttons_for(slot: str, surface: str, pairs, *, guild_id: int,
 # ---------------------------------------------------------------- builders
 
 
+# Утверждённый текст Info Card (основной текст без «powered by» —
+# футер отключён флагом _rz3_no_footer, см. utils/design/meta.py).
+_INFO_FALLBACK_TEXT = (
+    "Добро пожаловать в райз. Живой чат и войсы, "
+    "совместные игры и новая компания.\n\n"
+    "Нажми на кнопки, чтобы узнать подробнее."
+)
+
+
 async def build_info_view(guild: discord.Guild, channel_id: int):
     """Info Card: описание + ровно три кнопки — Правила и Статус
     (ephemeral), Роли (ссылка на настроенный канал ролей).
@@ -140,9 +149,7 @@ async def build_info_view(guild: discord.Guild, channel_id: int):
         custom = settings_service.peek(gid, "discord.info_panel_text")
     except Exception:  # noqa: BLE001
         custom = None
-    description = (custom or "").strip() or (guild.description or "").strip()
-    if not description:
-        return None, "no_description"
+    description = (custom or "").strip() or _INFO_FALLBACK_TEXT
     rules_btn = social_private_hub.private_button(
         "Правила", "rules",
         guild_id=gid, channel_id=channel_id,
@@ -155,14 +162,14 @@ async def build_info_view(guild: discord.Guild, channel_id: int):
     roles_btn = discord.ui.Button(
         label="Роли", url=channel_url(gid, roles_id))
 
-    return (
-        social_panel_style.build_info(
-            rules_btn, roles_btn, status_btn,
-            description=description,
-            art=_art_ref("info.webp"),
-        ),
-        None,
+    view = social_panel_style.build_info(
+        rules_btn, roles_btn, status_btn,
+        description=description,
+        art=_art_ref("info.webp"),
     )
+    # Каноническая карточка: без design-meta футера/аватара команды.
+    view._rz3_no_footer = True
+    return view, None
 
 
 def _role_options(guild: discord.Guild, guild_id: int, group: str,
@@ -204,6 +211,27 @@ def _placeholder_select(placeholder: str, custom_id: str):
         min_values=0, max_values=1)
 
 
+def _with_clear_option(opts: list) -> list:
+    """Первой опцией — «Очистить» (снять выбранную роль раздела).
+
+    Лимит Discord — 25 опций; если каталог уже полон, опцию не добавляем.
+    """
+    if len(opts) >= 25:
+        return opts
+    return [discord.SelectOption(
+        label="Очистить", value="__clear__",
+        description="Снять выбранную роль этого раздела",
+    )] + list(opts)
+
+
+def _clear_button(guild_id: int, kind: str, interactive: bool):
+    """Persistent кнопка «Очистить» категории ролей."""
+    return discord.ui.Button(
+        label="Очистить", style=discord.ButtonStyle.secondary,
+        custom_id=f"rz3:roles:{guild_id}:{kind}:clear",
+        disabled=not interactive)
+
+
 async def build_roles_view(guild: discord.Guild, channel_id: int):
     """Панель ролей I8.8: селекты из утверждённого каталога ролей.
 
@@ -220,7 +248,8 @@ async def build_roles_view(guild: discord.Guild, channel_id: int):
     from services import role_catalog
     configured = role_catalog.configured_keys(gid)
 
-    color_opts = _role_options(guild, gid, role_catalog.GROUP_REGULAR)
+    raw_color = _role_options(guild, gid, role_catalog.GROUP_REGULAR)
+    color_opts = _with_clear_option(raw_color) if raw_color else []
     if color_opts:
         color_select = discord.ui.Select(
             placeholder="цвет", custom_id=f"rz3:roles:{gid}:color",
@@ -229,7 +258,8 @@ async def build_roles_view(guild: discord.Guild, channel_id: int):
         color_select = _placeholder_select(
             "цвет", f"rz3:roles:{gid}:color")
 
-    notif_opts = _role_options(guild, gid, role_catalog.GROUP_NOTIFICATION)
+    raw_notif = _role_options(guild, gid, role_catalog.GROUP_NOTIFICATION)
+    notif_opts = _with_clear_option(raw_notif) if raw_notif else []
     if notif_opts:
         notif_select = discord.ui.Select(
             placeholder="уведомления",
@@ -249,7 +279,8 @@ async def build_roles_view(guild: discord.Guild, channel_id: int):
         gender_select = discord.ui.Select(
             placeholder="пол",
             custom_id=f"rz3:roles:{gid}:gender",
-            options=gender_opts, min_values=0, max_values=1)
+            options=_with_clear_option(gender_opts),
+            min_values=0, max_values=1)
 
     # --- бустеры: 5 эксклюзивных цветовых ролей, если бустер-роль есть ---
     booster_select = None
@@ -260,14 +291,24 @@ async def build_roles_view(guild: discord.Guild, channel_id: int):
         booster_select = discord.ui.Select(
             placeholder="цвет бустера",
             custom_id=f"rz3:roles:{gid}:boost",
-            options=boost_opts, min_values=0, max_values=1)
+            options=_with_clear_option(boost_opts),
+            min_values=0, max_values=1)
 
-    interactive = bool(color_opts)
+    interactive = bool(raw_color)
+    clears = {
+        "color": _clear_button(gid, "color", interactive),
+        "notif": _clear_button(gid, "notif", interactive),
+    }
+    if gender_select is not None:
+        clears["gender"] = _clear_button(gid, "gender", interactive)
+    if booster_select is not None:
+        clears["boost"] = _clear_button(gid, "boost", interactive)
     return social_panel_style.build_roles(
         color_select, notif_select,
         booster_select=booster_select,
         gender_select=gender_select,
         interactive=interactive,
+        clears=clears,
         guild_id=gid, chat_id=chat_id,
         top=_art_ref("roles_top.webp"),
         bottom=_art_ref("roles_bottom.webp"),
@@ -275,16 +316,19 @@ async def build_roles_view(guild: discord.Guild, channel_id: int):
 
 
 # Файлы для участников — утверждённый список (порядок как в ТЗ).
-# None → «ссылка скоро», без URL.
+# None → «ссылка скоро», без URL. Ссылки — только проверенные
+# существующие; неподтверждённые не подставляем.
+# Drive-заголовки проверены: «MSI 5.12.exe» и «MSI 5.9.exe».
 _FILES_ENTRIES: tuple[tuple[str, str | None], ...] = (
     ("FF V7A", None),
-    ("MSI 5.22", None),
-    ("MSI 5.12", "https://drive.google.com/file/d/"
-                "1VALkeSoa3ppZv1TYnzek1D4-Zy0w9l-s/view?usp=sharing"),
-    ("MSI 5.9", "https://drive.google.com/file/d/"
-               "1FRx0ejQd5MjOFdPYbGlc33VWDxwExF9X/view?usp=sharing"),
-    ("BS Tweaker", "https://drive.google.com/file/d/"
-                   "1qlE78laPSgumlBVpJcBlmZCaP2jtC9yI/view?usp=sharing"),
+    ("BS Cleaner", None),
+    ("MSI 5.22.75.6322", None),
+    ("MSI 5.21.151.6303", None),
+    ("MSI 5.12.120.6303", "https://drive.google.com/file/d/"
+                        "1VALkeSoa3ppZv1TYnzek1D4-Zy0w9l-s/view?usp=sharing"),
+    ("MSI 5.9.300.6315", "https://drive.google.com/file/d/"
+                       "1FRx0ejQd5MjOFdPYbGlc33VWDxwExF9X/view?usp=sharing"),
+    ("win 10/11 activation", None),
 )
 
 

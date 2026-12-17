@@ -252,6 +252,71 @@ async def test_info_view_without_status_channel(monkeypatch):
     assert view is None and reason == "no_status_channel"
 
 
+async def test_info_view_approved_text_and_no_footer(monkeypatch):
+    """Утверждённый текст + отключённый design-meta футер."""
+    monkeypatch.setattr(
+        d8_panels.channel_routing, "configured_id", _route_map)
+    view, reason = await d8_panels.build_slot_view(
+        "info", _guild(), CID)
+    assert reason is None and view is not None
+    assert getattr(view, "_rz3_no_footer", False) is True
+    text = str(view.to_components())
+    assert "Добро пожаловать в райз" in text
+    assert "Нажми на кнопки" in text
+    assert "powered by" not in text
+
+
+# ---------------------------------------------------------------- roles clear
+
+
+async def test_roles_view_clear_options_and_buttons(
+        monkeypatch):
+    """В каждом селекте первая опция «Очистить» + кнопка на категорию."""
+    role_map = {
+        "iskra": 111, "yantar": 112, "moonlight": 211,
+        "events": 311, "news": 312, "boy": 411, "girl": 412,
+        "organizer": 511, "admin": 512, "bot": 513, "member": 514,
+    }
+    from services import role_catalog
+    monkeypatch.setattr(
+        role_catalog, "role_map", lambda gid: dict(role_map))
+    view, reason = await d8_panels.build_slot_view(
+        "roles", _guild(booster=True), CID)
+    assert reason is None and view is not None
+    blob = str(view.to_components())
+    # Кнопки очистки по категориям.
+    for kind in ("color", "notif", "gender"):
+        assert f"rz3:roles:{GID}:{kind}:clear" in blob
+    # «Очистить» — первая опция каждого селекта.
+    selects = _collect_selects(view)
+    for s in selects:
+        opts = s.get("options") or []
+        assert opts and opts[0].get("value") == "__clear__"
+    # Описания категорий убраны — только заголовки ◜.
+    assert "один оттенок" not in blob
+    assert "о чём хочешь получать" not in blob
+    assert "укажи свой пол" not in blob
+    assert "доступны только бустерам" not in blob
+
+
+# ---------------------------------------------------------------- files card
+
+
+async def test_files_view_exact_list():
+    view, reason = await d8_panels.build_slot_view(
+        "files", _guild(), CID)
+    assert reason is None and view is not None
+    names = [n for n, _ in d8_panels._FILES_ENTRIES]
+    assert names == [
+        "FF V7A", "BS Cleaner", "MSI 5.22.75.6322",
+        "MSI 5.21.151.6303", "MSI 5.12.120.6303",
+        "MSI 5.9.300.6315", "win 10/11 activation",
+    ]
+    text = str(view.to_components())
+    assert "MSI 5.12.120.6303" in text
+    assert "drive.google.com" in text
+
+
 # ---------------------------------------------------------------- publish
 
 
@@ -372,8 +437,10 @@ async def test_ratings_voice_and_msgs(pg):
     assert "1 ч 30 мин" in str(voice.to_components())
     msgs = await ratings_board.render_card("msgs", _rating_guild(), 0)
     mtext = str(msgs.to_components())
-    assert "**7**" in mtext
-    assert "**100**" not in mtext  # прошлая неделя не считается
+    assert "**7 msg.**" in mtext
+    assert "**100 msg.**" not in mtext  # прошлая неделя не считается
+    # Кнопка «Моё место» между ‹ и ›.
+    assert "rz3:rt:msgs:me" in mtext
 
 
 async def test_ratings_pagination_bounds(pg):
