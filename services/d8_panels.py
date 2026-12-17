@@ -49,6 +49,7 @@ PANEL_ART: dict[str, tuple[str, ...]] = {
     "roles": ("roles_top.webp", "roles_bottom.webp"),
     "ratings_voice": ("ratings_voice.jpg",),
     "ratings_msgs": ("ratings_msgs.png",),
+    "files": ("gojo_organizer_mock.jpg",),
 }
 
 
@@ -347,6 +348,9 @@ async def build_files_view(guild: discord.Guild, channel_id: int):
         else:
             lines.append(f"**{name}** — _ссылка скоро_")
     container = discord.ui.Container()
+    art = _art_ref("gojo_organizer_mock.jpg")
+    if art:
+        container.add_item(social_panel_style._gallery(art))
     container.add_item(discord.ui.TextDisplay(content="\n".join(lines)))
     view = discord.ui.LayoutView(timeout=None)
     view.add_item(container)
