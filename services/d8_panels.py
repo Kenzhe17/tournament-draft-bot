@@ -315,20 +315,23 @@ async def build_roles_view(guild: discord.Guild, channel_id: int):
     )
 
 
-# Файлы для участников — утверждённый список (порядок как в ТЗ).
-# None → «ссылка скоро», без URL. Ссылки — только проверенные
-# существующие; неподтверждённые не подставляем.
-# Drive-заголовки проверены: «MSI 5.12.exe» и «MSI 5.9.exe».
+# Файлы для участников — утверждённый список (порядок и ссылки
+# из ТЗ). None → «ссылка скоро», без URL.
 _FILES_ENTRIES: tuple[tuple[str, str | None], ...] = (
-    ("FF V7A", None),
-    ("BS Cleaner", None),
-    ("MSI 5.22.75.6322", None),
-    ("MSI 5.21.151.6303", None),
+    ("FF V7A", "https://drive.google.com/file/d/"
+               "1lakW1hLvWuw1sWy6U3Jx_RczQEZvoN-C/view?usp=sharing"),
+    ("BS Cleaner", "https://drive.google.com/file/d/"
+                   "1T981us_A2As_cHlLi64G77Eqa36UMSrg/view?usp=sharing"),
+    ("MSI 5.22.75.6322", "https://drive.google.com/file/d/"
+                        "1sgOUoBAmQGkLoq-FS_3t_ve_4bYeVEp6/view?usp=sharing"),
+    ("MSI 5.21.151.6303", "https://drive.google.com/file/d/"
+                         "1etrmnqbwp7G6Hm21Y8G3jdbGGkSDh1nj/view?usp=sharing"),
     ("MSI 5.12.120.6303", "https://drive.google.com/file/d/"
-                        "1VALkeSoa3ppZv1TYnzek1D4-Zy0w9l-s/view?usp=sharing"),
+                         "1C1Dqxn7Ep3FT2MONrbwf-wuIX5YQv0ru/view?usp=sharing"),
     ("MSI 5.9.300.6315", "https://drive.google.com/file/d/"
-                       "1FRx0ejQd5MjOFdPYbGlc33VWDxwExF9X/view?usp=sharing"),
-    ("win 10/11 activation", None),
+                        "1dYqIhxNjQV6hSh1usfKJMAccn8WXXvsV/view?usp=sharing"),
+    ("win 10/11 activation", "https://drive.google.com/file/d/"
+                            "1rgbtMh49NwrvIZ-k9vFV4t3Bnj-8BGkj/view?usp=sharing"),
 )
 
 
