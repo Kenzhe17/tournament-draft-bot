@@ -252,18 +252,23 @@ async def test_info_view_without_status_channel(monkeypatch):
     assert view is None and reason == "no_status_channel"
 
 
-async def test_info_view_approved_text_and_no_footer(monkeypatch):
-    """Утверждённый текст + отключённый design-meta футер."""
+async def test_info_view_illustration_and_buttons_only(monkeypatch):
+    """Info Card — только иллюстрация и три кнопки, без текста."""
     monkeypatch.setattr(
         d8_panels.channel_routing, "configured_id", _route_map)
     view, reason = await d8_panels.build_slot_view(
         "info", _guild(), CID)
     assert reason is None and view is not None
     assert getattr(view, "_rz3_no_footer", False) is True
-    text = str(view.to_components())
-    assert "Добро пожаловать в райз" in text
-    assert "Нажми на кнопки" in text
-    assert "powered by" not in text
+    blob = str(view.to_components())
+    assert "Добро пожаловать в райз" not in blob
+    assert "Нажми на кнопки" not in blob
+    assert "powered by" not in blob
+    # Иллюстрация на месте.
+    assert "attachment://info.webp" in blob
+    # Ровно три кнопки: Правила / Роли / Статус.
+    for label in ("Правила", "Роли", "Статус"):
+        assert label in blob
 
 
 # ---------------------------------------------------------------- roles clear
@@ -314,7 +319,12 @@ async def test_files_view_exact_list():
     ]
     text = str(view.to_components())
     assert "MSI 5.12.120.6303" in text
-    assert "drive.google.com" in text
+    # Название — сама ссылка, без повторяющихся подписей drive.google.com.
+    assert "[FF V7A](https://drive.google.com/file/d/" in text
+    assert "drive.google.com]" not in text
+    assert "файлы для участников" not in text
+    # Баннер Годжо сверху карточки.
+    assert "attachment://gojo_organizer_mock.jpg" in text
 
 
 # ---------------------------------------------------------------- publish

@@ -181,13 +181,19 @@ def build_info(rules_button, roles_button, status_button, *,description,art=None
     """Info Card: ровно три кнопки — Правила (ephemeral),
     Роли и Статус (ссылки на каналы). Остальных контролов нет."""
     import discord
-    if not description.strip(): raise ValueError('provide approved description before publication')
     buttons=[rules_button,roles_button,status_button]
     labels=['Правила','Роли','Статус']
     if any(not isinstance(b,discord.ui.Button) for b in buttons):
         raise ValueError('incorrect action controls')
     row=_button_row(buttons,labels)
-    v=_panel(description,art_top=art,nonce=nonce);v.add_item(row);return v
+    if description.strip():
+        v=_panel(description,art_top=art,nonce=nonce)
+    else:
+        # Минимальный вариант: только иллюстрация, без текста.
+        c=discord.ui.Container()
+        if art: c.add_item(_gallery(art))
+        v=discord.ui.LayoutView(timeout=None); v.add_item(c)
+    v.add_item(row);return v
 
 
 def build_social_guide(buttons, *,art=None,nonce=None,status_button=None):
