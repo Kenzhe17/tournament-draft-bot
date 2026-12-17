@@ -216,8 +216,15 @@ async def _states() -> list[tuple[str, str, object]]:
     ]
     out.append(("5 · Команды сформированы — RANDOM", "real", await _card(t)))
 
-    # 6. Игровая комната — полуфинал с одной готовой комнатой
+    # 6. Квалификационные матчи — отбор
     _num["n"] = 6
+    t = _mk(mode=FormationMode.DRAFT, phase=TournamentPhase.QUALIFIERS)
+    _fill_teams(t)
+    t.qualifier_winners = [0, None]
+    out.append(("6 · Матчи — ОТБОР", "real", await _card(t)))
+
+    # 7. Полуфиналы — сетка матчей с готовой комнатой
+    _num["n"] = 7
     t = _mk(mode=FormationMode.DRAFT, phase=TournamentPhase.SEMIFINALS)
     _fill_teams(t)
     t.phase = TournamentPhase.QUALIFIERS
@@ -228,7 +235,14 @@ async def _states() -> list[tuple[str, str, object]]:
     except Exception:
         pass
     t.phase = TournamentPhase.SEMIFINALS
-    out.append(("6 · Игровые комнаты — сетка матчей", "real", await _card(t)))
+    out.append(("7 · Матчи — ПОЛУФИНАЛ", "real", await _card(t)))
+
+    # 8. Финал — главная битва до определения победителя
+    _num["n"] = 8
+    t = _mk(mode=FormationMode.DRAFT, phase=TournamentPhase.FINAL)
+    _fill_teams(t)
+    t.final_teams = [0, 1]
+    out.append(("8 · Матчи — ФИНАЛ", "real", await _card(t)))
 
     # Отдельно: карточка комнаты (room_publisher)
     try:
@@ -239,20 +253,20 @@ async def _states() -> list[tuple[str, str, object]]:
         m = iter_tournament_matches(t2)[0]
         room = {"password": "pw1", "room_id": "123456"}
         rv = rp.build_room_card_view(t2, m, room)
-        out.append(("6b · Карточка игровой комнаты", "real", rv))
+        out.append(("9 · Карточка игровой комнаты", "real", rv))
     except Exception as exc:  # noqa: BLE001
-        out.append((f"6b · Карточка игровой комнаты — ошибка: {exc}", "fail", None))
+        out.append((f"9 · Карточка игровой комнаты — ошибка: {exc}", "fail", None))
 
     # 7. Завершённый турнир
-    _num["n"] = 7
+    _num["n"] = 10
     t = _mk(mode=FormationMode.DRAFT, phase=TournamentPhase.COMPLETE)
     _fill_teams(t)
     t.winner_team_index = 0
-    out.append(("7 · Завершённый турнир", "real", await _card(t)))
+    out.append(("10 · Завершённый турнир", "real", await _card(t)))
 
     # 8. Отменённый турнир — карточка удаляется; остаётся только
     # ephemeral-подтверждение (cogs/tournament.py:640).
-    _num["n"] = 8
+    _num["n"] = 11
     v = discord.ui.View(timeout=60)
     v.add_item(discord.ui.Button(
         label="Подтвердить удаление",
@@ -274,7 +288,7 @@ async def _states() -> list[tuple[str, str, object]]:
         ),
         view=v,
     )
-    out.append(("8 · Отменённый турнир — карточка удаляется, "
+    out.append(("11 · Отменённый турнир — карточка удаляется, "
                 "остаётся подтверждение (ephemeral)", "real", cancelled))
 
     # 9-10. Randomizer — регистрация и результат (Minimal Manga)
@@ -294,16 +308,16 @@ async def _states() -> list[tuple[str, str, object]]:
             return st
 
         st = _rz_state()
-        out.append(("9 · Randomizer — регистрация", "real",
+        out.append(("12 · Randomizer — регистрация", "real",
                     compose(rvz.card_embed(st), rvz.RandomizerView(st))))
 
         st = _rz_state(closed=True, finished=True,
                        teams_result=[[UID_BASE, UID_BASE + 1],
                                      [UID_BASE + 2, UID_BASE + 3]])
-        out.append(("10 · Randomizer — результат", "real",
+        out.append(("13 · Randomizer — результат", "real",
                     compose(rvz.card_embed(st), rvz.RandomizerView(st))))
     except Exception as exc:  # noqa: BLE001
-        out.append((f"9-10 · Randomizer — ошибка: {exc}", "fail", None))
+        out.append((f"12-13 · Randomizer — ошибка: {exc}", "fail", None))
 
     return out
 
@@ -334,7 +348,7 @@ def _page(states) -> str:
         "</div>",
         "<div class='stage' id='stage'>",
         "<h1>Турнирные карточки — Minimal Manga</h1>",
-        "<div class='sub'>10 состояний · реальные builders utils/embeds + "
+        "<div class='sub'>13 состояний · реальные builders utils/embeds + "
         "compose() → to_components(). Иллюстрации: assets/tournament/*.png</div>",
     ]
     for title, kind, view in states:

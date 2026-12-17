@@ -133,10 +133,13 @@ def build_room_card_view(
         view.component(discord.ui.MediaGallery(
             discord.MediaGalleryItem(media=tournament_art.ROOM_MEDIA)
         ))
-    view.text(_room_title(m))
+    from utils.embeds import _title as _tournament_title
+
+    view.text(f"### {_tournament_title(tournament)}")
     view.sep()
-    view.text(f"**{name1}**\n{_roster_mentions(tournament, t1)}")
-    view.text(f"**{name2}**\n{_roster_mentions(tournament, t2)}")
+    view.text(_room_title(m))
+    view.text(f"**{name1}** · {_roster_mentions(tournament, t1)}")
+    view.text(f"**{name2}** · {_roster_mentions(tournament, t2)}")
     view.text(f"**Пароль:** `{room.get('password', '')}`")
     view.row(discord.ui.Button(
         style=discord.ButtonStyle.primary,
@@ -171,7 +174,7 @@ def build_room_notify_view(
     lines = [
         "-# ノ райз // комнаты",
         "**КОМНАТА ОТКРЫТА**",
-        f"{name1} vs {name2}",
+        f"**{name1}** vs **{name2}**",
         _roster_mentions(tournament, t1),
         _roster_mentions(tournament, t2),
     ]

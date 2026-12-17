@@ -36,7 +36,7 @@ def _teams_text(state: dict) -> str:
         return ""
     lines = ["**КОМАНДЫ**"]
     for i, members in enumerate(teams, 1):
-        lines.append(f"**Команда {i}** · {_mentions(None, members)}")
+        lines.append(f"**{i}** · {_mentions(None, members)}")
     return "\n".join(lines)
 
 

@@ -167,32 +167,45 @@ def _base_card(
     return embed
 
 
-def _teams_text(
-    tournament: Tournament, guild: discord.Guild | None = None
-) -> str:
-    """Список команд для description: номер, название, капитан, состав."""
-    if not tournament.teams:
-        return ""
-    lines: list[str] = []
-    for i, team in enumerate(tournament.teams):
-        captain = team.get("captain", "Unknown")
-        captain_display = _player_display(tournament, captain, guild.id if guild else None)
-        roster = team_roster_mentions(tournament, team)
-        lines.append(
-            f"**{_team_label(tournament, i)}** · кап. {captain_display}\n"
-            f"{roster}"
-        )
-    return "\n\n".join(lines)
-
-
-def _team_label(tournament: Tournament, index: int) -> str:
-    """Название команды в карточках: «Команда N» (+ кастомное имя,
-    если организатор его переименовал)."""
-    label = f"Команда {index + 1}"
+def _team_num(tournament: Tournament, index: int) -> str:
+    """Метка команды: номер (+ кастомное имя, если организатор
+    его переименовал). Единый формат «N» / «N · Имя»."""
+    label = str(index + 1)
     custom = tournament.team_names.get(index)
     if custom and index in tournament.team_names_changed_teams:
         label = f"{label} · {custom}"
     return label
+
+
+def _team_label(tournament: Tournament, index: int) -> str:
+    """Метка команды для карточек — номер (совместимость имени)."""
+    return _team_num(tournament, index)
+
+
+def _team_line(
+    tournament: Tournament,
+    index: int,
+    team: dict,
+    guild: discord.Guild | None = None,
+) -> str:
+    """Строка команды единого стандарта:
+    ``**N** · игрок1 игрок2 ...``."""
+    return (
+        f"**{_team_num(tournament, index)}** · "
+        f"{team_roster_mentions(tournament, team)}"
+    )
+
+
+def _teams_text(
+    tournament: Tournament, guild: discord.Guild | None = None
+) -> str:
+    """Список команд: ``**N** · состав`` — по одной строке на команду."""
+    if not tournament.teams:
+        return ""
+    return "\n".join(
+        _team_line(tournament, i, team, guild)
+        for i, team in enumerate(tournament.teams)
+    )
 
 
 def _player_display(
@@ -343,7 +356,7 @@ async def build_setup_embed(
             _player_display(tournament, player_name, guild.id)
             for player_name in tournament.players_pool
         ]
-        players_text = ", ".join(player_strings) if player_strings else "—"
+        players_text = " ".join(player_strings) if player_strings else "—"
         embed.description = f"**УЧАСТНИКИ**\n{players_text}"
     else:
         # Draft/legacy: круги с лимитами и свободными местами.
@@ -462,7 +475,7 @@ async def build_teams_embed(
     embed = _base_card(tournament)
     teams = _teams_text(tournament, guild)
     embed.description = (
-        "**УЧАСТНИКИ КОМАНД**\n" + teams
+        "**КОМАНДЫ**\n" + teams
         if teams
         else "-# команды ещё не сформированы"
     )
@@ -475,7 +488,6 @@ def _bracket_block(
     matches: list,
     winners: list,
     phase_key: str,
-    title: str,
 ) -> str:
     """Блок матчей сетки: пары команд + статус комнат + победители."""
     matches_section = []
@@ -488,13 +500,15 @@ def _bracket_block(
                 "final", "complete"
             )
             if is_completed:
-                winner_idx = winners[i]
-                winner_name = _team_label(tournament, winner_idx)
-                winner_info = f"\n  **Победитель:** {winner_name}"
+                winner_info = (
+                    f"\n  **Победитель:** "
+                    f"**{_team_label(tournament, winners[i])}**"
+                )
 
         matches_section.append(
-            f"**{title} #{i + 1}:** {_team_label(tournament, team_a)} vs "
-            f"{_team_label(tournament, team_b)}{winner_info}"
+            f"**{i + 1}.** **{_team_label(tournament, team_a)}** vs "
+            f"**{_team_label(tournament, team_b)}**"
+            f"{winner_info}"
             f"{_room_status_suffix(tournament, phase_key, i)}"
         )
     return "\n\n".join(matches_section)
@@ -513,7 +527,7 @@ def _bracket_card(
     ]
     teams = _teams_text(tournament, guild)
     if teams:
-        parts.append("**УЧАСТНИКИ КОМАНД**\n" + teams)
+        parts.append("**КОМАНДЫ**\n" + teams)
     embed.description = "\n\n".join(parts)
     return embed
 
@@ -527,10 +541,9 @@ async def build_qualifiers_embed(
         tournament.qualifier_matches,
         tournament.qualifier_winners,
         "qualifier",
-        "Отбор",
     )
     return _bracket_card(
-        tournament, guild, "МАТЧИ — ОТБОР", block)
+        tournament, guild, "ОТБОР", block)
 
 
 async def build_semifinals_embed(
@@ -542,10 +555,9 @@ async def build_semifinals_embed(
         tournament.semifinal_matches,
         tournament.semifinal_winners,
         "semifinal",
-        "Игра",
     )
     return _bracket_card(
-        tournament, guild, "МАТЧИ — ПОЛУФИНАЛ", block)
+        tournament, guild, "ПОЛУФИНАЛ", block)
 
 
 async def build_final_embed(
@@ -564,10 +576,10 @@ async def build_final_embed(
 
     block = _bracket_block(
         tournament, guild, matches, winners,
-        "final", "Финал",
+        "final",
     )
     return _bracket_card(
-        tournament, guild, "ГЛАВНАЯ БИТВА", block)
+        tournament, guild, "ФИНАЛ", block)
 
 
 async def build_winner_embed(
@@ -575,29 +587,30 @@ async def build_winner_embed(
 ) -> discord.Embed:
     """Embed итогов турнира — финальная карточка Minimal Manga.
 
-    Единый список «КОМАНДЫ»: все команды включая победителя,
-    победитель выделен ★. Состав не дублируется отдельным блоком.
+    Единый стандарт: статус → строка победителя ``:winner:`` →
+    разделитель → общий список «КОМАНДЫ» (все команды, без
+    дублирования и без маркеров внутри списка).
     """
     idx = tournament.winner_team_index
     embed = _base_card(tournament)
 
-    lines: list[str] = []
-    for i, team in enumerate(tournament.teams):
-        marker = "★ " if i == idx else ""
-        lines.append(
-            f"{marker}**{_team_label(tournament, i)}** · "
-            f"{team_roster_mentions(tournament, team)}"
-        )
+    blocks: list[str] = ["Турнир завершён"]
 
-    if idx is not None and 0 <= idx < len(tournament.teams):
-        winner_name = _team_label(tournament, idx)
-        head = f"-# Турнир завершён · победитель — {winner_name}"
-    else:
-        head = "-# Турнир завершён · победитель не определён"
+    if idx is not None and 0 <= idx < len(tournament.teams or []):
+        blocks += [
+            "",
+            f":winner: - {_team_line(tournament, idx, tournament.teams[idx], guild)}",
+        ]
 
-    embed.description = (
-        f"{head}\n\n**КОМАНДЫ**\n" + ("\n".join(lines) if lines else "—")
-    )
+    teams = _teams_text(tournament, guild)
+    blocks += [
+        "",
+        "---",
+        "",
+        "**КОМАНДЫ**",
+        teams if teams else "—",
+    ]
+    embed.description = "\n".join(blocks)
     embed.set_footer(text="Спасибо всем за участие.")
     return embed
 

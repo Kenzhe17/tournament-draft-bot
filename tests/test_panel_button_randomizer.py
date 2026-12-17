@@ -5,7 +5,7 @@
 - custom_id сохранён для persistent views;
 - права организатора проверяются в callback;
 - карточка Randomizer — embed в стиле Minimal Manga с иллюстрацией,
-  команды «Команда N», без прогресс-баров.
+  команды «**N** · состав», без прогресс-баров.
 """
 
 from __future__ import annotations
@@ -135,5 +135,5 @@ def test_randomizer_finished_shows_teams():
         teams_result=[[10, 20], [30, 40]]))
     text = embed.description or ""
     assert "КОМАНДЫ" in text
-    assert "Команда 1" in text and "Команда 2" in text
+    assert "**1** ·" in text and "**2** ·" in text
     assert "<@10>" in text and "<@40>" in text

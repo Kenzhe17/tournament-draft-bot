@@ -2,9 +2,10 @@
 
 Покрывает:
 - карточки без блоков «СТАТУС», без ASCII-прогресс-бара;
-- команды отображаются как «Команда N» (+ кастомное имя после
-  переименования организатором);
-- итоговая карточка: единый список «КОМАНДЫ», победитель ★;
+- команды отображаются единым форматом «**N** · состав»
+  (+ кастомное имя после переименования);
+- итоговая карточка: статус, строка «:winner:», общий список
+  «КОМАНДЫ» без дублирования победителя;
 - завершение турнира НЕ удаляет карточку: release_completed_tournament
   редактирует сообщение в финальную карточку, restore_final_card
   повторно редактирует то же сообщение без дубликатов;
@@ -109,7 +110,10 @@ class TestMangaCards:
         embed = await embeds.build_teams_embed(t, _guild())
         text = _embed_text(embed)
         assert "СТАТУС" not in text
-        assert "Команда 1" in text and "Команда 4" in text
+        assert "**КОМАНДЫ**" in text
+        # Единый формат: «**N** · состав» одной строкой.
+        assert "**1** ·" in text and "**4** ·" in text
+        assert "Команда" not in text
         # Кастомные имена без переименования не показываются.
         assert "Шторм" not in text
 
@@ -123,7 +127,7 @@ class TestMangaCards:
         assert "Шторм" not in _embed_text(embed)
         t.team_names_changed_teams.add(0)
         embed = await embeds.build_teams_embed(t, _guild())
-        assert "Команда 1 · Шторм" in _embed_text(embed)
+        assert "1 · Шторм" in _embed_text(embed)
 
     @pytest.mark.asyncio
     async def test_bracket_uses_numbering(self):
@@ -133,7 +137,7 @@ class TestMangaCards:
         embed = await embeds.build_semifinals_embed(t, _guild())
         text = _embed_text(embed)
         assert "СТАТУС" not in text
-        assert "Команда 1 vs Команда 2" in text
+        assert "**1** vs **2**" in text
 
     @pytest.mark.asyncio
     async def test_winner_embed_single_team_list(self):
@@ -144,14 +148,46 @@ class TestMangaCards:
         text = _embed_text(embed)
         assert "СТАТУС" not in text
         assert "ИТОГИ" not in text
+        assert "Турнир завершён" in text
         assert "**КОМАНДЫ**" in text
-        # Все 4 команды в одном списке, победитель помечен ★.
+        # Строка победителя отдельным блоком, все команды в общем списке.
+        assert ":winner: - **1** ·" in text
         for i in range(1, 5):
-            assert f"Команда {i}" in text
-        assert "★ **Команда 1**" in text
-        # Состав победителя не дублируется отдельным блоком:
-        # строка с ★ содержит и имя, и ростер — «ПОБЕДИТЕЛЬ» блока нет.
+            assert f"**{i}** ·" in text
+        assert "★" not in text
+        # Победитель не дублируется отдельным блоком со своим заголовком.
         assert "ПОБЕДИТЕЛЬ\n" not in text
+
+    @pytest.mark.asyncio
+    async def test_no_winner_line_before_complete(self):
+        """Строка :winner: — только в завершённом турнире."""
+        t = _tournament(phase=TournamentPhase.SEMIFINALS)
+        _fill_teams(t)
+        t.winner_team_index = 0  # даже если поле выставлено раньше
+        embed = await embeds.build_semifinals_embed(t, _guild())
+        assert ":winner:" not in _embed_text(embed)
+
+        t2 = _tournament(phase=TournamentPhase.COMPLETE)
+        _fill_teams(t2)
+        # COMPLETE без winner_team_index — без строки победителя.
+        embed2 = await embeds.build_winner_embed(t2, _guild())
+        assert ":winner:" not in _embed_text(embed2)
+        assert "**КОМАНДЫ**" in _embed_text(embed2)
+
+    @pytest.mark.asyncio
+    async def test_team_line_single_row_format(self):
+        """Команда — одна строка «**N** · имя имя ...»."""
+        t = _tournament(phase=TournamentPhase.TEAMS)
+        _fill_teams(t)
+        embed = await embeds.build_teams_embed(t, _guild())
+        text = _embed_text(embed)
+        for i, team in enumerate(t.teams, 1):
+            line = next(
+                ln for ln in text.splitlines()
+                if ln.startswith(f"**{i}** ·")
+            )
+            for name in team["players"]:
+                assert name in line
 
 
 # ---------------------------------------------------------------------------

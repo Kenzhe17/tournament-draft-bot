@@ -195,7 +195,7 @@ def test_room_card_view_content(tmp_path):
     )
     assert "Комната 1" in text
     assert "КОМНАТА ОТКРЫТА" not in text
-    assert "Команда 1" in text and "Команда 2" in text
+    assert "**1**" in text and "**2**" in text
     # Все 8 участников матча — через mentions (<@uid>).
     for uid in (100, 101, 102, 103, 110, 111, 112, 113):
         assert f"<@{uid}>" in text
