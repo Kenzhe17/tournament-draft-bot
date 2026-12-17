@@ -345,6 +345,9 @@ _FILES_GROUPS: tuple[tuple[str, tuple[tuple[str, str, str], ...]], ...] = (
     )),
 )
 
+# Роль, которую тегает Files Card (уведомление при публикации).
+_FILES_PING_ROLE_ID = 1268968155322257549
+
 # Плоский список (name, url) — для тестов и обратной совместимости.
 _FILES_ENTRIES: tuple[tuple[str, str | None], ...] = tuple(
     (name, url)
@@ -363,7 +366,7 @@ async def build_files_view(guild: discord.Guild, channel_id: int):
     guild_emojis = getattr(guild, "emojis", None)
     header = (
         "## 🪽 ) ノライズ // библиотека\n"
-        "-# хз какбута нужное чот <@&1268968155322257549>"
+        "-# хз какбута нужное чот"
     )
     blocks = []
     for gtitle, items in _FILES_GROUPS:
@@ -382,8 +385,12 @@ async def build_files_view(guild: discord.Guild, channel_id: int):
     art = _art_ref("gojo_organizer_mock.jpg")
     if art:
         container.add_item(social_panel_style._gallery(art))
-    container.add_item(discord.ui.TextDisplay(
-        content=header + "\n\n" + "\n\n".join(blocks)))
+    # Уведомление роли — отдельной строкой в самом низу карточки.
+    # Пинг срабатывает только при публикации (allowed_mentions в
+    # publish_panel для slot 'files'); правка сообщения не уведомляет.
+    content = (header + "\n\n" + "\n\n".join(blocks)
+               + f"\n\n<@&{_FILES_PING_ROLE_ID}>")
+    container.add_item(discord.ui.TextDisplay(content=content))
     view = discord.ui.LayoutView(timeout=None)
     view.add_item(container)
     return view, None
@@ -532,8 +539,14 @@ async def publish_panel(
             discord.File(str(p), filename=p.name) for p in art_paths]
         send_kwargs["files" if len(files) > 1 else "file"] = (
             files if len(files) > 1 else files[0])
+    # Files Card: пинг роли внизу карточки — только эта роль,
+    # без пользователей/@everyone. При edit уведомлений нет.
+    send_mentions = discord.AllowedMentions.none()
+    if slot == "files":
+        send_mentions = discord.AllowedMentions(
+            roles=[discord.Object(id=_FILES_PING_ROLE_ID)])
     msg = await channel.send(
-        view=view, allowed_mentions=discord.AllowedMentions.none(),
+        view=view, allowed_mentions=send_mentions,
         **send_kwargs)
     try:
         await ui_bindings_store.bind(

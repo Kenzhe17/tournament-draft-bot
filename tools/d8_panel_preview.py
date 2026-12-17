@@ -85,6 +85,9 @@ def _md(text: str) -> str:
         return (f'<img class="emoji" alt=":{_name}:" '
                 f'src="{src}png" onerror="this.src=\'{src}gif\'">')
     out = re.sub(r"&lt;(a?):([A-Za-z0-9_]+):(\d+)&gt;", _ce, out)
+    # Упоминание роли <@&id> → @метка как в Discord.
+    out = re.sub(r"&lt;@&amp;(\d+)&gt;",
+                 r'<span style="color:#c9cdfb">@роль</span>', out)
     lines = []
     for line in out.split("\n"):
         if line.startswith("-# "):
