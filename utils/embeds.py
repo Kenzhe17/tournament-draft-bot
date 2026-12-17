@@ -479,21 +479,10 @@ async def build_draft_embed(
         status = " — текущий круг" if circle == tournament.current_circle else ""
         picks_sections.append(f"**Круг {circle}**{status}\n" + "\n".join(lines))
 
-    # Предупреждение если более 25 игроков доступно
-    warning = ""
-    key = str(tournament.current_circle)
-    available = tournament.available.get(key, [])
-    if len(available) > 25:
-        warning = (
-            "\n\n**Внимание:** В пуле более 25 игроков! "
-            "Выбор ограничен текущим кругом."
-        )
-
     description = (
         turn_block
         + "\n\n**ВЫБОРЫ ПО КРУГАМ**\n"
         + "\n\n".join(picks_sections)
-        + warning
     )
 
     embed = _base_card(tournament)

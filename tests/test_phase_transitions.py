@@ -86,3 +86,32 @@ def test_teams_phase_has_no_new_entries():
     assert TournamentPhase.TEAMS not in {
         getattr(t, "phase", None),
     }
+
+
+def _bracket_phase_for(size: TournamentSize) -> TournamentPhase:
+    """Стадия первой фазы сетки по числу команд (size/4)."""
+    t = Tournament(
+        guild_id=1, channel_id=2, size=size,
+        formation_mode=FormationMode.RANDOM,
+        phase=TournamentPhase.TEAMS,
+    )
+    t.is_test = True
+    n_teams = int(size.value) // 4
+    t.teams = [
+        {"captain": f"C{i}", "players": [f"P{i}{j}" for j in range(4)]}
+        for i in range(n_teams)
+    ]
+    t.generate_bracket()
+    return t.phase
+
+
+def test_two_teams_go_straight_to_final():
+    assert _bracket_phase_for(TournamentSize.EIGHT) == TournamentPhase.FINAL
+
+
+def test_four_teams_start_at_semifinal():
+    assert _bracket_phase_for(TournamentSize.SIXTEEN) == TournamentPhase.SEMIFINALS
+
+
+def test_eight_teams_start_at_qualifiers():
+    assert _bracket_phase_for(TournamentSize.THIRTY_TWO) == TournamentPhase.QUALIFIERS
