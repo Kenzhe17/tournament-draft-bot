@@ -1,9 +1,0 @@
-# Development and local verification tools; keep production requirements.txt unchanged.
-pytest>=8.3,<10
-pytest-asyncio>=1.0,<2
-ruff>=0.11,<1
-mypy>=1.15,<2
-pip-audit>=2.9,<3
-# ffmpeg/ffprobe binaries for local dev & agent worktrees (CI и
-# runtime-образ используют системный ffmpeg через apt).
-static-ffmpeg>=2.13,<3

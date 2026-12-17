@@ -1,1 +1,0 @@
-"""HTTP-роутеры Control Center."""
