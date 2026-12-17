@@ -1384,7 +1384,7 @@ class Tournament:
     async def confirm_qualifier_winner_async(self, match_index: int, team_index: int) -> bool:
         """
         Асинхронная версия подтверждения победителя.
-        Статистика и ELO обрабатываются через process_match_result в views.
+        Статистика и ELO в минимальной версии не обрабатываются.
         """
         # Confirm winner
         return self.confirm_qualifier_winner(match_index, team_index)
@@ -1444,7 +1444,7 @@ class Tournament:
     async def confirm_semifinal_winner_async(self, match_index: int, team_index: int) -> bool:
         """
         Асинхронная версия подтверждения победителя.
-        Статистика и ELO обрабатываются через process_match_result в views.
+        Статистика и ELO в минимальной версии не обрабатываются.
         """
         # Confirm winner
         return self.confirm_semifinal_winner(match_index, team_index)

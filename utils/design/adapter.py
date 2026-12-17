@@ -491,8 +491,11 @@ def embed_to_section_items(
 
     # Короткая '>' полоска слева от первой строки каждой секции
     # (аналог короткого accent-бара, но только у заголовка/блока).
-    for sec in sections:
-        _strip_section_head(sec)
+    # Embed может отключить полоски флагом _no_quote_blocks
+    # (Minimal Manga турнирные карточки).
+    if not getattr(embed, "_no_quote_blocks", False):
+        for sec in sections:
+            _strip_section_head(sec)
 
     return sections or [[]]
 
@@ -614,6 +617,15 @@ def compose(
     - view (LayoutView/DesignView) -> используется как есть, embed
       добавляется отдельным Container сверху (редкий случай)
     """
+    # Embed может нести собственную верхнюю иллюстрацию
+    # (embed._top_media = "attachment://…" — например манга-баннер
+    # турнирной карточки). Явный аргумент top_media приоритетнее.
+    if embed is not None and top_media is None:
+        top_media = getattr(embed, "_top_media", None)
+        if top_media:
+            top_media_inside = top_media_inside or bool(
+                getattr(embed, "_top_media_inside", False))
+
     if isinstance(view, _ComposedLayoutView):
         # Обёртка от предыдущего compose(): пересобираем из исходного
         # View, чтобы подхватить обновлённые кнопки/состояние

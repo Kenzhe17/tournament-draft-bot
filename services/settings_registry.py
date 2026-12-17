@@ -534,6 +534,9 @@ _reg(key="discord.rep_log_channel_id", type="int", default=0,
 _reg(key="discord.organizer_role_ids", type="json", default=[],
      module="discord", permission="discord.manage",
      description="Роли организаторов (JSON-массив ID) (runtime через discord_cfg)")
+_reg(key="discord.soft_welcome", type="json", default={}, scope="guild",
+     module="discord", permission="discord.manage",
+     description="Soft приветствие: подтверждённые ID каналов одного сервера")
 _reg(key="discord.welcome_channel_id", type="int", default=0,
      module="discord", min=0, permission="discord.manage",
      description="Канал приветствий (runtime через discord_cfg)")
@@ -579,6 +582,10 @@ _reg(key="discord.ticket_staff_role_ids", type="json", default=[],
      module="discord", permission="discord.manage",
      description="Роли поддержки тикетов D8 — JSON-список role ID")
 
+_reg(key="discord.soft_info_copy", type="str", default="", scope="guild",
+     module="discord", permission="discord.manage",
+     description="Восстановленный текст карточки начала Soft")
+
 _reg(key="discord.info_panel_text", type="str", default="",
      module="discord", permission="discord.manage",
      description="Описание сообщества для инфо-панели D8 (пусто = guild.description)")
@@ -591,6 +598,9 @@ _reg(key="discord.notification_role_id", type="int", default=0,
 # (assets/roles/catalog.json). Заполняется владельцем после создания
 # ролей на сервере; пусто = селекты fail-closed. Env-fallback:
 # DISCORD_ROLE_MAP (JSON). Ключи — id из каталога (iskra, yantar, ...).
+_reg(key="discord.asset_emoji_map", type="json", default={}, scope="guild",
+     module="discord", permission="discord.manage",
+     description="Owner Soft: approved uploaded asset emoji IDs")
 _reg(key="discord.role_map", type="json", default={},
      module="discord", permission="discord.manage",
      description="I8.8: {role_key: discord_role_id} для каталога ролей")

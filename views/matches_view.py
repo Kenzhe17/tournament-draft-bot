@@ -11,7 +11,7 @@ from typing import TYPE_CHECKING
 import discord
 from utils.design import compose, text_card
 
-from models.tournament import TournamentPhase, FormationMode, TournamentStateError
+from models.tournament import TournamentPhase, TournamentStateError
 from storage.json_store import store
 from utils.permissions import can_manage_channel_tournament
 
@@ -138,13 +138,9 @@ class ConfirmFinalWinnerButton(discord.ui.Button):
         # победитель подтверждается без их заполнения. Здесь только
         # маркер идемпотентности и очистка временных данных матча.
         match_id = f"{self.tournament.id}_{self.match_type}_{self.match_index}"
-        temp_stats = self.tournament.temp_match_stats.get(match_id, {})
 
         if match_id not in self.tournament.processed_elo_matches:
             self.tournament.processed_elo_matches.add(match_id)
-        self.tournament.temp_match_stats.setdefault(match_id, temp_stats)
-        if hasattr(self.tournament, "temp_kd_data"):
-            self.tournament.temp_kd_data = {}
         if hasattr(self.tournament, "pending_match_result"):
             self.tournament.pending_match_result = None
 
@@ -174,7 +170,7 @@ class ConfirmFinalWinnerButton(discord.ui.Button):
         team_b_name = self.tournament.team_names.get(team_b_idx, team_b.get("captain", f"Team {team_b_idx}"))
 
         # Prepare teammates and opponents (без K/D — статистика удалена)
-        def prepare_players_data(team_data: dict, temp_stats: dict, user_ids: dict) -> list:
+        def prepare_players_data(team_data: dict, user_ids: dict) -> list:
             players = []
             names = [p for p in (team_data.get("players") or []) if p]
             if not names:
@@ -186,10 +182,7 @@ class ConfirmFinalWinnerButton(discord.ui.Button):
             if captain and captain not in names:
                 names.insert(0, captain)
             for player in names:
-                kd_data = temp_stats.get(player, {})
-                kills = kd_data.get("kills", 0)
-                deaths = kd_data.get("deaths", 0)
-                players.append({"name": player, "kills": kills, "deaths": deaths, "user_id": user_ids.get(player)})
+                players.append({"name": player, "user_id": user_ids.get(player)})
 
             return players
 
@@ -201,8 +194,8 @@ class ConfirmFinalWinnerButton(discord.ui.Button):
         for stat in all_stats:
             user_ids[stat.name] = stat.user_id  # Add/update with current names from player_stats
 
-        team_a_players = prepare_players_data(team_a, temp_stats, user_ids)
-        team_b_players = prepare_players_data(team_b, temp_stats, user_ids)
+        team_a_players = prepare_players_data(team_a, user_ids)
+        team_b_players = prepare_players_data(team_b, user_ids)
 
         # Determine winner
         if self.match_type == "qualifier":
@@ -216,7 +209,6 @@ class ConfirmFinalWinnerButton(discord.ui.Button):
         # записи истории сохраняются для всех участников матча.
         _roster_names = [p["name"] for p in team_a_players + team_b_players]
         for player_name in _roster_names:
-            kd_data = {}
             logging.info(f"Processing history for player: {player_name}")
 
             # Find which team the player is on
@@ -257,11 +249,7 @@ class ConfirmFinalWinnerButton(discord.ui.Button):
             else:
                 result = "loss"
 
-            # Get ELO change for player stats
-            player_stats = await player_stats_store.get(self.guild_id, user_id)
-            elo_change = player_stats.last_elo_change if player_stats and hasattr(player_stats, 'last_elo_change') else 0
-
-            # Create match history entry
+            # Create match history entry (без K/D/ELO — статистика удалена)
             match_entry = MatchHistory(
                 guild_id=self.guild_id,
                 user_id=user_id,
@@ -276,13 +264,13 @@ class ConfirmFinalWinnerButton(discord.ui.Button):
                 opponent_team_index=opp_team_idx,
                 opponent_team_name=opp_team_name,
                 opponents=opponents,
-                kills=kd_data.get("kills", 0),
-                deaths=kd_data.get("deaths", 0),
+                kills=0,
+                deaths=0,
                 result=result,
-                elo_change=elo_change
+                elo_change=0
             )
 
-            logging.info(f"Saving match history for {player_name}: result={result}, kills={match_entry.kills}, deaths={match_entry.deaths}")
+            logging.info(f"Saving match history for {player_name}: result={result}")
             await match_history_store.add(match_entry)
             logging.info(f"Successfully saved match history for {player_name}")
 
@@ -313,6 +301,10 @@ class ConfirmFinalWinnerButton(discord.ui.Button):
 
         # Аудит подтверждения результата (дедупликация по match_id —
         # повторное нажатие/рестарт не создаёт вторую запись).
+        _winner_data = (tournament.teams[self.team_index]
+                        if self.team_index < len(tournament.teams) else {})
+        winning_team_name = tournament.team_names.get(
+            self.team_index, _winner_data.get("captain", f"Team {self.team_index}"))
         try:
             from services import tournament_audit_service as audit_svc
             _is_final = self.match_type == "final" or (
@@ -639,10 +631,7 @@ async def _open_match_result_card(
     match_index: int,
     match: tuple,
 ) -> None:
-    """Карточка матча: статистика 8 игроков + выбор победителя."""
-    match_id = f"{tournament.id}_{match_type}_{match_index}"
-    temp_stats = tournament.temp_match_stats.get(match_id, {})
-
+    """Карточка матча: выбор победителя (без статистики K/D)."""
     team_a_index, team_b_index = match
     team_a_data = tournament.teams[team_a_index] if team_a_index < len(tournament.teams) else {}
     team_b_data = tournament.teams[team_b_index] if team_b_index < len(tournament.teams) else {}
@@ -651,40 +640,12 @@ async def _open_match_result_card(
 
     embed = discord.Embed(
         title=replace_emojis("Результат матча"),
-        description=f"{team_a_name} vs {team_b_name}",
-        color=discord.Color.blue()
-    )
-    if not temp_stats:
-        embed.description = (
+        description=(
             f"{team_a_name} vs {team_b_name}\n\n"
             "-# Статистика не ведётся — выберите победителя."
-        )
-
-    def _stats_lines(team_data):
-        lines = []
-        if tournament.formation_mode == FormationMode.RANDOM:
-            captain = team_data.get("captain")
-            if captain and captain in temp_stats:
-                kd = temp_stats[captain]
-                lines.append(f"{captain}: {kd.get('kills', 0)}/{kd.get('deaths', 0)}")
-            for player in team_data.get("players", []):
-                if player in temp_stats:
-                    kd = temp_stats[player]
-                    lines.append(f"{player}: {kd.get('kills', 0)}/{kd.get('deaths', 0)}")
-        else:
-            for circle in range(1, 5):
-                player = team_data.get(f"circle{circle}")
-                if player and player in temp_stats:
-                    kd = temp_stats[player]
-                    lines.append(f"{player}: {kd.get('kills', 0)}/{kd.get('deaths', 0)}")
-        return lines
-
-    lines_a = _stats_lines(team_a_data)
-    if lines_a:
-        embed.add_field(name=team_a_name, value="\n".join(lines_a), inline=False)
-    lines_b = _stats_lines(team_b_data)
-    if lines_b:
-        embed.add_field(name=team_b_name, value="\n".join(lines_b), inline=False)
+        ),
+        color=discord.Color.blue()
+    )
 
     teams = [
         (team_a_index, team_a_name),

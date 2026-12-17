@@ -106,5 +106,35 @@ class MessageActivityStore:
             int(total or 0),
         )
 
+    async def weekly_rank(
+        self, guild_id: int, week_start: date, user_id: int
+    ) -> tuple[int, int] | None:
+        """(rank, score) пользователя за неделю или None, если его
+        нет в рейтинге. Порядок тот же, что у weekly_leaderboard:
+        total DESC, user_id ASC."""
+        await self._ensure()
+        pool = await get_pool()
+        async with pool.acquire() as conn:
+            row = await conn.fetchrow(
+                """
+                WITH totals AS (
+                    SELECT user_id, SUM(count)::int AS total
+                    FROM panel_message_daily
+                    WHERE guild_id = $1 AND day >= $2 AND count > 0
+                    GROUP BY user_id
+                )
+                SELECT u.total,
+                    (SELECT COUNT(*) FROM totals t
+                     WHERE t.total > u.total
+                        OR (t.total = u.total AND t.user_id < u.user_id)
+                    ) + 1 AS rank
+                FROM totals u WHERE u.user_id = $3
+                """,
+                guild_id, week_start, user_id,
+            )
+        if row is None:
+            return None
+        return int(row["rank"]), int(row["total"])
+
 
 message_activity_store = MessageActivityStore()
