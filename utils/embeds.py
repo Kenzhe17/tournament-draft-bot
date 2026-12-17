@@ -202,15 +202,42 @@ def _team_line(
     )
 
 
+def _active_team_indices(tournament: Tournament, phase_key: str) -> set[int] | None:
+    """Команды, продолжающие турнир на текущей стадии.
+
+    None — показывать все (отбор: играют все команды).
+    """
+    try:
+        if phase_key == "semifinal":
+            return {
+                idx for m in (tournament.semifinal_matches or [])
+                for idx in m
+            }
+        if phase_key == "final":
+            return {int(i) for i in (tournament.final_teams or [])}
+        return None
+    except Exception:
+        return None
+
+
 def _teams_text(
-    tournament: Tournament, guild: discord.Guild | None = None
+    tournament: Tournament,
+    guild: discord.Guild | None = None,
+    indices: set[int] | None = None,
 ) -> str:
-    """Список команд: ``**N** · состав`` — по одной строке на команду."""
+    """Список команд: ``**N** · состав`` — по одной строке на команду.
+
+    indices — только команды активной стадии (исходная нумерация
+    сохраняется); None — все команды."""
     if not tournament.teams:
         return ""
+    pairs = [
+        (i, team) for i, team in enumerate(tournament.teams)
+        if indices is None or i in indices
+    ]
     return "\n".join(
         _team_line(tournament, i, team, guild)
-        for i, team in enumerate(tournament.teams)
+        for i, team in pairs
     )
 
 
@@ -419,7 +446,7 @@ async def build_draft_embed(
         if deadline is not None:
             timer_line = f"**Таймер:** <t:{deadline}:R>"
         else:
-            timer_line = "**Таймер:** ограничение по времени"
+            timer_line = "**Таймер:** таймер на 1 минуту от ДС"
         who = _player_display(tournament, current_captain_name, guild.id)
         turn_block = (
             f"**ХОД**\n**Сейчас выбирает:** {who}\n{timer_line}"
@@ -525,13 +552,15 @@ def _bracket_card(
     guild: discord.Guild,
     block_title: str,
     matches_block: str,
+    phase_key: str = "qualifier",
 ) -> discord.Embed:
-    """Embed-карточка фазы сетки: матчи + команды."""
+    """Embed-карточка фазы сетки: матчи + команды активной стадии."""
     embed = _base_card(tournament)
     parts = [
         f"**{block_title}**\n{matches_block}",
     ]
-    teams = _teams_text(tournament, guild)
+    teams = _teams_text(
+        tournament, guild, _active_team_indices(tournament, phase_key))
     if teams:
         parts.append("**КОМАНДЫ**\n" + teams)
     embed.description = "\n\n".join(parts)
@@ -563,7 +592,7 @@ async def build_semifinals_embed(
         "semifinal",
     )
     return _bracket_card(
-        tournament, guild, "ПОЛУФИНАЛ", block)
+        tournament, guild, "ПОЛУФИНАЛ", block, "semifinal")
 
 
 async def build_final_embed(
@@ -585,7 +614,7 @@ async def build_final_embed(
         "final",
     )
     return _bracket_card(
-        tournament, guild, "ФИНАЛ", block)
+        tournament, guild, "ФИНАЛ", block, "final")
 
 
 async def build_winner_embed(

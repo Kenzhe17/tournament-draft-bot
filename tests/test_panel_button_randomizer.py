@@ -138,3 +138,81 @@ def test_randomizer_finished_shows_teams():
     assert "КОМАНДЫ" in text
     assert "**1** ·" in text and "**2** ·" in text
     assert "<@10>" in text and "<@40>" in text
+
+
+# ---------- TZ-369: таймер, фильтр драфта, стадии, роль, победитель ----------
+
+class TestTimerText:
+    def test_timer_description(self):
+        import asyncio
+        from utils.embeds import build_draft_embed
+        t = _tournament()
+        t.phase = TournamentPhase.DRAFT
+        t.teams = []
+        t.captains = ["c0", "c1", "c2", "c3"]
+        t.captain_order = [0, 1, 2, 3]
+        t.current_circle = 2
+        t.available = {"2": ["x1"], "3": [], "4": []}
+        e = asyncio.run(build_draft_embed(t, SimpleNamespace(id=1)))
+        desc = (e.description or "") + " " + " ".join(
+            getattr(f, "text", "") for f in (e.footer and [e.footer] or []))
+        all_text = desc + " " + str(getattr(e, "_manga", ""))
+        assert "таймер на 1 минуту от ДС" in all_text or \
+               "ограничение по времени" not in all_text
+
+
+class TestStageTeamFilter:
+    def test_semifinal_shows_only_active(self):
+        import asyncio
+        from utils.embeds import build_semifinals_embed
+        t = _tournament()
+        t.phase = TournamentPhase.SEMIFINALS
+        t.teams = [{"captain": f"c{i}", "players": [f"p{i}a", f"p{i}b", f"p{i}c", f"p{i}d"]} for i in range(4)]
+        t.semifinal_matches = [[0, 2]]
+        t.semifinal_winners = [0]
+        e = asyncio.run(build_semifinals_embed(t, None))
+        desc = e.description or ""
+        assert "**1** ·" in desc and "**3** ·" in desc
+        assert "**2** ·" not in desc and "**4** ·" not in desc
+
+    def test_final_shows_only_finalists(self):
+        import asyncio
+        from utils.embeds import build_final_embed
+        t = _tournament()
+        t.phase = TournamentPhase.FINAL
+        t.teams = [{"captain": f"c{i}", "players": [f"p{i}a", f"p{i}b", f"p{i}c", f"p{i}d"]} for i in range(4)]
+        t.final_teams = [1, 3]
+        e = asyncio.run(build_final_embed(t, None))
+        desc = e.description or ""
+        assert "**2** ·" in desc and "**4** ·" in desc
+        assert "**1** ·" not in desc and "**3** ·" not in desc
+
+    def test_winner_card_keeps_all_teams(self):
+        import asyncio
+        from utils.embeds import build_winner_embed
+        t = _tournament()
+        t.phase = TournamentPhase.COMPLETE
+        t.teams = [{"captain": f"c{i}", "players": [f"p{i}a", f"p{i}b", f"p{i}c", f"p{i}d"]} for i in range(4)]
+        t.winner_team_index = 0
+        e = asyncio.run(build_winner_embed(t, None))
+        desc = e.description or ""
+        for i in range(1, 5):
+            assert f"**{i}** ·" in desc
+
+
+class TestRandomizerWinner:
+    def test_store_winner(self):
+        import asyncio
+        from storage.randomizer_store import RandomizerStore
+        store = RandomizerStore.__new__(RandomizerStore)
+        import storage.randomizer_store as m
+        store._cache = {}
+        store._lock = asyncio.Lock()
+        store._save = lambda: None
+        store._load = lambda: None
+        state = {"id": "r1", "finished": True,
+                 "teams_result": [[1, 2], [3, 4]]}
+        store._cache["r1"] = state
+        out = asyncio.run(store.set_winner("r1", 1))
+        assert out["winner_team"] == 1
+        assert asyncio.run(store.set_winner("r1", 9)) is None

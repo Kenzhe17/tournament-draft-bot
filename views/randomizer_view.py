@@ -66,6 +66,12 @@ def card_embed(state: dict, guild: discord.Guild | None = None) -> discord.Embed
     ]
     if state.get("finished") and state.get("teams_result"):
         lines += ["", _teams_text(state)]
+        wt = state.get("winner_team")
+        if wt is not None and 0 <= int(wt) < len(state["teams_result"]):
+            lines.insert(
+                lines.index("**КОМАНДЫ**"),
+                f"🏆 - {_teams_text(state).splitlines()[int(wt) + 1]}",
+            )
     embed.description = "\n".join(lines)
     embed.set_footer(text="Randomizer — случайное распределение, не турнир.")
 
@@ -236,6 +242,7 @@ class _OrgButton(discord.ui.Button):
                     "Randomizer уже завершён.", ephemeral=True)
                 return
             await _edit_card(interaction, state, "Randomizer завершён.")
+            await maybe_offer_winner(interaction, state)
             return
 
         await interaction.response.send_message(
@@ -390,3 +397,50 @@ class RandomizerView(discord.ui.View):
                                  discord.ButtonStyle.secondary, state))
         self.add_item(_OrgButton(rid, "finish", "Завершить",
                                  discord.ButtonStyle.success, state))
+
+
+class _WinnerSelect(discord.ui.Select):
+    def __init__(self, rid: str):
+        super().__init__(
+            placeholder="Выберите команду-победителя",
+            min_values=1, max_values=1)
+        self.rid = rid
+
+    async def callback(self, interaction: discord.Interaction) -> None:
+        try:
+            idx = int(self.values[0])
+        except (TypeError, ValueError):
+            await interaction.response.send_message(
+                "Некорректный выбор.", ephemeral=True)
+            return
+        state = await randomizer_store.set_winner(self.rid, idx)
+        if state is None:
+            await interaction.response.send_message(
+                "Не удалось назначить победителя.", ephemeral=True)
+            return
+        await interaction.response.send_message(
+            f"🏆 Команда **{idx + 1}** — победитель.", ephemeral=True)
+        await _refresh_public_card(interaction, state)
+
+
+class _WinnerView(discord.ui.View):
+    def __init__(self, rid: str, state: dict):
+        super().__init__(timeout=300)
+        n = len(state.get("teams_result") or [])
+        sel = _WinnerSelect(rid)
+        for i in range(n):
+            sel.add_option(
+                label=f"Команда {i + 1}", value=str(i))
+        self.add_item(sel)
+
+
+async def maybe_offer_winner(interaction: discord.Interaction,
+                             state: dict) -> None:
+    """После завершения организатор может назначить команду-победителя."""
+    if (state.get("finished") and state.get("teams_result")
+            and state.get("winner_team") is None
+            and _can_manage(interaction.user, interaction.guild, state)):
+        rid = str(state.get("id") or "")
+        await interaction.followup.send(
+            compose(text="### 🏆 Победитель\nВыберите команду-победителя:"),
+            view=_WinnerView(rid, state), ephemeral=True)

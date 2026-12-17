@@ -3153,7 +3153,7 @@ async def send_tournament_notification(tournament, guild, action: str) -> None:
 
         _nrid = _nroles[0] if _nroles else 0
         role = guild.get_role(_nrid)
-        role_mention = role.mention if role else ""
+        role_mention = ""  # роль не упоминается при открытии турнира
 
         # Control Center template override: tournament.announcement
         # (guild → global). Fallback — стандартный embed.
@@ -3185,7 +3185,7 @@ async def send_tournament_notification(tournament, guild, action: str) -> None:
                 ),
                 color=discord.Color.blue()
             )
-            await channel.send( view=compose(embed, text=role_mention), allowed_mentions=discord.AllowedMentions(roles=True))
+            await channel.send( view=compose(embed), allowed_mentions=discord.AllowedMentions.none())
         logger.info(f"Tournament notification sent: {action} in guild {guild.id}")
     except Exception as e:
         logger.error(f"Failed to send tournament notification: {e}")

@@ -320,7 +320,20 @@ def build_draft_view(tournament: Tournament) -> DraftView | None:
     if tournament.phase != TournamentPhase.DRAFT:
         return None
     key = str(tournament.current_circle)
-    available = tournament.available.get(key, [])
+    # Только игроки текущего круга, ещё не выбранные: available
+    # может содержать устаревшие записи после restore —
+    # пересекаем с актуальным составом круга и вычитанием picks.
+    circle_players = set(tournament.circle_list(tournament.current_circle))
+    picked = {
+        p
+        for circle_picks in (tournament.picks or {}).values()
+        for p in (circle_picks or {}).values()
+        if p
+    }
+    available = [
+        p for p in tournament.available.get(key, [])
+        if p in circle_players and p not in picked
+    ]
     if not available:
         return None
     # Если сейчас автовыбор — Select не нужен

@@ -2658,12 +2658,10 @@ class NotifyButton(discord.ui.Button):
             channel = guild.get_channel(notify_channel_id)
 
             role = guild.get_role(notify_role_id) if notify_role_id else None
-            role_mention = role.mention if role else ""
+            role_mention = ""  # роль не упоминается при открытии турнира
             # Пинг — только настроенная роль уведомлений;
             # @everyone, @here и произвольные роли запрещены.
-            allowed_mentions = discord.AllowedMentions(
-                everyone=False, users=False, replied_user=False,
-                roles=[role] if role is not None else [])
+            allowed_mentions = discord.AllowedMentions.none()
 
             if channel is None:
                 # Канал уведомлений не настроен/не найден —
