@@ -99,6 +99,16 @@ class MinimalBot(TournamentBot):
                 logger.error("Failed to load %s: %s", ext, exc,
                              exc_info=True)
 
+        # Persistent-кнопка «ID» на карточках «КОМНАТА ОТКРЫТА»
+        # в канале данных комнат (DynamicItem rcard:id:*).
+        # Без регистрации interaction уходит в timeout —
+        # «приложение не ответило».
+        try:
+            from services.room_publisher import RoomCardTemplateView
+            self.add_view(RoomCardTemplateView())
+        except Exception as exc:
+            logger.warning("Room card view registration failed: %s", exc)
+
         # Components V2 design-meta (аватар/автор в командах).
         try:
             from utils.design import meta as _design_meta
@@ -242,6 +252,20 @@ class MinimalBot(TournamentBot):
                         logger.warning("Org role message not found")
         except Exception as e:
             logger.error("Error restoring org role view: %s", e)
+
+        # Восстановление persistent views активных турниров
+        # (кнопки драфта/матчей/финала/admin-панели после рестарта).
+        try:
+            for tournament in store.all():
+                try:
+                    view = self.build_view_for_tournament(tournament)
+                    self.add_view(view)
+                except Exception as exc:
+                    logger.warning(
+                        "Tournament view restore failed tid=%s: %s",
+                        getattr(tournament, "id", "?"), exc)
+        except Exception as exc:
+            logger.warning("Tournament views restore failed: %s", exc)
 
         # Обновить карточки анонсов матчей (идемпотентно).
         async def _refresh_match_cards() -> None:
