@@ -276,7 +276,8 @@ async def test_info_view_illustration_and_buttons_only(monkeypatch):
 
 async def test_roles_view_clear_options_and_buttons(
         monkeypatch):
-    """В каждом селекте первая опция «Очистить» + кнопка на категорию."""
+    """Очистка — только первой опцией «Очистить» внутри селекта;
+    отдельных кнопок на карточке нет."""
     role_map = {
         "iskra": 111, "yantar": 112, "moonlight": 211,
         "events": 311, "news": 312, "boy": 411, "girl": 412,
@@ -289,9 +290,8 @@ async def test_roles_view_clear_options_and_buttons(
         "roles", _guild(booster=True), CID)
     assert reason is None and view is not None
     blob = str(view.to_components())
-    # Кнопки очистки по категориям.
-    for kind in ("color", "notif", "gender"):
-        assert f"rz3:roles:{GID}:{kind}:clear" in blob
+    # Кнопок «Очистить» на карточке нет — только опция в селекте.
+    assert ":clear" not in blob
     # «Очистить» — первая опция каждого селекта.
     selects = _collect_selects(view)
     for s in selects:
