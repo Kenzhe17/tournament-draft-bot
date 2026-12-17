@@ -25,43 +25,63 @@ def _mentions(guild: discord.Guild | None, user_ids: list[int]) -> str:
     for uid in user_ids:
         member = guild.get_member(uid) if guild else None
         out.append(member.mention if member else f"<@{uid}>")
-    return " ".join(out)
+    return " · ".join(out)
 
 
 def _teams_text(state: dict) -> str:
     teams = state.get("teams_result") or []
     if not teams:
         return ""
-    lines = ["**Команды:**"]
-    per = int(state.get("players") or 0)
+    lines = ["**КОМАНДЫ**"]
     for i, members in enumerate(teams, 1):
-        lines.append(f"**{i}.** {_mentions(None, members)}")
+        lines.append(f"**{i}** · {_mentions(None, members)}")
     return "\n".join(lines)
 
 
-def card_text(state: dict, guild: discord.Guild | None = None) -> str:
-    name = state.get("name") or "Randomizer"
+def card_embed(state: dict, guild: discord.Guild | None = None) -> discord.Embed:
+    """Карточка Randomizer в стиле Minimal Manga (как турнирные)."""
+    from utils.embeds import _MangaEmbed
+
+    name = str(state.get("name") or "Randomizer")
     teams = int(state.get("teams") or 0)
     per = int(state.get("players") or 0)
     cap = int(state.get("capacity") or teams * per)
     parts = [int(u) for u in state.get("participants") or []]
     if state.get("finished"):
-        status = "**Завершён**"
+        status = "завершён"
     elif state.get("closed"):
-        status = "**Регистрация закрыта**"
+        status = "регистрация закрыта"
     else:
-        status = "**Регистрация открыта**"
+        status = "регистрация открыта"
+
+    embed = _MangaEmbed(title=name, color=_ACCENT)
+    embed._no_quote_blocks = True
+
     lines = [
-        f"### {name}",
-        f"{teams} команд × {per} игрока · {status}",
+        f"**{teams} команд × {per} игрока** · {status}",
         f"Участники: **{len(parts)}/{cap}**",
         "",
         _mentions(guild, parts),
     ]
     if state.get("finished") and state.get("teams_result"):
         lines += ["", _teams_text(state)]
-    lines += ["", "-# Randomizer — случайное распределение, не турнир."]
-    return "\n".join(lines)
+        wt = state.get("winner_team")
+        if wt is not None and 0 <= int(wt) < len(state["teams_result"]):
+            lines.insert(
+                lines.index("**КОМАНДЫ**"),
+                f"🏆 - {_teams_text(state).splitlines()[int(wt) + 1]}",
+            )
+    embed.description = "\n".join(lines)
+    embed.set_footer(text="Randomizer — случайное распределение, не турнир.")
+    return embed
+
+
+def card_file() -> discord.File | None:
+    return None
+
+
+def _art_kwargs(message) -> dict:
+    return {}
 
 
 def _can_manage(user: discord.Member, guild: discord.Guild, state: dict) -> bool:
@@ -209,6 +229,7 @@ class _OrgButton(discord.ui.Button):
                     "Randomizer уже завершён.", ephemeral=True)
                 return
             await _edit_card(interaction, state, "Randomizer завершён.")
+            await maybe_offer_winner(interaction, state)
             return
 
         await interaction.response.send_message(
@@ -233,9 +254,10 @@ async def _refresh_public_card(interaction: discord.Interaction,
         if msg.author.id != interaction.client.user.id:
             return False
         await msg.edit(
-            view=compose(text=card_text(state, interaction.guild),
-                         view=RandomizerView(state)),
-            allowed_mentions=discord.AllowedMentions.none())
+            view=compose(card_embed(state, interaction.guild),
+                         RandomizerView(state)),
+            allowed_mentions=discord.AllowedMentions.none(),
+            **_art_kwargs(msg))
         return True
     except Exception:
         logger.exception("randomizer public card refresh failed")
@@ -323,12 +345,14 @@ async def _edit_card(interaction: discord.Interaction,
     try:
         if interaction.response.is_done():
             await interaction.edit_original_response(
-                view=compose(text=card_text(state, interaction.guild), view=view),
-                allowed_mentions=discord.AllowedMentions.none())
+                view=compose(card_embed(state, interaction.guild), view),
+                allowed_mentions=discord.AllowedMentions.none(),
+                **_art_kwargs(interaction.message))
         else:
             await interaction.response.edit_message(
-                view=compose(text=card_text(state, interaction.guild), view=view),
-                allowed_mentions=discord.AllowedMentions.none())
+                view=compose(card_embed(state, interaction.guild), view),
+                allowed_mentions=discord.AllowedMentions.none(),
+                **_art_kwargs(interaction.message))
     except Exception:
         logger.exception("randomizer card edit failed")
         if note:
@@ -357,6 +381,53 @@ class RandomizerView(discord.ui.View):
         self.add_item(_OrgButton(rid, "close", "Закрыть регистрацию",
                                  discord.ButtonStyle.secondary, state))
         self.add_item(_OrgButton(rid, "shuffle", "Перемешать",
-                                 discord.ButtonStyle.primary, state))
+                                 discord.ButtonStyle.secondary, state))
         self.add_item(_OrgButton(rid, "finish", "Завершить",
                                  discord.ButtonStyle.success, state))
+
+
+class _WinnerSelect(discord.ui.Select):
+    def __init__(self, rid: str):
+        super().__init__(
+            placeholder="Выберите команду-победителя",
+            min_values=1, max_values=1)
+        self.rid = rid
+
+    async def callback(self, interaction: discord.Interaction) -> None:
+        try:
+            idx = int(self.values[0])
+        except (TypeError, ValueError):
+            await interaction.response.send_message(
+                "Некорректный выбор.", ephemeral=True)
+            return
+        state = await randomizer_store.set_winner(self.rid, idx)
+        if state is None:
+            await interaction.response.send_message(
+                "Не удалось назначить победителя.", ephemeral=True)
+            return
+        await interaction.response.send_message(
+            f"🏆 Команда **{idx + 1}** — победитель.", ephemeral=True)
+        await _refresh_public_card(interaction, state)
+
+
+class _WinnerView(discord.ui.View):
+    def __init__(self, rid: str, state: dict):
+        super().__init__(timeout=300)
+        n = len(state.get("teams_result") or [])
+        sel = _WinnerSelect(rid)
+        for i in range(n):
+            sel.add_option(
+                label=f"Команда {i + 1}", value=str(i))
+        self.add_item(sel)
+
+
+async def maybe_offer_winner(interaction: discord.Interaction,
+                             state: dict) -> None:
+    """После завершения организатор может назначить команду-победителя."""
+    if (state.get("finished") and state.get("teams_result")
+            and state.get("winner_team") is None
+            and _can_manage(interaction.user, interaction.guild, state)):
+        rid = str(state.get("id") or "")
+        await interaction.followup.send(
+            compose(text="### 🏆 Победитель\nВыберите команду-победителя:"),
+            view=_WinnerView(rid, state), ephemeral=True)

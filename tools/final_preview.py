@@ -85,6 +85,14 @@ def art_uri(name: str) -> str | None:
 def _md(text: str) -> str:
     out = html.escape(text)
     import re
+    import time as _time
+
+    def _ts(m):
+        delta = max(0, int(m.group(1)) - int(_time.time()))
+        return (f'<span style="color:#f0b232">'
+                f'⏱ {delta // 60}:{delta % 60:02d}</span>')
+
+    out = re.sub(r"&lt;t:(\d+):R&gt;", _ts, out)
     out = re.sub(r"\*\*(.+?)\*\*", r"<b>\1</b>", out)
     out = re.sub(r"`([^`]+)`", r"<code>\1</code>", out)
     out = re.sub(

@@ -141,7 +141,8 @@ class RandomizerStore:
             return True, "left"
 
     async def finish(self, rid: str, *,
-                     teams_result: list | None = None) -> dict[str, Any] | None:
+                     teams_result: list | None = None,
+                     winner_team: int | None = None) -> dict[str, Any] | None:
         """Атомарно завершить randomizer. None — уже завершён
         (повторное подтверждение не перезаписывает распределение)."""
         async with self._ensure_lock():
@@ -152,6 +153,22 @@ class RandomizerStore:
             st["finished"] = True
             if teams_result is not None:
                 st["teams_result"] = teams_result
+            if winner_team is not None:
+                st["winner_team"] = winner_team
+            self._save()
+            return dict(st)
+
+    async def set_winner(self, rid: str, team_index: int) -> dict[str, Any] | None:
+        """Назначить команду-победителя завершённого randomizer."""
+        async with self._ensure_lock():
+            self._load()
+            st = self._cache.get(rid)
+            if st is None or not st.get("finished"):
+                return None
+            teams = st.get("teams_result") or []
+            if not (0 <= team_index < len(teams)):
+                return None
+            st["winner_team"] = team_index
             self._save()
             return dict(st)
 

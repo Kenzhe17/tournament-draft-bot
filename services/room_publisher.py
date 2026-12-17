@@ -1,9 +1,9 @@
 """Публикация данных игровых комнат обычных турниров.
 
 Формат (возвращённый старый стиль):
-- CV2-карточка «КОМНАТА ОТКРЫТА» в ROOM_DATA_CHANNEL_ID:
-  названия команд, ростеры <@id> всех 8 участников, правила
-  матча (если заданы), пароль, кнопка «ID» (ephemeral-ответ
+- CV2-карточка комнаты в ROOM_DATA_CHANNEL_ID (Minimal Manga):
+  номер комнаты и этап, названия команд, ростеры <@id> всех
+  8 участников, пароль, кнопка «ID» (ephemeral-ответ
   с копируемым ID).
 - Уведомление в ROOM_OPEN_NOTIFY_CHANNEL_ID: «КОМНАТА ОТКРЫТА»,
   «Команда A vs Команда B», упоминания 8 участников, ссылка
@@ -53,13 +53,10 @@ T_ROOM_ID = re.compile(
 
 
 def _team_display_name(tournament: "Tournament", idx: int) -> str:
-    team = (
-        tournament.teams[idx]
-        if 0 <= idx < len(tournament.teams)
-        else {}
-    )
-    captain = team.get("captain", f"Команда {idx + 1}")
-    return str(tournament.team_names.get(idx, captain))
+    """Метка команды с markdown: ``**N**`` (+ `` · Имя`` после
+    переименования) — та же нумерация, что в карточках турнира."""
+    from utils.embeds import _team_tag
+    return _team_tag(tournament, idx)
 
 
 def _roster_mentions(
@@ -76,7 +73,7 @@ def _roster_mentions(
         except (TypeError, ValueError):
             uid = 0
         parts.append(f"<@{uid}>" if uid > 0 else name)
-    return " ".join(parts) if parts else "—"
+    return " · ".join(parts) if parts else "—"
 
 
 def _match_teams(
@@ -103,20 +100,41 @@ def room_card_custom_id(
     )
 
 
+_ROOM_PHASE_LABELS = {
+    "qualifier": "ОТБОР",
+    "semifinal": "ПОЛУФИНАЛ",
+    "final": "ФИНАЛ",
+}
+
+
+def _room_title(m: dict[str, Any]) -> str:
+    """Компактная строка «комната · этап» — без декоративного заголовка."""
+    label = _ROOM_PHASE_LABELS.get(m["phase"], str(m["phase"]).upper())
+    return f"**Комната {m['index'] + 1}** · {label.lower()}"
+
+
 def build_room_card_view(
     tournament: "Tournament",
     m: dict[str, Any],
     room: dict[str, Any],
 ) -> DesignView:
-    """CV2-карточка данных комнаты для канала ROOM_DATA_CHANNEL_ID."""
+    """CV2-карточка данных комнаты для канала ROOM_DATA_CHANNEL_ID.
+
+    Minimal Manga: иллюстрация арены, номер комнаты, составы
+    команд, пароль и кнопка «ID».
+    """
     t1, t2 = _match_teams(tournament, m)
     name1 = _team_display_name(tournament, m["teams"][0])
     name2 = _team_display_name(tournament, m["teams"][1])
 
     view = DesignView(timeout=None)
-    view.text("## КОМНАТА ОТКРЫТА")
-    view.text(f"**{name1}**\n{_roster_mentions(tournament, t1)}")
-    view.text(f"**{name2}**\n{_roster_mentions(tournament, t2)}")
+    from utils.embeds import _title as _tournament_title
+
+    view.text(f"### {_tournament_title(tournament)}")
+    view.sep()
+    view.text(_room_title(m))
+    view.text(f"{name1} · {_roster_mentions(tournament, t1)}")
+    view.text(f"{name2} · {_roster_mentions(tournament, t2)}")
     view.text(f"**Пароль:** `{room.get('password', '')}`")
     view.row(discord.ui.Button(
         style=discord.ButtonStyle.primary,
@@ -149,8 +167,8 @@ def build_room_notify_view(
     name2 = _team_display_name(tournament, m["teams"][1])
 
     lines = [
-        "## КОМНАТА ОТКРЫТА",
-        f"**{name1} vs {name2}**",
+        "**КОМНАТА ОТКРЫТА**",
+        f"{name1} vs {name2}",
         _roster_mentions(tournament, t1),
         _roster_mentions(tournament, t2),
     ]
@@ -159,7 +177,7 @@ def build_room_notify_view(
             f"https://discord.com/channels/"
             f"{tournament.guild_id}/{data_channel_id}/{data_message_id}"
         )
-        lines.append(f"Карточка: {jump}")
+        lines.append(f"-# Карточка: {jump}")
 
     view = DesignView(timeout=None)
     view.text("\n".join(lines))
@@ -204,7 +222,7 @@ async def _send_or_edit_card(
         try:
             msg = await data_channel.fetch_message(existing_id)
             await msg.edit(
-                view=card_view, allowed_mentions=mentions
+                view=card_view, allowed_mentions=mentions,
             )
             return True, existing_id
         except discord.NotFound:
@@ -214,8 +232,9 @@ async def _send_or_edit_card(
             return False, existing_id
 
     try:
-        msg = await data_channel.send(view=card_view,
-                                      allowed_mentions=mentions)
+        msg = await data_channel.send(
+            view=card_view, allowed_mentions=mentions,
+        )
         return True, int(getattr(msg, "id", 0) or 0)
     except Exception as exc:  # noqa: BLE001
         logger.warning("room card send failed: %s", exc)

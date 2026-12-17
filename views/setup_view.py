@@ -2171,7 +2171,7 @@ class OrgMenuButton(discord.ui.Button):
     def __init__(self, guild_id: int, channel_id: int):
         super().__init__(
             style=discord.ButtonStyle.secondary,
-            label="Орг Меню",
+            label="Панель организатора",
             custom_id=f"org_menu:{guild_id}:{channel_id}",
         )
         self.guild_id = guild_id
@@ -2658,12 +2658,10 @@ class NotifyButton(discord.ui.Button):
             channel = guild.get_channel(notify_channel_id)
 
             role = guild.get_role(notify_role_id) if notify_role_id else None
-            role_mention = role.mention if role else ""
+            role_mention = ""  # роль не упоминается при открытии турнира
             # Пинг — только настроенная роль уведомлений;
             # @everyone, @here и произвольные роли запрещены.
-            allowed_mentions = discord.AllowedMentions(
-                everyone=False, users=False, replied_user=False,
-                roles=[role] if role is not None else [])
+            allowed_mentions = discord.AllowedMentions.none()
 
             if channel is None:
                 # Канал уведомлений не настроен/не найден —
