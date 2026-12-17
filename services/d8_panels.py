@@ -377,7 +377,7 @@ async def build_files_view(guild: discord.Guild, channel_id: int):
             rows.append(
                 f"{prefix}[{name}]({url})" if url
                 else f"{prefix}**{name}** — _ссылка скоро_")
-        blocks.append(f"-# // {gtitle}\n" + "\n".join(rows))
+        blocks.append(f"**// {gtitle}**\n" + "\n\n".join(rows))
     container = discord.ui.Container()
     art = _art_ref("gojo_organizer_mock.jpg")
     if art:
