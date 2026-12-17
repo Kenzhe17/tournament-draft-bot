@@ -872,23 +872,20 @@ class TeamWinnerButton(discord.ui.Button):
         await interaction.response.edit_message( view=compose(embed, confirmation_view))
 
 
-class AdminPanelSelect(discord.ui.Select):
-    """Панель организатора: победитель / статистика (r!z3 CLASSIC)."""
+class AdminPanelButton(discord.ui.Button):
+    """Панель организатора: обычная кнопка → выбор победителя.
+
+    custom_id сохранён от прежнего Select Menu
+    (``admin_panel:{gid}:{cid}:{match_type}``): persistent views
+    старых сообщений маршрутизируют взаимодействие на этот item,
+    единственная опция select_winner — значение по умолчанию.
+    """
 
     def __init__(self, guild_id: int, channel_id: int, tournament, match_type: str):
-        options = [
-            discord.SelectOption(
-                label="Выбрать победителя",
-                value="select_winner",
-                description="Зафиксировать победителя матча",
-            ),
-        ]
         super().__init__(
-            placeholder="Панель организатора...",
-            options=options,
+            label="Панель организатора",
+            style=discord.ButtonStyle.secondary,
             custom_id=f"admin_panel:{guild_id}:{channel_id}:{match_type}",
-            min_values=1,
-            max_values=1,
         )
         self.guild_id = guild_id
         self.channel_id = channel_id
@@ -903,27 +900,16 @@ class AdminPanelSelect(discord.ui.Select):
             )
             return
 
-        selected = self.values[0]
-
-        if selected == "select_winner":
-            match_view = MatchWinnerSelectView(
-                self.guild_id, self.channel_id, self.tournament, self.match_type
-            )
-            await interaction.response.send_message(
-                view=compose(
-                    text="**Выберите матч для фиксации результата:**",
-                    view=match_view,
-                ),
-                ephemeral=True,
-            )
-        elif selected == "fill_stats":
-            # Статистика K/D удалена из минимальной версии —
-            # ветка сохранена для совместимости со старыми
-            # persistent-сообщениями, но не предлагает действий.
-            await interaction.response.send_message(
-                replace_emojis("Ввод статистики отключён в этой версии."),
-                ephemeral=True,
-            )
+        match_view = MatchWinnerSelectView(
+            self.guild_id, self.channel_id, self.tournament, self.match_type
+        )
+        await interaction.response.send_message(
+            view=compose(
+                text="**Выберите матч для фиксации результата:**",
+                view=match_view,
+            ),
+            ephemeral=True,
+        )
 
 
 class QualifiersView(discord.ui.View):
@@ -936,7 +922,7 @@ class QualifiersView(discord.ui.View):
         self.channel_id = channel_id
         self.tournament = tournament
 
-        self.add_item(AdminPanelSelect(guild_id, channel_id, tournament, "qualifier"))
+        self.add_item(AdminPanelButton(guild_id, channel_id, tournament, "qualifier"))
 
 
         # Данные комнат (ID/пароль Free Fire) — участники и организаторы
@@ -955,7 +941,7 @@ class SemifinalsView(discord.ui.View):
         self.channel_id = channel_id
         self.tournament = tournament
 
-        self.add_item(AdminPanelSelect(guild_id, channel_id, tournament, "semifinal"))
+        self.add_item(AdminPanelButton(guild_id, channel_id, tournament, "semifinal"))
 
 
         # Данные комнат (ID/пароль Free Fire) — участники и организаторы

@@ -18,7 +18,7 @@ from config import replace_emojis
 from storage.randomizer_store import randomizer_store
 from utils.design import compose
 from utils.permissions import is_org, is_channel_organizer_decorator
-from views.randomizer_view import RandomizerView, card_text
+from views.randomizer_view import RandomizerView, card_embed, card_file
 
 if TYPE_CHECKING:
     from bot import TournamentBot
@@ -123,7 +123,8 @@ class Riz3Cog(commands.Cog):
         )
         view = RandomizerView(state)
         msg = await interaction.channel.send(
-            view=compose(text=card_text(state, interaction.guild), view=view),
+            view=compose(card_embed(state, interaction.guild), view),
+            file=card_file(),
             allowed_mentions=discord.AllowedMentions.none(),
         )
         await randomizer_store.update(state["id"], message_id=msg.id)

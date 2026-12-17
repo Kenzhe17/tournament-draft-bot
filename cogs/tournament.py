@@ -495,8 +495,12 @@ class TournamentCog(commands.Cog):
             # Публикуем карточку до подтверждения пользователю:
             # «Турнир создан» отправляется только после фактической
             # публикации и сохранения в store.
+            # Иллюстрация стадии прикрепляется к сообщению —
+            # attachment:// в MediaGallery резолвится по вложению.
+            from utils import tournament_art as _tart
             published_message = await interaction.channel.send(
                 view=_composed if _composed is not None else compose(embed, view),
+                file=_tart.file_for(tournament),
                 allowed_mentions=discord.AllowedMentions.none(),
             )
 

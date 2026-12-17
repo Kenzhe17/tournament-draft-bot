@@ -56,7 +56,11 @@ def message_signature(embed, view) -> str:
     Unsupported serializer -> no dedup, never suppress a necessary edit.
     """
     try:
-        payload = [embed.to_dict(), view.to_components() if view is not None else None]
+        payload = [
+            embed.to_dict(),
+            getattr(embed, "_top_media", None),
+            view.to_components() if view is not None else None,
+        ]
         raw = json.dumps(payload, ensure_ascii=False, sort_keys=True,
                          separators=(',', ':'), allow_nan=False)
         return hashlib.sha256(raw.encode('utf-8')).hexdigest()

@@ -12,10 +12,12 @@ import discord
 
 from storage.randomizer_store import randomizer_store
 from utils.design import compose
+from utils import tournament_art
 
 logger = logging.getLogger(__name__)
 
 _ACCENT = 0x74747D
+_CARD_AUTHOR = "ノ райз // randomizer"
 
 
 def _mentions(guild: discord.Guild | None, user_ids: list[int]) -> str:
@@ -32,36 +34,63 @@ def _teams_text(state: dict) -> str:
     teams = state.get("teams_result") or []
     if not teams:
         return ""
-    lines = ["**Команды:**"]
-    per = int(state.get("players") or 0)
+    lines = ["**КОМАНДЫ**"]
     for i, members in enumerate(teams, 1):
-        lines.append(f"**{i}.** {_mentions(None, members)}")
+        lines.append(f"**Команда {i}** · {_mentions(None, members)}")
     return "\n".join(lines)
 
 
-def card_text(state: dict, guild: discord.Guild | None = None) -> str:
-    name = state.get("name") or "Randomizer"
+def card_embed(state: dict, guild: discord.Guild | None = None) -> discord.Embed:
+    """Карточка Randomizer в стиле Minimal Manga (как турнирные)."""
+    from utils.embeds import _MangaEmbed
+
+    name = str(state.get("name") or "Randomizer")
     teams = int(state.get("teams") or 0)
     per = int(state.get("players") or 0)
     cap = int(state.get("capacity") or teams * per)
     parts = [int(u) for u in state.get("participants") or []]
     if state.get("finished"):
-        status = "**Завершён**"
+        status = "завершён"
     elif state.get("closed"):
-        status = "**Регистрация закрыта**"
+        status = "регистрация закрыта"
     else:
-        status = "**Регистрация открыта**"
+        status = "регистрация открыта"
+
+    embed = _MangaEmbed(title=name, color=_ACCENT)
+    embed._no_quote_blocks = True
+    embed.set_author(name=_CARD_AUTHOR)
+
     lines = [
-        f"### {name}",
-        f"{teams} команд × {per} игрока · {status}",
+        f"**{teams} команд × {per} игрока** · {status}",
         f"Участники: **{len(parts)}/{cap}**",
         "",
         _mentions(guild, parts),
     ]
     if state.get("finished") and state.get("teams_result"):
         lines += ["", _teams_text(state)]
-    lines += ["", "-# Randomizer — случайное распределение, не турнир."]
-    return "\n".join(lines)
+    embed.description = "\n".join(lines)
+    embed.set_footer(text="Randomizer — случайное распределение, не турнир.")
+
+    if tournament_art.available(tournament_art.RANDOM):
+        embed._top_media = f"attachment://{tournament_art.RANDOM}"
+        embed._top_media_inside = True
+    return embed
+
+
+def card_file() -> discord.File | None:
+    return tournament_art.art_file(tournament_art.RANDOM)
+
+
+def _needs_art(message) -> bool:
+    return not tournament_art.has_art(message, tournament_art.RANDOM)
+
+
+def _art_kwargs(message) -> dict:
+    """attachments для edit: только если иллюстрации ещё нет."""
+    f = card_file()
+    if f is None or message is None or not _needs_art(message):
+        return {}
+    return {"attachments": [f]}
 
 
 def _can_manage(user: discord.Member, guild: discord.Guild, state: dict) -> bool:
@@ -233,9 +262,10 @@ async def _refresh_public_card(interaction: discord.Interaction,
         if msg.author.id != interaction.client.user.id:
             return False
         await msg.edit(
-            view=compose(text=card_text(state, interaction.guild),
-                         view=RandomizerView(state)),
-            allowed_mentions=discord.AllowedMentions.none())
+            view=compose(card_embed(state, interaction.guild),
+                         RandomizerView(state)),
+            allowed_mentions=discord.AllowedMentions.none(),
+            **_art_kwargs(msg))
         return True
     except Exception:
         logger.exception("randomizer public card refresh failed")
@@ -323,12 +353,14 @@ async def _edit_card(interaction: discord.Interaction,
     try:
         if interaction.response.is_done():
             await interaction.edit_original_response(
-                view=compose(text=card_text(state, interaction.guild), view=view),
-                allowed_mentions=discord.AllowedMentions.none())
+                view=compose(card_embed(state, interaction.guild), view),
+                allowed_mentions=discord.AllowedMentions.none(),
+                **_art_kwargs(interaction.message))
         else:
             await interaction.response.edit_message(
-                view=compose(text=card_text(state, interaction.guild), view=view),
-                allowed_mentions=discord.AllowedMentions.none())
+                view=compose(card_embed(state, interaction.guild), view),
+                allowed_mentions=discord.AllowedMentions.none(),
+                **_art_kwargs(interaction.message))
     except Exception:
         logger.exception("randomizer card edit failed")
         if note:

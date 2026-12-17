@@ -94,13 +94,9 @@ def iter_tournament_matches(
 
 
 def _team_label(tournament: "Tournament", team_idx: int) -> str:
-    team = (
-        tournament.teams[team_idx]
-        if 0 <= team_idx < len(tournament.teams)
-        else {}
-    )
-    captain = team.get("captain", f"П{team_idx + 1}")
-    return str(tournament.team_names.get(team_idx, captain))
+    """«Команда N» — та же нумерация, что в карточках турнира."""
+    from utils.embeds import _team_label as _card_label
+    return _card_label(tournament, team_idx)
 
 
 def _user_matches(

@@ -173,8 +173,12 @@ async def test_publish_creates_card_and_notification(
     assert len(notify_ch.sent) == 1
 
     card_text = _view_text(data_ch.sent[0].view)
-    assert "КОМНАТА ОТКРЫТА" in card_text
-    assert "Team0" in card_text and "Team1" in card_text
+    # Minimal Manga: без статусных строк — только номер комнаты,
+    # этап, составы и пароль.
+    assert "Комната 1" in card_text
+    assert "КОМНАТА ОТКРЫТА" not in card_text
+    assert "ノ райз" not in card_text
+    assert "Команда 1" in card_text and "Команда 2" in card_text
     for uid in (100, 101, 102, 103, 110, 111, 112, 113):
         assert f"<@{uid}>" in card_text
     assert "pw1" in card_text                     # пароль в карточке
@@ -183,7 +187,7 @@ async def test_publish_creates_card_and_notification(
 
     note_text = _view_text(notify_ch.sent[0].view)
     assert "КОМНАТА ОТКРЫТА" in note_text
-    assert "Team0 vs Team1" in note_text
+    assert "Команда 1 vs Команда 2" in note_text
     assert "555" not in note_text and "pw1" not in note_text
     # Строка «Данные комнаты: <#…>» убрана (7b74d97) —
     # остаётся только jump-ссылка «Карточка:».
@@ -271,9 +275,9 @@ async def test_parallel_matches_isolated(room_store_tmp, channels):
     data_ch = channels[1561683314480255057]
     assert len(data_ch.sent) == 2
     texts = [_view_text(msg.view) for msg in data_ch.sent]
-    assert any("Team0" in x and "Team1" in x and "p1" in x
+    assert any("Команда 1" in x and "Команда 2" in x and "p1" in x
                for x in texts)
-    assert any("Team2" in x and "Team3" in x and "p2" in x
+    assert any("Команда 3" in x and "Команда 4" in x and "p2" in x
                for x in texts)
     # У каждого матча свой data_message_id.
     a0 = room_store_tmp.get_active_room(1, 2, m0["key"])

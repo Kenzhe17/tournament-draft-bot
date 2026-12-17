@@ -2171,7 +2171,7 @@ class OrgMenuButton(discord.ui.Button):
     def __init__(self, guild_id: int, channel_id: int):
         super().__init__(
             style=discord.ButtonStyle.secondary,
-            label="Орг Меню",
+            label="Панель организатора",
             custom_id=f"org_menu:{guild_id}:{channel_id}",
         )
         self.guild_id = guild_id

@@ -181,7 +181,8 @@ def test_scope_isolation_between_channels(tmp_path):
 
 
 def test_room_card_view_content(tmp_path):
-    """Карточка «КОМНАТА ОТКРЫТА»: команды, 8 mentions, пароль, ID-кнопка."""
+    """Карточка комнаты (Minimal Manga): номер/этап, команды,
+    8 mentions, пароль, ID-кнопка."""
     from services.room_publisher import build_room_card_view
 
     t = _semifinal_tournament()
@@ -192,8 +193,9 @@ def test_room_card_view_content(tmp_path):
         getattr(i, "content", "")
         for i in _walk(card)
     )
-    assert "КОМНАТА ОТКРЫТА" in text
-    assert "Team0" in text and "Team1" in text
+    assert "Комната 1" in text
+    assert "КОМНАТА ОТКРЫТА" not in text
+    assert "Команда 1" in text and "Команда 2" in text
     # Все 8 участников матча — через mentions (<@uid>).
     for uid in (100, 101, 102, 103, 110, 111, 112, 113):
         assert f"<@{uid}>" in text
