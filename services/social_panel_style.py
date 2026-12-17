@@ -147,19 +147,23 @@ def build_roles(color_select, notification_select, *, booster_select=None, guild
     for title,kind,item in sections:
         c.add_item(discord.ui.Separator())
         c.add_item(discord.ui.TextDisplay(content=f'◜ {title}'))
-        row=discord.ui.ActionRow();row.add_item(item);c.add_item(row)
+        # Компактно: селект + «Очистить» в одной строке (select+button
+        # допустимы в одном ActionRow — лимит 5 компонентов).
+        row=discord.ui.ActionRow();row.add_item(item)
         clear=clears.get(kind)
         if clear is not None:
             _fresh(clear)
-            crow=discord.ui.ActionRow();crow.add_item(clear);c.add_item(crow)
+            row.add_item(clear)
+        c.add_item(row)
     c.add_item(discord.ui.Separator())
     c.add_item(discord.ui.TextDisplay(content='◜ роли бустеров'))
     if booster_select is not None:
-        row=discord.ui.ActionRow();row.add_item(booster_select);c.add_item(row)
+        row=discord.ui.ActionRow();row.add_item(booster_select)
         clear=clears.get('boost')
         if clear is not None:
             _fresh(clear)
-            crow=discord.ui.ActionRow();crow.add_item(clear);c.add_item(crow)
+            row.add_item(clear)
+        c.add_item(row)
     else:
         c.add_item(discord.ui.TextDisplay(content='-# роли пока не настроены'))
     if bottom: c.add_item(discord.ui.Separator());c.add_item(_gallery(bottom))

@@ -30,13 +30,30 @@ CID = 555
 OUT = ROOT / "docs" / "community_cards_preview.html"
 
 
+_ART_DIR = ROOT / "assets" / "panels"
+
+
+def _media_url(media: str) -> str:
+    """attachment://name → реальный файл assets/panels/name (превью
+    лежит в docs/, поэтому относительный путь ../assets/...)."""
+    if isinstance(media, str) and media.startswith("attachment://"):
+        name = media.split("://", 1)[1]
+        if (_ART_DIR / name).exists():
+            return f"../assets/panels/{name}"
+    return media
+
+
 def _sanitize(node):
     """media в discord.py 2.7 сериализуется как {'url': ...}, Section
-    несёт components[] — рендерер d8_panel_preview ждёт иначе."""
+    несёт components[] — рендерер d8_panel_preview ждёт иначе.
+    attachment:// резолвится в реальный файл, а не заглушку."""
     if isinstance(node, dict):
         for k, v in node.items():
-            if k == "media" and isinstance(v, dict) and "url" in v:
-                node[k] = v["url"]
+            if k == "media":
+                if isinstance(v, dict) and "url" in v:
+                    node[k] = _media_url(str(v["url"]))
+                else:
+                    node[k] = _media_url(v)
             else:
                 _sanitize(v)
         if node.get("type") == 9 and "text_display" not in node:
@@ -260,10 +277,11 @@ async def _files():
 async def main():
     jobs = [
         (_welcome(), "1 · Welcome Card"), (_info(), "2 · Info Card"),
-        (_roles(), "3 · Roles Card"), (_files(), "7 · Files Card"),
+        (_roles(), "3 · Roles Card"),
     ]
     jobs += await _status()
     jobs += await _ratings()
+    jobs.append((_files(), "7 · Files Card"))
     parts = []
     for coro, label in jobs:
         try:
