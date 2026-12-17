@@ -3,6 +3,7 @@
 
 from __future__ import annotations
 
+import asyncio
 import logging
 
 from config import replace_emojis, get_emoji
@@ -131,7 +132,27 @@ class ProcessMatchButton(discord.ui.Button):
         self.match_info['temp_kd_data'] = temp_stats
 
         # Process the match result with new rating system
-        await process_match_result(self.guild_id, tournament, self.match_info, interaction)
+        try:
+            processed = await process_match_result(
+                self.guild_id, tournament, self.match_info, interaction)
+        except Exception:
+            logger.exception(
+                "process_match_result failed for match %s",
+                match_id)
+            await interaction.followup.send(
+                replace_emojis(
+                    "Ошибка при обработке результата — данные не "
+                    "сохранены, можно повторить."),
+                ephemeral=True
+            )
+            return
+
+        if not processed:
+            await interaction.followup.send(
+                replace_emojis("Результат этого матча уже был обработан."),
+                ephemeral=True
+            )
+            return
 
         # Update the tournament message
         from bot import TournamentBot
@@ -145,6 +166,37 @@ class ProcessMatchButton(discord.ui.Button):
 
 
 async def process_match_result(guild_id: int, tournament: Tournament, match_info: dict, interaction: discord.Interaction = None) -> bool:
+    """Process match result — сериализованная обёртка.
+
+    Все проверки идемпотентности и начисления выполняются под
+    per-match asyncio.Lock: параллельные callback'и (двойной клик,
+    кнопки в разных сообщениях) не могут одновременно пройти
+    проверку processed_elo_matches и начислить дважды.
+    """
+    match_type = match_info.get('match_type')
+    match_index = match_info.get('match_index')
+    match_id = f"{tournament.id}_{match_type}_{match_index}"
+
+    # Lock живёт на объекте турнира (store.get возвращает тот же
+    # экземпляр) — ограничен числом матчей активного турнира.
+    locks = getattr(tournament, "_process_locks", None)
+    if locks is None:
+        locks = {}
+        tournament._process_locks = locks
+    lock = locks.setdefault(match_id, asyncio.Lock())
+
+    async with lock:
+        return await _process_match_result_locked(
+            guild_id, tournament, match_info, interaction, match_id)
+
+
+async def _process_match_result_locked(
+    guild_id: int,
+    tournament: Tournament,
+    match_info: dict,
+    interaction: discord.Interaction,
+    match_id: str,
+) -> bool:
     """Process match result — классическая система ELO (commit 831874f).
 
     Начисляет ELO один раз на матч (processed_elo_matches), XP и монеты.
@@ -168,7 +220,6 @@ async def process_match_result(guild_id: int, tournament: Tournament, match_info
     team1_index = match_info.get('team1_index')
     team2_index = match_info.get('team2_index')
 
-    match_id = f"{tournament.id}_{match_type}_{match_index}"
     finalize_mid = match_info.get("finalize_match_id")
 
     # DB-authoritative маркер финализации: set_many пишет
@@ -359,6 +410,9 @@ async def process_match_result(guild_id: int, tournament: Tournament, match_info
         # половину команды с начисленным ELO. Монеты уже выданы
         # идемпотентно через match_coin_grants (add_balance_once) —
         # повторный прогон вернёт те же суммы без двойного начисления.
+        # Сбой записи — фатален: матч НЕ подтверждается (флаг
+        # processed_elo_matches откатывается во внешнем except,
+        # match_finalizations не получает stats_done → повтор возможен).
         if pending_stats:
             try:
                 await player_stats_store.set_many(
@@ -366,16 +420,11 @@ async def process_match_result(guild_id: int, tournament: Tournament, match_info
                     finalize_match_id=match_info.get("finalize_match_id"),
                     guild_id_for_finalize=guild_id,
                 )
-            except Exception as exc:
-                # Агрегированная статистика (ELO/XP/games) — не K/D
-                # карточки: per-match K/D уже лежит в
-                # tournament.temp_match_stats и сохраняется ниже.
-                # Сбой записи не должен ломать завершение матча
-                # (например, minimal-схема player_stats без wins/finals).
+            except Exception:
                 logger.error(
-                    "Player stats persistence failed for match %s: %s",
-                    match_id, exc, exc_info=True)
-                tournament.processed_elo_matches.discard(match_id)
+                    "Player stats persistence failed for match %s",
+                    match_id, exc_info=True)
+                raise
 
         # Уведомления о повышении уровня — в канал турнира
         if level_up_notifications and interaction is not None:

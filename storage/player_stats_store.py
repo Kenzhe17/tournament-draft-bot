@@ -86,6 +86,59 @@ class PlayerStatsStore:
         "total_kills, total_deaths, last_elo_change"
     )
 
+    # Полный упорядоченный список колонок player_stats для upsert
+    # (полная схема init_db()). На минимальной схеме пишется
+    # пересечение с реально существующими колонками — K/D/ELO-ядро
+    # (elo, games, total_kills, total_deaths, last_elo_change)
+    # сохраняется, legacy-поля (wins/xp/earnings/...) пропускаются.
+    _UPSERT_FIELDS = (
+        "guild_id", "user_id", "name", "elo", "wins", "finals",
+        "games", "current_streak", "best_win_streak",
+        "best_loss_streak", "total_kills", "total_deaths",
+        "best_match_kills", "total_elo_change", "last_elo_change",
+        "xp", "level", "xp_to_next_level", "total_earnings",
+        "tournament_participations", "description",
+        "daily_tournament_coins", "daily_coins_date", "reputation",
+        "birthday", "spouse_id",
+    )
+    # Не обновляются по DO UPDATE (как в исходном запросе):
+    # ключи + reputation (принадлежит Reputation 2.0).
+    _UPSERT_SKIP_UPDATE = frozenset({"guild_id", "user_id", "reputation"})
+
+    @classmethod
+    async def _upsert_sql(cls, conn) -> tuple[str, tuple[str, ...]]:
+        """Сгенерировать upsert SQL под фактическую схему player_stats.
+
+        information_schema читается на каждый вызов — цена одного
+        дешёвого запроса на финализацию матча, зато корректно работает
+        и на минимальной, и на полной схеме без ALTER/миграций.
+        """
+        rows = await conn.fetch(
+            "SELECT column_name FROM information_schema.columns "
+            "WHERE table_name = 'player_stats' "
+            "AND table_schema = current_schema()"
+        )
+        existing = {r["column_name"] for r in rows}
+        cols = tuple(c for c in cls._UPSERT_FIELDS if c in existing)
+        if "guild_id" not in cols or "user_id" not in cols:
+            raise RuntimeError(
+                "player_stats: отсутствуют ключевые колонки "
+                "guild_id/user_id"
+            )
+        col_list = ", ".join(cols)
+        placeholders = ", ".join(f"${i + 1}" for i in range(len(cols)))
+        updates = ", ".join(
+            f"{c} = ${cols.index(c) + 1}"
+            for c in cols
+            if c not in cls._UPSERT_SKIP_UPDATE
+        )
+        sql = (
+            f"INSERT INTO player_stats ({col_list}) "
+            f"VALUES ({placeholders}) "
+            f"ON CONFLICT (guild_id, user_id) DO UPDATE SET {updates}"
+        )
+        return sql, cols
+
     async def get(self, guild_id: int, user_id: int) -> PlayerStats | None:
         """Получить статистику игрока."""
         if self._use_db:
@@ -251,14 +304,9 @@ class PlayerStatsStore:
             from storage.db import get_pool
             pool = await get_pool()
             async with pool.acquire() as conn:
+                sql, cols = await self._upsert_sql(conn)
                 await conn.execute(
-                    """
-                    INSERT INTO player_stats (guild_id, user_id, name, elo, wins, finals, games, current_streak, best_win_streak, best_loss_streak, total_kills, total_deaths, best_match_kills, total_elo_change, last_elo_change, xp, level, xp_to_next_level, total_earnings, tournament_participations, description, daily_tournament_coins, daily_coins_date, reputation, birthday, spouse_id)
-                    VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16, $17, $18, $19, $20, $21, $22, $23, $24, $25, $26)
-                    ON CONFLICT (guild_id, user_id)
-                    DO UPDATE SET name = $3, elo = $4, wins = $5, finals = $6, games = $7, current_streak = $8, best_win_streak = $9, best_loss_streak = $10, total_kills = $11, total_deaths = $12, best_match_kills = $13, total_elo_change = $14, last_elo_change = $15, xp = $16, level = $17, xp_to_next_level = $18, total_earnings = $19, tournament_participations = $20, description = $21, daily_tournament_coins = $22, daily_coins_date = $23, birthday = $25, spouse_id = $26
-                    """,
-                    stats.guild_id, stats.user_id, stats.name, stats.elo, stats.wins, stats.finals, stats.games, stats.current_streak, stats.best_win_streak, stats.best_loss_streak, stats.total_kills, stats.total_deaths, stats.best_match_kills, stats.total_elo_change, stats.last_elo_change, stats.xp, stats.level, stats.xp_to_next_level, stats.total_earnings, stats.tournament_participations, stats.description, stats.daily_tournament_coins, stats.daily_coins_date, stats.reputation, stats.birthday, stats.spouse_id
+                    sql, *[getattr(stats, c) for c in cols]
                 )
         else:
             key = f"{stats.guild_id}:{stats.user_id}"
@@ -293,15 +341,10 @@ class PlayerStatsStore:
             pool = await get_pool()
             async with pool.acquire() as conn:
                 async with conn.transaction():
+                    sql, cols = await self._upsert_sql(conn)
                     for stats in stats_list:
                         await conn.execute(
-                            """
-                            INSERT INTO player_stats (guild_id, user_id, name, elo, wins, finals, games, current_streak, best_win_streak, best_loss_streak, total_kills, total_deaths, best_match_kills, total_elo_change, last_elo_change, xp, level, xp_to_next_level, total_earnings, tournament_participations, description, daily_tournament_coins, daily_coins_date, reputation, birthday, spouse_id)
-                            VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16, $17, $18, $19, $20, $21, $22, $23, $24, $25, $26)
-                            ON CONFLICT (guild_id, user_id)
-                            DO UPDATE SET name = $3, elo = $4, wins = $5, finals = $6, games = $7, current_streak = $8, best_win_streak = $9, best_loss_streak = $10, total_kills = $11, total_deaths = $12, best_match_kills = $13, total_elo_change = $14, last_elo_change = $15, xp = $16, level = $17, xp_to_next_level = $18, total_earnings = $19, tournament_participations = $20, description = $21, daily_tournament_coins = $22, daily_coins_date = $23, birthday = $25, spouse_id = $26
-                            """,
-                            stats.guild_id, stats.user_id, stats.name, stats.elo, stats.wins, stats.finals, stats.games, stats.current_streak, stats.best_win_streak, stats.best_loss_streak, stats.total_kills, stats.total_deaths, stats.best_match_kills, stats.total_elo_change, stats.last_elo_change, stats.xp, stats.level, stats.xp_to_next_level, stats.total_earnings, stats.tournament_participations, stats.description, stats.daily_tournament_coins, stats.daily_coins_date, stats.reputation, stats.birthday, stats.spouse_id
+                            sql, *[getattr(stats, c) for c in cols]
                         )
                     if finalize_match_id:
                         await mark_stats_done_in_tx(
