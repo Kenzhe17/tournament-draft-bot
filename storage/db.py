@@ -52,23 +52,6 @@ async def get_pool() -> asyncpg.Pool:
             raise RuntimeError("DATABASE_URL is not configured")
         options = pool_options()
         pool = await asyncpg.create_pool(DATABASE_URL, **options)
-        try:
-            # Startup migration: economy ledger schema + append-only
-            # guards. Runs BEFORE the pool is published — callers can
-            # never observe a pool whose ledger is unprotected.
-            # Failure closes the half-built pool and fails closed:
-            # the bot must not run with an unjournaled balance layer.
-            async with pool.acquire() as _c:
-                from storage import economy_ledger as _el
-                await _el.ensure_schema(_c)
-        except BaseException:
-            # CancelledError is not an Exception on supported Python.
-            # Never publish a partially migrated pool.
-            try:
-                await dispose_pool(pool)
-            except BaseException:
-                logger.warning("PostgreSQL pool disposal after failed initialization")
-            raise
         _pool = pool
         logger.info(
             "PostgreSQL pool: min=%s max=%s command_timeout=%ss",
@@ -86,196 +69,211 @@ async def close_pool() -> None:
             await dispose_pool(pool)
 
 
+async def ensure_player_stats_schema(conn) -> None:
+    """Схема player_stats: создание + все миграции колонок.
+
+    Идемпотентно (IF NOT EXISTS / information_schema).
+    Используется и полным init_db(), и минимальным runtime.
+    """
+    # Check if table exists
+    table_exists = await conn.fetchval("""
+        SELECT EXISTS (
+            SELECT FROM information_schema.tables
+            WHERE table_name = 'player_stats'
+        )
+    """)
+
+    if table_exists:
+        # Check if user_id column exists
+        user_id_exists = await conn.fetchval("""
+            SELECT EXISTS (
+                SELECT FROM information_schema.columns
+                WHERE table_name = 'player_stats'
+                AND column_name = 'user_id'
+            )
+        """)
+
+        if not user_id_exists:
+            # Add user_id column
+            await conn.execute("ALTER TABLE player_stats ADD COLUMN user_id BIGINT DEFAULT 0")
+
+        # Check primary key constraint
+        pk_info = await conn.fetchval("""
+            SELECT conname
+            FROM pg_constraint
+            WHERE conrelid = 'player_stats'::regclass
+            AND contype = 'p'
+        """)
+
+        # If primary key is not (guild_id, user_id), migrate it
+        if not pk_info or "user_id" not in str(pk_info):
+            # Drop old primary key
+            await conn.execute("ALTER TABLE player_stats DROP CONSTRAINT IF EXISTS player_stats_pkey")
+            # Add new primary key
+            await conn.execute("ALTER TABLE player_stats ADD PRIMARY KEY (guild_id, user_id)")
+
+        # Check for missing columns
+        columns = await conn.fetch("""
+            SELECT column_name
+            FROM information_schema.columns
+            WHERE table_name = 'player_stats'
+        """)
+        column_names = {row["column_name"] for row in columns}
+
+        required_columns = ["elo", "finals", "current_streak", "best_win_streak", "best_loss_streak"]
+        for col in required_columns:
+            if col not in column_names:
+                default = "1000" if col == "elo" else "0"
+                await conn.execute(f"ALTER TABLE player_stats ADD COLUMN IF NOT EXISTS {col} INTEGER DEFAULT {default}")
+    else:
+        await conn.execute("""
+            CREATE TABLE player_stats (
+                guild_id BIGINT NOT NULL,
+                user_id BIGINT NOT NULL,
+                name TEXT NOT NULL,
+                elo INTEGER DEFAULT 1000,
+                wins INTEGER DEFAULT 0,
+                finals INTEGER DEFAULT 0,
+                games INTEGER DEFAULT 0,
+                current_streak INTEGER DEFAULT 0,
+                best_win_streak INTEGER DEFAULT 0,
+                best_loss_streak INTEGER DEFAULT 0,
+                PRIMARY KEY (guild_id, user_id)
+            )
+        """)
+
+    try:
+        await conn.execute("ALTER TABLE player_stats ADD COLUMN IF NOT EXISTS elo INTEGER DEFAULT 1000")
+    except asyncpg.DuplicateColumnError:
+        pass
+
+    try:
+        await conn.execute("ALTER TABLE player_stats ADD COLUMN IF NOT EXISTS finals INTEGER DEFAULT 0")
+    except asyncpg.DuplicateColumnError:
+        pass
+
+    try:
+        await conn.execute("ALTER TABLE player_stats ADD COLUMN IF NOT EXISTS current_streak INTEGER DEFAULT 0")
+    except asyncpg.DuplicateColumnError:
+        pass
+
+    try:
+        await conn.execute("ALTER TABLE player_stats ADD COLUMN IF NOT EXISTS best_win_streak INTEGER DEFAULT 0")
+    except asyncpg.DuplicateColumnError:
+        pass
+
+    try:
+        await conn.execute("ALTER TABLE player_stats ADD COLUMN IF NOT EXISTS best_loss_streak INTEGER DEFAULT 0")
+    except asyncpg.DuplicateColumnError:
+        pass
+
+    # Add new columns for detailed rating system
+    try:
+        await conn.execute("ALTER TABLE player_stats ADD COLUMN IF NOT EXISTS total_kills INTEGER DEFAULT 0")
+    except asyncpg.DuplicateColumnError:
+        pass
+
+    try:
+        await conn.execute("ALTER TABLE player_stats ADD COLUMN IF NOT EXISTS total_deaths INTEGER DEFAULT 0")
+    except asyncpg.DuplicateColumnError:
+        pass
+
+    try:
+        await conn.execute("ALTER TABLE player_stats ADD COLUMN IF NOT EXISTS best_match_kills INTEGER DEFAULT 0")
+    except asyncpg.DuplicateColumnError:
+        pass
+
+    try:
+        await conn.execute("ALTER TABLE player_stats ADD COLUMN IF NOT EXISTS total_elo_change INTEGER DEFAULT 0")
+    except asyncpg.DuplicateColumnError:
+        pass
+
+    try:
+        await conn.execute("ALTER TABLE player_stats ADD COLUMN IF NOT EXISTS last_elo_change INTEGER DEFAULT 0")
+    except asyncpg.DuplicateColumnError:
+        pass
+
+    # Add new columns for level and XP system
+    try:
+        await conn.execute("ALTER TABLE player_stats ADD COLUMN IF NOT EXISTS xp INTEGER DEFAULT 0")
+    except asyncpg.DuplicateColumnError:
+        pass
+
+    try:
+        await conn.execute("ALTER TABLE player_stats ADD COLUMN IF NOT EXISTS level INTEGER DEFAULT 1")
+    except asyncpg.DuplicateColumnError:
+        pass
+
+    try:
+        await conn.execute("ALTER TABLE player_stats ADD COLUMN IF NOT EXISTS xp_to_next_level INTEGER DEFAULT 250")
+    except asyncpg.DuplicateColumnError:
+        pass
+
+    try:
+        await conn.execute("ALTER TABLE player_stats ADD COLUMN IF NOT EXISTS total_earnings INTEGER DEFAULT 0")
+    except asyncpg.DuplicateColumnError:
+        pass
+
+    try:
+        await conn.execute("ALTER TABLE player_stats ADD COLUMN IF NOT EXISTS tournament_participations INTEGER DEFAULT 0")
+    except asyncpg.DuplicateColumnError:
+        pass
+
+    try:
+        await conn.execute("ALTER TABLE player_stats ADD COLUMN IF NOT EXISTS description TEXT DEFAULT ''")
+    except asyncpg.DuplicateColumnError:
+        pass
+
+    try:
+        await conn.execute("ALTER TABLE player_stats ADD COLUMN IF NOT EXISTS avatar_url TEXT DEFAULT NULL")
+    except asyncpg.DuplicateColumnError:
+        pass
+
+    try:
+        await conn.execute("ALTER TABLE player_stats ADD COLUMN IF NOT EXISTS reputation INTEGER DEFAULT 0")
+    except asyncpg.DuplicateColumnError:
+        pass
+
+    try:
+        await conn.execute("ALTER TABLE player_stats ADD COLUMN IF NOT EXISTS birthday TEXT DEFAULT ''")
+    except asyncpg.DuplicateColumnError:
+        pass
+
+    try:
+        await conn.execute("ALTER TABLE player_stats ADD COLUMN IF NOT EXISTS spouse_id BIGINT DEFAULT 0")
+    except asyncpg.DuplicateColumnError:
+        pass
+
+    # Add daily tournament coin limit columns
+    try:
+        await conn.execute("ALTER TABLE player_stats ADD COLUMN IF NOT EXISTS daily_tournament_coins INTEGER DEFAULT 0")
+    except asyncpg.DuplicateColumnError:
+        pass
+
+    try:
+        await conn.execute("ALTER TABLE player_stats ADD COLUMN IF NOT EXISTS daily_coins_date TEXT DEFAULT ''")
+    except asyncpg.DuplicateColumnError:
+        pass
+
+    # Удаление легаси-колонок assists/damage (классика r!z3 — только K/D)
+    for _col in ("total_assists", "total_damage"):
+        await conn.execute(
+            f"ALTER TABLE player_stats DROP COLUMN IF EXISTS {_col}")
+
+
 async def init_db() -> None:
-    """Initialize database tables."""
+    """Initialize database tables (полная legacy-схема)."""
     logger.info("init_db() called - starting database initialization")
     pool = await get_pool()
     async with pool.acquire() as conn:
         logger.info("Database connection acquired, starting table creation")
-        # Check if table exists
-        table_exists = await conn.fetchval("""
-            SELECT EXISTS (
-                SELECT FROM information_schema.tables
-                WHERE table_name = 'player_stats'
-            )
-        """)
+        # Economy ledger schema + append-only guards — только для
+        # полного init_db(); минимальный runtime использует
+        # init_minimal_db() и никогда не импортирует economy_ledger.
+        from storage import economy_ledger as _el
+        await _el.ensure_schema(conn)
+        await ensure_player_stats_schema(conn)
 
-        if table_exists:
-            # Check if user_id column exists
-            user_id_exists = await conn.fetchval("""
-                SELECT EXISTS (
-                    SELECT FROM information_schema.columns
-                    WHERE table_name = 'player_stats'
-                    AND column_name = 'user_id'
-                )
-            """)
-
-            if not user_id_exists:
-                # Add user_id column
-                await conn.execute("ALTER TABLE player_stats ADD COLUMN user_id BIGINT DEFAULT 0")
-
-            # Check primary key constraint
-            pk_info = await conn.fetchval("""
-                SELECT conname
-                FROM pg_constraint
-                WHERE conrelid = 'player_stats'::regclass
-                AND contype = 'p'
-            """)
-
-            # If primary key is not (guild_id, user_id), migrate it
-            if not pk_info or "user_id" not in str(pk_info):
-                # Drop old primary key
-                await conn.execute("ALTER TABLE player_stats DROP CONSTRAINT IF EXISTS player_stats_pkey")
-                # Add new primary key
-                await conn.execute("ALTER TABLE player_stats ADD PRIMARY KEY (guild_id, user_id)")
-
-            # Check for missing columns
-            columns = await conn.fetch("""
-                SELECT column_name
-                FROM information_schema.columns
-                WHERE table_name = 'player_stats'
-            """)
-            column_names = {row["column_name"] for row in columns}
-
-            required_columns = ["elo", "finals", "current_streak", "best_win_streak", "best_loss_streak"]
-            for col in required_columns:
-                if col not in column_names:
-                    default = "1000" if col == "elo" else "0"
-                    await conn.execute(f"ALTER TABLE player_stats ADD COLUMN IF NOT EXISTS {col} INTEGER DEFAULT {default}")
-        else:
-            await conn.execute("""
-                CREATE TABLE player_stats (
-                    guild_id BIGINT NOT NULL,
-                    user_id BIGINT NOT NULL,
-                    name TEXT NOT NULL,
-                    elo INTEGER DEFAULT 1000,
-                    wins INTEGER DEFAULT 0,
-                    finals INTEGER DEFAULT 0,
-                    games INTEGER DEFAULT 0,
-                    current_streak INTEGER DEFAULT 0,
-                    best_win_streak INTEGER DEFAULT 0,
-                    best_loss_streak INTEGER DEFAULT 0,
-                    PRIMARY KEY (guild_id, user_id)
-                )
-            """)
-
-        try:
-            await conn.execute("ALTER TABLE player_stats ADD COLUMN IF NOT EXISTS elo INTEGER DEFAULT 1000")
-        except asyncpg.DuplicateColumnError:
-            pass
-
-        try:
-            await conn.execute("ALTER TABLE player_stats ADD COLUMN IF NOT EXISTS finals INTEGER DEFAULT 0")
-        except asyncpg.DuplicateColumnError:
-            pass
-
-        try:
-            await conn.execute("ALTER TABLE player_stats ADD COLUMN IF NOT EXISTS current_streak INTEGER DEFAULT 0")
-        except asyncpg.DuplicateColumnError:
-            pass
-
-        try:
-            await conn.execute("ALTER TABLE player_stats ADD COLUMN IF NOT EXISTS best_win_streak INTEGER DEFAULT 0")
-        except asyncpg.DuplicateColumnError:
-            pass
-
-        try:
-            await conn.execute("ALTER TABLE player_stats ADD COLUMN IF NOT EXISTS best_loss_streak INTEGER DEFAULT 0")
-        except asyncpg.DuplicateColumnError:
-            pass
-
-        # Add new columns for detailed rating system
-        try:
-            await conn.execute("ALTER TABLE player_stats ADD COLUMN IF NOT EXISTS total_kills INTEGER DEFAULT 0")
-        except asyncpg.DuplicateColumnError:
-            pass
-
-        try:
-            await conn.execute("ALTER TABLE player_stats ADD COLUMN IF NOT EXISTS total_deaths INTEGER DEFAULT 0")
-        except asyncpg.DuplicateColumnError:
-            pass
-
-        try:
-            await conn.execute("ALTER TABLE player_stats ADD COLUMN IF NOT EXISTS best_match_kills INTEGER DEFAULT 0")
-        except asyncpg.DuplicateColumnError:
-            pass
-
-        try:
-            await conn.execute("ALTER TABLE player_stats ADD COLUMN IF NOT EXISTS total_elo_change INTEGER DEFAULT 0")
-        except asyncpg.DuplicateColumnError:
-            pass
-
-        try:
-            await conn.execute("ALTER TABLE player_stats ADD COLUMN IF NOT EXISTS last_elo_change INTEGER DEFAULT 0")
-        except asyncpg.DuplicateColumnError:
-            pass
-
-        # Add new columns for level and XP system
-        try:
-            await conn.execute("ALTER TABLE player_stats ADD COLUMN IF NOT EXISTS xp INTEGER DEFAULT 0")
-        except asyncpg.DuplicateColumnError:
-            pass
-
-        try:
-            await conn.execute("ALTER TABLE player_stats ADD COLUMN IF NOT EXISTS level INTEGER DEFAULT 1")
-        except asyncpg.DuplicateColumnError:
-            pass
-
-        try:
-            await conn.execute("ALTER TABLE player_stats ADD COLUMN IF NOT EXISTS xp_to_next_level INTEGER DEFAULT 250")
-        except asyncpg.DuplicateColumnError:
-            pass
-
-        try:
-            await conn.execute("ALTER TABLE player_stats ADD COLUMN IF NOT EXISTS total_earnings INTEGER DEFAULT 0")
-        except asyncpg.DuplicateColumnError:
-            pass
-
-        try:
-            await conn.execute("ALTER TABLE player_stats ADD COLUMN IF NOT EXISTS tournament_participations INTEGER DEFAULT 0")
-        except asyncpg.DuplicateColumnError:
-            pass
-
-        try:
-            await conn.execute("ALTER TABLE player_stats ADD COLUMN IF NOT EXISTS description TEXT DEFAULT ''")
-        except asyncpg.DuplicateColumnError:
-            pass
-
-        try:
-            await conn.execute("ALTER TABLE player_stats ADD COLUMN IF NOT EXISTS avatar_url TEXT DEFAULT NULL")
-        except asyncpg.DuplicateColumnError:
-            pass
-
-        try:
-            await conn.execute("ALTER TABLE player_stats ADD COLUMN IF NOT EXISTS reputation INTEGER DEFAULT 0")
-        except asyncpg.DuplicateColumnError:
-            pass
-
-        try:
-            await conn.execute("ALTER TABLE player_stats ADD COLUMN IF NOT EXISTS birthday TEXT DEFAULT ''")
-        except asyncpg.DuplicateColumnError:
-            pass
-
-        try:
-            await conn.execute("ALTER TABLE player_stats ADD COLUMN IF NOT EXISTS spouse_id BIGINT DEFAULT 0")
-        except asyncpg.DuplicateColumnError:
-            pass
-
-        # Add daily tournament coin limit columns
-        try:
-            await conn.execute("ALTER TABLE player_stats ADD COLUMN IF NOT EXISTS daily_tournament_coins INTEGER DEFAULT 0")
-        except asyncpg.DuplicateColumnError:
-            pass
-
-        try:
-            await conn.execute("ALTER TABLE player_stats ADD COLUMN IF NOT EXISTS daily_coins_date TEXT DEFAULT ''")
-        except asyncpg.DuplicateColumnError:
-            pass
-
-        # Удаление легаси-колонок assists/damage (классика r!z3 — только K/D)
-        for _col in ("total_assists", "total_damage"):
-            await conn.execute(
-                f"ALTER TABLE player_stats DROP COLUMN IF EXISTS {_col}")
 
         # Create user_balance table for economy system
         await conn.execute("""
@@ -1235,3 +1233,28 @@ async def init_db() -> None:
         except Exception as e:
             logger.error(f"Error ensuring squad schema: {e}", exc_info=True)
             raise
+
+
+async def init_minimal_db() -> None:
+    """Минимальная инициализация БД для riz3-clean runtime.
+
+    Создаёт ТОЛЬКО таблицы, нужные активным функциям:
+    - player_stats — SR/статистика/косметика в турнирных карточках
+      и draft-логике (player_stats_store).
+
+    Остальные сторы minimal-рантайма устанавливают свои таблицы
+    лениво при первом обращении (CREATE TABLE IF NOT EXISTS):
+    player_xp_grants, ui_panel_bindings, panel_message_daily,
+    tournament_audit_log, tournament_journal, match_history,
+    admin_config_*, vac_*, voice_control_*.
+
+    НЕ создаёт таблицы старых систем: economy/ledger/balance/bank,
+    bets, shop/cases/pets, quiz/minigames, mm/ready_check,
+    rep_*, ultimatum/elo, teams/squad, bot_settings.
+    Идемпотентно — повторный запуск безопасен.
+    """
+    logger.info("init_minimal_db() called - minimal schema only")
+    pool = await get_pool()
+    async with pool.acquire() as conn:
+        await ensure_player_stats_schema(conn)
+    logger.info("init_minimal_db() done")

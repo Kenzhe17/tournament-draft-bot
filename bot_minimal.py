@@ -53,12 +53,14 @@ class MinimalBot(TournamentBot):
 
         # PostgreSQL: только нужные сторы. player_stats — SR/косметика
         # в турнирных карточках и draft-логика; экономика/ставки НЕ
-        # включаются.
+        # включаются. init_minimal_db создаёт ТОЛЬКО player_stats —
+        # legacy-таблицы (economy/bets/shop/pets/quiz/mm/rep/…) и
+        # economy_ledger не импортируются и не создаются.
         if DATABASE_URL:
             try:
-                from storage.db import init_db
+                from storage.db import init_minimal_db
                 from storage.player_stats_store import player_stats_store
-                await init_db()
+                await init_minimal_db()
                 player_stats_store.enable_db()
                 logger.info("Database initialized (minimal mode)")
             except Exception as e:
@@ -116,12 +118,9 @@ class MinimalBot(TournamentBot):
         except Exception as exc:
             logger.warning("voice activity scanner failed: %s", exc)
 
-        # Teams store (используется tournament views).
-        try:
-            from storage.team_store import team_store
-            await team_store.load_from_postgres()
-        except Exception as e:
-            logger.warning("team_store load failed: %s", e)
+        # Teams/squad store НЕ загружается: MM/squad исключены из
+        # minimal runtime, потребителей team_store нет — таблицы
+        # teams/squad_* не создаются.
 
         # Startup-диагностика окружения (без секретов).
         try:
