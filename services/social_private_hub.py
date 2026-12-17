@@ -23,7 +23,17 @@ _HUB_RE = re.compile(
 async def open_private(interaction, *, guild_id, channel_id, route, surface, factories, authorize, mentions):
     if surface not in ROUTES or route not in ROUTES[surface]: raise ValueError('unknown private route')
     # Defer до любых PG/Discord проверок — Discord даёт 3 секунды на ответ.
-    await interaction.response.defer(ephemeral=True, thinking=True)
+    # Один custom_id может быть обслужен и closure-кнопкой view, и
+    # persistent DynamicItem — второй обработчик обязан тихо выйти,
+    # иначе defer падает с 40060 «already acknowledged».
+    if interaction.response.is_done():
+        return False
+    try:
+        await interaction.response.defer(ephemeral=True, thinking=True)
+    except discord.HTTPException as exc:
+        if getattr(exc, 'code', None) == 40060 or getattr(exc, 'status', None) == 400:
+            return False
+        raise
     try:
         # Authoritative binding + authorization before generating data.
         allowed = (interaction.guild_id == guild_id and interaction.channel_id == channel_id
