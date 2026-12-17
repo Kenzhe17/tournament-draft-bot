@@ -220,20 +220,6 @@ def _with_clear_option(opts: list) -> list:
     )] + list(opts)
 
 
-def _clear_button(guild_id: int, kind: str, interactive: bool):
-    """Persistent кнопка «Очистить» категории ролей."""
-    label = {
-        "color": "Очистить: цвет",
-        "notif": "Очистить: уведомл.",
-        "gender": "Очистить: пол",
-        "boost": "Очистить: буст",
-    }.get(kind, "Очистить")
-    return discord.ui.Button(
-        label=label, style=discord.ButtonStyle.secondary,
-        custom_id=f"rz3:roles:{guild_id}:{kind}:clear",
-        disabled=not interactive)
-
-
 async def build_roles_view(guild: discord.Guild, channel_id: int):
     """Панель ролей I8.8: селекты из утверждённого каталога ролей.
 
@@ -297,20 +283,11 @@ async def build_roles_view(guild: discord.Guild, channel_id: int):
             min_values=0, max_values=1)
 
     interactive = bool(raw_color)
-    clears = {
-        "color": _clear_button(gid, "color", interactive),
-        "notif": _clear_button(gid, "notif", interactive),
-    }
-    if gender_select is not None:
-        clears["gender"] = _clear_button(gid, "gender", interactive)
-    if booster_select is not None:
-        clears["boost"] = _clear_button(gid, "boost", interactive)
     return social_panel_style.build_roles(
         color_select, notif_select,
         booster_select=booster_select,
         gender_select=gender_select,
         interactive=interactive,
-        clears=clears,
         guild_id=gid, chat_id=chat_id,
         top=_art_ref("roles_top.webp"),
         bottom=_art_ref("roles_bottom.webp"),
