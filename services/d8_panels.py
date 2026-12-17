@@ -320,11 +320,11 @@ _FILES_GROUPS: tuple[tuple[str, tuple[tuple[str, str, str], ...]], ...] = (
         ("FF V7A", "https://drive.google.com/file/d/"
                    "1lakW1hLvWuw1sWy6U3Jx_RczQEZvoN-C/view?usp=sharing",
          "file_ff"),
-    )),
-    ("ЭМУЛЯТОРЫ", (
         ("BS Cleaner", "https://drive.google.com/file/d/"
                        "1T981us_A2As_cHlLi64G77Eqa36UMSrg/view?usp=sharing",
          "file_bsc"),
+    )),
+    ("ЭМУЛЯТОРЫ", (
         ("MSI 5.22.75.6322", "https://drive.google.com/file/d/"
                             "1sgOUoBAmQGkLoq-FS_3t_ve_4bYeVEp6/view?usp=sharing",
          "file_msi"),
@@ -361,6 +361,11 @@ async def build_files_view(guild: discord.Guild, channel_id: int):
     строка остаётся обычной ссылкой.
     """
     guild_emojis = getattr(guild, "emojis", None)
+    header = (
+        "## БИБЛИОТЕКА ФАЙЛОВ\n"
+        "-# НОРАЙЗ // ПОЛЕЗНЫЕ МАТЕРИАЛЫ\n"
+        "-# программы, файлы и инструменты"
+    )
     blocks = []
     for gtitle, items in _FILES_GROUPS:
         rows = []
@@ -378,7 +383,8 @@ async def build_files_view(guild: discord.Guild, channel_id: int):
     art = _art_ref("gojo_organizer_mock.jpg")
     if art:
         container.add_item(social_panel_style._gallery(art))
-    container.add_item(discord.ui.TextDisplay(content="\n\n".join(blocks)))
+    container.add_item(discord.ui.TextDisplay(
+        content=header + "\n\n" + "\n\n".join(blocks)))
     view = discord.ui.LayoutView(timeout=None)
     view.add_item(container)
     return view, None

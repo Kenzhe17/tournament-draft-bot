@@ -325,6 +325,9 @@ async def test_files_view_exact_list():
     assert "файлы для участников" not in text
     # Баннер Годжо сверху карточки.
     assert "attachment://gojo_organizer_mock.jpg" in text
+    # Заголовок карточки.
+    assert "БИБЛИОТЕКА ФАЙЛОВ" in text
+    assert "НОРАЙЗ // ПОЛЕЗНЫЕ МАТЕРИАЛЫ" in text
     # Три группы с заголовками //.
     for g in ("ФАЙЛЫ", "ЭМУЛЯТОРЫ", "ДЛЯ ПК"):
         assert f"// {g}" in text
