@@ -141,6 +141,12 @@ ALTER TABLE presence.users
     ADD COLUMN IF NOT EXISTS status_text text;
 ALTER TABLE presence.users
     ADD COLUMN IF NOT EXISTS status_updated_at timestamptz;
+
+-- Стабильный старт elapsed-таймера Rich Presence: heartbeat
+-- переиспользует его, иначе Discord обнуляет счётчик каждые ~14 мин.
+-- Сбрасывается при disable и при смене установленного шаблона.
+ALTER TABLE presence.users
+    ADD COLUMN IF NOT EXISTS timer_started_at timestamptz;
 """
 
 
