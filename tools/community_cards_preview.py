@@ -105,6 +105,8 @@ class _Guild:
         discord.PartialEmoji(name="file_bsc", id=1583000000000000002),
         discord.PartialEmoji(name="file_msi", id=1583000000000000003),
         discord.PartialEmoji(name="file_win", id=1583000000000000004),
+        # Эмодзи заголовка Welcome (реальный id, имя в гильдии неизвестно).
+        discord.PartialEmoji(name="join_e", id=1554202269594034227),
     ]
     _roles = {999001: SimpleNamespace(id=999001),
               999002: SimpleNamespace(id=999002)}

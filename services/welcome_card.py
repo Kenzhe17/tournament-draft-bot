@@ -26,6 +26,10 @@ _EMOJI_RULES = "<:002_mwhite:1582518913646723133>"
 _EMOJI_HEART = "<:002_aheart:1582518881442988194>"
 _EMOJI_INVITE = "<a:002_white_swirl:1582519223421378730>"
 
+# Эмодзи вступления в заголовке карточки (ID из ТЗ; имя резолвится
+# из кэша гильдии, разметка строится по ID).
+_JOIN_EMOJI_ID = 1554202269594034227
+
 # Канал «🔊・перекинуть» — целевой для кнопки voice.
 VOICE_LINK_CHANNEL_ID = 1575514732302172344
 
@@ -81,8 +85,11 @@ def build_welcome_view(
         if member_avatar is not None else None
     )
 
+    join_emoji = discord.utils.get(
+        getattr(guild, "emojis", None) or [], id=_JOIN_EMOJI_ID)
+    join_prefix = f"{join_emoji} " if join_emoji is not None else ""
     card_text = (
-        f"we now have {count_text} members!\n\n"
+        f"{join_prefix}Ты стал нашим {count_text} участником !!\n\n"
         f"{flower} ・ прочитай {rules_ref}\n"
         f"{heart} ・ выбери {roles_ref}\n"
         f"{invite} ・ пригласи друзей!"
