@@ -333,10 +333,19 @@ async def process_match_result(guild_id: int, tournament: Tournament, match_info
                 coin_reward += 50  # Bonus coins for winning
 
             from storage.user_balance_store import user_balance_store
-            credited_coins = await user_balance_store.add_balance_once(
-                guild_id, user_id, coin_reward,
-                match_info.get("finalize_match_id") or match_id,
-            )
+            try:
+                credited_coins = await user_balance_store.add_balance_once(
+                    guild_id, user_id, coin_reward,
+                    match_info.get("finalize_match_id") or match_id,
+                )
+            except Exception as exc:
+                # Монеты — экономика: их сбой не должен ломать
+                # завершение матча (на minimal-схеме таблицы
+                # user_balance может не быть).
+                logger.warning(
+                    "Coin grant failed for %s (match %s): %s",
+                    name, match_id, exc)
+                credited_coins = 0
             updated_stats.total_earnings += credited_coins
 
             logger.info(
@@ -351,11 +360,22 @@ async def process_match_result(guild_id: int, tournament: Tournament, match_info
         # идемпотентно через match_coin_grants (add_balance_once) —
         # повторный прогон вернёт те же суммы без двойного начисления.
         if pending_stats:
-            await player_stats_store.set_many(
-                pending_stats,
-                finalize_match_id=match_info.get("finalize_match_id"),
-                guild_id_for_finalize=guild_id,
-            )
+            try:
+                await player_stats_store.set_many(
+                    pending_stats,
+                    finalize_match_id=match_info.get("finalize_match_id"),
+                    guild_id_for_finalize=guild_id,
+                )
+            except Exception as exc:
+                # Агрегированная статистика (ELO/XP/games) — не K/D
+                # карточки: per-match K/D уже лежит в
+                # tournament.temp_match_stats и сохраняется ниже.
+                # Сбой записи не должен ломать завершение матча
+                # (например, minimal-схема player_stats без wins/finals).
+                logger.error(
+                    "Player stats persistence failed for match %s: %s",
+                    match_id, exc, exc_info=True)
+                tournament.processed_elo_matches.discard(match_id)
 
         # Уведомления о повышении уровня — в канал турнира
         if level_up_notifications and interaction is not None:
