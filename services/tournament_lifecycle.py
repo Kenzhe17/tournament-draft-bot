@@ -76,16 +76,10 @@ async def render_final_card_to_message(
         except Exception:
             journal_url = None
     try:
-        from utils import tournament_art
-        _att = tournament_art.edit_attachments(message, tournament)
-        _edit_kwargs = {}
-        if _att is not None:
-            _edit_kwargs["attachments"] = _att
         await message.edit(
             view=await _winner_card_view(
                 tournament, guild, journal_url=journal_url),
             allowed_mentions=discord.AllowedMentions.none(),
-            **_edit_kwargs,
         )
         return True
     except Exception as exc:  # noqa: BLE001

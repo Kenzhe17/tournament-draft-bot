@@ -13,7 +13,6 @@ import discord
 from config import ORGANIZER_THUMBNAIL_URL, replace_emojis, get_emoji
 # ДОБАВЛЕНО: TournamentSize в список импорта
 from models.tournament import FormationMode, RegistrationState, Tournament, TournamentPhase, TournamentSize
-from utils import tournament_art
 from utils.cosmetics import format_player_name
 
 # Helper функции для визуальных улучшений
@@ -156,12 +155,6 @@ def _base_card(
     # Minimal Manga: без '>'-полосок перед каждым блоком —
     # иерархия задаётся заголовками и разделителями.
     embed._no_quote_blocks = True
-    media = tournament_art.media_for(tournament)
-    if media:
-        # compose() подхватывает _top_media/_top_media_inside и
-        # ставит MediaGallery первым компонентом карточки.
-        embed._top_media = media
-        embed._top_media_inside = True
     return embed
 
 
@@ -316,7 +309,7 @@ def _circle_line(players: list[str], elo_dict: dict[str, int] | None = None, tou
             formatted_name = player_name
         player_strings.append(formatted_name)
 
-    return " ".join(player_strings)
+    return " · ".join(player_strings)
 
 
 TEAM_NUM_EMOJI_NAMES = [
@@ -370,7 +363,7 @@ def team_roster_mentions(tournament: Tournament, team_data: dict) -> str:
             parts.append(f"{badge} {formatted}" if badge else formatted)
         else:
             parts.append(name)
-    return " ".join(parts)
+    return " · ".join(parts)
 
 
 # ---------------------------------------------------------------------------
@@ -389,7 +382,7 @@ async def build_setup_embed(
             _player_display(tournament, player_name, guild.id)
             for player_name in tournament.players_pool
         ]
-        players_text = " ".join(player_strings) if player_strings else "—"
+        players_text = " · ".join(player_strings) if player_strings else "—"
         embed.description = f"**УЧАСТНИКИ**\n{players_text}"
     else:
         # Draft/legacy: круги с лимитами и свободными местами.

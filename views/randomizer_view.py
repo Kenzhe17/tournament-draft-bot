@@ -12,7 +12,6 @@ import discord
 
 from storage.randomizer_store import randomizer_store
 from utils.design import compose
-from utils import tournament_art
 
 logger = logging.getLogger(__name__)
 
@@ -26,7 +25,7 @@ def _mentions(guild: discord.Guild | None, user_ids: list[int]) -> str:
     for uid in user_ids:
         member = guild.get_member(uid) if guild else None
         out.append(member.mention if member else f"<@{uid}>")
-    return " ".join(out)
+    return " · ".join(out)
 
 
 def _teams_text(state: dict) -> str:
@@ -74,27 +73,15 @@ def card_embed(state: dict, guild: discord.Guild | None = None) -> discord.Embed
             )
     embed.description = "\n".join(lines)
     embed.set_footer(text="Randomizer — случайное распределение, не турнир.")
-
-    if tournament_art.available(tournament_art.RANDOM):
-        embed._top_media = f"attachment://{tournament_art.RANDOM}"
-        embed._top_media_inside = True
     return embed
 
 
 def card_file() -> discord.File | None:
-    return tournament_art.art_file(tournament_art.RANDOM)
-
-
-def _needs_art(message) -> bool:
-    return not tournament_art.has_art(message, tournament_art.RANDOM)
+    return None
 
 
 def _art_kwargs(message) -> dict:
-    """attachments для edit: только если иллюстрации ещё нет."""
-    f = card_file()
-    if f is None or message is None or not _needs_art(message):
-        return {}
-    return {"attachments": [f]}
+    return {}
 
 
 def _can_manage(user: discord.Member, guild: discord.Guild, state: dict) -> bool:

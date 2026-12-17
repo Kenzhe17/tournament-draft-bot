@@ -812,22 +812,12 @@ class TournamentBot(commands.Bot):
 
                 if message is not None:
                     try:
-                        # Манга-иллюстрация стадии: прикрепляем файл,
-                        # только если вложение отсутствует/устарело —
-                        # без него attachment:// в MediaGallery битый.
-                        from utils import tournament_art
-                        _att = tournament_art.edit_attachments(
-                            message, tournament)
-                        _edit_kwargs = {}
-                        if _att is not None:
-                            _edit_kwargs["attachments"] = _att
                         async with perf_metrics.async_timing(
                             "msg_edit_ms"
                         ):
                             await message.edit(
                                 view=payload,
                                 allowed_mentions=discord.AllowedMentions.none(),
-                                **_edit_kwargs,
                             )
                     except discord.NotFound:
                         # Сообщение удалили между кэшем и правкой —

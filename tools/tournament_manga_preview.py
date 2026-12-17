@@ -359,12 +359,6 @@ async def _states() -> list[tuple[str, str, object]]:
 def _page(states) -> str:
     import final_preview as fp  # renderer + css/js
 
-    # Иллюстрации турниров → data URI для attachment://
-    for name in ("tourney_register.png", "tourney_random.png",
-                 "tourney_draft.png", "tourney_rooms.png",
-                 "tourney_final.png"):
-        fp.ART_FILES[name] = f"assets/tournament/{name}"
-
     parts = [
         "<!doctype html><html lang='ru'><head><meta charset='utf-8'>",
         "<meta name='viewport' content='width=device-width,initial-scale=1'>",
@@ -379,7 +373,7 @@ def _page(states) -> str:
         "<div class='stage' id='stage'>",
         "<h1>Турнирные карточки — Minimal Manga</h1>",
         "<div class='sub'>13 состояний · реальные builders utils/embeds + "
-        "compose() → to_components(). Иллюстрации: assets/tournament/*.png</div>",
+        "compose() → to_components()</div>",
     ]
     for title, kind, view in states:
         parts.append(f'<h2>{html.escape(title)}</h2>')

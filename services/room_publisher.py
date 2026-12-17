@@ -32,7 +32,6 @@ import discord
 
 from config import ROOM_DATA_CHANNEL_ID, ROOM_OPEN_NOTIFY_CHANNEL_ID
 from storage.room_store import room_store
-from utils import tournament_art
 from utils.design.layouts import DesignView
 
 if TYPE_CHECKING:
@@ -74,7 +73,7 @@ def _roster_mentions(
         except (TypeError, ValueError):
             uid = 0
         parts.append(f"<@{uid}>" if uid > 0 else name)
-    return " ".join(parts) if parts else "—"
+    return " · ".join(parts) if parts else "—"
 
 
 def _match_teams(
@@ -129,10 +128,6 @@ def build_room_card_view(
     name2 = _team_display_name(tournament, m["teams"][1])
 
     view = DesignView(timeout=None)
-    if tournament_art.available(tournament_art.ROOMS):
-        view.component(discord.ui.MediaGallery(
-            discord.MediaGalleryItem(media=tournament_art.ROOM_MEDIA)
-        ))
     from utils.embeds import _title as _tournament_title
 
     view.text(f"### {_tournament_title(tournament)}")
@@ -226,12 +221,8 @@ async def _send_or_edit_card(
     if existing_id:
         try:
             msg = await data_channel.fetch_message(existing_id)
-            _att = tournament_art.room_edit_attachments(msg)
-            _kw = {}
-            if _att is not None:
-                _kw["attachments"] = _att
             await msg.edit(
-                view=card_view, allowed_mentions=mentions, **_kw
+                view=card_view, allowed_mentions=mentions,
             )
             return True, existing_id
         except discord.NotFound:
@@ -243,7 +234,6 @@ async def _send_or_edit_card(
     try:
         msg = await data_channel.send(
             view=card_view, allowed_mentions=mentions,
-            file=tournament_art.room_file(),
         )
         return True, int(getattr(msg, "id", 0) or 0)
     except Exception as exc:  # noqa: BLE001

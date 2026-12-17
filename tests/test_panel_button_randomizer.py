@@ -125,9 +125,8 @@ def test_randomizer_card_embed_style():
     assert "2 команд × 2 игрока" in text
     assert "4/4" in text
     assert "█" not in text and "░" not in text
-    # Иллюстрация random-серии внутри карточки.
-    assert getattr(embed, "_top_media", "") == "attachment://tourney_random.png"
-    assert getattr(embed, "_top_media_inside", False) is True
+    # Иллюстрации убраны из турнирных карточек.
+    assert not getattr(embed, "_top_media", "")
 
 
 def test_randomizer_finished_shows_teams():
