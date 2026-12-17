@@ -97,22 +97,33 @@ def _fill_random_reg(t: Tournament, fill: int = 12) -> None:
     _uid_map(t, t.players_pool)
 
 
-def _fill_teams(t: Tournament) -> None:
-    """Сформированные команды: 4 команды по 4 игрока (size=16)."""
-    all_names = _names("Игрок", 16)
+def _fill_teams(t: Tournament, n_teams: int = 8) -> None:
+    """Сформированные команды и сетка под реальное число команд.
+
+    8 команд (size=32): отбор 4 матча -> полуфинал 2 -> финал.
+    4 команды (size=16): полуфинал 2 матча -> финал.
+    2 команды (size=8): сразу финал.
+    """
+    per = 4
+    all_names = _names("Игрок", n_teams * per)
     _uid_map(t, all_names)
-    t.captains = [all_names[i * 4] for i in range(4)]
+    t.captains = [all_names[i * per] for i in range(n_teams)]
     t.teams = []
-    for i in range(4):
-        roster = all_names[i * 4:(i * 4) + 4]
-        team = {"captain": roster[0], "players": roster}
-        t.teams.append(team)
-    # Матчи: отбор 2 игры, полуфинал 1, финал 1
-    t.qualifier_matches = [(0, 1), (2, 3)]
-    t.qualifier_winners = [0, 2]
-    t.semifinal_matches = [(0, 2)]
-    t.semifinal_winners = [0]
-    t.final_teams = [0, 1]
+    for i in range(n_teams):
+        roster = all_names[i * per:(i * per) + per]
+        t.teams.append({"captain": roster[0], "players": roster})
+    if n_teams >= 8:
+        t.qualifier_matches = [(0, 1), (2, 3), (4, 5), (6, 7)]
+        t.qualifier_winners = [0, 2, None, None]
+        t.semifinal_matches = [(0, 2), (4, 6)]
+        t.semifinal_winners = [0, None]
+        t.final_teams = [0, 4]
+    elif n_teams >= 4:
+        t.semifinal_matches = [(0, 1), (2, 3)]
+        t.semifinal_winners = [0, 2]
+        t.final_teams = [0, 2]
+    else:
+        t.final_teams = [0, 1]
 
 
 def _view_for(t: Tournament):
@@ -231,40 +242,43 @@ async def _states() -> list[tuple[str, str, object]]:
     out.append(("5 · RANDOM — после «Старт»: команды и финал",
                 "real", await _card(t)))
 
-    # 6. Квалификационные матчи — отбор
+    # 6. Квалификационные матчи — отбор (8 команд, size=32)
     _num["n"] = 6
-    t = _mk(mode=FormationMode.DRAFT, phase=TournamentPhase.QUALIFIERS)
-    _fill_teams(t)
-    t.qualifier_winners = [0, None]
+    t = _mk(mode=FormationMode.DRAFT, phase=TournamentPhase.QUALIFIERS,
+            size=TournamentSize.THIRTY_TWO)
+    _fill_teams(t, 8)
+    t.qualifier_winners = [0, None, None, None]
     out.append(("6 · Матчи — ОТБОР", "real", await _card(t)))
 
-    # 7. Полуфиналы — сетка матчей с готовой комнатой
+    # 7. Полуфиналы — 4 команды, size=16
     _num["n"] = 7
-    t = _mk(mode=FormationMode.DRAFT, phase=TournamentPhase.SEMIFINALS)
-    _fill_teams(t)
+    t = _mk(mode=FormationMode.DRAFT, phase=TournamentPhase.SEMIFINALS,
+            size=TournamentSize.SIXTEEN)
+    _fill_teams(t, 4)
     t.phase = TournamentPhase.QUALIFIERS
     try:
         from storage.room_store import match_key, room_store
-        room_store.upsert_room(GID, CID, match_key(t.id, "qualifier", 0),
+        room_store.upsert_room(GID, CID, match_key(t.id, "semifinal", 0),
                                "123456", "pw1", 101, tournament_id=t.id)
     except Exception:
         pass
     t.phase = TournamentPhase.SEMIFINALS
     out.append(("7 · Матчи — ПОЛУФИНАЛ", "real", await _card(t)))
 
-    # 8. Финал — главная битва до определения победителя
+    # 8. Финал — 2 команды, size=8
     _num["n"] = 8
-    t = _mk(mode=FormationMode.DRAFT, phase=TournamentPhase.FINAL)
-    _fill_teams(t)
-    t.final_teams = [0, 1]
+    t = _mk(mode=FormationMode.DRAFT, phase=TournamentPhase.FINAL,
+            size=TournamentSize.EIGHT)
+    _fill_teams(t, 2)
     out.append(("8 · Матчи — ФИНАЛ", "real", await _card(t)))
 
     # Отдельно: карточка комнаты (room_publisher)
     try:
         from services import room_publisher as rp
         from views.room_view import iter_tournament_matches
-        t2 = _mk(mode=FormationMode.DRAFT, phase=TournamentPhase.QUALIFIERS)
-        _fill_teams(t2)
+        t2 = _mk(mode=FormationMode.DRAFT, phase=TournamentPhase.QUALIFIERS,
+                 size=TournamentSize.THIRTY_TWO)
+        _fill_teams(t2, 8)
         m = iter_tournament_matches(t2)[0]
         room = {"password": "pw1", "room_id": "123456"}
         rv = rp.build_room_card_view(t2, m, room)
@@ -274,8 +288,9 @@ async def _states() -> list[tuple[str, str, object]]:
 
     # 7. Завершённый турнир
     _num["n"] = 10
-    t = _mk(mode=FormationMode.DRAFT, phase=TournamentPhase.COMPLETE)
-    _fill_teams(t)
+    t = _mk(mode=FormationMode.DRAFT, phase=TournamentPhase.COMPLETE,
+            size=TournamentSize.THIRTY_TWO)
+    _fill_teams(t, 8)
     t.winner_team_index = 0
     out.append(("10 · Завершённый турнир", "real", await _card(t)))
 

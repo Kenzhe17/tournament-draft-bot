@@ -443,10 +443,13 @@ async def build_draft_embed(
         # Динамический дедлайн: Discord сам отсчитывает <t:...:R>
         # на клиенте — сообщение не редактируется каждую секунду.
         deadline = tournament.draft_pick_deadline_unix()
-        if deadline is not None:
-            timer_line = f"**Таймер:** <t:{deadline}:R>"
-        else:
-            timer_line = "**Таймер:** таймер на 1 минуту от ДС"
+        if deadline is None:
+            # Таймер ещё не запущен — показываем полную длительность
+            # от текущего момента (Discord сам отсчитывает <t:R>).
+            import time
+            deadline = int(time.time()) + int(
+                getattr(tournament, "draft_pick_duration", 60) or 60)
+        timer_line = f"**Таймер:** <t:{deadline}:R>"
         who = _player_display(tournament, current_captain_name, guild.id)
         turn_block = (
             f"**ХОД**\n**Сейчас выбирает:** {who}\n{timer_line}"
