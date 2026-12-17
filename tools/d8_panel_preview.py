@@ -162,8 +162,8 @@ def _render(node, out: list[str]) -> None:
         items = node.get("items") or []
         for it in items[:4]:
             media = it.get("media") if isinstance(it, dict) else None
-            if media and media.startswith("http"):
-                out.append(f'<img class="gallery" src="{html.escape(media)}" alt="">')
+            if media and str(media).startswith(("http", "../", "data:")):
+                out.append(f'<img class="gallery" src="{html.escape(str(media))}" alt="">')
             elif media:
                 out.append(f'<div class="gallery ph">{html.escape(str(media))}</div>')
     elif t == 2:
