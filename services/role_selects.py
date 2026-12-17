@@ -22,6 +22,12 @@ logger = logging.getLogger(__name__)
 
 _ROLES_RE = re.compile(
     r"rz3:roles:(?P<gid>\d+):(?P<kind>color|boost|notif|gender)\Z")
+# Кнопки «Очистить» категорий — тот же dispatch, отдельный тип item.
+_ROLES_CLEAR_RE = re.compile(
+    r"rz3:roles:(?P<gid>\d+):(?P<kind>color|boost|notif|gender):clear\Z")
+
+# Значение-триггер очистки внутри Select Menu (первая опция).
+_CLEAR_VALUE = "__clear__"
 
 _KIND_GROUPS = {
     "color": "regular",
@@ -29,6 +35,21 @@ _KIND_GROUPS = {
     "notif": "notification",
     "gender": None,  # GENDER_KEYS
 }
+
+
+def _clear_keys(kind: str) -> tuple:
+    """Ключи каталога, снимаемые при очистке категории.
+
+    Каждая категория трогает ТОЛЬКО свои роли: цвет ника — regular,
+    бустеры — booster, уведомления — notification, пол — boy/girl.
+    """
+    from services import role_catalog as _rc
+    return {
+        "color": tuple(a.id for a in _rc.by_group(_rc.GROUP_REGULAR)),
+        "boost": tuple(a.id for a in _rc.by_group(_rc.GROUP_BOOSTER)),
+        "notif": tuple(a.id for a in _rc.by_group(_rc.GROUP_NOTIFICATION)),
+        "gender": tuple(_rc.GENDER_KEYS),
+    }.get(kind, ())
 
 
 class RoleSelectItem(
@@ -70,24 +91,24 @@ async def _deny(interaction: discord.Interaction, text: str = "Недоступ�
         pass
 
 
-async def _on_select(
-    interaction: discord.Interaction, gid: int, kind: str,
-    values: list[str],
-) -> None:
-    from services import role_catalog
+async def _member_for(
+    interaction: discord.Interaction, gid: int
+):
+    """Fail-closed guard + member. Возвращает member или None
+    (отказ уже отправлен ephemeral)."""
     from services import panel_binding_guard
 
     guild = interaction.guild
     if guild is None or guild.id != gid:
         await _deny(interaction)
-        return
+        return None
     try:
         ok = await panel_binding_guard.is_current(interaction, "roles")
     except Exception:  # noqa: BLE001
         ok = False
     if not ok:
         await _deny(interaction)
-        return
+        return None
 
     member = guild.get_member(interaction.user.id)
     if member is None:
@@ -97,12 +118,50 @@ async def _on_select(
             member = None
     if member is None:
         await _deny(interaction)
+        return None
+    return member
+
+
+async def _clear_category(
+    interaction: discord.Interaction, member, kind: str
+) -> bool:
+    """Снять роли только своей категории. True — успех."""
+    from services import role_catalog as _rc
+    try:
+        await _rc.clear_keys(interaction.guild, member, _clear_keys(kind))
+    except Exception:  # noqa: BLE001
+        logger.exception("role select clear failed gid=%s kind=%s",
+                         interaction.guild_id, kind)
+        await _deny(interaction, "Не удалось обновить роли. Попробуй позже.")
+        return False
+    await interaction.response.send_message(
+        "Роли обновлены.", ephemeral=True,
+        allowed_mentions=discord.AllowedMentions.none())
+    return True
+
+
+async def _on_select(
+    interaction: discord.Interaction, gid: int, kind: str,
+    values: list[str],
+) -> None:
+    from services import role_catalog
+
+    member = await _member_for(interaction, gid)
+    if member is None:
         return
+    guild = interaction.guild
 
     # Отсеиваем технические/чужие значения и проверяем группу
-    # каталога до обращения к назначению.
-    values = [v for v in values if v != "__none__"]
+    # каталога до обращения к назначению. «Очистить» — приоритет:
+    # снимает только роли своей категории, остальные значения игнорируются.
+    wants_clear = _CLEAR_VALUE in values
+    values = [v for v in values if v not in ("__none__", _CLEAR_VALUE)]
     expected = _KIND_GROUPS.get(kind)
+
+    # Пустой выбор или «Очистить» = «убрать роли этого списка».
+    if wants_clear or not values:
+        await _clear_category(interaction, member, kind)
+        return
     for v in values:
         asset = role_catalog.get(v)
         if asset is None:
@@ -147,3 +206,37 @@ async def _on_select(
     await interaction.response.send_message(
         "Роли обновлены.", ephemeral=True,
         allowed_mentions=discord.AllowedMentions.none())
+
+
+class RoleClearButton(
+    discord.ui.DynamicItem[discord.ui.Button], template=_ROLES_CLEAR_RE
+):
+    """Persistent кнопка «Очистить» категории — stateless custom_id."""
+
+    @classmethod
+    async def from_custom_id(cls, interaction, item, match):
+        gid = int(match.group("gid"))
+        kind = match.group("kind")
+        button = discord.ui.Button(
+            label=item.label or "Очистить",
+            style=item.style,
+            custom_id=item.custom_id,
+            disabled=item.disabled,
+            emoji=item.emoji,
+            url=getattr(item, "url", None),
+        )
+
+        async def callback(inter: discord.Interaction) -> None:
+            await _on_clear(inter, gid, kind)
+
+        button.callback = callback
+        return cls(button)
+
+
+async def _on_clear(
+    interaction: discord.Interaction, gid: int, kind: str
+) -> None:
+    member = await _member_for(interaction, gid)
+    if member is None:
+        return
+    await _clear_category(interaction, member, kind)

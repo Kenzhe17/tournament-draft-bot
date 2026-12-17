@@ -19,6 +19,16 @@ def banner_filename(section: InfoSection) -> str:
     return section.banner
 
 
+def build_text_view(section: InfoSection) -> discord.ui.LayoutView:
+    """Текстовая карточка раздела без баннера (как fallback правил)."""
+    view = DesignView(timeout=None)
+    for heading, body in parse_blocks(section):
+        view.text(f"> ## {heading[:80]}")
+        view.text(body)
+        view.container.add_item(separator())
+    return view
+
+
 def build_info_view(section: InfoSection) -> discord.ui.LayoutView:
     """Собрать V2-карточку раздела (без файла — он крепится к сообщению)."""
     view = DesignView(timeout=None)

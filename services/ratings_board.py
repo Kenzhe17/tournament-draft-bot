@@ -13,7 +13,8 @@ from __future__ import annotations
 
 import logging
 import re
-from datetime import date, datetime, time, timedelta, timezone
+import time
+from datetime import date, datetime, time as dtime, timedelta, timezone
 from typing import Any
 
 import discord
@@ -25,20 +26,31 @@ logger = logging.getLogger(__name__)
 
 PAGE_SIZE = 10
 
-KINDS = ("rep", "voice", "msgs")
+KINDS = ("voice", "msgs")
 SLOT_BY_KIND = {k: f"ratings_{k}" for k in KINDS}
 TITLE_BY_KIND = {
-    "rep": "недельный REP",
-    "voice": "голосовая активность",
+    "voice": "голосовые",
     "msgs": "сообщения",
 }
+# Кастомный эмодзи сообщений (утверждённый набор 002_*).
+_MSGS_EMOJI = "<:002_aheart:1582518881442988194>"
+_HEADING_ICON = {"voice": "🪽", "msgs": _MSGS_EMOJI}
+_FOOTER_NAME = {"voice": "голосовые", "msgs": "сообщения"}
+# Кастомная монохромная корона для первого места (эмодзи гильдии).
+_CROWN = "<:black_crown:1562782580984782848>"
+INFO_BY_KIND = {
+    "voice": "Время, зачтённое за неделю в голосовых каналах.",
+    "msgs": "Количество зачтённых сообщений за неделю.",
+}
+_THUMB_EMOJI = {"voice": "voice", "msgs": "chat"}
 _VALUE_FMT = {
-    "rep": lambda v: f"{v} REP",
     "voice": lambda v: _fmt_hours(v),
-    "msgs": lambda v: f"{v} сообщ.",
+    "msgs": lambda v: f"{v:,} msg.".replace(",", " "),
 }
 
-_RT_RE = r"rz3:rt:(?P<kind>rep|voice|msgs):(?P<page>\d+)"
+# «Моё место»: страница пользователя в рейтинге.
+_ME_PAGE = -2
+_RT_RE = r"rz3:rt:(?P<kind>voice|msgs):(?P<page>\d+|i|me)"
 
 
 def _almaty_tz():
@@ -69,38 +81,6 @@ async def _rows(kind: str, guild_id: int, start: date,
                 limit: int, offset: int) -> tuple[list[tuple[int, int]], int]:
     """(user_id, score) страница + total. Реальные источники только."""
     from storage.db import get_pool
-
-    if kind == "rep":
-        # Неделя — по created_at UTC, граница = понедельник 00:00 Almaty.
-        tz = _almaty_tz()
-        start_utc = datetime.combine(start, time.min, tzinfo=tz).astimezone(
-            timezone.utc)
-        pool = await get_pool()
-        async with pool.acquire() as conn:
-            rows = await conn.fetch(
-                """
-                SELECT user_id, SUM(amount)::int AS total
-                FROM reputation_transactions
-                WHERE guild_id = $1 AND amount > 0 AND created_at >= $2
-                GROUP BY user_id
-                ORDER BY total DESC, user_id ASC
-                LIMIT $3 OFFSET $4
-                """,
-                guild_id, start_utc, limit, offset,
-            )
-            total = await conn.fetchval(
-                """
-                SELECT COUNT(*) FROM (
-                    SELECT user_id FROM reputation_transactions
-                    WHERE guild_id = $1 AND amount > 0
-                      AND created_at >= $2
-                    GROUP BY user_id
-                ) t
-                """,
-                guild_id, start_utc,
-            )
-        return ([(int(r["user_id"]), int(r["total"])) for r in rows],
-                int(total or 0))
 
     if kind == "voice":
         pool = await get_pool()
@@ -142,18 +122,142 @@ async def _rows(kind: str, guild_id: int, start: date,
     raise ValueError(f"unknown rating kind: {kind}")
 
 
-def _display_name(guild: discord.Guild | None, user_id: int) -> str:
-    if guild is not None:
-        member = guild.get_member(user_id)
+# ------------------------------------------------- отображаемые имена
+#
+# Голый <@id> на мобильном Discord показывает «Неизвестный
+# пользователь» для участников вне кэша клиента (вышедшие, редкие
+# взаимодействия). Резолвим имена на стороне бота: guild member →
+# fetch_member → глобальный user, с TTL-кешем. Совсем неразрешимый
+# ID откатывается на mention — регрессии нет.
+
+_NAME_CACHE: dict[tuple[int, int], tuple[str, float]] = {}
+_NAME_TTL = 600.0
+_NAME_CACHE_MAX = 4000
+
+
+def _name_cache_put(guild_id: int, user_id: int, name: str) -> None:
+    if len(_NAME_CACHE) >= _NAME_CACHE_MAX:
+        _NAME_CACHE.clear()
+    _NAME_CACHE[(guild_id, user_id)] = (name, time.time())
+
+
+async def _display_names(
+    guild: discord.Guild | None, uids: list[int]
+) -> dict[int, str | None]:
+    """user_id → display name (или None, если нигде не нашёлся)."""
+    from models.tournament import get_bot_instance
+
+    bot = get_bot_instance()
+    now = time.time()
+    out: dict[int, str | None] = {}
+    missing: list[int] = []
+    for uid in uids:
+        member = guild.get_member(uid) if guild is not None else None
         if member is not None:
-            return member.display_name
-    return f"user {user_id}"
+            out[uid] = member.display_name
+            continue
+        cached = _NAME_CACHE.get((guild.id, uid)) if guild else None
+        if cached and now - cached[1] < _NAME_TTL:
+            out[uid] = cached[0]
+            continue
+        missing.append(uid)
+
+    for uid in missing:
+        name: str | None = None
+        if guild is not None:
+            try:
+                member = await guild.fetch_member(uid)
+                name = member.display_name
+            except Exception:  # noqa: BLE001 — NotFound/HTTP/timeout
+                name = None
+        if name is None and bot is not None:
+            try:
+                user = bot.get_user(uid)
+                if user is None:
+                    user = await bot.fetch_user(uid)
+                if user is not None:
+                    name = user.display_name
+            except Exception:  # noqa: BLE001
+                name = None
+        if name:
+            if guild is not None:
+                _name_cache_put(guild.id, uid, name)
+            out[uid] = name
+        else:
+            stale = _NAME_CACHE.get((guild.id, uid)) if guild else None
+            out[uid] = stale[0] if stale else None
+    return out
+
+
+# ------------------------------------------------------------- rank
+
+
+async def _rank_of(
+    kind: str, guild_id: int, user_id: int, start: date
+) -> tuple[int, int] | None:
+    """(rank, score) пользователя в недельном рейтинге или None."""
+    from storage.db import get_pool
+
+    if kind == "voice":
+        pool = await get_pool()
+        async with pool.acquire() as conn:
+            exists = await conn.fetchval(
+                "SELECT to_regclass('banner_voice_daily')")
+            if not exists:
+                return None
+            row = await conn.fetchrow(
+                """
+                WITH totals AS (
+                    SELECT user_id, SUM(seconds)::int AS total
+                    FROM banner_voice_daily
+                    WHERE guild_id = $1 AND day >= $2 AND seconds > 0
+                    GROUP BY user_id
+                )
+                SELECT u.total,
+                    (SELECT COUNT(*) FROM totals t
+                     WHERE t.total > u.total
+                        OR (t.total = u.total AND t.user_id < u.user_id)
+                    ) + 1 AS rank
+                FROM totals u WHERE u.user_id = $3
+                """,
+                guild_id, start, user_id,
+            )
+    elif kind == "msgs":
+        from storage.message_activity_store import message_activity_store
+        return await message_activity_store.weekly_rank(
+            guild_id, start, user_id)
+    else:
+        return None
+    if row is None:
+        return None
+    return int(row["rank"]), int(row["total"])
+
+
+def _thumb_url(guild: discord.Guild | None, kind: str) -> str | None:
+    """Эмблема рейтинга — CDN URL кастомного эмодзи гильдии."""
+    name = _THUMB_EMOJI.get(kind)
+    guild_emojis = getattr(guild, "emojis", None)
+    if guild_emojis is None or not name:
+        return None
+    emoji = discord.utils.get(guild_emojis, name=name)
+    if emoji is None:
+        return None
+    return f"https://cdn.discordapp.com/emojis/{emoji.id}.png"
+
+
+def _next_reset_ts() -> int:
+    """Epoch следующего сброса рейтинга — понедельник 00:00 Asia/Almaty."""
+    start = week_start_almaty()
+    from datetime import datetime as _dt
+    nxt = _dt.combine(start + timedelta(days=7), dtime.min,
+                      tzinfo=_almaty_tz())
+    return int(nxt.timestamp())
 
 
 async def render_card(
     kind: str, guild: discord.Guild, page: int = 0
 ) -> discord.ui.LayoutView:
-    """CV2-карточка рейтинга. kind ∈ rep|voice|msgs."""
+    """CV2-карточка рейтинга. kind ∈ voice|msgs."""
     if kind not in KINDS:
         raise ValueError(f"unknown rating kind: {kind}")
     start = week_start_almaty()
@@ -162,50 +266,69 @@ async def render_card(
     pages = max(1, (total + PAGE_SIZE - 1) // PAGE_SIZE)
     page = max(0, min(page, pages - 1))
 
-    lines = [
-        social_style.line(
-            f"неделя с {start.strftime('%d.%m')} · "
-            f"участников: {total}",
-            social_style.icon("sparkle", guild=guild),
-        )
-    ]
+    head = (
+        f"## {_HEADING_ICON[kind]} ) ノライズ // {TITLE_BY_KIND[kind]}\n"
+        f"Сброс <t:{_next_reset_ts()}:R> 🔄"
+    )
+    names = await _display_names(guild, [uid for uid, _ in rows])
     if rows:
-        for i, (uid, score) in enumerate(rows, start=page * PAGE_SIZE + 1):
-            name = _display_name(guild, uid)
+        lines = []
+        for rank, (uid, score) in enumerate(
+                rows, start=page * PAGE_SIZE + 1):
+            crown = f" {_CROWN}" if rank == 1 else ""
+            name = names.get(uid)
+            who = f"**{name}**" if name else f"<@{uid}>"
             lines.append(
-                social_style.line(
-                    f"{i}. {_esc(name)} — "
-                    f"**{_VALUE_FMT[kind](score)}**",
-                )
-            )
+                f"`{rank}.` {who}{crown} — "
+                f"**{_VALUE_FMT[kind](score)}**")
+        body = head + "\n\n" + "\n".join(lines)
     else:
-        lines.append(social_style.line("пока нет данных за неделю"))
-
-    body = "\n".join(lines)
+        body = head + "\n\nза эту неделю пока нет записей"
     if len(body) > 1900:
         body = body[:1900]
 
-    nav = discord.ui.ActionRow()
-    prev_btn = discord.ui.Button(
-        label="‹", style=discord.ButtonStyle.secondary,
-        custom_id=f"rz3:rt:{kind}:{page - 1}", disabled=page <= 0)
-    next_btn = discord.ui.Button(
-        label="›", style=discord.ButtonStyle.secondary,
-        custom_id=f"rz3:rt:{kind}:{page + 1}",
-        disabled=page >= pages - 1)
-    nav.add_item(prev_btn)
-    nav.add_item(next_btn)
-
-    return social_style.compact_view(
-        TITLE_BY_KIND[kind], body,
-        footer=f"страница {page + 1}/{pages}",
-        rows=[nav], timeout=None,
+    # Утверждённая иллюстрация из дизайн-превью (assets/panels).
+    # attachment:// резолвится из файлов, приложенных при publish_panel.
+    art = {"voice": "ratings_voice.jpg", "msgs": "ratings_msgs.png"}[kind]
+    art_path = (
+        __import__("pathlib").Path(__file__).resolve().parent.parent
+        / "assets" / "panels" / art
+    )
+    thumb = (f"attachment://{art}" if art_path.exists()
+             else _thumb_url(guild, kind))
+    head_component = (
+        discord.ui.Section(
+            discord.ui.TextDisplay(content=body),
+            accessory=discord.ui.Thumbnail(media=thumb))
+        if thumb else discord.ui.TextDisplay(content=body)
     )
 
+    nav = discord.ui.ActionRow()
+    nav.add_item(discord.ui.Button(
+        label=social_style.PREVIOUS, style=discord.ButtonStyle.secondary,
+        custom_id=f"rz3:rt:{kind}:{page - 1}", disabled=page <= 0))
+    nav.add_item(discord.ui.Button(
+        label="Моё место", style=discord.ButtonStyle.secondary,
+        custom_id=f"rz3:rt:{kind}:me"))
+    nav.add_item(discord.ui.Button(
+        label=social_style.NEXT, style=discord.ButtonStyle.secondary,
+        custom_id=f"rz3:rt:{kind}:{page + 1}",
+        disabled=page >= pages - 1))
+    nav.add_item(discord.ui.Button(
+        label="ⓘ", style=discord.ButtonStyle.secondary,
+        custom_id=f"rz3:rt:{kind}:i"))
 
-def _esc(text: str) -> str:
-    import discord.utils
-    return discord.utils.escape_markdown(str(text))
+    view = discord.ui.LayoutView(timeout=None)
+    container = discord.ui.Container()
+    container.add_item(head_component)
+    container.add_item(discord.ui.Separator())
+    container.add_item(discord.ui.TextDisplay(
+        content=f"-# страница {page + 1}/{pages} · райз // "
+                f"{_FOOTER_NAME[kind]}"))
+    container.add_item(social_style.style_action_row(nav))
+    view.add_item(container)
+    return view
+
 
 
 class RatingPageButton(
@@ -216,7 +339,9 @@ class RatingPageButton(
     @classmethod
     async def from_custom_id(cls, interaction, item, match):
         kind = match.group("kind")
-        page = int(match.group("page"))
+        token = match.group("page")
+        page = (-1 if token == "i"
+                else _ME_PAGE if token == "me" else int(token))
         button = discord.ui.Button(
             label=item.label or "•",
             style=discord.ButtonStyle.secondary,
@@ -249,6 +374,34 @@ async def _on_page(
     if not ok:
         await interaction.response.send_message(
             "Недоступно.", ephemeral=True,
+            allowed_mentions=discord.AllowedMentions.none())
+        return
+    if page == -1:
+        await interaction.response.send_message(
+            INFO_BY_KIND[kind], ephemeral=True,
+            allowed_mentions=discord.AllowedMentions.none())
+        return
+    if page == _ME_PAGE:
+        # «Моё место»: страница, где находится нажавший.
+        try:
+            rank_info = await _rank_of(
+                kind, guild.id, interaction.user.id, week_start_almaty())
+        except Exception:  # noqa: BLE001
+            logger.exception("rating rank lookup failed kind=%s", kind)
+            rank_info = None
+        if rank_info is None:
+            await interaction.response.send_message(
+                "За эту неделю ты пока не в рейтинге.",
+                ephemeral=True,
+                allowed_mentions=discord.AllowedMentions.none())
+            return
+        rank, score = rank_info
+        # «Моё место» — ephemeral с позицией нажавшего, карточка
+        # и её страница не переключаются.
+        await interaction.response.send_message(
+            f"Твоё место в рейтинге: **#{rank}** — "
+            f"{_VALUE_FMT[kind](score)}",
+            ephemeral=True,
             allowed_mentions=discord.AllowedMentions.none())
         return
     if page < 0:

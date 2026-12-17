@@ -190,14 +190,11 @@ class TestPanelStructure:
             c for c in view.children if isinstance(c, discord.ui.Container)
         ]
         assert len(containers) == 1
-        kids = containers[0].children
-        assert isinstance(kids[0], discord.ui.MediaGallery)
         texts = "\n".join(_texts(view))
-        assert "ПАНЕЛЬ ОРГАНИЗАТОРА" in texts
-        assert "Управление организаторскими ролями" in texts
-        assert "ОРГАНИЗАТОРСКИЕ РОЛИ" in texts
-        assert "ORG-1" in texts and "ORG-2" in texts and "ORG-3" in texts
-        assert "Свободна" in texts
+        assert "организаторы" in texts
+        assert "роли организаторов" in texts
+        assert "ORG-1" in texts and "ORG-2" in texts
+        assert "свободна" in texts
 
     def test_status_shows_holder_name(self):
         guild = _Guild([_Member(9, name="Nota")])

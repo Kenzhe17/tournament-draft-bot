@@ -18,8 +18,10 @@ ROUTE_SETTINGS = {
     'ratings': 'discord.ratings_panel_channel_id',
     'org': 'discord.org_panel_channel_id',
     'rules': 'discord.rules_channel_id',
+    'status': 'discord.status_channel_id',
     'chat': 'discord.chat_channel_id',
     'ticket': 'discord.ticket_channel_id',
+    'files': 'discord.files_channel_id',
 }
 
 def valid_id(value):

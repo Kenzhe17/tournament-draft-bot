@@ -51,6 +51,16 @@ def _guild():
 # ---------------------------------------------------------------- markdown
 
 
+# Эмодзи-иконки Files Card: в Discord это кастомные эмодзи гильдии,
+# в превью показываем исходные локальные PNG 128×128.
+_LOCAL_EMOJI = {
+    "file_ff": "../assets/panels/file_icons/ff.png",
+    "file_bsc": "../assets/panels/file_icons/bs_cleaner.png",
+    "file_msi": "../assets/panels/file_icons/msi.png",
+    "file_win": "../assets/panels/file_icons/windows.png",
+}
+
+
 def _md(text: str) -> str:
     """Минимальный markdown→HTML: **bold**, `code`, [t](u), -# мелкий."""
     out = html.escape(text)
@@ -60,6 +70,24 @@ def _md(text: str) -> str:
     out = re.sub(
         r"\[([^\]]+)\]\((https://[^)\s]+)\)",
         r'<a href="\2">\1</a>', out)
+    # Кастомные эмодзи <:name:id> / <a:name:id> → реальные CDN-картинки.
+    # Анимированные (<a:>) — .gif, статические — .png с gif-fallback.
+    def _ce(m):
+        animated, _name, eid = m.group(1), m.group(2), m.group(3)
+        local = _LOCAL_EMOJI.get(_name)
+        if local:
+            return (f'<img class="emoji" alt=":{_name}:" '
+                    f'src="{local}">')
+        src = f"https://cdn.discordapp.com/emojis/{eid}."
+        if animated:
+            return (f'<img class="emoji" alt=":{_name}:" '
+                    f'src="{src}gif">')
+        return (f'<img class="emoji" alt=":{_name}:" '
+                f'src="{src}png" onerror="this.src=\'{src}gif\'">')
+    out = re.sub(r"&lt;(a?):([A-Za-z0-9_]+):(\d+)&gt;", _ce, out)
+    # Упоминание роли <@&id> → @метка как в Discord.
+    out = re.sub(r"&lt;@&amp;(\d+)&gt;",
+                 r'<span style="color:#c9cdfb">@роль</span>', out)
     lines = []
     for line in out.split("\n"):
         if line.startswith("-# "):
@@ -82,6 +110,18 @@ _BTN_STYLES = {
 
 def _btn(node: dict) -> str:
     label = html.escape(str(node.get("label") or "…"))
+    emoji = node.get("emoji") or {}
+    emoji_html = ""
+    if isinstance(emoji, dict) and emoji.get("id"):
+        # Кастомный эмодзи гильдии — реальный CDN-рендер. Для
+        # анимированных emoji .png может не отдаться — fallback .gif.
+        eid = emoji["id"]
+        emoji_html = (
+            f'<img class="emoji" alt=":{emoji.get("name","")}:" '
+            f'src="https://cdn.discordapp.com/emojis/{eid}.png" '
+            f'onerror="this.src=\'https://cdn.discordapp.com/'
+            f'emojis/{eid}.gif\'">'
+        )
     url = node.get("url")
     disabled = node.get("disabled")
     style = node.get("style", 4)
@@ -90,9 +130,11 @@ def _btn(node: dict) -> str:
         bg, fg = "#3f4147", "#949ba4"
     cls = ' class="btn disabled"' if disabled else ' class="btn"'
     style_attr = f'style="background:{bg};color:{fg}"'
-    inner = f'<span>{label}</span>'
+    inner = f'<span>{emoji_html}{label}</span>'
     if url:
-        return f'<a class="btn link" style="{style_attr}" href="{html.escape(url)}" target="_blank" rel="noopener">{inner}</a>'
+        # Link-кнопки в Discord выглядят как secondary — рендерим
+        # идентично обычной кнопке (отличие только в поведении).
+        return f'<a{cls} {style_attr} href="{html.escape(url)}" target="_blank" rel="noopener">{inner}</a>'
     return f'<span{cls} {style_attr}>{inner}</span>'
 
 
@@ -133,8 +175,14 @@ def _render(node, out: list[str]) -> None:
         acc = node.get("accessory") or {}
         thumb = ""
         if acc.get("type") == 11:  # Thumbnail
-            thumb = (f'<img class="thumb" src="{html.escape(acc.get("media",""))}" alt="">'
-                     if acc.get("media") else "")
+            media = acc.get("media") or ""
+            # Только реальные URL/локальные файлы — attachment:// без
+            # файла показываем честной заглушкой, а не битой картинкой.
+            if media and not str(media).startswith(("http", "../", "data:")):
+                thumb = (f'<div class="gallery ph">'
+                         f'{html.escape(str(media))}</div>')
+            elif media:
+                thumb = (f'<img class="thumb" src="{html.escape(media)}" alt="">')
         out.append(f'<div class="section"><div>{_md(str(node.get("text_display",{}).get("content","") if isinstance(node.get("text_display"),dict) else ""))}</div>{thumb}</div>')
     elif t == 14:  # Separator
         out.append('<hr class="sep">')
@@ -142,8 +190,8 @@ def _render(node, out: list[str]) -> None:
         items = node.get("items") or []
         for it in items[:4]:
             media = it.get("media") if isinstance(it, dict) else None
-            if media and media.startswith("http"):
-                out.append(f'<img class="gallery" src="{html.escape(media)}" alt="">')
+            if media and str(media).startswith(("http", "../", "data:")):
+                out.append(f'<img class="gallery" src="{html.escape(str(media))}" alt="">')
             elif media:
                 out.append(f'<div class="gallery ph">{html.escape(str(media))}</div>')
     elif t == 2:
@@ -164,9 +212,9 @@ h1{font-size:20px;color:#f2f3f5}.sub{color:#949ba4;font-size:13px;margin-bottom:
 .row{display:flex;gap:8px;flex-wrap:wrap;margin:8px 0}
 .text{white-space:pre-wrap;line-height:1.45;font-size:14px}
 .foot{color:#949ba4;font-size:11px}
-.btn{display:inline-flex;align-items:center;justify-content:center;min-width:80px;padding:8px 14px;border-radius:4px;font-size:13px;font-weight:500;border:none;cursor:default;text-decoration:none}
+.btn{display:inline-flex;align-items:center;justify-content:center;gap:6px;min-width:80px;padding:8px 14px;border-radius:4px;font-size:13px;font-weight:500;border:none;cursor:default;text-decoration:none}
 .btn.disabled{opacity:.55}
-.btn.link{opacity:.9}
+.emoji{width:20px;height:20px;object-fit:contain;vertical-align:-4px}
 .select{border:1px solid #3f4147;border-radius:4px;padding:10px 12px;margin:8px 0;background:#1e1f22;max-width:420px}
 .select.disabled{opacity:.6}
 .select .ph{color:#949ba4;font-size:13px}

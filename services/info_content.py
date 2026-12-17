@@ -26,7 +26,7 @@ MAX_TEXT_LENGTH = 2000  # лимит TextDisplay в Components V2
 class InfoSection:
     key: str
     title: str
-    banner: str          # имя файла в assets/info/
+    banner: str | None   # имя файла в assets/info/; None = без баннера
     md_file: str         # имя файла в content/info/
 
 
@@ -38,7 +38,7 @@ SECTIONS: tuple[InfoSection, ...] = (
     InfoSection("mekhaniki", "Механики", "mekhaniki.png", "mekhaniki.md"),
     InfoSection("reputatsiya", "Репутация", "reputatsiya.png", "reputatsiya.md"),
     InfoSection("nagrady", "Награды", "nagrady.png", "nagrady.md"),
-    InfoSection("pravila", "Правила", "pravila.png", "pravila.md"),
+    InfoSection("pravila", "Правила", None, "pravila.md"),
 )
 
 
@@ -117,7 +117,8 @@ def validate() -> list[str]:
                 issues.append(
                     f"{s.key}: блок «{h}» длиннее {MAX_TEXT_LENGTH} символов"
                 )
-        bp = _banner_path(s)
-        if not bp.exists() or bp.stat().st_size < 1000:
-            issues.append(f"{s.key}: нет баннера {s.banner}")
+        if s.banner:
+            bp = _banner_path(s)
+            if not bp.exists() or bp.stat().st_size < 1000:
+                issues.append(f"{s.key}: нет баннера {s.banner}")
     return issues

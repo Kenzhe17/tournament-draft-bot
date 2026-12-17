@@ -1,4 +1,4 @@
-"""Панель организатора — единое CV2-сообщение с ролями ORG-1/2/3.
+"""Панель организатора — единое CV2-сообщение с ролями ORG-1/2.
 
 Одна постоянная панель: баннер (MediaGallery) + статусы ролей +
 динамические кнопки «Взять/Сдать» + «Сбросить роли» (с подтверждением).
@@ -20,12 +20,6 @@ from config import (
     BOT_OWNER_ID,
     DATA_DIR,
     MANAGER_ROLE_ID,
-)
-from utils.banner import (
-    MEDIA as BANNER_MEDIA,
-    available as banner_available,
-    banner_file,
-    edit_attachments as banner_edit_attachments,
 )
 
 if TYPE_CHECKING:
@@ -51,11 +45,10 @@ _ORG_ROLES = None  # lazy: (role_id, "ORG-N") из config
 def _org_roles() -> list[tuple[int, str]]:
     global _ORG_ROLES
     if _ORG_ROLES is None:
-        from config import ORG_1_ROLE_ID, ORG_2_ROLE_ID, ORG_3_ROLE_ID
+        from config import ORG_1_ROLE_ID, ORG_2_ROLE_ID
         _ORG_ROLES = [
             (ORG_1_ROLE_ID, "ORG-1"),
             (ORG_2_ROLE_ID, "ORG-2"),
-            (ORG_3_ROLE_ID, "ORG-3"),
         ]
     return _ORG_ROLES
 
@@ -187,7 +180,7 @@ def has_access_role(member) -> bool:
 def _can_reset(user, guild: discord.Guild | None) -> bool:
     """Права на «Сбросить роли»: владелец/админы/менеджер-сервер.
 
-    ORG-1/2/3 держатели сбрасывать чужие роли не могут — для этого
+    ORG-1/2 держатели сбрасывать чужие роли не могут — для этого
     есть кнопка «Сдать» у владельца роли.
     """
     uid = getattr(user, "id", 0)
@@ -215,14 +208,10 @@ async def _refresh_public_panel(
         channel = guild.get_channel(channel_id) or interaction.channel
         if channel is not None and state.message_id:
             message = await channel.fetch_message(state.message_id)
-            att = banner_edit_attachments(message)
-            edit_kwargs = {}
-            if att is not None:
-                edit_kwargs["attachments"] = att
             await message.edit(
                 view=new_view,
+                attachments=[],
                 allowed_mentions=_NO_MENTIONS,
-                **edit_kwargs,
             )
     except Exception:
         logger.exception("org panel refresh failed")
@@ -334,7 +323,7 @@ async def _handle_role_button(
                     ephemeral=True,
                 )
                 return
-            # Роль «Доступ» обязательна для получения ORG-1/2/3 —
+            # Роль «Доступ» обязательна для получения ORG-1/2 —
             # даже при прямом вызове кнопки по ссылке на сообщение.
             if not has_access_role(member):
                 await interaction.response.send_message(
@@ -394,15 +383,11 @@ async def _handle_role_button(
         except Exception:
             pass
 
-    att = banner_edit_attachments(interaction.message)
-    edit_kwargs = {}
-    if att is not None:
-        edit_kwargs["attachments"] = att
     try:
         await interaction.response.edit_message(
             view=new_view,
+            attachments=[],
             allowed_mentions=_NO_MENTIONS,
-            **edit_kwargs,
         )
     except Exception:
         logger.exception("org panel edit failed")
@@ -459,7 +444,7 @@ class _ResetRolesButton(discord.ui.Button):
         confirm.add_item(_ResetConfirmButton())
         confirm.add_item(_ResetCancelButton())
         await interaction.response.send_message(
-            "Сбросить все организаторские роли (ORG-1/2/3) "
+            "Сбросить все организаторские роли (ORG-1/2) "
             "у всех пользователей?",
             view=confirm,
             ephemeral=True,
@@ -849,7 +834,7 @@ class OrgPanelView(discord.ui.LayoutView):
     """Единая CV2-панель организатора (persistent, timeout=None).
 
     Структура: MediaGallery(баннер) → заголовок/описание →
-    статусы ORG-1/2/3 → ряд кнопок ролей → «Сбросить роли».
+    статусы ORG-1/2 → ряд кнопок ролей → «Сбросить роли».
     """
 
     def __init__(
@@ -866,19 +851,11 @@ class OrgPanelView(discord.ui.LayoutView):
 
         container = discord.ui.Container()
 
-        if banner_available():
-            container.add_item(
-                discord.ui.MediaGallery(
-                    discord.MediaGalleryItem(media=BANNER_MEDIA)
-                )
-            )
-            container.add_item(_sep(large=True))
-
         container.add_item(
             discord.ui.TextDisplay(
                 content=(
-                    "**ПАНЕЛЬ ОРГАНИЗАТОРА**\n"
-                    "Управление организаторскими ролями сервера."
+                    "## 🪽 ) ノрайз // организаторы\n"
+                    "-# получи доступ и займи свободную роль"
                 )
             )
         )
@@ -897,12 +874,12 @@ class OrgPanelView(discord.ui.LayoutView):
                 )
             else:
                 status_lines.append(
-                    f"`{role_name}` — Свободна · "
+                    f"`{role_name}` — свободна · "
                     f"0/{MAX_ORG_ROLE_HOLDERS}"
                 )
         container.add_item(
             discord.ui.TextDisplay(
-                content="**ОРГАНИЗАТОРСКИЕ РОЛИ**\n"
+                content="◜ роли организаторов\n"
                 + "\n".join(status_lines)
             )
         )
@@ -910,7 +887,7 @@ class OrgPanelView(discord.ui.LayoutView):
         container.add_item(
             discord.ui.TextDisplay(
                 content=(
-                    "Выберите свободную роль. "
+                    "-# Выберите свободную роль. "
                     "После завершения работы сдайте её."
                 )
             )
@@ -954,7 +931,6 @@ async def setup_org_role_message(
 
     message = await channel.send(
         view=view,
-        file=banner_file(),
         allowed_mentions=_NO_MENTIONS,
     )
 

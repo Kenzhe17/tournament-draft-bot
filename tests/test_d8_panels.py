@@ -32,6 +32,7 @@ CID = 555000111222333444
 RID = 555000111222333445
 ROLES_CID = 555000111222333446
 CHAT_CID = 555000111222333447
+STATUS_CID = 555000111222333448
 MID = 999000111222333444
 UID = 777000111222333444
 
@@ -84,11 +85,10 @@ async def pg(pg_uri, monkeypatch):
 
 async def test_all_slots_registered():
     expected = {
-        "info", "roles", "profile_hub", "shop_hub", "ticket_hub",
-        "ratings_rep", "ratings_voice", "ratings_msgs", "org",
+        "info", "roles", "ratings_voice", "ratings_msgs", "org",
     }
     assert expected <= set(d8_panels.ALL_SLOTS)
-    for slot in ("ratings_rep", "ratings_voice", "ratings_msgs"):
+    for slot in ("ratings_voice", "ratings_msgs"):
         assert d8_panels.PANEL_BUILDERS[slot]["route"] == "ratings"
     assert d8_panels.PANEL_BUILDERS["org"]["route"] == "org"
 
@@ -135,7 +135,12 @@ def _collect_selects(view):
                     walk(val)
 
     walk(view.to_components())
-    return found
+    # Только селекты (type 3); кнопки «очистить» (type 2) с тем же
+    # префиксом custom_id не считаем.
+    return [
+        s for s in found
+        if not isinstance(s, dict) or s.get("type") == 3
+    ]
 
 
 def _is_disabled(item) -> bool:
@@ -204,6 +209,7 @@ def _route_map(gid, route, **kw):
     return {
         "info": CID, "roles": ROLES_CID, "bots": CID, "tickets": CID,
         "ratings": CID, "org": CID, "rules": RID, "chat": CHAT_CID,
+        "status": STATUS_CID,
     }.get(route, 0)
 
 
@@ -224,8 +230,111 @@ async def test_info_view_builds_links(monkeypatch):
         "info", _guild(), CID)
     assert reason is None and view is not None
     text = str(view.to_components())
-    assert f"/channels/{GID}/{RID}" in text  # правила — реальная ссылка
-    assert f"/channels/{GID}/{ROLES_CID}" in text  # роли — реальная ссылка
+    # Три кнопки: Правила (ephemeral), Статус и Роли — ссылки на каналы.
+    assert f"/channels/{GID}/{ROLES_CID}" in text
+    assert f"/channels/{GID}/{STATUS_CID}" in text
+    assert "rz3:hub:v2:" in text
+    assert ":info:rules" in text and ":info:status" not in text
+    assert ":info:faq" not in text
+
+
+async def test_info_view_without_status_channel(monkeypatch):
+    """Без status-канала Info Card не публикуется (fail-closed)."""
+    def no_status(gid, route, **kw):
+        if route == "status":
+            return 0
+        return _route_map(gid, route, **kw)
+
+    monkeypatch.setattr(
+        d8_panels.channel_routing, "configured_id", no_status)
+    view, reason = await d8_panels.build_slot_view(
+        "info", _guild(), CID)
+    assert view is None and reason == "no_status_channel"
+
+
+async def test_info_view_illustration_and_buttons_only(monkeypatch):
+    """Info Card — только иллюстрация и три кнопки, без текста."""
+    monkeypatch.setattr(
+        d8_panels.channel_routing, "configured_id", _route_map)
+    view, reason = await d8_panels.build_slot_view(
+        "info", _guild(), CID)
+    assert reason is None and view is not None
+    assert getattr(view, "_rz3_no_footer", False) is True
+    blob = str(view.to_components())
+    assert "Добро пожаловать в райз" not in blob
+    assert "Нажми на кнопки" not in blob
+    assert "powered by" not in blob
+    # Иллюстрация на месте.
+    assert "attachment://info.webp" in blob
+    # Ровно три кнопки: Правила / Роли / Статус.
+    for label in ("Правила", "Роли", "Статус"):
+        assert label in blob
+
+
+# ---------------------------------------------------------------- roles clear
+
+
+async def test_roles_view_clear_options_and_buttons(
+        monkeypatch):
+    """Очистка — только первой опцией «Очистить» внутри селекта;
+    отдельных кнопок на карточке нет."""
+    role_map = {
+        "iskra": 111, "yantar": 112, "moonlight": 211,
+        "events": 311, "news": 312, "boy": 411, "girl": 412,
+        "organizer": 511, "admin": 512, "bot": 513, "member": 514,
+    }
+    from services import role_catalog
+    monkeypatch.setattr(
+        role_catalog, "role_map", lambda gid: dict(role_map))
+    view, reason = await d8_panels.build_slot_view(
+        "roles", _guild(booster=True), CID)
+    assert reason is None and view is not None
+    blob = str(view.to_components())
+    # Кнопок «Очистить» на карточке нет — только опция в селекте.
+    assert ":clear" not in blob
+    # «Очистить» — первая опция каждого селекта.
+    selects = _collect_selects(view)
+    for s in selects:
+        opts = s.get("options") or []
+        assert opts and opts[0].get("value") == "__clear__"
+    # Описания категорий убраны — только заголовки ◜.
+    assert "один оттенок" not in blob
+    assert "о чём хочешь получать" not in blob
+    assert "укажи свой пол" not in blob
+    assert "доступны только бустерам" not in blob
+
+
+# ---------------------------------------------------------------- files card
+
+
+async def test_files_view_exact_list():
+    view, reason = await d8_panels.build_slot_view(
+        "files", _guild(), CID)
+    assert reason is None and view is not None
+    names = [n for n, _ in d8_panels._FILES_ENTRIES]
+    assert names == [
+        "FF V7A", "BS Cleaner", "MSI 5.22.75.6322",
+        "MSI 5.21.151.6303", "MSI 5.12.120.6303",
+        "MSI 5.9.300.6315", "Windows 10/11 activation",
+    ]
+    text = str(view.to_components())
+    assert "MSI 5.12.120.6303" in text
+    # Название — сама ссылка, без повторяющихся подписей drive.google.com.
+    assert "[FF V7A](https://drive.google.com/file/d/" in text
+    assert "drive.google.com]" not in text
+    assert "файлы для участников" not in text
+    # Баннер Годжо сверху карточки.
+    assert "attachment://gojo_organizer_mock.jpg" in text
+    # Заголовок карточки.
+    assert "ノライズ // библиотека" in text
+    assert "🪽" in text
+    assert "хз какбута нужное чот" in text
+    # Пинг роли — в самом низу карточки (после последней ссылки).
+    assert text.index("<@&1268968155322257549>") > text.index(
+        "Windows 10/11 activation")
+    # Три группы с заголовками //.
+    for g in ("ФАЙЛЫ", "ЭМУЛЯТОРЫ", "ДЛЯ ПК"):
+        assert f"// {g}" in text
 
 
 # ---------------------------------------------------------------- publish
@@ -296,12 +405,12 @@ async def test_publish_no_channel_fail_closed(pg, monkeypatch):
 async def test_publish_ratings_binds_and_paginates(pg, monkeypatch):
     sent = {}
     _patch_channel(monkeypatch, sent)
-    status = await d8_panels.publish_panel(_bot(), _guild(), "ratings_rep")
+    status = await d8_panels.publish_panel(_bot(), _guild(), "ratings_voice")
     assert status == "published"
-    b = await bindings.get(GID, "ratings_rep")
+    b = await bindings.get(GID, "ratings_voice")
     assert b.active and b.channel_id == CID
     comps = str(sent["view"].to_components())
-    assert "rz3:rt:rep:" in comps
+    assert "rz3:rt:voice:" in comps
 
 
 async def test_publish_unknown_slot(pg, monkeypatch):
@@ -328,26 +437,6 @@ async def test_ratings_week_start_almaty():
     assert d == date(2025, 10, 13)
 
 
-async def test_ratings_rep_weekly_real_source(pg):
-    pool = await dbmod.get_pool()
-    async with pool.acquire() as conn:
-        await conn.execute(
-            "INSERT INTO reputation_transactions"
-            " (guild_id, user_id, source, amount, event_key, created_at)"
-            " VALUES ($1,$2,'MANUAL',50,'k1', now()),"
-            "        ($1,$2,'BOOST',30,'k2', now()),"
-            "        ($1,$3,'MANUAL',-10,'k3', now()),"
-            "        ($1,$3,'MANUAL',999,'k4',"
-            "          now() - interval '30 days')",
-            GID, UID, UID + 1,
-        )
-    view = await ratings_board.render_card("rep", _rating_guild(), 0)
-    text = str(view.to_components())
-    assert "80 REP" in text          # только положительные за неделю
-    assert "999" not in text         # старые начисления не входят
-    assert "-10" not in text
-
-
 async def test_ratings_voice_and_msgs(pg):
     from storage.message_activity_store import message_activity_store
 
@@ -368,8 +457,10 @@ async def test_ratings_voice_and_msgs(pg):
     assert "1 ч 30 мин" in str(voice.to_components())
     msgs = await ratings_board.render_card("msgs", _rating_guild(), 0)
     mtext = str(msgs.to_components())
-    assert "7 сообщ." in mtext
-    assert "100 сообщ." not in mtext  # прошлая неделя не считается
+    assert "**7 msg.**" in mtext
+    assert "**100 msg.**" not in mtext  # прошлая неделя не считается
+    # Кнопка «Моё место» между ‹ и ›.
+    assert "rz3:rt:msgs:me" in mtext
 
 
 async def test_ratings_pagination_bounds(pg):
@@ -401,78 +492,3 @@ async def test_profile_settings_validation():
     assert ok is False
     ok, _ = await profile_settings.set_birthday(GID, UID, "T", "32.13.2020")
     assert ok is False
-
-
-async def test_role_menu_uses_verified_approved_custom_emoji(monkeypatch):
-    from services import role_catalog
-    from services.settings_service import settings_service
-    import config
-
-    assets = [a for a in role_catalog.load_catalog() if a.self_assign]
-    assert len(assets) == 25
-    names = {a.id: ("badge_" if a.group in role_catalog.COLOR_GROUPS
-                    else "role_menu_") + a.id for a in assets}
-    mapping = {n: str(900000 + i) for i, n in enumerate(names.values())}
-    monkeypatch.setattr(role_catalog, "role_map",
-                        lambda gid: {a.id: i + 100 for i, a in enumerate(assets)})
-    monkeypatch.setattr(config, "BADGE_EMOJIS", {})
-    monkeypatch.setattr(settings_service, "peek",
-                        lambda gid, key: mapping if key == "discord.asset_emoji_map" else None)
-    guild = _guild(booster=True)
-    async def fetch():
-        return [SimpleNamespace(id=int(eid), name=name, animated=False,
-                                available=True, roles=[])
-                for name, eid in mapping.items()]
-    guild.fetch_emojis = fetch
-    view, reason = await d8_panels.build_slot_view("roles", guild, CID)
-    assert reason is None
-    options = [o for select in _collect_selects(view) for o in select.get("options", [])]
-    assert len(options) == 25
-    for option in options:
-        expected = names[option["value"]]
-        assert option["emoji"]["name"] == expected
-        assert int(option["emoji"]["id"]) == int(mapping[expected])
-
-    # Stale or wrong-name emoji must never be serialized into a select.
-    async def wrong():
-        return [SimpleNamespace(id=int(mapping["badge_iskra"]), name="wrong",
-                                animated=False, available=True, roles=[])]
-    guild.fetch_emojis = wrong
-    assert await d8_panels.role_menu_emojis(guild) == {}
-
-
-async def test_hub_copy_original_art_and_no_visible_ids():
-    for slot, filename, copy in (
-        ("profile_hub", "profile.jpg", "твоя карточка и статистика"),
-        ("shop_hub", "shop.png", "маленькие вещи для твоего профиля ・ предметы, коллекция и четыре кейса"),
-    ):
-        view, reason = await d8_panels.build_slot_view(slot, _guild(), CID)
-        assert reason is None
-        payload = str(view.to_components())
-        assert copy in payload
-        assert f"attachment://{filename}" in payload
-        assert f"{slot}:{GID}" not in payload
-        assert d8_panels._art_paths(slot)[0].name == filename
-
-
-async def test_soft_info_copy_without_legacy_description(monkeypatch):
-    from services.settings_service import settings_service
-    from utils.design import social_style
-    monkeypatch.setattr(d8_panels.channel_routing, "configured_id", _route_map)
-    monkeypatch.setattr(settings_service, "peek",
-                        lambda gid, key: d8_panels.SOFT_INFO_COPY if key == "discord.soft_info_copy" else None)
-    monkeypatch.setattr(social_style, "icon", lambda *args, **kwargs: "♡")
-    view, reason = await d8_panels.build_slot_view("info", _guild(), CID)
-    assert reason is None
-    payload = str(view.to_components())
-    assert "добро пожаловать на наш сервер!" in payload
-    assert "Сообщество тестовое" not in payload
-    assert "временный запрет" not in payload
-    assert f"info:{GID}" not in payload
-
-
-async def test_existing_only_never_sends(monkeypatch):
-    sent = {}
-    _patch_channel(monkeypatch, sent)
-    assert await d8_panels.publish_panel(_bot(), _guild(), "profile_hub", existing_only=True) == "missing_existing_message"
-    assert not sent

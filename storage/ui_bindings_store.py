@@ -90,6 +90,18 @@ async def bind(guild_id: int, slot: str, channel_id: int, message_id: int, *, ex
             raise BindingConflict('stale binding generation')
         return _binding(row)
 
+async def find_by_message(guild_id: int, channel_id: int,
+                          message_id: int) -> Binding | None:
+    """Активная привязка по точному сообщению (для persistent dispatch)."""
+    _id(guild_id); _id(channel_id); _id(message_id)
+    pool = await _pool()
+    async with pool.acquire() as conn:
+        return _binding(await conn.fetchrow(
+            f'SELECT {_COLUMNS} FROM ui_panel_bindings'
+            ' WHERE guild_id=$1 AND channel_id=$2 AND message_id=$3'
+            ' AND active', guild_id, channel_id, message_id))
+
+
 async def deactivate(guild_id: int, slot: str, *, expected_generation: int) -> Binding:
     _id(guild_id); _slot(slot); _generation(expected_generation)
     pool = await _pool()

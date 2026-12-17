@@ -35,6 +35,16 @@ from utils.design.layouts import DesignView
 log = logging.getLogger(__name__)
 
 PANEL_TTL = 14 * 60          # ephemeral interaction token живёт ~15 мин
+# Единый заголовок — как у остальных карточек r!z3 (## 🪽 ) … // name).
+_VC_HEADING = "## 🪽 ) ノライズ // voice control"
+
+
+def _vc_view(timeout: float | None) -> DesignView:
+    """DesignView с общим заголовком Voice Control."""
+    view = DesignView(timeout=timeout)
+    view.text(_VC_HEADING)
+    view.sep()
+    return view
 VOICE_DEBOUNCE = 1.0         # debounce voice_state_update
 PANEL_REFRESH_DEBOUNCE = 3.0
 CHANNELS_PER_PAGE = 25
@@ -433,8 +443,7 @@ class VoiceControlCog(commands.Cog):
         """Зарегистрированный persistent view публичной карточки.
         Контент не используется — discord.py диспетчеризует
         callback'и по статическим custom_id."""
-        view = DesignView(
-            title="r!z3 | Voice Control", timeout=None)
+        view = _vc_view(timeout=None)
         self._public_buttons(view)
         return view
 
@@ -486,7 +495,7 @@ class VoiceControlCog(commands.Cog):
         sig += "|" + ",".join(
             f"{i['channel'].id}:{i['channel'].name}"
             for i in chan_list)
-        view = DesignView(title="r!z3 | Voice Control", timeout=None)
+        view = _vc_view(timeout=None)
         view.text("\n".join(lines))
         self._public_buttons(view)
         return view, sig
@@ -532,12 +541,13 @@ class VoiceControlCog(commands.Cog):
         guild = self.bot.get_guild(guild_id)
         if guild is None:
             return
-        # Read the binding inside the shared lock: a migration may move it.
+        stored = await vc.db.panel(guild_id)
+        if not stored:
+            return
+        # Общая per-guild блокировка с публикацией и ручным
+        # обновлением: параллельные edit не гонятся между собой.
         lock = self._publish_locks.setdefault(guild_id, asyncio.Lock())
         async with lock:
-            stored = await vc.db.panel(guild_id)
-            if not stored:
-                return
             card, sig = await self._public_dashboard(guild)
             if sig == self._public_sigs.get(guild_id):
                 return
@@ -580,22 +590,13 @@ class VoiceControlCog(commands.Cog):
         опубликовать новую в текущем текстовом канале. Per-guild
         блокировка исключает дубликаты при одновременных вызовах.
         Пересоздание — только при подтверждённом удалении."""
-        await self.publish_public_panel_to(interaction.guild, interaction.channel)
-
-    async def publish_public_panel_to(self, guild, channel):
-        """Internal publisher for /voice and explicit owner migration."""
-        if not VOICE_CONTROL_ENABLED or guild is None or channel is None or channel.guild.id != guild.id:
-            raise RuntimeError("voice public panel unavailable")
+        guild = interaction.guild
         lock = self._publish_locks.setdefault(guild.id, asyncio.Lock())
         async with lock:
             card, sig = await self._public_dashboard(guild)
             stored = await vc.db.panel(guild.id)
             msg = await self._find_panel_message(guild, stored)
             if msg is not None:
-                if msg.author.id != self.bot.user.id:
-                    raise RuntimeError("foreign voice panel binding")
-                # A different channel is an explicit move, not an implicit
-                # consequence of /voice; the migration verifies its route.
                 try:
                     await msg.edit(view=card)
                     self._public_sigs[guild.id] = sig
@@ -605,7 +606,7 @@ class VoiceControlCog(commands.Cog):
                 # Прочие ошибки НЕ приводят к пересозданию:
                 # сообщение может существовать — дубль недопустим.
             if msg is None:
-                msg = await channel.send(view=card)
+                msg = await interaction.channel.send(view=card)
                 self._public_sigs[guild.id] = sig
             if stored is None or stored.get("channel_id") != msg.channel.id \
                     or stored.get("message_id") != msg.id:
@@ -1403,7 +1404,7 @@ class VoiceControlCog(commands.Cog):
     # ------------------------------------------------------------------
     async def _render(self, panel: PanelState) -> DesignView:
         guild = self.bot.get_guild(panel.guild_id)
-        view = DesignView(title="r!z3 | Voice Control", timeout=PANEL_TTL)
+        view = _vc_view(timeout=PANEL_TTL)
         if guild is None:
             view.text("Сервер недоступен.")
             return view

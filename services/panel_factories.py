@@ -273,6 +273,47 @@ async def factory_faq(interaction: discord.Interaction) -> dict[str, Any]:
     return {"view": view}
 
 
+async def factory_rules(interaction: discord.Interaction) -> dict[str, Any]:
+    """Правила сервера ephemeral: раздел «pravila» инфо-центра.
+
+    С баннером — полная V2-карточка как в /info; без баннера —
+    текстовая карточка из тех же блоков.
+    """
+    from services.info_content import (
+        BANNERS_DIR, parse_blocks, section_by_key,
+    )
+    from services.info_renderer import build_info_view, build_text_view
+
+    section = section_by_key("pravila")
+    blocks = parse_blocks(section) if section is not None else []
+    if not blocks:
+        view = social_style.compact_view(
+            "правила",
+            social_style.line("правила пока не настроены — "
+                              "обратитесь к организаторам"),
+            timeout=180.0)
+        return {"view": view}
+
+    banner = BANNERS_DIR / section.banner if section.banner else None
+    if banner is not None and banner.exists():
+        view = build_info_view(section)
+        return {
+            "view": view,
+            "file": discord.File(banner, filename=section.banner),
+        }
+
+    view = build_text_view(section)
+    return {"view": view}
+
+
+async def factory_status(interaction: discord.Interaction) -> dict[str, Any]:
+    """Выбор Discord Presence-активности ephemeral — тот же
+    интерфейс, что и карточка #статусы (15 активностей, бесплатно)."""
+    from cogs.presence import status_message_kwargs
+
+    return await status_message_kwargs(interaction)
+
+
 # ---------------------------------------------------------------- tickets
 
 
@@ -320,6 +361,7 @@ FACTORIES: dict[str, dict[str, Any]] = {
         "wallet": factory_wallet,
         "inventory": factory_inventory,
     },
-    "info": {"faq": factory_faq},
+    "info": {"faq": factory_faq, "rules": factory_rules,
+             "status": factory_status},
     "tickets": {"open": factory_ticket_open},
 }

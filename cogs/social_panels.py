@@ -220,7 +220,7 @@ def _panel_view(*, guild_id: int, channel_id: int) -> discord.ui.LayoutView:
     )
 
 
-async def publish_panel(bot: commands.Bot, guild: discord.Guild, *, existing_only: bool = False) -> str:
+async def publish_panel(bot: commands.Bot, guild: discord.Guild) -> str:
     """Опубликовать/актуализировать единственную социальную карточку.
 
     Возвращает короткий статус для лога/ответа. Не создаёт вторую
@@ -252,13 +252,10 @@ async def publish_panel(bot: commands.Bot, guild: discord.Guild, *, existing_onl
                     **edit_kwargs,
                 )
                 return "updated"
-            return "foreign_message"
-        except discord.NotFound:
-            logger.info("social panel message %s deleted; republishing",
+        except Exception:  # noqa: BLE001
+            logger.info("social panel message %s unavailable; republishing",
                         existing.message_id)
 
-    if existing_only:
-        return "missing_existing_message"
     view = _panel_view(guild_id=gid, channel_id=channel_id)
     _art, art_file = _panel_art()
     send_kwargs: dict[str, Any] = {}

@@ -7,14 +7,11 @@
 0/не настроено → publish fail-closed.
 
 Слоты:
-  info           — инфо-панель (build_info): описание, правила,
-                   FAQ (ephemeral), VAC без лестницы, ссылки на каналы
-  roles          — панель ролей (build_roles): все select disabled
-  profile_hub    — карточка «профиль»: Мой профиль / Статистика
-  shop_hub       — карточка «магазин»: Магазин / Кошелёк /
-                   Инвентарь (R4.4/R4.6)
-  ticket_hub     — отдельная карточка тикетов
-  ratings_rep    — недельный заработанный REP (10/стр)
+  info           — Info Card (build_info_view): описание, VAC без
+                   лестницы, ровно три кнопки — Правила и Статус
+                   (ephemeral), Роли (ссылка на канал)
+  roles          — панель ролей (build_roles_view): селекты каталога
+                   ролей (color/boost/notif/gender)
   ratings_voice  — голосовая активность за неделю (10/стр)
   ratings_msgs   — сообщения за неделю (10/стр)
   org            — согласованная OrgPanelView (ORG-роли)
@@ -34,7 +31,7 @@ from services import (
     social_panel_style,
     social_private_hub,
 )
-from services.social_panel_style import channel_url, message_url
+from services.social_panel_style import channel_url
 from storage import ui_bindings_store
 
 logger = logging.getLogger(__name__)
@@ -50,8 +47,9 @@ PANEL_ART_DIR = (
 PANEL_ART: dict[str, tuple[str, ...]] = {
     "info": ("info.webp",),
     "roles": ("roles_top.webp", "roles_bottom.webp"),
-    "profile_hub": ("profile.jpg",),
-    "shop_hub": ("shop.png",),
+    "ratings_voice": ("ratings_voice.jpg",),
+    "ratings_msgs": ("ratings_msgs.png",),
+    "files": ("gojo_organizer_mock.jpg",),
 }
 
 
@@ -121,105 +119,67 @@ def _buttons_for(slot: str, surface: str, pairs, *, guild_id: int,
 # ---------------------------------------------------------------- builders
 
 
+# Info Card — только иллюстрация + три кнопки, без текста.
+# Опциональный текст может прийти из настройки discord.info_panel_text.
+
+
 async def build_info_view(guild: discord.Guild, channel_id: int):
-    """Инфо-панель: реальное описание + ссылки на каналы настроек.
+    """Info Card: описание + ровно три кнопки — Правила и Статус
+    (ephemeral), Роли (ссылка на настроенный канал ролей).
 
     Возвращает (view, reason|None). reason — почему нельзя публиковать.
     """
     gid = guild.id
     rules_id = channel_routing.configured_id(gid, "rules")
     roles_id = channel_routing.configured_id(gid, "roles")
+    status_id = channel_routing.configured_id(gid, "status")
     if not rules_id:
         return None, "no_rules_channel"
     if not roles_id:
         return None, "no_roles_channel"
+    if not status_id:
+        return None, "no_status_channel"
 
     from services.settings_service import settings_service
     try:
         custom = settings_service.peek(gid, "discord.info_panel_text")
+        soft = settings_service.peek(gid, "discord.soft_info_copy")
     except Exception:  # noqa: BLE001
-        custom = None
-    soft = settings_service.peek(gid, "discord.soft_info_copy")
+        custom = soft = None
     if soft:
+        # Soft info copy (owner_soft_migration) — приоритет над
+        # стандартным описанием инфо-панели.
         from utils.design.social_style import icon
         description = soft + " " + icon("heart", guild=guild)
     else:
-        description = (custom or "").strip() or (guild.description or "").strip()
-        if not description:
-            return None, "no_description"
-        description += (
-            "\n\n⋅ За нарушения правил применяется VAC — "
-            "временный запрет на участие в турнирах."
-        )
-
-    faq_btn = social_private_hub.private_button(
-        "FAQ", "faq",
+        description = (custom or "").strip()
+    rules_btn = social_private_hub.private_button(
+        "Правила", "rules",
         guild_id=gid, channel_id=channel_id,
         surface="info",
         factories=panel_factories.FACTORIES["info"],
         authorize=_authorize("info"),
     )
-    rules_btn = discord.ui.Button(
-        label="Правила", url=channel_url(gid, rules_id))
+    status_btn = discord.ui.Button(
+        label="Статус", url=channel_url(gid, status_id))
+    roles_btn = discord.ui.Button(
+        label="Роли", url=channel_url(gid, roles_id))
 
-    # «Тикет» — только реальная ссылка на опубликованную карточку
-    # тикетов (ui_panel_bindings), без выдуманных message id.
-    ticket_ids = None
-    try:
-        tb = await ui_bindings_store.get(gid, "ticket_panel")
-        if tb and tb.active and tb.channel_id == channel_routing.configured_id(gid, "tickets"):
-            ticket_ids = (tb.channel_id, tb.message_id)
-    except Exception:  # noqa: BLE001
-        ticket_ids = None
-
-    nonce = f"info:{gid}"
-    return (
-        social_panel_style.build_info(
-            rules_btn, faq_btn,
-            guild_id=gid, roles_id=roles_id,
-            description=description,
-            art=_art_ref("info.webp"), nonce=nonce,
-            ticket_channel_id=(
-                ticket_ids[0] if ticket_ids else None),
-            ticket_message_id=(
-                ticket_ids[1] if ticket_ids else None),
-        ),
-        None,
+    view = social_panel_style.build_info(
+        rules_btn, roles_btn, status_btn,
+        description=description,
+        art=_art_ref("info.webp"),
     )
+    # Каноническая карточка: без design-meta футера/аватара команды.
+    view._rz3_no_footer = True
+    return view, None
 
 
-async def role_menu_emojis(guild) -> dict[str, discord.PartialEmoji]:
-    """Use only configured, existing guild emojis; no arbitrary name adoption."""
-    from config import BADGE_EMOJIS
-    from services.settings_service import settings_service
-    mapping = dict(BADGE_EMOJIS)
-    persisted = settings_service.peek(guild.id, "discord.asset_emoji_map")
-    if isinstance(persisted, dict):
-        mapping.update(persisted)
-    wanted = {}
-    for key, raw in mapping.items():
-        if (key.startswith("badge_") or key in {
-                "role_menu_events", "role_menu_news", "role_menu_free_fire",
-                "role_menu_boy", "role_menu_girl"}) and str(raw).isdecimal() and int(raw) > 0:
-            wanted[key] = int(raw)
-    if not wanted:
-        return {}
-    fetch = getattr(guild, "fetch_emojis", None)
-    if fetch is None:
-        return {}
-    live = {e.id: e for e in await fetch()}
-    result = {}
-    for name, eid in wanted.items():
-        e = live.get(eid)
-        if (e is not None and e.name == name and not e.animated
-                and e.available and not e.roles):
-            result[name] = discord.PartialEmoji(name=name, id=eid, animated=False)
-    return result
-
-
-def _role_options(guild_id: int, group: str, limit: int = 25, *, emojis=None):
+def _role_options(guild: discord.Guild, guild_id: int, group: str,
+                  limit: int = 25):
     """SelectOption для self-assign ролей группы, у которых задан
-    Discord role ID в discord.role_map. Без ID — fail-closed."""
+    Discord role ID в discord.role_map. Без ID — fail-closed.
+    Эмодзи опции — кастомный badge_*/role_menu_* гильдии."""
     from services import role_catalog
     rmap = role_catalog.role_map(guild_id)
     opts = []
@@ -229,10 +189,18 @@ def _role_options(guild_id: int, group: str, limit: int = 25, *, emojis=None):
         rid = rmap.get(asset.id)
         if rid is None:
             continue
-        prefix = "badge_" if asset.group in role_catalog.COLOR_GROUPS else "role_menu_"
+        emoji_name = (
+            f"badge_{asset.id}"
+            if group in (role_catalog.GROUP_REGULAR,
+                         role_catalog.GROUP_BOOSTER)
+            else f"role_menu_{asset.id}")
+        emoji = None
+        guild_emojis = getattr(guild, "emojis", None)
+        if guild_emojis is not None:
+            emoji = discord.utils.get(guild_emojis, name=emoji_name)
         opts.append(discord.SelectOption(
             label=asset.name[:100], value=asset.id[:100],
-            emoji=(emojis or {}).get(prefix + asset.id)))
+            emoji=emoji))
         if len(opts) >= limit:
             break
     return opts
@@ -244,6 +212,19 @@ def _placeholder_select(placeholder: str, custom_id: str):
         options=[discord.SelectOption(
             label="не настроено", value="__none__")],
         min_values=0, max_values=1)
+
+
+def _with_clear_option(opts: list) -> list:
+    """Первой опцией — «Очистить» (снять выбранную роль раздела).
+
+    Лимит Discord — 25 опций; если каталог уже полон, опцию не добавляем.
+    """
+    if len(opts) >= 25:
+        return opts
+    return [discord.SelectOption(
+        label="Очистить", value="__clear__",
+        description="Снять выбранную роль этого раздела",
+    )] + list(opts)
 
 
 async def build_roles_view(guild: discord.Guild, channel_id: int):
@@ -261,18 +242,19 @@ async def build_roles_view(guild: discord.Guild, channel_id: int):
 
     from services import role_catalog
     configured = role_catalog.configured_keys(gid)
-    emojis = await role_menu_emojis(guild)
 
-    color_opts = _role_options(gid, role_catalog.GROUP_REGULAR, emojis=emojis)
+    raw_color = _role_options(guild, gid, role_catalog.GROUP_REGULAR)
+    color_opts = _with_clear_option(raw_color) if raw_color else []
     if color_opts:
         color_select = discord.ui.Select(
             placeholder="цвет", custom_id=f"rz3:roles:{gid}:color",
-            options=color_opts, min_values=1, max_values=1)
+            options=color_opts, min_values=0, max_values=1)
     else:
         color_select = _placeholder_select(
             "цвет", f"rz3:roles:{gid}:color")
 
-    notif_opts = _role_options(gid, role_catalog.GROUP_NOTIFICATION, emojis=emojis)
+    raw_notif = _role_options(guild, gid, role_catalog.GROUP_NOTIFICATION)
+    notif_opts = _with_clear_option(raw_notif) if raw_notif else []
     if notif_opts:
         notif_select = discord.ui.Select(
             placeholder="уведомления",
@@ -284,7 +266,7 @@ async def build_roles_view(guild: discord.Guild, channel_id: int):
             "уведомления", f"rz3:roles:{gid}:notif")
 
     # пол — взаимоисключающая пара boy/girl (functional, self-assign)
-    gender_opts = _role_options(gid, role_catalog.GROUP_FUNCTIONAL, emojis=emojis)
+    gender_opts = _role_options(guild, gid, role_catalog.GROUP_FUNCTIONAL)
     gender_opts = [o for o in gender_opts
                    if o.value in role_catalog.GENDER_KEYS]
     gender_select = None
@@ -292,20 +274,22 @@ async def build_roles_view(guild: discord.Guild, channel_id: int):
         gender_select = discord.ui.Select(
             placeholder="пол",
             custom_id=f"rz3:roles:{gid}:gender",
-            options=gender_opts, min_values=0, max_values=1)
+            options=_with_clear_option(gender_opts),
+            min_values=0, max_values=1)
 
     # --- бустеры: 5 эксклюзивных цветовых ролей, если бустер-роль есть ---
     booster_select = None
     from config import BOOSTER_ROLE_ID
     booster = guild.get_role(BOOSTER_ROLE_ID)
-    boost_opts = _role_options(gid, role_catalog.GROUP_BOOSTER, emojis=emojis)
+    boost_opts = _role_options(guild, gid, role_catalog.GROUP_BOOSTER)
     if booster is not None and boost_opts:
         booster_select = discord.ui.Select(
             placeholder="цвет бустера",
             custom_id=f"rz3:roles:{gid}:boost",
-            options=boost_opts, min_values=1, max_values=1)
+            options=_with_clear_option(boost_opts),
+            min_values=0, max_values=1)
 
-    interactive = bool(color_opts)
+    interactive = bool(raw_color)
     return social_panel_style.build_roles(
         color_select, notif_select,
         booster_select=booster_select,
@@ -314,8 +298,92 @@ async def build_roles_view(guild: discord.Guild, channel_id: int):
         guild_id=gid, chat_id=chat_id,
         top=_art_ref("roles_top.webp"),
         bottom=_art_ref("roles_bottom.webp"),
-        nonce=f"roles:{gid}",
     )
+
+
+# Файлы для участников — группы и точные ссылки из ТЗ.
+# icon — имя кастомного эмодзи гильдии (исходники
+# assets/panels/file_icons/, админ загружает как emoji).
+# Без эмодзи в гильдии — строка рендерится просто ссылкой.
+_FILES_GROUPS: tuple[tuple[str, tuple[tuple[str, str, str], ...]], ...] = (
+    ("ФАЙЛЫ", (
+        ("FF V7A", "https://drive.google.com/file/d/"
+                   "1lakW1hLvWuw1sWy6U3Jx_RczQEZvoN-C/view?usp=sharing",
+         "file_ff"),
+        ("BS Cleaner", "https://drive.google.com/file/d/"
+                       "1T981us_A2As_cHlLi64G77Eqa36UMSrg/view?usp=sharing",
+         "file_bsc"),
+    )),
+    ("ЭМУЛЯТОРЫ", (
+        ("MSI 5.22.75.6322", "https://drive.google.com/file/d/"
+                            "1sgOUoBAmQGkLoq-FS_3t_ve_4bYeVEp6/view?usp=sharing",
+         "file_msi"),
+        ("MSI 5.21.151.6303", "https://drive.google.com/file/d/"
+                              "1etrmnqbwp7G6Hm21Y8G3jdbGGkSDh1nj/view?usp=sharing",
+         "file_msi"),
+        ("MSI 5.12.120.6303", "https://drive.google.com/file/d/"
+                              "1C1Dqxn7Ep3FT2MONrbwf-wuIX5YQv0ru/view?usp=sharing",
+         "file_msi"),
+        ("MSI 5.9.300.6315", "https://drive.google.com/file/d/"
+                             "1dYqIhxNjQV6hSh1usfKJMAccn8WXXvsV/view?usp=sharing",
+         "file_msi"),
+    )),
+    ("ДЛЯ ПК", (
+        ("Windows 10/11 activation", "https://drive.google.com/file/d/"
+                                     "1rgbtMh49NwrvIZ-k9vFV4t3Bnj-8BGkj/view?usp=sharing",
+         "file_win"),
+    )),
+)
+
+# Роль, которую тегает Files Card (уведомление при публикации).
+_FILES_PING_ROLE_ID = 1268968155322257549
+
+# Плоский список (name, url) — для тестов и обратной совместимости.
+_FILES_ENTRIES: tuple[tuple[str, str | None], ...] = tuple(
+    (name, url)
+    for _group, items in _FILES_GROUPS
+    for name, url, _icon in items
+)
+
+
+async def build_files_view(guild: discord.Guild, channel_id: int):
+    """Панель файлов D8: Gojo-баннер + три группы ссылок.
+
+    Иконки приложений — кастомные эмодзи гильдии file_ff/file_bsc/
+    file_msi/file_win (~20px инлайн перед названием). Без эмодзи —
+    строка остаётся обычной ссылкой.
+    """
+    guild_emojis = getattr(guild, "emojis", None)
+    header = (
+        "## 🪽 ) ノライズ // библиотека\n"
+        "-# хз какбута нужное чот"
+    )
+    blocks = []
+    for gtitle, items in _FILES_GROUPS:
+        rows = []
+        for name, url, icon_name in items:
+            prefix = ""
+            if guild_emojis is not None:
+                emoji = discord.utils.get(guild_emojis, name=icon_name)
+                if emoji is not None:
+                    prefix = f"{emoji} "
+            rows.append(
+                f"{prefix}[{name}]({url})" if url
+                else f"{prefix}**{name}** — _ссылка скоро_")
+        blocks.append(f"**// {gtitle}**\n" + "\n\n".join(rows))
+    container = discord.ui.Container()
+    art = _art_ref("gojo_organizer_mock.jpg")
+    if art:
+        container.add_item(social_panel_style._gallery(art))
+    # Уведомление роли — отдельной строкой в самом низу карточки.
+    # Пинг срабатывает только при публикации (allowed_mentions в
+    # publish_panel для slot 'files'); правка сообщения не уведомляет.
+    content = (header + "\n\n" + "\n\n".join(blocks)
+               + f"\n\n<@&{_FILES_PING_ROLE_ID}>")
+    container.add_item(discord.ui.TextDisplay(content=content))
+    view = discord.ui.LayoutView(timeout=None)
+    view.add_item(container)
+    return view, None
 
 
 def _hub_view(slot: str, surface: str, kind: str, pairs,
@@ -332,23 +400,14 @@ def _hub_view(slot: str, surface: str, kind: str, pairs,
             status_button=status_button)
     if kind == "profile":
         return social_panel_style.build_hub(
-            "profile", buttons, thumb=_art_ref("profile.jpg"), nonce=f"{slot}:{guild_id}")
+            "profile", buttons, nonce=f"{slot}:{guild_id}")
     if kind == "shop":
         return social_panel_style.build_hub(
-            "shop", buttons, thumb=_art_ref("shop.png"), nonce=f"{slot}:{guild_id}")
+            "shop", buttons, nonce=f"{slot}:{guild_id}")
     if kind == "tickets":
         return social_panel_style.build_hub(
             "tickets", buttons, nonce=f"{slot}:{guild_id}")
     raise ValueError(f"unknown hub kind: {kind}")
-
-
-SOFT_INFO_COPY = ("добро пожаловать на наш сервер!\n"
-                  "место, где можно найти своих людей, общаться и проводить время вместе.")
-
-
-def ticket_panel_embed():
-    return discord.Embed(description="◜ нужна помощь?\nСоздай тикет, если хочешь обратиться к администрации.",
-                         color=0x454545)
 
 
 async def _build_ticket_panel(guild: discord.Guild, channel_id: int):
@@ -367,41 +426,12 @@ PANEL_BUILDERS: dict[str, dict[str, Any]] = {}
 
 
 def _register():
+    # Минимальная версия: только утверждённые карточки —
+    # info, roles, org и два рейтинга активности (voice/msgs).
     PANEL_BUILDERS.update({
         "info": {"route": "info", "build": build_info_view},
         "roles": {"route": "roles", "build": build_roles_view},
-        "profile_hub": {
-            "route": "bots",
-            "build": lambda g, c: _hub_view(
-                "profile_hub", "bots",
-                "profile",
-                (("profile", "Мой профиль"), ("stats", "Статистика")),
-                g.id, c),
-        },
-        "shop_hub": {
-            "route": "bots",
-            "build": lambda g, c: _hub_view(
-                "shop_hub", "bots",
-                "shop",
-                (("shop", "Магазин"), ("wallet", "Кошелёк"),
-                 ("inventory", "Инвентарь")),
-                g.id, c),
-        },
-        "ticket_hub": {
-            "route": "tickets",
-            "build": lambda g, c: _hub_view(
-                "ticket_hub", "tickets",
-                "tickets",
-                (("open", "Создать тикет"),),
-                g.id, c),
-        },
-        # Функциональная карточка тикетов (cogs/social_tickets):
-        # публикуется только при полностью настроенном TicketService —
-        # иначе build вернет reason, publish fail-closed.
-        "ticket_panel": {
-            "route": "tickets",
-            "build": _build_ticket_panel,
-        },
+        "files": {"route": "files", "build": build_files_view},
     })
     for kind in ratings_board.KINDS:
         PANEL_BUILDERS[f"ratings_{kind}"] = {
@@ -438,7 +468,7 @@ async def build_slot_view(
 
 
 async def publish_panel(
-    bot, guild: discord.Guild, slot: str, *, existing_only: bool = False
+    bot, guild: discord.Guild, slot: str
 ) -> str:
     """Опубликовать/актуализировать каноническую карточку slot.
 
@@ -460,8 +490,6 @@ async def publish_panel(
     expected = existing.generation if existing else 0
 
     if slot == ORG_SLOT:
-        if existing_only:
-            return "unsupported_existing_only"
         return await _publish_org(bot, guild, channel, existing,
                                   expected)
 
@@ -478,12 +506,10 @@ async def publish_panel(
             msg = await channel.fetch_message(existing.message_id)
             if msg.author.id == bot.user.id:
                 edit_kwargs: dict[str, Any] = {}
-                if slot == "ticket_panel":
-                    edit_kwargs["embed"] = ticket_panel_embed()
                 missing = [
                     p for p in art_paths if not _has_art(msg, p.name)]
                 if missing:
-                    edit_kwargs["attachments"] = list(msg.attachments) + [
+                    edit_kwargs["attachments"] = [
                         discord.File(str(p), filename=p.name)
                         for p in missing
                     ]
@@ -493,23 +519,24 @@ async def publish_panel(
                     **edit_kwargs,
                 )
                 return "updated"
-            return "foreign_message"
-        except discord.NotFound:
-            logger.info("panel %s message %s deleted; republishing",
+        except Exception:  # noqa: BLE001
+            logger.info("panel %s message %s unavailable; republishing",
                         slot, existing.message_id)
 
-    if existing_only:
-        return "missing_existing_message"
     send_kwargs: dict[str, Any] = {}
-    if slot == "ticket_panel":
-        send_kwargs["embed"] = ticket_panel_embed()
     if art_paths:
         files = [
             discord.File(str(p), filename=p.name) for p in art_paths]
         send_kwargs["files" if len(files) > 1 else "file"] = (
             files if len(files) > 1 else files[0])
+    # Files Card: пинг роли внизу карточки — только эта роль,
+    # без пользователей/@everyone. При edit уведомлений нет.
+    send_mentions = discord.AllowedMentions.none()
+    if slot == "files":
+        send_mentions = discord.AllowedMentions(
+            roles=[discord.Object(id=_FILES_PING_ROLE_ID)])
     msg = await channel.send(
-        view=view, allowed_mentions=discord.AllowedMentions.none(),
+        view=view, allowed_mentions=send_mentions,
         **send_kwargs)
     try:
         await ui_bindings_store.bind(
