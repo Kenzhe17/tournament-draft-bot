@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+from utils.tournament_names import player_nickname
+
 from config import replace_emojis, GUILD_ID
 
 import asyncio
@@ -119,7 +121,9 @@ class PlayerSelectView(discord.ui.View):
             min_values=1,
             max_values=1,
             options=[
-                discord.SelectOption(label=label[:100], value=value)
+                discord.SelectOption(label=label[:100], value=value,
+                    description=(f"ID {value}" if value.isdigit() else value[:100])
+                    if sum(1 for name, _ in self.players if name == label) > 1 else None)
                 for label, value in current_players
             ]
         )
@@ -186,6 +190,10 @@ class CircleSelectButton(discord.ui.Button):
         self.circle_name = circle_name
 
     async def callback(self, interaction: discord.Interaction) -> None:
+        await self._join(interaction)
+
+    async def _join(self, interaction: discord.Interaction, *,
+                    confirmed_id=None, confirmed_name=None) -> None:
         try:
             tournament = store.get(self.guild_id, self.channel_id)
             if not tournament or tournament.phase != TournamentPhase.SETUP:
@@ -193,6 +201,11 @@ class CircleSelectButton(discord.ui.Button):
                     replace_emojis("Турнир не в фазе настройки."),
                     ephemeral=True
                 )
+                return
+
+            if confirmed_id is not None and str(tournament.id) != confirmed_id:
+                await interaction.response.send_message(
+                    "Этот турнир уже сменился. Войди заново.", ephemeral=True)
                 return
 
             from services import vac_service
@@ -256,6 +269,20 @@ class CircleSelectButton(discord.ui.Button):
             # повторяться у разных пользователей и меняться со временем.
             user_id = interaction.user.id
             user_name = interaction.user.display_name or interaction.user.name
+
+            from utils.tournament_names import needs_warning
+            from views.tournament_nickname_warning import show_warning
+            current = store.get(self.guild_id, self.channel_id)
+            if current is not tournament or current.phase != TournamentPhase.SETUP:
+                await interaction.response.send_message(
+                    "Турнир изменился. Повтори вход.", ephemeral=True)
+                return
+            registered_name, _ = _find_entry_by_uid(tournament, user_id)
+            if registered_name is None and needs_warning(user_name) and (
+                confirmed_id != str(tournament.id) or confirmed_name != user_name
+            ):
+                await show_warning(interaction, self, tournament.id, user_name)
+                return
 
             # Legacy-записи без user_id: если display_name совпадает
             # с уже сохранённым именем без привязанного ID — считаем
@@ -340,6 +367,10 @@ class JoinPoolButton(discord.ui.Button):
         self.limit = limit
 
     async def callback(self, interaction: discord.Interaction) -> None:
+        await self._join(interaction)
+
+    async def _join(self, interaction: discord.Interaction, *,
+                    confirmed_id=None, confirmed_name=None) -> None:
         try:
             tournament = store.get(self.guild_id, self.channel_id)
             if not tournament or tournament.phase != TournamentPhase.SETUP:
@@ -347,6 +378,11 @@ class JoinPoolButton(discord.ui.Button):
                     replace_emojis("Турнир не в фазе настройки."),
                     ephemeral=True
                 )
+                return
+
+            if confirmed_id is not None and str(tournament.id) != confirmed_id:
+                await interaction.response.send_message(
+                    "Этот турнир уже сменился. Войди заново.", ephemeral=True)
                 return
 
             from services import vac_service
@@ -395,6 +431,20 @@ class JoinPoolButton(discord.ui.Button):
             # Идентификация по Discord user_id (см. CircleSelectButton).
             user_id = interaction.user.id
             user_name = interaction.user.display_name or interaction.user.name
+
+            from utils.tournament_names import needs_warning
+            from views.tournament_nickname_warning import show_warning
+            current = store.get(self.guild_id, self.channel_id)
+            if current is not tournament or current.phase != TournamentPhase.SETUP:
+                await interaction.response.send_message(
+                    "Турнир изменился. Повтори вход.", ephemeral=True)
+                return
+            registered_name, _ = _find_entry_by_uid(tournament, user_id)
+            if registered_name is None and needs_warning(user_name) and (
+                confirmed_id != str(tournament.id) or confirmed_name != user_name
+            ):
+                await show_warning(interaction, self, tournament.id, user_name)
+                return
 
             existing_name, _loc = _find_entry_by_uid(tournament, user_id)
             if existing_name is None:
@@ -535,9 +585,7 @@ def _player_select_entries(tournament: Tournament) -> list[tuple[str, str]]:
 
     value = str(user_id) для записей с Discord ID, иначе 'n:<имя>'.
     """
-    if tournament.formation_mode in (
-        FormationMode.RANDOM, FormationMode.BALANCED_SR
-    ):
+    if tournament.formation_mode == FormationMode.RANDOM:
         names = list(tournament.players_pool)
     else:
         names = list(tournament.all_players)
@@ -545,7 +593,7 @@ def _player_select_entries(tournament: Tournament) -> list[tuple[str, str]]:
     for name in names:
         uid = tournament.player_user_ids.get(name, 0)
         value = str(uid) if uid and uid > 0 else f"n:{name}"
-        entries.append((name, value))
+        entries.append((player_nickname(tournament, name), value))
     return entries
 
 
@@ -1162,7 +1210,7 @@ class DeletePlayerButton(discord.ui.Button):
             return
 
         # Get list of all players
-        if tournament.formation_mode in (FormationMode.RANDOM, FormationMode.BALANCED_SR):
+        if tournament.formation_mode == FormationMode.RANDOM:
             players = list(tournament.players_pool)
         else:
             players = list(tournament.all_players)
@@ -1216,7 +1264,7 @@ class DeletePlayerButton(discord.ui.Button):
                 return
             removed_uid = tournament.player_user_ids.get(player_name)
 
-            if tournament.formation_mode in (FormationMode.RANDOM, FormationMode.BALANCED_SR):
+            if tournament.formation_mode == FormationMode.RANDOM:
                 if player_name not in tournament.players_pool:
                     try:
                         await interaction.followup.send(
@@ -1299,7 +1347,7 @@ class SwapPlayersButton(discord.ui.Button):
             return
 
         # Get list of all players
-        if tournament.formation_mode in (FormationMode.RANDOM, FormationMode.BALANCED_SR):
+        if tournament.formation_mode == FormationMode.RANDOM:
             players = list(tournament.players_pool)
         else:
             players = list(tournament.all_players)
@@ -1454,7 +1502,7 @@ class MovePlayerButton(discord.ui.Button):
             return
 
         # Get list of all players
-        if tournament.formation_mode in (FormationMode.RANDOM, FormationMode.BALANCED_SR):
+        if tournament.formation_mode == FormationMode.RANDOM:
             players = list(tournament.players_pool)
         else:
             players = list(tournament.all_players)
@@ -1630,167 +1678,6 @@ class AdminAddButton(discord.ui.Button):
             pass
 
 
-class AutoDistributeButton(discord.ui.Button):
-    """Кнопка для автоматического распределения по ELO."""
-
-    def __init__(self, guild_id: int, channel_id: int):
-        super().__init__(
-            style=discord.ButtonStyle.secondary,
-            label="Распределить по ELO",
-            custom_id=f"auto_distribute:{guild_id}:{channel_id}",
-        )
-        self.guild_id = guild_id
-        self.channel_id = channel_id
-
-    async def callback(self, interaction: discord.Interaction) -> None:
-        from utils.permissions import can_manage_channel_tournament
-        if not can_manage_channel_tournament(interaction.user, interaction.guild, self.channel_id):
-            try:
-                await interaction.response.send_message(
-                    replace_emojis("Только организаторы (роль 'org') могут распределять игроков."),
-                    ephemeral=True
-                )
-            except discord.NotFound:
-                pass
-            return
-
-        tournament = store.get(self.guild_id, self.channel_id)
-        if not tournament or tournament.phase != TournamentPhase.SETUP:
-            try:
-                await interaction.response.send_message(
-                    replace_emojis("Турнир не в фазе настройки."),
-                    ephemeral=True
-                )
-            except discord.NotFound:
-                pass
-            return
-
-        if tournament.formation_mode != FormationMode.ELO:
-            try:
-                await interaction.response.send_message(
-                    replace_emojis("Турнир создан не в режиме ELO. Используйте /tournament create с параметром formation=elo."),
-                    ephemeral=True
-                )
-            except discord.NotFound:
-                pass
-            return
-
-        # Check if we have enough players
-        total_players = len(tournament.all_players)
-        required_players = int(tournament.size.value)
-        if total_players < required_players:
-            try:
-                await interaction.response.send_message(
-                    f"Недостаточно игроков для распределения. Нужно {required_players}, есть {total_players}.",
-                    ephemeral=True
-                )
-            except discord.NotFound:
-                pass
-            return
-
-        # Distribute by ELO
-        await tournament.distribute_by_elo(self.guild_id)
-        store.set(tournament)
-
-        from services import tournament_audit_service as _audit_svc
-        await _audit(
-            interaction, tournament, _audit_svc.A.AUTO_DISTRIBUTE,
-            after={"mode": "elo"},
-        )
-
-        bot: TournamentBot = interaction.client  # type: ignore[assignment]
-        await bot.update_tournament_message(interaction.guild, tournament)
-
-        try:
-            await interaction.response.send_message(
-                replace_emojis("Игроки распределены по кругам на основе ELO!"),
-                ephemeral=True
-            )
-        except discord.NotFound:
-            pass
-
-
-class AutoDistributeAvgButton(discord.ui.Button):
-    """Кнопка для автоматического распределения по Skill Rating."""
-
-    def __init__(self, guild_id: int, channel_id: int):
-        super().__init__(
-            style=discord.ButtonStyle.secondary,
-            label="Распределить по Skill Rating",
-            custom_id=f"auto_distribute_avg:{guild_id}:{channel_id}",
-        )
-        self.guild_id = guild_id
-        self.channel_id = channel_id
-
-    async def callback(self, interaction: discord.Interaction) -> None:
-        from utils.permissions import can_manage_channel_tournament
-        if not can_manage_channel_tournament(interaction.user, interaction.guild, self.channel_id):
-            try:
-                await interaction.response.send_message(
-                    replace_emojis("Только организаторы (роль 'org') могут распределять игроков."),
-                    ephemeral=True
-                )
-            except discord.NotFound:
-                pass
-            return
-
-        tournament = store.get(self.guild_id, self.channel_id)
-        if not tournament or tournament.phase != TournamentPhase.SETUP:
-            try:
-                await interaction.response.send_message(
-                    replace_emojis("Турнир не в фазе настройки."),
-                    ephemeral=True
-                )
-            except discord.NotFound:
-                pass
-            return
-
-        if tournament.formation_mode != FormationMode.SKILL:
-            try:
-                await interaction.response.send_message(
-                    replace_emojis("Турнир создан не в режиме Skill. Используйте /tournament create с параметром formation=skill."),
-                    ephemeral=True
-                )
-            except discord.NotFound:
-                pass
-            return
-
-        # Check if we have enough players
-        total_players = len(tournament.all_players)
-        required_players = int(tournament.size.value)
-        
-        if total_players < required_players:
-            try:
-                await interaction.response.send_message(
-                    f"Недостаточно игроков для распределения. Нужно {required_players}, есть {total_players}.",
-                    ephemeral=True
-                )
-            except discord.NotFound:
-                pass
-            return
-
-        # Distribute by Skill Rating
-        await tournament.distribute_by_skill_rating(self.guild_id)
-        store.set(tournament)
-
-        from services import tournament_audit_service as _audit_svc
-        await _audit(
-            interaction, tournament, _audit_svc.A.AUTO_DISTRIBUTE,
-            after={"mode": "skill"},
-        )
-
-        bot: TournamentBot = interaction.client  # type: ignore[assignment]
-        await bot.update_tournament_message(interaction.guild, tournament)
-
-        try:
-            await interaction.response.send_message(
-                replace_emojis("Игроки распределены по кругам на основе Skill Rating!"),
-                ephemeral=True
-            )
-        except discord.NotFound:
-            pass
-
-
 class StartTournamentButton(discord.ui.Button):
     """Кнопка для запуска турнира."""
 
@@ -1874,7 +1761,7 @@ class StartTournamentButton(discord.ui.Button):
                 return
 
         # Check if tournament is ready to start based on formation mode
-        if tournament.formation_mode in (FormationMode.RANDOM, FormationMode.BALANCED_SR):
+        if tournament.formation_mode == FormationMode.RANDOM:
             # RANDOM mode: check if players_pool has enough players
             required_players = int(tournament.size.value)
             current_players = len(tournament.players_pool)
@@ -1888,7 +1775,7 @@ class StartTournamentButton(discord.ui.Button):
                     pass
                 return
         else:
-            # ELO/SKILL modes: check circles
+            # DRAFT: check circles
             if not tournament.is_setup_complete:
                 captain_count = tournament.captain_count
                 try:
@@ -1925,13 +1812,9 @@ class StartTournamentButton(discord.ui.Button):
             )
 
         launch_text = (
-            "Турнир запущен! Команды сбалансированы по Skill Rating."
-            if tournament.formation_mode == FormationMode.BALANCED_SR
-            else (
-                "Турнир запущен! Игроки распределены случайно."
-                if tournament.formation_mode == FormationMode.RANDOM
-                else "Турнир запущен!"
-            )
+            "Турнир запущен! Игроки распределены случайно."
+            if tournament.formation_mode == FormationMode.RANDOM
+            else "Турнир запущен!"
         )
         try:
             await interaction.response.send_message(
@@ -1955,21 +1838,14 @@ async def launch_tournament_formation(
     (или восстановлением после рестарта). Повторный запуск
     защищён проверкой фазы RULES_VOTING на стороне сервиса.
     """
-    # Handle automatic formation modes (random / balanced-sr): команды
-    # строятся сразу, драфт пропускается
-    if tournament.formation_mode in (FormationMode.RANDOM, FormationMode.BALANCED_SR):
-        if tournament.formation_mode == FormationMode.BALANCED_SR:
-            error = await tournament.distribute_balanced_sr(tournament.guild_id)
-            if error:
-                try:
-                    await channel.send(error)
-                except Exception:
-                    pass
-                return
-        else:
-            # Random mode: distribute randomly and skip draft
-            tournament.distribute_randomly()
+    # RANDOM: команды строятся сразу, драфт пропускается
+    if tournament.formation_mode == FormationMode.RANDOM:
+        # Random mode: distribute randomly and skip draft
+        tournament.distribute_randomly()
         store.set(tournament)
+
+        # Minimum runtime: инициализация коэффициентов ставок
+        # удалена вместе с экономическим модулем.
 
         if bot is not None:
             await bot.update_tournament_message(guild, tournament)
@@ -1977,7 +1853,7 @@ async def launch_tournament_formation(
         # Публичных сообщений в канал нет — статус виден
         # в обновлённой карточке турнира.
     else:
-        # ELO/SKILL modes: shuffle circles and start draft
+        # DRAFT: shuffle circles and start draft
         tournament.shuffle_circles()
         tournament.start_draft()
         store.set(tournament)
@@ -2138,14 +2014,14 @@ class SetupView(discord.ui.View):
         self.registration_state = tournament.registration
 
         # Show different buttons based on formation mode
-        if tournament.formation_mode in (FormationMode.RANDOM, FormationMode.BALANCED_SR):
+        if tournament.formation_mode == FormationMode.RANDOM:
             # RANDOM mode: single join button with counter
             current = len(tournament.players_pool)
             limit = int(tournament.size.value)
             join_button = JoinPoolButton(tournament.guild_id, tournament.channel_id, current, limit)
             self.add_item(join_button)
         else:
-            # ELO/SKILL modes: circle buttons
+            # DRAFT: circle buttons
             circle_counts = tournament.get_circle_counts()
 
             # Always show all 4 circles with the same buttons
@@ -2217,9 +2093,7 @@ class OrgMenuButton(discord.ui.Button):
 def _org_menu_text(tournament: Tournament) -> str:
     """Сводка карточки 'УПРАВЛЕНИЕ ТУРНИРОМ'."""
     size = int(tournament.size.value)
-    if tournament.formation_mode in (
-        FormationMode.ELO, FormationMode.SKILL, FormationMode.DRAFT
-    ):
+    if tournament.formation_mode == FormationMode.DRAFT:
         total = sum(
             len(getattr(tournament, f"circle{i}", []))
             for i in range(1, 5)
@@ -2294,9 +2168,7 @@ class OrgPlayersPanel(_OrgSubPanel):
             SwapPlayersButton(gid, cid),
             MovePlayerButton(gid, cid),
         ]
-        if tournament.formation_mode in (
-            FormationMode.ELO, FormationMode.SKILL, FormationMode.DRAFT
-        ):
+        if tournament.formation_mode == FormationMode.DRAFT:
             for circle in range(1, 5):
                 buttons.append(AdminAddButton(
                     gid, cid, circle, circle_names[circle]))
@@ -2316,18 +2188,6 @@ class OrgSettingsPanel(_OrgSubPanel):
             gid, cid, tournament.registration == RegistrationState.ISOLATED))
         buttons.append(LimitButton(gid, cid))
         super().__init__(tournament, *buttons)
-
-
-class OrgAutoPanel(_OrgSubPanel):
-    """Автораспределение по ELO/SKILL."""
-
-    def __init__(self, tournament: Tournament):
-        gid, cid = tournament.guild_id, tournament.channel_id
-        if tournament.formation_mode == FormationMode.ELO:
-            button = AutoDistributeButton(gid, cid)
-        else:
-            button = AutoDistributeAvgButton(gid, cid)
-        super().__init__(tournament, button)
 
 
 class OrgNotifyPanel(_OrgSubPanel):
@@ -2351,11 +2211,6 @@ class OrgActionSelect(discord.ui.Select):
                 value="players",
                 description="Удалить, обменять, переместить, добавить"),
         ]
-        if formation_mode in (FormationMode.ELO, FormationMode.SKILL):
-            options.append(discord.SelectOption(
-                label="Автораспределение",
-                value="auto",
-                description="Распределить участников автоматически"))
         options += [
             discord.SelectOption(
                 label="Настройки регистрации",
@@ -2418,10 +2273,6 @@ class OrgActionSelect(discord.ui.Select):
             "settings": OrgSettingsPanel,
             "notify": OrgNotifyPanel,
         }.get(value)
-        if value == "auto" and tournament.formation_mode in (
-            FormationMode.ELO, FormationMode.SKILL
-        ):
-            panel_cls = OrgAutoPanel
         if panel_cls is None:
             try:
                 await interaction.response.send_message(
@@ -2433,7 +2284,6 @@ class OrgActionSelect(discord.ui.Select):
 
         titles = {
             "players": "Управление игроками",
-            "auto": "Автораспределение",
             "settings": "Настройки регистрации",
             "notify": "Уведомление",
         }
@@ -2675,9 +2525,8 @@ class NotifyButton(discord.ui.Button):
                 total_players = len(tournament.players_pool)
                 total_needed = int(tournament.size.value)
 
-                # For ELO/SKILL modes, count players in circles
-                # instead of pool
-                if tournament.formation_mode in [FormationMode.ELO, FormationMode.SKILL, FormationMode.DRAFT]:
+                # DRAFT: count players in circles instead of pool
+                if tournament.formation_mode == FormationMode.DRAFT:
                     total_players = 0
                     for circle_num in range(1, 5):
                         circle_data = getattr(tournament, f"circle{circle_num}", [])
@@ -2692,8 +2541,8 @@ class NotifyButton(discord.ui.Button):
                 if missing > 0:
                     description += f"**Не хватает:** {missing} игроков\n"
 
-                # Add circle-specific info for ELO/SKILL modes
-                if tournament.formation_mode in [FormationMode.ELO, FormationMode.SKILL, FormationMode.DRAFT]:
+                # Add circle-specific info for DRAFT
+                if tournament.formation_mode == FormationMode.DRAFT:
                     size_value = int(tournament.size.value)
                     circle_limits_map = {
                         8: {1: 2, 2: 2, 3: 2, 4: 2},

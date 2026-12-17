@@ -304,9 +304,25 @@ class DraftView(discord.ui.View):
         self._add_select()
 
     def _options(self) -> list[discord.SelectOption]:
+        from utils.tournament_names import short_nickname
+        from utils.cosmetics import display_name_for
         options = []
-        for p in self.available_players[:25]:
-            options.append(discord.SelectOption(label=p, value=p))
+
+        def label_for(p):
+            try:
+                uid = int(self.player_user_ids.get(p, 0) or 0)
+            except (TypeError, ValueError):
+                uid = 0
+            return short_nickname(display_name_for(self.guild_id, uid, p) if uid > 0 else p)
+
+        labels = [label_for(p) for p in self.available_players[:25]]
+        for p, label in zip(self.available_players[:25], labels):
+            description = None
+            if labels.count(label) > 1:
+                uid = self.player_user_ids.get(p, 0)
+                description = f"ID {uid}" if uid else p
+            options.append(discord.SelectOption(
+                label=label, value=p, description=description[:100] if description else None))
         return options
 
     def _add_select(self) -> None:

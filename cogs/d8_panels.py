@@ -12,6 +12,7 @@ from __future__ import annotations
 
 import logging
 from collections import defaultdict
+from pathlib import Path
 
 import discord
 from discord import app_commands
@@ -31,6 +32,18 @@ _FLUSH_SECONDS = 60
 _RATINGS_REFRESH_SECONDS = 600
 _RATINGS_SLOTS = ("ratings_voice", "ratings_msgs")
 
+# Иконки Files Card — кастомные эмодзи гильдии; бот дозаливает
+# недостающие при старте, чтобы не делать это вручную.
+_FILE_ICON_EMOJI: tuple[tuple[str, str], ...] = (
+    ("file_ff", "ff.png"),
+    ("file_bsc", "bs_cleaner.png"),
+    ("file_msi", "msi.png"),
+    ("file_win", "windows.png"),
+)
+_FILE_ICON_DIR = (
+    Path(__file__).resolve().parent.parent
+    / "assets" / "panels" / "file_icons")
+
 
 class D8PanelsCog(commands.Cog):
     def __init__(self, bot: commands.Bot) -> None:
@@ -38,6 +51,8 @@ class D8PanelsCog(commands.Cog):
         # (guild_id, day) -> {user_id: count} — накопитель до flush
         self._pending: dict[tuple[int, object], dict[int, int]] = defaultdict(
             lambda: defaultdict(int))
+        # guild_id -> уже проверяли эмодзи Files Card
+        self._file_emoji_guilds: set[int] = set()
 
     # ---------------------------------------------------------- lifecycle
 
@@ -55,12 +70,21 @@ class D8PanelsCog(commands.Cog):
             logger.warning("rating dynamic items registration failed",
                            exc_info=True)
         # I8.8 — persistent селекты панели ролей (color/boost/
-        # notif/gender), stateless custom_id rz3:roles:{gid}:{kind}.
+        # notif/gender) + кнопки «Очистить», stateless custom_id
+        # rz3:roles:{gid}:{kind}[:clear].
         try:
-            from services.role_selects import RoleSelectItem
-            self.bot.add_dynamic_items(RoleSelectItem)
+            from services.role_selects import RoleClearButton, RoleSelectItem
+            self.bot.add_dynamic_items(RoleSelectItem, RoleClearButton)
         except Exception:  # noqa: BLE001
             logger.warning("role select dynamic items failed",
+                           exc_info=True)
+        # Приватные кнопки hub-панелей (rz3:hub:v2:*) — persistent
+        # DynamicItem: привязка проверяется по ui_panel_bindings.
+        try:
+            from services.social_private_hub import HubPrivateButton
+            self.bot.add_dynamic_items(HubPrivateButton)
+        except Exception:  # noqa: BLE001
+            logger.warning("hub private button dynamic items failed",
                            exc_info=True)
         for guild in self.bot.guilds:
             await self._register_guild_views(guild)
@@ -168,6 +192,59 @@ class D8PanelsCog(commands.Cog):
             ephemeral=True,
             allowed_mentions=discord.AllowedMentions.none(),
         )
+
+    # ------------------------------------- Files Card emoji ensure
+
+    async def _ensure_file_emojis(self, guild: discord.Guild) -> None:
+        """Дозаливка иконок Files Card как emoji гильдии (один раз на guild).
+
+        Идемпотентно: существующие имена пропускаются. Без права
+        manage_emojis или при лимите слотов — только warning в лог,
+        карточка и так работает без иконок (fail-safe).
+        """
+        if guild.id in self._file_emoji_guilds:
+            return
+        self._file_emoji_guilds.add(guild.id)
+        me = guild.me
+        if me is None or not me.guild_permissions.manage_emojis:
+            return
+        try:
+            existing = {e.name for e in guild.emojis}
+        except Exception:  # noqa: BLE001
+            existing = set()
+        for name, fname in _FILE_ICON_EMOJI:
+            if name in existing:
+                continue
+            path = _FILE_ICON_DIR / fname
+            if not path.exists():
+                continue
+            try:
+                await guild.create_custom_emoji(
+                    name=name, image=path.read_bytes())
+                logger.info("file card emoji %s uploaded (guild %s)",
+                            name, guild.id)
+            except discord.Forbidden:
+                logger.warning(
+                    "manage_emojis lost in guild %s", guild.id)
+                break
+            except Exception:  # noqa: BLE001
+                logger.warning("file card emoji %s upload failed "
+                               "(guild %s)", name, guild.id, exc_info=True)
+
+    @commands.Cog.listener()
+    async def on_ready(self) -> None:
+        for guild in self.bot.guilds:
+            try:
+                await self._ensure_file_emojis(guild)
+            except Exception:  # noqa: BLE001
+                logger.warning("file emoji ensure failed", exc_info=True)
+
+    @commands.Cog.listener()
+    async def on_guild_join(self, guild: discord.Guild) -> None:
+        try:
+            await self._ensure_file_emojis(guild)
+        except Exception:  # noqa: BLE001
+            logger.warning("file emoji ensure failed", exc_info=True)
 
     # ------------------------------------------------- message counter
 

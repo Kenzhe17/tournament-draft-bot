@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+from utils.tournament_names import player_display, team_display, short_nickname
+
 import discord
 
 from config import ORGANIZER_THUMBNAIL_URL, replace_emojis, get_emoji
@@ -66,70 +68,12 @@ def create_progress_bar(current: int, total: int, length: int = 10) -> str:
     return f"{filled}{empty} {current}/{total}"
 
 
-
-def _player_display(
-    tournament: Tournament, player_name: str, guild_id: int | None = None
-) -> str:
-    """Отображаемое имя игрока в карточке турнира.
-
-    Реальные пользователи (user_id > 0) показываются обычным
-    именем с экипированной косметикой через ``format_player_name``:
-    ``**[TAG]** Ник ICON``. Базовое имя — актуальный
-    member.display_name, иначе сохранённое имя турнира.
-    Упоминания ``<@id>`` в списках не используются; идентификация
-    остаётся по user_id. Тестовые игроки (uid <= 0) и записи без
-    ID показываются сохранённым текстовым именем.
-    """
-    user_id = tournament.player_user_ids.get(player_name)
-    try:
-        uid = int(user_id) if user_id is not None else 0
-    except (TypeError, ValueError):
-        uid = 0
-    gid = guild_id or tournament.guild_id
-    if uid > 0:
-        from utils.cosmetics import display_name_for
-        base = display_name_for(gid, uid, player_name)
-        if gid:
-            formatted = format_player_name(gid, uid, base)
-            badge = role_badge_for(gid, uid)
-            return f"{badge} {formatted}" if badge else formatted
-        return base
-    if gid and user_id:
-        return format_player_name(gid, user_id, player_name)
-    return player_name
+def _player_display(tournament: Tournament, player_name: str, guild_id: int | None = None) -> str:
+    """Display-only nickname cap, cosmetics after truncation."""
+    return player_display(tournament, player_name, guild_id)
 
 
-def role_badge_for(guild_id: int, user_id: int) -> str:
-    """Значок роли из services/role_catalog (emoji badge_<key>).
-
-    Пустая строка — если у игрока нет каталоговой роли или эмодзи
-    не настроен. Fallback — обычный ник без значка.
-    """
-    try:
-        uid = int(user_id or 0)
-        if not guild_id or uid <= 0:
-            return ""
-        from models.tournament import get_bot_instance
-        bot = get_bot_instance()
-        guild = bot.get_guild(int(guild_id)) if bot else None
-        member = guild.get_member(uid) if guild else None
-        if member is None:
-            return ""
-        from config import get_badge_emoji
-        from services import role_catalog
-        inv = {rid: key for key, rid in role_catalog.role_map(guild.id).items()}
-        for role in member.roles:
-            key = inv.get(role.id)
-            if key:
-                emoji = get_badge_emoji(f"badge_{key}")
-                if emoji:
-                    return emoji
-        return ""
-    except Exception:
-        return ""
-
-
-def _circle_line(players: list[str], elo_dict: dict[str, int] | None = None, tournament: Tournament = None, guild_id: int | None = None) -> str:
+def _circle_line(players: list[str], tournament: Tournament = None, guild_id: int = None) -> str:
     """Строка игроков круга или пустой слот."""
     if not players:
         return ""
@@ -140,9 +84,10 @@ def _circle_line(players: list[str], elo_dict: dict[str, int] | None = None, tou
             formatted_name = _player_display(tournament, player_name, guild_id)
         else:
             formatted_name = player_name
+
         player_strings.append(formatted_name)
 
-    return " ".join(player_strings)
+    return " ・ ".join(player_strings)
 
 
 TEAM_NUM_EMOJI_NAMES = [
@@ -174,29 +119,10 @@ def team_roster_names(team_data: dict) -> list[str]:
 
 
 def team_roster_mentions(tournament: Tournament, team_data: dict) -> str:
-    """Состав команды: имя + экипированная косметика.
+    """Compatibility name: roster uses ordinary nicknames, never mentions."""
+    return " ・ ".join(_player_display(tournament, name) for name in team_roster_names(team_data))
 
-    Формат как в остальных карточках турнира:
-    ``**[TAG]** Ник ICON``. Идентификация — по user_id,
-    отображение — по нику (без ``<@id>``).
-    """
-    from utils.cosmetics import display_name_for, format_player_name
 
-    parts = []
-    for name in team_roster_names(team_data):
-        uid = tournament.player_user_ids.get(name)
-        try:
-            uid = int(uid)
-        except (TypeError, ValueError):
-            uid = 0
-        if uid > 0:
-            base = display_name_for(tournament.guild_id, uid, name)
-            badge = role_badge_for(tournament.guild_id, uid)
-            formatted = format_player_name(tournament.guild_id, uid, base)
-            parts.append(f"{badge} {formatted}" if badge else formatted)
-        else:
-            parts.append(name)
-    return " ".join(parts)
 async def _add_teams_block_to_embed(embed: discord.Embed, guild: discord.Guild, tournament: Tournament) -> None:
     """Вспомогательная функция для сквозного отображения команд красивым списком."""
     if not tournament.teams:
@@ -209,7 +135,7 @@ async def _add_teams_block_to_embed(embed: discord.Embed, guild: discord.Guild, 
         captain = team.get("captain", "Unknown")
 
         # Get team name or default to captain name
-        team_name = tournament.team_names.get(i, captain)
+        team_name = team_display(tournament, i, captain)
 
         # Собираем игроков из кругов драфта (всегда круги 1-4)
         players = []
@@ -235,163 +161,59 @@ async def _add_teams_block_to_embed(embed: discord.Embed, guild: discord.Guild, 
     embed.add_field(name="\u200b", value="\n".join(teams_text), inline=False)
 
 
-async def build_setup_embed(
-    tournament: Tournament, guild: discord.Guild
-) -> discord.Embed:
-    """Embed настройки турнира."""
-    status_emoji = "" if tournament.registration == RegistrationState.OPEN else ""
-    # Отображаем фактический режим из состояния турнира —
-    # без fallback на RANDOM для draft/balanced-sr.
-    formation_text = tournament.formation_mode.value.upper()
-    if tournament.registration == RegistrationState.ISOLATED:
-        status_text = "Изолирован"
-    else:
-        status_text = "Открыто" if tournament.registration == RegistrationState.OPEN else "Закрыто"
-
-    # Get organizer info
-    organizer_id = tournament.organizer_id
-    organizer_mention = f"<@{organizer_id}>" if organizer_id else "Не указан"
-
-    # Build description based on formation mode
+async def build_setup_embed(tournament: Tournament, guild: discord.Guild) -> discord.Embed:
+    """Compact native presentation. Same model and callbacks."""
+    from services.native_classic_style import registration_text
+    sections = []
     if tournament.formation_mode == FormationMode.RANDOM:
-        # RANDOM mode: show players pool
-        current = len(tournament.players_pool)
-        limit = int(tournament.size.value)
-
-        # Build player list
-        player_strings = [
-            _player_display(tournament, player_name, guild.id)
-            for player_name in tournament.players_pool
-        ]
-
-        players_text = ", ".join(player_strings) if player_strings else "*"
-
-        description = (
-            f" **Организатор:** {organizer_mention}\n\n"
-            f" **Информация о турнире:**\n"
-            f" Размер: {tournament.size.value}\n"
-            f" Режим формирования: {formation_text}\n"
-            f" Статус регистрации: {status_text}\n"
-            f" **Пул игроков:**\n"
-            f" {players_text}\n\n"
-            f" Участники с тегом {get_emoji('guild_tag')}r!z3 могут входить в закрытые турниры при наличии свободных мест."
-        )
+        pool = tournament.players_pool
+        count = len(pool)
+        for start in range(0, max(1, count), 8):
+            chunk = pool[start:start+8]
+            line = _circle_line(chunk, tournament, guild.id) or "—"
+            title = f"Участники ・ {count}/{tournament.size.value}" if start == 0 else "Участники ・ продолжение"
+            sections.append(f"**{title}**\n{line}")
     else:
-        # ELO/SKILL modes: show circles
-        circle_counts = tournament.get_circle_counts()
-
-        # Build circle sections
-        circle_sections = []
+        counts = tournament.get_circle_counts()
+        count = sum(counts.values())
         for circle in range(1, 5):
-            circle_list = getattr(tournament, f"circle{circle}")
-            circle_name = f"Круг {circle}"
+            players = getattr(tournament, f"circle{circle}")
             limit = tournament.circle_limit(circle)
-            limit_enabled = tournament.circle_limits_enabled.get(circle, True) if circle != 1 else True
-            count = circle_counts[circle]
-
-            if circle == 1:
-                limit_info = f" ({count}/{limit})"
-            elif limit_enabled:
-                limit_info = f" ({count}/{limit})"
-            else:
-                limit_info = f" ({count}/∞)"
-
-            value = _circle_line(circle_list, tournament=tournament, guild_id=guild.id) or "*"
-            circle_sections.append(f" **{circle_name}{limit_info}:**\n {value}")
-
-        description = (
-            f" **Организатор:** {organizer_mention}\n\n"
-            f" **Информация о турнире:**\n"
-            f" Размер: {tournament.size.value}\n"
-            f" Режим формирования: {formation_text}\n"
-            f" Статус регистрации: {status_text}\n"
-            + "\n\n".join(circle_sections) + "\n\n"
-            f" Участники с тегом {get_emoji('guild_tag')}r!z3 могут входить в закрытые турниры при наличии свободных мест."
-        )
-
-    embed = discord.Embed(
-        title=f" {replace_emojis('winner')} {tournament.size.value} | {status_text} | {formation_text}",
-        description=description,
-        color=discord.Color.from_rgb(69, 69, 69)
-    )
-
-    return embed
+            enabled = tournament.circle_limits_enabled.get(circle, True) if circle != 1 else True
+            shown_limit = str(limit) if enabled else "∞"
+            line = _circle_line(players, tournament, guild.id) or "—"
+            sections.append(f"**Круг {circle} ・ {counts[circle]}/{shown_limit}**\n{line}")
+    return discord.Embed(title="◜ битва отрядов", description=registration_text(tournament, sections, count), color=0x454545)
 
 
-async def build_draft_embed(
-    tournament: Tournament, guild: discord.Guild
-) -> discord.Embed:
-    """Embed во время драфта."""
-    # Get current picker
-    current_picker_pos = tournament.current_picker_position()
-    current_line = ""
-
-    if current_picker_pos is not None:
-        current_captain_name = tournament.captains[tournament.captain_order[current_picker_pos]]
-        # Динамический дедлайн: Discord сам отсчитывает <t:...:R>
-        # на клиенте — сообщение не редактируется каждую секунду.
-        # Дедлайн вычисляется из сохранённого draft_pick_start_time
-        # и не зависит от момента рендера embed.
+async def build_draft_embed(tournament: Tournament, guild: discord.Guild) -> discord.Embed:
+    """Render original PICK_ORDERS and persisted deadline."""
+    from models.tournament import PICK_ORDERS
+    from services.native_classic_style import draft_text
+    pos = tournament.current_picker_position()
+    current = "Драфт завершён"
+    if pos is not None:
+        captain = tournament.captains[tournament.captain_order[pos]]
+        who = _player_display(tournament, captain, guild.id)
         deadline = tournament.draft_pick_deadline_unix()
-        if deadline is not None:
-            timer_line = f"До окончания выбора: <t:{deadline}:R>"
-        else:
-            timer_line = "У вас есть 60 сек на выбор!"
-        who = _player_display(tournament, current_captain_name, guild.id)
-        current_line = f"**Сейчас выбирает:** {who}\n{timer_line}"
-    else:
-        current_line = "Драфт завершён"
-
-    # Build picks table
-    picks_sections = []
+        timer = f"<t:{deadline}:R>" if deadline is not None else "60 сек"
+        current = f"Сейчас выбирает : {who}\nДо окончания : {timer}"
+    sections = []
     for circle in range(2, 5):
-        lines = []
-        # Get pick order for this circle
-        from models.tournament import PICK_ORDERS
-        circle_orders = PICK_ORDERS.get(tournament.captain_count, {})
-        order_data = circle_orders.get(str(circle), {})
-        pick_order = order_data.get("order", list(range(tournament.captain_count)))
-
-        for pos in pick_order:
-            captain_name = tournament.captains[pos]
+        orders = PICK_ORDERS.get(tournament.captain_count, {})
+        order = orders.get(str(circle), {}).get("order", list(range(tournament.captain_count)))
+        status = " ・ текущий" if circle == tournament.current_circle else ""
+        lines = [f"**Круг {circle}**{status}"]
+        for pos in order:
+            captain = _player_display(tournament, tournament.captains[pos], guild.id)
             pick = tournament.picks.get(str(pos), {}).get(str(circle))
-            captain_display = _player_display(
-                tournament, captain_name, guild.id)
-
-            if circle > tournament.current_circle or not pick:
-                lines.append(f"{captain_display} `[Ожидание]`")
-            else:
-                pick_display = _player_display(
-                    tournament, pick, guild.id)
-                lines.append(f"{captain_display} {pick_display}")
-
-        status = ""
-        if circle == tournament.current_circle:
-            status = f"`[Текущий]`"
-
-        picks_sections.append(f" **Круг {circle}:{status}**\n" + "\n".join(lines))
-
-    # Warning if more than 25 players available
-    warning = ""
-    key = str(tournament.current_circle)
-    available = tournament.available.get(key, [])
+            player = _player_display(tournament, pick, guild.id) if pick and circle <= tournament.current_circle else "—"
+            lines.append(f"{captain} → {player}")
+        sections.append("\n".join(lines))
+    available = tournament.available.get(str(tournament.current_circle), [])
     if len(available) > 25:
-        warning = f"\n\n**Внимание:** В пуле более 25 игроков! Выбор ограничен текущим кругом."
-
-    description = (
-        f"{replace_emojis(current_line)}\n\n"
-        f" **Выборы по кругам:**\n"
-        + "\n\n".join(picks_sections)
-        + warning
-    )
-
-    embed = discord.Embed(
-        title=f"Порядок капитанов | Фаза Драфта",
-        description=description,
-        color=discord.Color.from_rgb(69, 69, 69)
-    )
-
-    return embed
+        sections.append("-# Выбор ограничен текущим кругом (25 вариантов).")
+    return discord.Embed(title="◜ драфт", description=draft_text(tournament, sections, current), color=0x454545)
 
 
 async def build_teams_embed(
@@ -416,7 +238,6 @@ async def build_qualifiers_embed(
     organizer_id = tournament.organizer_id
     organizer_mention = f"<@{organizer_id}>" if organizer_id else "Не указан"
 
-
     # Build matches section
     matches_section = []
     for i, (team_a, team_b) in enumerate(tournament.qualifier_matches):
@@ -425,8 +246,8 @@ async def build_qualifiers_embed(
         team_b_data = tournament.teams[team_b] if team_b < len(tournament.teams) else {}
         captain_a = team_a_data.get("captain", f"П{team_a + 1}")
         captain_b = team_b_data.get("captain", f"П{team_b + 1}")
-        name_a = tournament.team_names.get(team_a, captain_a)
-        name_b = tournament.team_names.get(team_b, captain_b)
+        name_a = team_display(tournament, team_a, captain_a)
+        name_b = team_display(tournament, team_b, captain_b)
 
         # Get room info
         # Not added to description anymore - will be added as embed fields later
@@ -448,30 +269,24 @@ async def build_qualifiers_embed(
                 winner_info = f"\n  **Победитель:** {winner_name}"
 
         matches_section.append(
-            f" **Отбор #{i + 1}:**  **{name_a}:** vs  **{name_b}:** {winner_info}"
+            f"**Отбор {i + 1}** ・ **{name_a}** vs **{name_b}**{winner_info}"
             f"{_room_status_suffix(tournament, 'qualifier', i)}"
         )
 
-    # Build footer
-    footer = ""
-
     description = (
-        f" **Организатор:** {organizer_mention}\n\n"
+        f"-# 4×4 ・ {tournament.size.value} игроков ・ {int(tournament.size.value)//4} команд\n"
+        f"Организатор : {organizer_mention}\n\n"
         f" **Отборочные матчи:**\n"
-        + "\n\n".join(matches_section) + "\n\n\n"
+        + "\n\n".join(matches_section) + "\n\n"
     )
 
     embed = discord.Embed(
-        title=f" {replace_emojis('winner')} ТУРНИРНАЯ СЕТКА — ОТБОР",
+        title="◜ битва отрядов ・ отбор",
         description=description,
         color=discord.Color.from_rgb(69, 69, 69)
     )
 
-    if footer:
-        embed.set_footer(text=footer)
-
     # Add empty field for gap before teams section
-    embed.add_field(name="\u200b", value="\u200b", inline=False)
 
     # Команды — компактные строки num_X <@...> в description
     # (поля-заголовки в CV2 превращаются в шапки — не используем их)
@@ -479,8 +294,8 @@ async def build_qualifiers_embed(
     for team_idx, team_data in enumerate(tournament.teams):
         mentions = team_roster_mentions(tournament, team_data)
         team_lines.append(
-            f"{team_num_emoji(team_idx)} {mentions}" if mentions
-            else f"{team_num_emoji(team_idx)} *"
+            f"**{team_idx + 1:02d}** ・ {mentions}" if mentions
+            else f"**{team_idx + 1:02d}** ・ —"
         )
     embed.description = (
         (embed.description or "")
@@ -499,7 +314,6 @@ async def build_semifinals_embed(
     organizer_id = tournament.organizer_id
     organizer_mention = f"<@{organizer_id}>" if organizer_id else "Не указан"
 
-
     # Build matches section
     matches_section = []
     for i, (team_a, team_b) in enumerate(tournament.semifinal_matches):
@@ -508,8 +322,8 @@ async def build_semifinals_embed(
         team_b_data = tournament.teams[team_b] if team_b < len(tournament.teams) else {}
         captain_a = team_a_data.get("captain", f"П{team_a + 1}")
         captain_b = team_b_data.get("captain", f"П{team_b + 1}")
-        name_a = tournament.team_names.get(team_a, captain_a)
-        name_b = tournament.team_names.get(team_b, captain_b)
+        name_a = team_display(tournament, team_a, captain_a)
+        name_b = team_display(tournament, team_b, captain_b)
 
         # Get room info
         # Not added to description anymore - will be added as embed fields later
@@ -529,30 +343,24 @@ async def build_semifinals_embed(
                 winner_info = f"\n  **Победитель:** {winner_name}"
 
         matches_section.append(
-            f" **Игра #{i + 1}:** {name_a} vs {name_b}{winner_info}"
+            f"**Полуфинал {i + 1}** ・ **{name_a}** vs **{name_b}**{winner_info}"
             f"{_room_status_suffix(tournament, 'semifinal', i)}"
         )
 
-    # Build footer
-    footer = ""
-
     description = (
-        f" **Организатор:** {organizer_mention}\n\n"
+        f"-# 4×4 ・ {tournament.size.value} игроков ・ {int(tournament.size.value)//4} команд\n"
+        f"Организатор : {organizer_mention}\n\n"
         f" **Полуфинальные матчи:**\n"
-        + "\n\n".join(matches_section) + "\n\n\n"
+        + "\n\n".join(matches_section) + "\n\n"
     )
 
     embed = discord.Embed(
-        title=f" {replace_emojis('winner')} ТУРНИРНАЯ СЕТКА — ПОЛУФИНАЛ",
+        title="◜ битва отрядов ・ полуфинал",
         description=description,
         color=discord.Color.from_rgb(69, 69, 69)
     )
 
-    if footer:
-        embed.set_footer(text=footer)
-
     # Add empty field for gap before teams section
-    embed.add_field(name="\u200b", value="\u200b", inline=False)
 
     # Команды — компактные строки num_X <@...> в description
     # (поля-заголовки в CV2 превращаются в шапки — не используем их)
@@ -560,8 +368,8 @@ async def build_semifinals_embed(
     for team_idx, team_data in enumerate(tournament.teams):
         mentions = team_roster_mentions(tournament, team_data)
         team_lines.append(
-            f"{team_num_emoji(team_idx)} {mentions}" if mentions
-            else f"{team_num_emoji(team_idx)} *"
+            f"**{team_idx + 1:02d}** ・ {mentions}" if mentions
+            else f"**{team_idx + 1:02d}** ・ —"
         )
     embed.description = (
         (embed.description or "")
@@ -583,14 +391,13 @@ async def build_final_embed(
     team_a = tournament.final_teams[0]
     team_b = tournament.final_teams[1]
 
-
     # Get team names or default to captain names
     team_a_data = tournament.teams[team_a] if team_a < len(tournament.teams) else {}
     team_b_data = tournament.teams[team_b] if team_b < len(tournament.teams) else {}
     captain_a = team_a_data.get("captain", f"П{team_a + 1}")
     captain_b = team_b_data.get("captain", f"П{team_b + 1}")
-    name_a = tournament.team_names.get(team_a, captain_a)
-    name_b = tournament.team_names.get(team_b, captain_b)
+    name_a = team_display(tournament, team_a, captain_a)
+    name_b = team_display(tournament, team_b, captain_b)
 
     # Get room info (not displayed in embed, only sent via DM)
     room_data = tournament.final_room
@@ -604,28 +411,22 @@ async def build_final_embed(
         winner_name = tournament.team_names.get(winner_idx, f"Team {winner_idx + 1}")
         winner_info = f"\n  **Победитель:** {winner_name}"
 
-    # Build footer
-    footer = ""
-
     description = (
-        f" **Организатор:** {organizer_mention}\n\n"
-        f" **Главная битва:**\n"
-        f" **Финал:** {name_a} vs {name_b}{winner_info}"
-        f"{_room_status_suffix(tournament, 'final', 0)}\n\n\n\n"
+        f"-# 4×4 ・ {tournament.size.value} игроков ・ {int(tournament.size.value)//4} команд\n"
+        f"Организатор : {organizer_mention}\n\n"
+        
+        f"**Финал** ・ **{name_a}** vs **{name_b}**{winner_info}"
+        f"{_room_status_suffix(tournament, 'final', 0)}\n\n"
         f" **Участники команд:**\n"
     )
 
     embed = discord.Embed(
-        title=f" {replace_emojis('winner')} ТУРНИРНАЯ СЕТКА — ФИНАЛ",
+        title="◜ битва отрядов ・ финал",
         description=description,
         color=discord.Color.from_rgb(69, 69, 69)
     )
 
-    if footer:
-        embed.set_footer(text=footer)
-
     # Add empty field for gap before teams section
-    embed.add_field(name="\u200b", value="\u200b", inline=False)
 
     # Команды — компактные строки num_X <@...> в description
     # (поля-заголовки в CV2 превращаются в шапки — не используем их)
@@ -634,15 +435,13 @@ async def build_final_embed(
         team_data = tournament.teams[team_idx] if team_idx < len(tournament.teams) else {}
         mentions = team_roster_mentions(tournament, team_data)
         final_team_lines.append(
-            f"{team_num_emoji(team_idx)} {mentions}" if mentions
-            else f"{team_num_emoji(team_idx)} *"
+            f"**{team_idx + 1:02d}** ・ {mentions}" if mentions
+            else f"**{team_idx + 1:02d}** ・ —"
         )
     embed.description = (
         (embed.description or "")
         + "\n".join(final_team_lines)
     )
-
-    final_matches = [(team_a, team_b)]
 
     return embed
 
@@ -658,7 +457,7 @@ async def build_winner_embed(
     idx = tournament.winner_team_index
     if idx is None:
         return discord.Embed(
-            title=f" {replace_emojis('winner')} ПОБЕДИТЕЛЬ ТУРНИРА",
+            title="◜ битва отрядов ・ итоги",
             description="Победитель не определен",
             color=discord.Color.from_rgb(69, 69, 69)
         )
@@ -666,7 +465,7 @@ async def build_winner_embed(
     # Get winning team captain name and full roster
     winning_team = tournament.teams[idx] if idx < len(tournament.teams) else {}
     captain_name = winning_team.get("captain", "Unknown")
-    winner_team_name = tournament.team_names.get(idx) or clean_tournament_nickname(captain_name)  # без мусорного ника капитана
+    winner_team_name = tournament.team_names.get(idx) or short_nickname(captain_name)  # без мусорного ника капитана
 
     # Build full roster string
     players = []
@@ -676,14 +475,32 @@ async def build_winner_embed(
             # Format name with cosmetics
             user_id = tournament.player_user_ids.get(p_name)
             if user_id:
-                formatted_name = format_player_name(guild.id, user_id, p_name)
+                formatted_name = _player_display(tournament, p_name, guild.id)
             else:
-                formatted_name = p_name
+                formatted_name = short_nickname(p_name)
             players.append(formatted_name)
     roster_str = ", ".join(players) if players else "Нет игроков"
 
     # Get captain name (no mention)
     captain_name = winning_team.get("captain", f"П{idx + 1}")
+
+    # Build team list
+    team_list = ""
+    for team_idx, team_data in enumerate(tournament.teams):
+        captain = team_data.get("captain", f"П{team_idx + 1}")
+        team_name = tournament.team_names.get(team_idx) or short_nickname(captain)
+        players = []
+        for circle in range(1, 5):
+            player = team_data.get(f"circle{circle}", "")
+            if player:
+                user_id = tournament.player_user_ids.get(player, 0)
+                if user_id:
+                    formatted_name = _player_display(tournament, player, guild.id)
+                else:
+                    formatted_name = short_nickname(player)
+                players.append(formatted_name)
+        if players:
+            team_list += f" **{team_name}:** {', '.join(players)}\n"
 
     description = (
         f" **Организатор:** {organizer_mention}\n\n"
@@ -691,16 +508,11 @@ async def build_winner_embed(
         f" **{winner_team_name}** — {replace_emojis('winner')}  {roster_str}\n\n\n"
         f" **Список команд:**\n"
         f"{team_list}\n"
-        f" **Статистика турнира:**\n"
-        f" **Best K/D:** {best_kd_player if best_kd_player else 'Нет данных'} ({best_kd_display})\n"
-        f" **Best AVG:** {best_avg_player if best_avg_player else 'Нет данных'} ({best_avg_display})\n"
-        f" **Max Kills:** {best_kills_player if best_kills_player else 'Нет данных'} ({best_kills_display})\n"
-        f" **Лудик:** {max_payout_player if max_payout_player else 'Нет данных'} ({max_payout_display} {get_emoji('money') if max_payout > 0 else ''})\n\n"
         f"Поздравляем победителей! Спасибо всем за участие"
     )
 
     embed = discord.Embed(
-        title=f" {replace_emojis('winner')} ПОБЕДИТЕЛЬ ТУРНИРА",
+        title="◜ битва отрядов ・ итоги",
         description=description,
         color=discord.Color.from_rgb(69, 69, 69)
     )
@@ -731,5 +543,3 @@ async def build_embed_for_phase(
     else:
         embed = discord.Embed(title="Ошибка", color=discord.Color.red())
     return embed
-
-

@@ -88,104 +88,6 @@ for _key, _desc in [
     )
 
 # ------------------------------------------------------------------
-# ELO / Skill Rating — зеркало utils/elo_config.py::ELO_CONFIG.
-# Применяется к новым расчётам; завершённые матчи не пересчитываются.
-# ------------------------------------------------------------------
-
-_reg(key="elo.skill_rating_scale", consumers_pending=True, type="float", default=2.0,
-     module="elo", min=0.1, max=100.0,
-     description="Масштаб разницы Skill Rating для вероятности победы")
-_reg(key="elo.min_match_elo", consumers_pending=True, type="int", default=20,
-     module="elo", min=0, max=1000,
-     description="Минимальное изменение ELO за матч")
-_reg(key="elo.max_match_elo", consumers_pending=True, type="int", default=30,
-     module="elo", min=0, max=1000,
-     description="Максимальное изменение ELO за матч")
-_reg(key="elo.kill_weight", consumers_pending=True, type="float", default=1.0,
-     module="elo", min=0.0, max=100.0,
-     description="Вес убийств в Performance Score")
-_reg(key="elo.death_weight", consumers_pending=True, type="float", default=0.75,
-     module="elo", min=0.0, max=100.0,
-     description="Вес смертей в Performance Score")
-for _name, _label in [
-    ("best", "лучший"), ("above_average", "выше среднего"),
-    ("average", "средний"), ("below_average", "ниже среднего"),
-    ("worst", "худший"),
-]:
-    _default = {"best": 5, "above_average": 3, "average": 0,
-                "below_average": -3, "worst": -5}[_name]
-    _reg(key=f"elo.performance_{_name}", type="int", default=_default,
-         consumers_pending=True,
-         module="elo", min=-100, max=100,
-         description=f"Поправка ELO за индивидуальный вклад ({_label})")
-_reg(key="elo.rank_protection_enabled", consumers_pending=True, type="bool", default=True,
-     module="elo", description="Защита игроков вне TOP-N ELO-лидерборда")
-_reg(key="elo.rank_protection_top_limit", consumers_pending=True, type="int", default=10,
-     module="elo", min=0, max=1000,
-     description="Размер защищаемого TOP-N")
-_reg(key="elo.rank_protection_bonus", consumers_pending=True, type="int", default=3,
-     module="elo", min=-100, max=100,
-     description="Бонус ELO для игроков вне TOP-N")
-
-# ------------------------------------------------------------------
-# Rating (CLASSIC ELO) — utils/rating_calculator.py.
-# Базовые ±ELO и веса K/D — применяются к новым расчётам матчей.
-# Инвариант: поражение не даёт положительный базовый результат.
-# ------------------------------------------------------------------
-
-_reg(key="rating.base_win_change", type="int", default=10,
-     module="rating", min=-10000, max=10000, permission="rating.manage",
-     description="Базовое изменение ELO за победу (CLASSIC)")
-_reg(key="rating.base_loss_change", type="int", default=-10,
-     module="rating", min=-10000, max=0, permission="rating.manage",
-     description="Базовое изменение ELO за поражение (должно быть <= 0)")
-_reg(key="rating.kill_weight", type="int", default=2,
-     module="rating", min=-1000, max=1000, permission="rating.manage",
-     description="Вес убийств в K/D-бонусе ELO")
-_reg(key="rating.death_weight", type="int", default=1,
-     module="rating", min=-1000, max=1000, permission="rating.manage",
-     description="Вес смертей в K/D-бонусе ELO")
-_reg(key="rating.weak_elo_threshold", type="int", default=1000,
-     module="rating", min=0, max=100000, permission="rating.manage",
-     description="ELO порог «слабого» игрока (множитель 1.5)")
-_reg(key="rating.catch_up_enabled", type="bool", default=True,
-     module="rating", permission="rating.manage",
-     description="Catch-up бонус для игроков ниже среднего ELO")
-
-# ------------------------------------------------------------------
-# Matchmaking — веса балансировки и таймауты.
-# Применяется только к новым матчам (applies_to=new_only): состав
-# уже начатого матча не меняется.
-# ------------------------------------------------------------------
-
-_reg(key="matchmaking.balance_weight_sum", type="float", default=0.40,
-     module="matchmaking", min=0.0, max=1.0,
-     description="Вес суммарного SR команд", applies_to="new_only")
-_reg(key="matchmaking.balance_weight_top", type="float", default=0.30,
-     module="matchmaking", min=0.0, max=1.0,
-     description="Вес топ-игроков команд", applies_to="new_only")
-_reg(key="matchmaking.balance_weight_dist", type="float", default=0.20,
-     module="matchmaking", min=0.0, max=1.0,
-     description="Вес распределения SR", applies_to="new_only")
-_reg(key="matchmaking.balance_weight_spread", type="float", default=0.10,
-     module="matchmaking", min=0.0, max=1.0,
-     description="Вес разброса внутри команд", applies_to="new_only")
-_reg(key="matchmaking.balance_sum_tolerance", type="float", default=1.0,
-     module="matchmaking", min=0.0, max=100.0,
-     description="Допуск минимальной разницы суммарного SR",
-     applies_to="new_only")
-_reg(key="matchmaking.balance_epsilon", type="float", default=0.001,
-     module="matchmaking", min=0.0, max=1.0,
-     description="Порог «практически равного» balance_score",
-     applies_to="new_only")
-_reg(key="matchmaking.ready_timeout_seconds", type="int", default=90,
-     module="matchmaking", min=10, max=3600,
-     description="Таймаут Ready Check «Найден матч» (сек)", consumers_pending=True)
-_reg(key="matchmaking.match_start_retry_cooldown", type="float",
-     default=120.0, module="matchmaking", min=0.0, max=86400.0,
-     description="Cooldown повторной попытки запуска матча (сек)", consumers_pending=True)
-
-# ------------------------------------------------------------------
 # Economy — лимиты и суммы. Денежные операции игроков панелью
 # выполняются только через транзакционные сервисы бота.
 # ------------------------------------------------------------------
@@ -534,6 +436,9 @@ _reg(key="discord.rep_log_channel_id", type="int", default=0,
 _reg(key="discord.organizer_role_ids", type="json", default=[],
      module="discord", permission="discord.manage",
      description="Роли организаторов (JSON-массив ID) (runtime через discord_cfg)")
+_reg(key="discord.soft_welcome", type="json", default={}, scope="guild",
+     module="discord", permission="discord.manage",
+     description="Soft приветствие: подтверждённые ID каналов одного сервера")
 _reg(key="discord.welcome_channel_id", type="int", default=0,
      module="discord", min=0, permission="discord.manage",
      description="Канал приветствий (runtime через discord_cfg)")
@@ -579,6 +484,10 @@ _reg(key="discord.ticket_staff_role_ids", type="json", default=[],
      module="discord", permission="discord.manage",
      description="Роли поддержки тикетов D8 — JSON-список role ID")
 
+_reg(key="discord.soft_info_copy", type="str", default="", scope="guild",
+     module="discord", permission="discord.manage",
+     description="Восстановленный текст карточки начала Soft")
+
 _reg(key="discord.info_panel_text", type="str", default="",
      module="discord", permission="discord.manage",
      description="Описание сообщества для инфо-панели D8 (пусто = guild.description)")
@@ -591,6 +500,9 @@ _reg(key="discord.notification_role_id", type="int", default=0,
 # (assets/roles/catalog.json). Заполняется владельцем после создания
 # ролей на сервере; пусто = селекты fail-closed. Env-fallback:
 # DISCORD_ROLE_MAP (JSON). Ключи — id из каталога (iskra, yantar, ...).
+_reg(key="discord.asset_emoji_map", type="json", default={}, scope="guild",
+     module="discord", permission="discord.manage",
+     description="Owner Soft: approved uploaded asset emoji IDs")
 _reg(key="discord.role_map", type="json", default={},
      module="discord", permission="discord.manage",
      description="I8.8: {role_key: discord_role_id} для каталога ролей")

@@ -52,4 +52,4 @@ jobs:
           grep -q "DISCORD_TOKEN" /tmp/bot.out
       - name: Image contains required modules
         run: |
-          docker run --rm riz3-minimal:ci python -c "import bot_minimal, cogs.riz3, cogs.info, cogs.vac, cogs.voice_control, cogs.presence, cogs.d8_panels; print('imports OK')"
+          docker run --rm riz3-minimal:ci python -c "import bot_minimal, cogs.riz3, cogs.vac, cogs.voice_control, cogs.presence, cogs.d8_panels; print('imports OK')"
