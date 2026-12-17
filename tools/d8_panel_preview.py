@@ -51,6 +51,16 @@ def _guild():
 # ---------------------------------------------------------------- markdown
 
 
+# Эмодзи-иконки Files Card: в Discord это кастомные эмодзи гильдии,
+# в превью показываем исходные локальные PNG 128×128.
+_LOCAL_EMOJI = {
+    "file_ff": "../assets/panels/file_icons/ff.png",
+    "file_bsc": "../assets/panels/file_icons/bs_cleaner.png",
+    "file_msi": "../assets/panels/file_icons/msi.png",
+    "file_win": "../assets/panels/file_icons/windows.png",
+}
+
+
 def _md(text: str) -> str:
     """Минимальный markdown→HTML: **bold**, `code`, [t](u), -# мелкий."""
     out = html.escape(text)
@@ -64,6 +74,10 @@ def _md(text: str) -> str:
     # Анимированные (<a:>) — .gif, статические — .png с gif-fallback.
     def _ce(m):
         animated, _name, eid = m.group(1), m.group(2), m.group(3)
+        local = _LOCAL_EMOJI.get(_name)
+        if local:
+            return (f'<img class="emoji" alt=":{_name}:" '
+                    f'src="{local}">')
         src = f"https://cdn.discordapp.com/emojis/{eid}."
         if animated:
             return (f'<img class="emoji" alt=":{_name}:" '

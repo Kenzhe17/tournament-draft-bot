@@ -99,6 +99,12 @@ class _Guild:
         discord.PartialEmoji(name="chat_e", id=1579554403512225882),
         discord.PartialEmoji(name="voice", id=1570000000000000001),
         discord.PartialEmoji(name="chat", id=1570000000000000002),
+        # Иконки Files Card — в превью рендерятся локальными PNG
+        # (см. _LOCAL_EMOJI в d8_panel_preview), id здесь фиктивный.
+        discord.PartialEmoji(name="file_ff", id=1583000000000000001),
+        discord.PartialEmoji(name="file_bsc", id=1583000000000000002),
+        discord.PartialEmoji(name="file_msi", id=1583000000000000003),
+        discord.PartialEmoji(name="file_win", id=1583000000000000004),
     ]
     _roles = {999001: SimpleNamespace(id=999001),
               999002: SimpleNamespace(id=999002)}

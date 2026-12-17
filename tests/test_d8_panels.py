@@ -315,7 +315,7 @@ async def test_files_view_exact_list():
     assert names == [
         "FF V7A", "BS Cleaner", "MSI 5.22.75.6322",
         "MSI 5.21.151.6303", "MSI 5.12.120.6303",
-        "MSI 5.9.300.6315", "win 10/11 activation",
+        "MSI 5.9.300.6315", "Windows 10/11 activation",
     ]
     text = str(view.to_components())
     assert "MSI 5.12.120.6303" in text
@@ -325,6 +325,9 @@ async def test_files_view_exact_list():
     assert "файлы для участников" not in text
     # Баннер Годжо сверху карточки.
     assert "attachment://gojo_organizer_mock.jpg" in text
+    # Три группы с заголовками //.
+    for g in ("ФАЙЛЫ", "ЭМУЛЯТОРЫ", "ДЛЯ ПК"):
+        assert f"// {g}" in text
 
 
 # ---------------------------------------------------------------- publish

@@ -311,37 +311,74 @@ async def build_roles_view(guild: discord.Guild, channel_id: int):
     )
 
 
-# Файлы для участников — утверждённый список (порядок и ссылки
-# из ТЗ). None → «ссылка скоро», без URL.
-_FILES_ENTRIES: tuple[tuple[str, str | None], ...] = (
-    ("FF V7A", "https://drive.google.com/file/d/"
-               "1lakW1hLvWuw1sWy6U3Jx_RczQEZvoN-C/view?usp=sharing"),
-    ("BS Cleaner", "https://drive.google.com/file/d/"
-                   "1T981us_A2As_cHlLi64G77Eqa36UMSrg/view?usp=sharing"),
-    ("MSI 5.22.75.6322", "https://drive.google.com/file/d/"
-                        "1sgOUoBAmQGkLoq-FS_3t_ve_4bYeVEp6/view?usp=sharing"),
-    ("MSI 5.21.151.6303", "https://drive.google.com/file/d/"
-                         "1etrmnqbwp7G6Hm21Y8G3jdbGGkSDh1nj/view?usp=sharing"),
-    ("MSI 5.12.120.6303", "https://drive.google.com/file/d/"
-                         "1C1Dqxn7Ep3FT2MONrbwf-wuIX5YQv0ru/view?usp=sharing"),
-    ("MSI 5.9.300.6315", "https://drive.google.com/file/d/"
-                        "1dYqIhxNjQV6hSh1usfKJMAccn8WXXvsV/view?usp=sharing"),
-    ("win 10/11 activation", "https://drive.google.com/file/d/"
-                            "1rgbtMh49NwrvIZ-k9vFV4t3Bnj-8BGkj/view?usp=sharing"),
+# Файлы для участников — группы и точные ссылки из ТЗ.
+# icon — имя кастомного эмодзи гильдии (исходники
+# assets/panels/file_icons/, админ загружает как emoji).
+# Без эмодзи в гильдии — строка рендерится просто ссылкой.
+_FILES_GROUPS: tuple[tuple[str, tuple[tuple[str, str, str], ...]], ...] = (
+    ("ФАЙЛЫ", (
+        ("FF V7A", "https://drive.google.com/file/d/"
+                   "1lakW1hLvWuw1sWy6U3Jx_RczQEZvoN-C/view?usp=sharing",
+         "file_ff"),
+    )),
+    ("ЭМУЛЯТОРЫ", (
+        ("BS Cleaner", "https://drive.google.com/file/d/"
+                       "1T981us_A2As_cHlLi64G77Eqa36UMSrg/view?usp=sharing",
+         "file_bsc"),
+        ("MSI 5.22.75.6322", "https://drive.google.com/file/d/"
+                            "1sgOUoBAmQGkLoq-FS_3t_ve_4bYeVEp6/view?usp=sharing",
+         "file_msi"),
+        ("MSI 5.21.151.6303", "https://drive.google.com/file/d/"
+                              "1etrmnqbwp7G6Hm21Y8G3jdbGGkSDh1nj/view?usp=sharing",
+         "file_msi"),
+        ("MSI 5.12.120.6303", "https://drive.google.com/file/d/"
+                              "1C1Dqxn7Ep3FT2MONrbwf-wuIX5YQv0ru/view?usp=sharing",
+         "file_msi"),
+        ("MSI 5.9.300.6315", "https://drive.google.com/file/d/"
+                             "1dYqIhxNjQV6hSh1usfKJMAccn8WXXvsV/view?usp=sharing",
+         "file_msi"),
+    )),
+    ("ДЛЯ ПК", (
+        ("Windows 10/11 activation", "https://drive.google.com/file/d/"
+                                     "1rgbtMh49NwrvIZ-k9vFV4t3Bnj-8BGkj/view?usp=sharing",
+         "file_win"),
+    )),
+)
+
+# Плоский список (name, url) — для тестов и обратной совместимости.
+_FILES_ENTRIES: tuple[tuple[str, str | None], ...] = tuple(
+    (name, url)
+    for _group, items in _FILES_GROUPS
+    for name, url, _icon in items
 )
 
 
 async def build_files_view(guild: discord.Guild, channel_id: int):
-    """Панель файлов D8: статичный список ссылок, без контролов."""
-    lines = [
-        f"[{name}]({url})" if url else f"**{name}** — _ссылка скоро_"
-        for name, url in _FILES_ENTRIES
-    ]
+    """Панель файлов D8: Gojo-баннер + три группы ссылок.
+
+    Иконки приложений — кастомные эмодзи гильдии file_ff/file_bsc/
+    file_msi/file_win (~20px инлайн перед названием). Без эмодзи —
+    строка остаётся обычной ссылкой.
+    """
+    guild_emojis = getattr(guild, "emojis", None)
+    blocks = []
+    for gtitle, items in _FILES_GROUPS:
+        rows = []
+        for name, url, icon_name in items:
+            prefix = ""
+            if guild_emojis is not None:
+                emoji = discord.utils.get(guild_emojis, name=icon_name)
+                if emoji is not None:
+                    prefix = f"{emoji} "
+            rows.append(
+                f"{prefix}[{name}]({url})" if url
+                else f"{prefix}**{name}** — _ссылка скоро_")
+        blocks.append(f"-# // {gtitle}\n" + "\n".join(rows))
     container = discord.ui.Container()
     art = _art_ref("gojo_organizer_mock.jpg")
     if art:
         container.add_item(social_panel_style._gallery(art))
-    container.add_item(discord.ui.TextDisplay(content="\n\n".join(lines)))
+    container.add_item(discord.ui.TextDisplay(content="\n\n".join(blocks)))
     view = discord.ui.LayoutView(timeout=None)
     view.add_item(container)
     return view, None
