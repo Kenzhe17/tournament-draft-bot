@@ -142,17 +142,18 @@ async def _whoami_ambiguous_notice(interaction: "discord.Interaction",
 
 
 # Tournaments 2.0: /tournament create разрешает только эти режимы.
-# Legacy-значения FormationMode (elo/skill/random/random-auto)
-# остаются валидными для уже созданных турниров и /mmsquad.
+# Legacy-значения FormationMode (elo/skill/random-auto/balanced-sr)
+# удалены из Minimum; старые сохранения отображаются на draft/random
+# при десериализации (models.tournament.from_dict).
 ALLOWED_CREATE_FORMATIONS = (
-    FormationMode.DRAFT, FormationMode.BALANCED_SR, FormationMode.RANDOM,
+    FormationMode.DRAFT, FormationMode.RANDOM,
 )
 
 
 def parse_create_formation(raw: str) -> FormationMode | None:
     """Режим формирования для /tournament create или None.
 
-    Возвращает FormationMode только для draft/balanced-sr/random;
+    Возвращает FormationMode только для draft/random;
     неизвестные и legacy-значения → None (серверная валидация
     дублирует Literal-выбор в UI).
     """
@@ -347,13 +348,13 @@ class TournamentCog(commands.Cog):
         await refresh(interaction)
 
     @tournament_group.command(name="create", description="Создать новый турнир")
-    @app_commands.describe(size="Размер турнира: 8, 16 или 32 игрока", formation="Режим: draft (драфт капитанами), balanced-sr (балансировка по SR) или random (случайно)")
+    @app_commands.describe(size="Размер турнира: 8, 16 или 32 игрока", formation="Режим: draft (драфт капитанами) или random (случайно)")
     @is_org()
     async def tournament_create(
         self,
         interaction: discord.Interaction,
         size: str,
-        formation: Literal["draft", "balanced-sr", "random"] = "draft",
+        formation: Literal["draft", "random"] = "draft",
     ) -> None:
         """Создать турнир с указанным размером."""
         try:
@@ -378,15 +379,12 @@ class TournamentCog(commands.Cog):
             asyncio.create_task(_delete_ephemeral_later(interaction))
             return
 
-        # Validate formation mode — r!z3 CLASSIC: только draft,
-        # balanced-sr и random. Legacy-значения FormationMode
-        # сохраняются для старых турниров и /mmsquad, но создание
-        # через /tournament create ими запрещено (проверка и на
-        # сервере, не только в UI).
+        # Validate formation mode — r!z3 CLASSIC: только draft
+        # и random. Проверка и на сервере, не только в UI.
         formation_mode = parse_create_formation(formation)
         if formation_mode is None:
             await interaction.response.send_message(
-                replace_emojis("Неверный режим формирования. Доступны: draft, balanced-sr, random."),
+                replace_emojis("Неверный режим формирования. Доступны: draft, random."),
                 ephemeral=True,
             )
             asyncio.create_task(_delete_ephemeral_later(interaction))
@@ -868,8 +866,8 @@ class TournamentCog(commands.Cog):
             tournament.captains = []
             tournament.player_user_ids = {}
 
-        if tournament.formation_mode in (FormationMode.RANDOM, FormationMode.BALANCED_SR):
-            # RANDOM/BALANCED_SR modes: fill players_pool
+        if tournament.formation_mode == FormationMode.RANDOM:
+            # RANDOM mode: fill players_pool
             if keep_players:
                 # Keep existing real players, add bots to fill remaining slots
                 current_players = len(tournament.players_pool)
@@ -884,7 +882,7 @@ class TournamentCog(commands.Cog):
                 for i, player_name in enumerate(tournament.players_pool):
                     tournament.player_user_ids[player_name] = base_user_id - i
         else:
-            # ELO/SKILL modes: fill circles
+            # DRAFT mode: fill circles
             if keep_players:
                 # Keep existing real players, add bots to fill remaining slots
                 # Calculate needed players for each circle

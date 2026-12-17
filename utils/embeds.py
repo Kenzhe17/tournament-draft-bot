@@ -165,7 +165,7 @@ async def build_setup_embed(tournament: Tournament, guild: discord.Guild) -> dis
     """Compact native presentation. Same model and callbacks."""
     from services.native_classic_style import registration_text
     sections = []
-    if tournament.formation_mode in (FormationMode.RANDOM, FormationMode.BALANCED_SR):
+    if tournament.formation_mode == FormationMode.RANDOM:
         pool = tournament.players_pool
         count = len(pool)
         for start in range(0, max(1, count), 8):

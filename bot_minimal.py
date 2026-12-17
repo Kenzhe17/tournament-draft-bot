@@ -47,11 +47,12 @@ class MinimalBot(CoreBot):
         # Фоновые задачи: только draft timer (авто-выбор драфта).
         self.loop.create_task(self.draft_timer_loop())
 
-        # PostgreSQL: только нужные сторы. player_stats — SR/косметика
-        # в турнирных карточках и draft-логика; экономика/ставки НЕ
-        # включаются. init_minimal_db создаёт ТОЛЬКО player_stats —
-        # legacy-таблицы (economy/bets/shop/pets/quiz/mm/rep/…) и
-        # economy_ledger не импортируются и не создаются.
+        # PostgreSQL: только нужные сторы. init_minimal_db создаёт
+        # ТОЛЬКО player_stats (minimal-схема — legacy-совместимость;
+        # статистика игроков runtime'ом не используется). Экономика/
+        # ставки НЕ включаются: legacy-таблицы (economy/bets/shop/
+        # pets/quiz/mm/rep/…) и economy_ledger не импортируются
+        # и не создаются.
         if DATABASE_URL:
             try:
                 from storage.db import init_minimal_db

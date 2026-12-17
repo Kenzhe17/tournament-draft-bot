@@ -1,8 +1,7 @@
 """Classic 4×4 rendering only. Existing View/compose owns buttons and IDs."""
 from __future__ import annotations
 
-MODE = {'draft': 'Драфт', 'balanced-sr': 'Баланс по SR', 'random': 'Случайно',
-        'elo': 'ELO', 'skill': 'SR', 'random-auto': 'Автораспределение'}
+MODE = {'draft': 'Драфт', 'random': 'Случайно'}
 REG = {'open': 'Набор открыт', 'closed': 'Набор закрыт', 'isolated': 'Изолирован'}
 
 

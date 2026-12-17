@@ -59,14 +59,14 @@ class RegistrationState(str, Enum):
 
 
 class FormationMode(str, Enum):
-    """Режим формирования кругов."""
+    """Режим формирования команд.
 
-    SKILL = "skill"
-    ELO = "elo"
+    Минимальная версия: только случайное формирование и драфт.
+    Статистика игроков (ELO/SKILL/SR) не используется.
+    """
+
     RANDOM = "random"
-    RANDOM_AUTO = "random-auto"  # Автоматическое распределение по SR
-    BALANCED_SR = "balanced-sr"  # Tournaments 2.0: 4 группы силы, мин. разница SR
-    DRAFT = "draft"  # Tournaments 2.0: драфт капитанами (как elo/skill)
+    DRAFT = "draft"  # драфт капитанами
 
 
 # Порядок выбора по кругам для разного количества капитанов
@@ -96,27 +96,6 @@ PICK_ORDERS: dict[int, dict[str, list[int] | int]] = {
         "2": {"order": [0, 1, 2, 3, 4, 5, 6, 7], "auto": 7},  # Круг 2: 1 → 2 → 3 → 4 → 5 → 6 → 7 → 8
         "3": {"order": [4, 7, 3, 6, 2, 5, 1, 0], "auto": 0},  # Круг 3: 5 → 8 → 4 → 7 → 3 → 6 → 2 → 1
         "4": {"order": [5, 6, 7, 1, 0, 2, 3, 4], "auto": 0},  # Круг 4: 6 → 7 → 8 → 2 → 1 → 3 → 4 → 5
-    },
-}
-
-# Порядок распределения для random-auto (по Skill Rating)
-# Игроки всегда сортируются от высокого SR к низкому
-# Меняется только порядок команд
-RANDOM_AUTO_PICK_ORDERS: dict[int, dict[str, list[int]]] = {
-    2: {  # 2 команды по 4 игрока
-        "2": [0, 1],      # Сильные: 1 → 2
-        "3": [1, 0],      # Средние: 2 → 1
-        "4": [1, 0],      # Слабые: 2 → 1
-    },
-    4: {  # 4 команды по 4 игрока
-        "2": [0, 1, 2, 3],           # Сильные: 1 → 2 → 3 → 4
-        "3": [1, 2, 3, 0],           # Средние: 2 → 3 → 4 → 1
-        "4": [3, 2, 0, 1],           # Слабые: 4 → 3 → 1 → 2
-    },
-    8: {  # 8 команд по 4 игрока
-        "2": [0, 1, 2, 3, 4, 5, 6, 7],           # Сильные: 1 → 2 → 3 → 4 → 5 → 6 → 7 → 8
-        "3": [4, 7, 3, 6, 2, 5, 1, 0],           # Средние: 5 → 8 → 4 → 7 → 3 → 6 → 2 → 1
-        "4": [5, 6, 7, 1, 0, 2, 3, 4],           # Слабые: 6 → 7 → 8 → 2 → 1 → 3 → 4 → 5
     },
 }
 
@@ -310,48 +289,6 @@ class Tournament:
         """Все добавленные игроки (круги 1–4) - player names."""
         return set(self.circle1 + self.circle2 + self.circle3 + self.circle4)
 
-    def distribute_players_random_auto(self, players_with_sr: list[tuple[str, float]]) -> list[list[str]]:
-        """Распределить игроков по SR для random-auto формата.
-        
-        Args:
-            players_with_sr: List of (player_name, skill_rating) tuples
-            
-        Returns:
-            List of teams (each team is list of player names)
-        """
-        # Сортировать по SR от высокого к низшему
-        sorted_players = sorted(players_with_sr, key=lambda x: x[1], reverse=True)
-        player_names = [p[0] for p in sorted_players]
-        
-        num_teams = self.captain_count
-        players_per_team = len(player_names) // num_teams
-        
-        # Разделить на 4 группы
-        group_size = num_teams
-        groups = [
-            player_names[i:i + group_size] 
-            for i in range(0, len(player_names), group_size)
-        ]
-        
-        # Инициализировать команды
-        teams = [[] for _ in range(num_teams)]
-        
-        # Круг 1 - капитаны (первые N игроков)
-        for i, captain in enumerate(groups[0]):
-            teams[i].append(captain)
-        
-        # Круги 2-4 - распределение по RANDOM_AUTO_PICK_ORDERS
-        for round_num in [2, 3, 4]:
-            if round_num - 1 < len(groups):
-                group = groups[round_num - 1]
-                order = RANDOM_AUTO_PICK_ORDERS.get(num_teams, {}).get(str(round_num), [])
-                
-                for team_idx, player_idx in enumerate(order):
-                    if player_idx < len(group):
-                        teams[team_idx].append(group[player_idx])
-        
-        return teams
-
     @property
     def is_setup_complete(self) -> bool:
         """Готов ли турнир к запуску драфта."""
@@ -463,8 +400,8 @@ class Tournament:
             if not name:
                 continue
 
-            # For RANDOM/BALANCED_SR modes, add to players_pool instead of circles
-            if self.formation_mode in (FormationMode.RANDOM, FormationMode.BALANCED_SR):
+            # For RANDOM mode, add to players_pool instead of circles
+            if self.formation_mode == FormationMode.RANDOM:
                 if name in self.players_pool:
                     rejected.append(name)
                     continue
@@ -638,199 +575,6 @@ class Tournament:
 
         return removed
 
-    # --- Формирование кругов по ELO ---
-
-    async def distribute_by_elo(self, guild_id: int) -> None:
-        """Распределить игроков по кругам на основе ELO."""
-        from storage.player_stats_store import player_stats_store
-        import logging
-        logger = logging.getLogger(__name__)
-
-        # Collect all players from all circles
-        all_players = []
-        for circle in range(1, 5):
-            circle_list = self.circle_list(circle)
-            for player_name in circle_list:
-                user_id = self.player_user_ids.get(player_name, 0)
-                all_players.append((player_name, user_id))
-
-        logger.info(f"distribute_by_elo: collected {len(all_players)} players, real_player_ids={[uid for name, uid in all_players if uid > 0]}")
-
-        # Get ELO for each player (only for real players)
-        players_with_elo = []
-        for player_name, user_id in all_players:
-            if user_id > 0:
-                stats = await player_stats_store.get(guild_id, user_id)
-                elo = stats.elo if stats else 1000  # Default ELO for new players
-                players_with_elo.append((player_name, user_id, elo))
-            else:
-                # Bot players get default ELO
-                players_with_elo.append((player_name, user_id, 1000))
-
-        # Sort by ELO (descending)
-        players_with_elo.sort(key=lambda x: x[2], reverse=True)
-
-        # Clear all circles
-        self.circle1 = []
-        self.circle2 = []
-        self.circle3 = []
-        self.circle4 = []
-
-        # Distribute to circles based on tournament size
-        captain_count = self.captain_count
-
-        # Top players become captains (circle1)
-        for i in range(captain_count):
-            if i < len(players_with_elo):
-                player_name, user_id, _ = players_with_elo[i]
-                self.circle1.append(player_name)
-                self.player_user_ids[player_name] = user_id
-
-        # Next group goes to circle2
-        for i in range(captain_count, captain_count * 2):
-            if i < len(players_with_elo):
-                player_name, user_id, _ = players_with_elo[i]
-                self.circle2.append(player_name)
-                self.player_user_ids[player_name] = user_id
-
-        # Next group goes to circle3
-        for i in range(captain_count * 2, captain_count * 3):
-            if i < len(players_with_elo):
-                player_name, user_id, _ = players_with_elo[i]
-                self.circle3.append(player_name)
-                self.player_user_ids[player_name] = user_id
-
-        # All remaining players go to circle4
-        for i in range(captain_count * 3, len(players_with_elo)):
-            player_name, user_id, _ = players_with_elo[i]
-            self.circle4.append(player_name)
-            self.player_user_ids[player_name] = user_id
-
-        # Clean up player_user_ids: only keep players who are in circles
-        circle_player_names = set(self.circle1 + self.circle2 + self.circle3 + self.circle4)
-        new_player_user_ids = {}
-        for name, uid in self.player_user_ids.items():
-            if name in circle_player_names:
-                new_player_user_ids[name] = uid
-
-        self.player_user_ids = new_player_user_ids
-        logger.info(f"distribute_by_elo: cleaned player_user_ids, kept {len(new_player_user_ids)} players, real_player_ids={[uid for name, uid in new_player_user_ids.items() if uid > 0]}")
-
-    async def distribute_by_skill_rating(self, guild_id: int) -> None:
-        """Распределить игроков по кругам на основе Skill Rating."""
-        from storage.player_stats_store import player_stats_store
-        import logging
-        logger = logging.getLogger(__name__)
-
-        # Collect all players from all circles
-        all_players = []
-        for circle in range(1, 5):
-            circle_list = self.circle_list(circle)
-            for player_name in circle_list:
-                user_id = self.player_user_ids.get(player_name, 0)
-                all_players.append((player_name, user_id))
-
-        logger.info(f"distribute_by_skill_rating: collected {len(all_players)} players, real_player_ids={[uid for name, uid in all_players if uid > 0]}")
-        
-        # Get Skill Rating for each player (only for real players)
-        players_with_rating = []
-        all_ratings = []  # Для расчёта среднего по серверу
-
-        for player_name, user_id in all_players:
-            if user_id > 0:
-                stats = await player_stats_store.get(guild_id, user_id)
-                if stats:
-                    try:
-                        skill_rating = stats.skill_rating
-                        if stats.games >= 3:
-                            all_ratings.append(skill_rating)
-                    except (AttributeError, Exception):
-                        skill_rating = 1.0  # Default if skill_rating not available
-                else:
-                    skill_rating = 1.0  # Default for new players
-                players_with_rating.append((player_name, user_id, skill_rating))
-            else:
-                # Bot players get default rating
-                players_with_rating.append((player_name, user_id, 1.0))
-        
-        # Рассчитать среднее Skill Rating сервера (для игроков с 3+ катками)
-        server_avg_rating = 5.0  # Default if no data
-        if all_ratings:
-            server_avg_rating = sum(all_ratings) / len(all_ratings)
-        
-        logger.info(f"distribute_by_skill_rating: server_avg_rating={server_avg_rating}, players_with_rating={len(players_with_rating)}")
-        
-        # Заменить Skill Rating на среднее по серверу для игроков с менее чем 3 катками
-        final_players_with_rating = []
-        for player_name, user_id, skill_rating in players_with_rating:
-            stats = await player_stats_store.get(guild_id, user_id)
-            if stats and stats.games < 3:
-                # Игрок с менее чем 3 катками - даём среднее по серверу
-                final_players_with_rating.append((player_name, user_id, server_avg_rating))
-            else:
-                # Игрок с 3+ катками - используем его Skill Rating
-                final_players_with_rating.append((player_name, user_id, skill_rating))
-
-        # Sort by Skill Rating (descending)
-        final_players_with_rating.sort(key=lambda x: x[2], reverse=True)
-        
-        logger.info(f"distribute_by_skill_rating: sorted players: {[(p[0], p[2]) for p in final_players_with_rating]}")
-
-        # Clear all circles
-        self.circle1 = []
-        self.circle2 = []
-        self.circle3 = []
-        self.circle4 = []
-
-        # Distribute to circles based on tournament size
-        captain_count = self.captain_count
-        logger.info(f"distribute_by_skill_rating: captain_count={captain_count}")
-
-        # Top players become captains (circle1)
-        for i in range(captain_count):
-            if i < len(final_players_with_rating):
-                player_name, user_id, _ = final_players_with_rating[i]
-                self.circle1.append(player_name)
-                self.player_user_ids[player_name] = user_id
-        
-        logger.info(f"distribute_by_skill_rating: circle1={self.circle1}")
-
-        # Next group goes to circle2
-        for i in range(captain_count, captain_count * 2):
-            if i < len(final_players_with_rating):
-                player_name, user_id, _ = final_players_with_rating[i]
-                self.circle2.append(player_name)
-                self.player_user_ids[player_name] = user_id
-        
-        logger.info(f"distribute_by_skill_rating: circle2={self.circle2}")
-
-        # Next group goes to circle3
-        for i in range(captain_count * 2, captain_count * 3):
-            if i < len(final_players_with_rating):
-                player_name, user_id, _ = final_players_with_rating[i]
-                self.circle3.append(player_name)
-                self.player_user_ids[player_name] = user_id
-        
-        logger.info(f"distribute_by_skill_rating: circle3={self.circle3}")
-
-        # All remaining players go to circle4
-        for i in range(captain_count * 3, len(final_players_with_rating)):
-            player_name, user_id, _ = final_players_with_rating[i]
-            self.circle4.append(player_name)
-            self.player_user_ids[player_name] = user_id
-
-        logger.info(f"distribute_by_skill_rating: circle4={self.circle4}")
-
-        # Clean up player_user_ids: only keep players who are in circles
-        circle_player_names = set(self.circle1 + self.circle2 + self.circle3 + self.circle4)
-        new_player_user_ids = {}
-        for name, uid in self.player_user_ids.items():
-            if name in circle_player_names:
-                new_player_user_ids[name] = uid
-
-        self.player_user_ids = new_player_user_ids
-        logger.info(f"distribute_by_skill_rating: cleaned player_user_ids, kept {len(new_player_user_ids)} players, real_player_ids={[uid for name, uid in new_player_user_ids.items() if uid > 0]}")
-
     # --- Случайное распределение (без кругов) ---
 
     def distribute_randomly(self) -> None:
@@ -916,113 +660,6 @@ class Tournament:
         logger.info(f"distribute_randomly: calling generate_bracket, current phase={self.phase.value}")
         self.generate_bracket()
         logger.info(f"distribute_randomly: after generate_bracket, new phase={self.phase.value}")
-
-    async def distribute_balanced_sr(self, guild_id: int) -> str | None:
-        """Balanced SR (Tournaments 2.0): команды по 4 игрока, по одному
-        из каждой из четырёх групп силы, минимум разницы суммарного SR.
-
-        Возвращает None при успехе или текст ошибки (дубли Discord ID,
-        недостаточно игроков, невалидный SR-набор).
-        """
-        from storage.player_stats_store import player_stats_store
-        import logging
-        logger = logging.getLogger(__name__)
-
-        # Все игроки из общего пула регистрации (без кругов)
-        all_players: list[tuple[str, int]] = [
-            (player_name, self.player_user_ids.get(player_name, 0))
-            for player_name in self.players_pool
-        ]
-
-        if not all_players:
-            return "❌ Нет игроков для распределения."
-
-        # Отказ при дублях Discord ID
-        from utils.balanced_sr import duplicate_user_ids, balanced_sr_teams
-        name_to_uid = {name: uid for name, uid in all_players}
-        dups = duplicate_user_ids(name_to_uid)
-        if dups:
-            dup_names = [n for n, u in name_to_uid.items() if u in dups]
-            return (
-                "❌ Balanced SR: обнаружены дубли Discord ID "
-                f"({', '.join(f'<@{u}>' for u in dups)}): "
-                f"{', '.join(dup_names)}. Удалите дубли и повторите."
-            )
-
-        # Skill Rating для реальных игроков; ботам и новичкам — дефолт
-        players_with_rating: list[tuple[str, int, float]] = []
-        all_ratings: list[float] = []
-        for player_name, user_id in all_players:
-            skill_rating = 1.0
-            if user_id > 0:
-                stats = await player_stats_store.get(guild_id, user_id)
-                if stats is not None:
-                    try:
-                        sr = float(stats.skill_rating)
-                        skill_rating = sr
-                        if getattr(stats, "games", 0) >= 3:
-                            all_ratings.append(sr)
-                    except (AttributeError, TypeError, ValueError):
-                        pass
-            players_with_rating.append((player_name, user_id, skill_rating))
-
-        server_avg_rating = (
-            sum(all_ratings) / len(all_ratings) if all_ratings else 5.0
-        )
-
-        # Игроки с менее чем 3 катками получают средний SR сервера
-        players_with_sr: list[tuple[str, float]] = []
-        for player_name, user_id, skill_rating in players_with_rating:
-            stats = await player_stats_store.get(guild_id, user_id) if user_id > 0 else None
-            if stats is not None and getattr(stats, "games", 0) < 3:
-                players_with_sr.append((player_name, server_avg_rating))
-            else:
-                players_with_sr.append((player_name, skill_rating))
-
-        teams_names = balanced_sr_teams(
-            players_with_sr, self.player_user_ids
-        )
-        if teams_names is None:
-            return "❌ Balanced SR: нужно минимум 8 игроков (число должно делиться на 4)."
-
-        # Команды в стандартном формате (как distribute_randomly)
-        self.teams = []
-        for team_idx, members in enumerate(teams_names):
-            captain_name = members[0]
-            rest = members[1:]
-            team_data = {
-                "captain": captain_name,
-                "players": members,
-                "circle1": captain_name,
-                "circle2": rest[0] if len(rest) > 0 else "",
-                "circle3": rest[1] if len(rest) > 1 else "",
-                "circle4": rest[2] if len(rest) > 2 else "",
-            }
-            self.teams.append(team_data)
-
-        # Круги и пул не используются — команды построены напрямую
-        self.circle1 = []
-        self.circle2 = []
-        self.circle3 = []
-        self.circle4 = []
-        self.players_pool = []
-
-        team_player_names = set()
-        for team in self.teams:
-            team_player_names.add(team["captain"])
-            team_player_names.update(team["players"])
-        self.player_user_ids = {
-            name: uid for name, uid in self.player_user_ids.items()
-            if name in team_player_names
-        }
-
-        logger.info(
-            f"distribute_balanced_sr: {len(self.teams)} teams, "
-            f"players={len(team_player_names)}, tournament_id={self.id}"
-        )
-
-        self.generate_bracket()
-        return None
 
     # --- Драфт ---
 
@@ -1661,15 +1298,22 @@ class Tournament:
     @classmethod
     def from_dict(cls, data: dict[str, Any]) -> Tournament:
         """Восстановить из словаря JSON."""
+        # Legacy-режимы со статистикой (elo/skill/random-auto/
+        # balanced-sr) отображаем на ближайший актуальный режим
+        # с тем же способом хранения игроков: круги → draft,
+        # players_pool → random. Иначе FormationMode(...) упал бы.
+        raw_mode = data.get("formation_mode", "draft")
+        mode_alias = {
+            "elo": "draft", "skill": "draft", "random-auto": "draft",
+            "balanced-sr": "random",
+        }
         t = cls(
             guild_id=data["guild_id"],
             channel_id=data["channel_id"],
             message_id=data.get("message_id", 0),
             size=TournamentSize(data.get("size", "8")),
             registration=RegistrationState(data.get("registration", "closed")),
-            # Старые сохранения без ключа — турниры эпохи ELO;
-            # не меняем их режим. Новые турниры всегда пишут ключ.
-            formation_mode=FormationMode(data.get("formation_mode", "elo")),
+            formation_mode=FormationMode(mode_alias.get(raw_mode, raw_mode)),
             ruleset=data.get("ruleset", ""),
             rules_vote=data.get("rules_vote", {}),
             captains=data.get("captains", []),

@@ -267,10 +267,9 @@ async def ensure_player_stats_schema(conn) -> None:
 # Реально читаемые минимальным runtime колонки:
 #   guild_id, user_id — ключ и маппинг имя→Discord ID (matches_view);
 #   name              — отображение/поиск по нику;
-#   elo               — distribute_by_elo (views/setup_view);
-#   games             — порог «3+ катки» для SR (models/tournament);
-#   total_kills, total_deaths — Skill Rating (models/player_stats);
-#   last_elo_change   — дельта ELO в карточке матча (matches_view).
+#   elo/games/total_kills/total_deaths/last_elo_change — legacy-колонки
+#   статистики; runtime их больше не читает и не пишет (оставлены для
+#   совместимости со старым кодом и тестами minimal-схемы).
 #
 # НЕ создаются в minimal: wins/finals/streaks, xp/level/
 # xp_to_next_level, total_earnings, tournament_participations,

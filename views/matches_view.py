@@ -148,7 +148,6 @@ class ConfirmFinalWinnerButton(discord.ui.Button):
         from storage.match_history_store import match_history_store
         from models.match_history import MatchHistory
         from datetime import datetime
-        from storage.player_stats_store import player_stats_store
         import logging
 
         logging.info(f"========== Saving match history from ConfirmFinalWinnerButton ==========")
@@ -186,24 +185,12 @@ class ConfirmFinalWinnerButton(discord.ui.Button):
 
             return players
 
-        # Build user_id mapping for all players - combine tournament's player_user_ids with current player_stats
-        # This handles nickname changes: tournament has old names, player_stats has new names
-        user_ids = {}
-        user_ids.update(self.tournament.player_user_ids)  # Add old names from tournament structure
-        all_stats = await player_stats_store.get_all(self.guild_id)
-        for stat in all_stats:
-            user_ids[stat.name] = stat.user_id  # Add/update with current names from player_stats
+        # user_id mapping — только из структуры турнира
+        # (статистика игроков в минимальной версии не используется)
+        user_ids = dict(self.tournament.player_user_ids)
 
         team_a_players = prepare_players_data(team_a, user_ids)
         team_b_players = prepare_players_data(team_b, user_ids)
-
-        # Determine winner
-        if self.match_type == "qualifier":
-            winner_idx = self.tournament.qualifier_winners[self.match_index]
-        elif self.match_type == "semifinal":
-            winner_idx = self.tournament.semifinal_pending_winners[self.match_index]
-        else:
-            winner_idx = self.team_index
 
         # Save history for each player — без K/D (статистика удалена);
         # записи истории сохраняются для всех участников матча.
