@@ -26,6 +26,21 @@ if (-not $token -or $token -eq 'your_bot_token_here') {
     exit 1
 }
 
+$gitAvailable = [bool](Get-Command git -ErrorAction SilentlyContinue)
+try {
+    $dirty = $null
+    if ($gitAvailable) {
+        $dirty = git status --porcelain -- . ':(exclude)deploy.sha' 2>$null
+    }
+    if ($dirty) {
+        Write-Host "Rabochee derevogryaznoe - kommit ili uberite izmeneniya pered deploy:" -ForegroundColor Red
+        $dirty | ForEach-Object { Write-Host "  $_" }
+        exit 1
+    }
+} catch {
+    Write-Host "Ne udalos proverit sostoyanie git - deploy.sha = unknown" -ForegroundColor Yellow
+}
+
 railway whoami 2>$null
 if ($LASTEXITCODE -ne 0) {
     railway login
@@ -47,7 +62,7 @@ if ($SkipDeploy) { exit 0 }
 Write-Host "Deploy..." -ForegroundColor Green
 $sha = $null
 try {
-    if (Get-Command git -ErrorAction SilentlyContinue) {
+    if ($gitAvailable) {
         $candidate = git rev-parse HEAD 2>$null
         if ("$candidate" -match '^[0-9a-fA-F]{40}$') {
             $sha = "$candidate".Trim()
