@@ -52,6 +52,13 @@ def test_templates_json_schema_and_assets():
         assert (ASSETS / f"emoji_{t['id']}.png").exists()
 
 
+def test_activity_name_length_within_discord_limits():
+    # Discord требует name длиной 2–128 символов; односимвольные
+    # activity_name отклоняются headless-session API (400/50035).
+    for t in catalog.TEMPLATES:
+        assert 2 <= len(t.activity_name) <= 128, t.id
+
+
 def test_public_list_validates_and_has_images():
     cat = validate_catalog(
         {"kill_switch": False,
