@@ -703,7 +703,7 @@ ASSET_EMOJIS = {
     "coin":      os.getenv("EMOJI_ASSET_COIN", ""),
     "confirm":   os.getenv("EMOJI_ASSET_CONFIRM", ""),
     "flower":    os.getenv("EMOJI_ASSET_FLOWER", ""),
-    "guild_tag": os.getenv("EMOJI_ASSET_GUILD_TAG", ""),
+    "guild_tag": os.getenv("EMOJI_ASSET_GUILD_TAG", "1562427442663129239"),
     "heart":     os.getenv("EMOJI_ASSET_HEART", ""),
     "invite":    os.getenv("EMOJI_ASSET_INVITE", ""),
     "moon":      os.getenv("EMOJI_ASSET_MOON", ""),
