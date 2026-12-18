@@ -74,6 +74,7 @@ async def _tick() -> None:
                   OR session_at < now() - interval '14 minutes'
                   OR token_expires_at < now() + interval '10 minutes'
                   OR next_retry_at < now())
+             AND paused_at IS NULL
            ORDER BY session_at NULLS FIRST
            LIMIT 200"""
     )

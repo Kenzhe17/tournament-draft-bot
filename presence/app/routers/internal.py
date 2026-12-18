@@ -62,6 +62,90 @@ class KillBody(BaseModel):
     enabled: bool
 
 
+class PresenceStateBody(BaseModel):
+    discord_id: str = Field(min_length=5, max_length=30)
+    online: bool
+
+
+class PresenceStateBulkBody(BaseModel):
+    # discord_id -> online; только существующие пользователи обновляются.
+    states: dict[str, bool] = Field(max_length=5000)
+
+
+async def _apply_online_state(discord_id: str, online: bool,
+                              *, republish: bool = False) -> None:
+    """Перевести пользователя в online/offline с точки зрения таймера.
+
+    Оффлайн: фиксируем paused_at (если ещё не на паузе) и удаляем
+    headless-сессию — активность пропадает. Онлайн: закрываем паузу
+    (paused_seconds += длительность) и по запросу сразу републикуем.
+    """
+    row = await db.fetch_one(
+        "SELECT * FROM presence.users WHERE discord_id = $1", discord_id
+    )
+    if row is None:
+        return
+    if not online:
+        if row["paused_at"] is None:
+            await db.execute(
+                "UPDATE presence.users SET paused_at = now(), "
+                "updated_at = now() WHERE discord_id = $1",
+                discord_id,
+            )
+            row = dict(await db.fetch_one(
+                "SELECT * FROM presence.users WHERE discord_id = $1",
+                discord_id))
+        if row["session_token"]:
+            await presence.drop_session(dict(row))
+        return
+    if row["paused_at"] is not None:
+        await db.execute(
+            """UPDATE presence.users
+               SET paused_seconds = paused_seconds +
+                       GREATEST(0, EXTRACT(EPOCH FROM (now() - paused_at)))::bigint,
+                   paused_at = NULL, updated_at = now()
+               WHERE discord_id = $1""",
+            discord_id,
+        )
+    if not republish:
+        return
+    fresh = dict(await db.fetch_one(
+        "SELECT * FROM presence.users WHERE discord_id = $1", discord_id))
+    if (fresh.get("enabled") and fresh.get("status") != "disabled"
+            and fresh.get("template_id")
+            and not await presence.kill_switch_enabled()):
+        await presence.publish_user(
+            fresh, SETTINGS.public_url,
+            invite_url=await _refresh_invite_link())
+
+
+@router.post("/presence-state", dependencies=[Depends(require_internal)])
+async def presence_state(body: PresenceStateBody) -> dict:
+    """Single-user online/offline репорт от бота (presence_update)."""
+    await _apply_online_state(body.discord_id, body.online,
+                              republish=True)
+    return {"ok": True}
+
+
+@router.post("/presence-state/bulk", dependencies=[Depends(require_internal)])
+async def presence_state_bulk(body: PresenceStateBulkBody) -> dict:
+    """Bulk-ресинк статусов (ready/periodic): без републикации —
+    worker подхватит онлайн-пользователей ближайшим тиком."""
+    import asyncio
+    sem = asyncio.Semaphore(16)
+
+    async def _one(did: str, online: bool) -> None:
+        async with sem:
+            try:
+                await _apply_online_state(did, online)
+            except Exception:  # noqa: BLE001
+                logger.warning("presence-state failed for %s", did)
+
+    await asyncio.gather(*(
+        _one(did, online) for did, online in body.states.items()))
+    return {"ok": True, "count": len(body.states)}
+
+
 def _user_state(row) -> dict:
     connected = bool(
         row["enabled"] and row["status"] == "active" and row["session_at"] is not None
