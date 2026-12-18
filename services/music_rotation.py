@@ -280,8 +280,17 @@ def advance_position(
         elapsed = 0.0
         track_started_at = now
     n = len(playlist)
+    if AUTOREPEAT:
+        # Долгий простой: вычитаем целые циклы плейлиста сразу —
+        # позиция остаётся точной при даунтайме в часы/дни,
+        # а не только в пределах n*4 треков.
+        total = sum(t.duration for t in playlist)
+        if elapsed >= total > 0:
+            cycles = int(elapsed // total)
+            elapsed -= cycles * total
+            track_started_at += cycles * total
     guard = 0
-    while guard <= n * 4:  # защита от бесконечного цикла
+    while guard <= n + 1:  # не более n переходов + финальная проверка
         guard += 1
         duration = playlist[track_index].duration
         if elapsed < duration:

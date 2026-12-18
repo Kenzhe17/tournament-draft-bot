@@ -169,6 +169,18 @@ def test_no_skipped_tracks_on_long_downtime(tmp_path):
 # Восстановление после рестарта
 # ---------------------------------------------------------------------------
 
+def test_very_long_downtime_stays_exact(tmp_path):
+    """Простой длиннее 4 полных циклов плейлиста — позиция всё равно
+    вычисляется точно (mod-cycle), а не «застревает» на середине."""
+    playlist = tiny_playlist(2, 10.0)  # цикл = 20 сек
+    svc, _bot, clock = make_service(tmp_path, playlist=playlist)
+    state = svc._restore()
+    # +205 секунд = 10 циклов + 5 сек → трек 0, позиция 5.
+    clock.advance(205.0)
+    idx, _t, elapsed, _li, _line = svc._current(state)
+    assert idx == 0 and elapsed == pytest.approx(5.0)
+
+
 def test_restart_restores_track_and_position(tmp_path):
     path = tmp_path / "state.json"
     clock = FakeClock()
@@ -279,6 +291,26 @@ async def test_no_parallel_loops(tmp_path):
     assert t1 is t2 is t3
     await asyncio.sleep(0)
     await svc.stop()
+
+
+@pytest.mark.asyncio
+async def test_ensure_started_idempotent_across_ready_calls():
+    """Повторный on_ready/reconnect не создаёт второй цикл;
+    stop_service корректно останавливает задачу."""
+    bot = FakeBot()
+    s1 = mr.ensure_started(bot)
+    s2 = mr.ensure_started(bot)
+    assert s1 is s2
+    await asyncio.sleep(0)
+    await mr.stop_service(bot)
+    assert s1._task is None or s1._task.done()
+    # Повторный ready после stop — сервис переиспользуется,
+    # новый цикл единственный.
+    s3 = mr.ensure_started(bot)
+    assert s3 is s1
+    t = s3.start()
+    assert t is not None and not t.done()
+    await mr.stop_service(bot)
 
 
 @pytest.mark.asyncio
