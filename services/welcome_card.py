@@ -1,8 +1,8 @@
 """Welcome-карточка (обычный Discord Embed) для новых участников.
 
-Утверждённый макет (I1): автор «Welcome @участник!» с иконкой бота,
-thumbnail — аватар участника, счётчик участников, ссылки на
-правила/роли, приглашение и три link-кнопки на каналы.
+Утверждённый макет (I1): author «Ты стал нашим N-м участником !!»
+с иконкой бота, thumbnail — аватар участника, счётчик участников,
+ссылки на правила/роли, приглашение и три link-кнопки на каналы.
 
 send_welcome_message() — полная логика отправки: проверка настройки,
 поиск канала WELCOME_CHANNEL_ID (env). Используется и on_member_join,
@@ -183,7 +183,9 @@ def _apply_member_identity(
     thumbnail аватара участника для всех режимов Welcome
     (standard / soft / custom)."""
     count_text = _member_count_text(member_count)
-    author = {"name": f"**Ты стал нашим {count_text}-м участником !!**"}
+    # Discord не рендерит markdown в Embed Author Name —
+    # чистый текст без '**', иначе звёздочки видны буквально.
+    author = {"name": f"Ты стал нашим {count_text}-м участником !!"}
     if bot_avatar_url:
         author["icon_url"] = bot_avatar_url
     embed.set_author(**author)

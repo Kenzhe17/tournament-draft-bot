@@ -120,7 +120,7 @@ def test_standard_embed_structure():
     assert isinstance(embed, discord.Embed)
     assert embed.color.value == 0x44444B
     # Приветствие с номером участника — в author.name, жирным.
-    assert embed.author.name == "**Ты стал нашим 1 981-м участником !!**"
+    assert embed.author.name == "Ты стал нашим 1 981-м участником !!"
     assert embed.author.icon_url == "https://cdn/bot.png"
     assert embed.thumbnail.url == "https://cdn/x.png"
     # В description приветствие не дублируется.
@@ -148,7 +148,7 @@ def test_standard_embed_missing_avatars_and_emoji():
     embed, view = wc.build_welcome_message(
         member, member_count=5, bot_avatar_url=None)
     assert isinstance(embed, discord.Embed)
-    assert embed.author.name == "**Ты стал нашим 5-м участником !!**"
+    assert embed.author.name == "Ты стал нашим 5-м участником !!"
     assert embed.author.icon_url is None
     assert embed.thumbnail.url is None
     assert "#правила" in embed.description  # fallback без channel id
@@ -216,7 +216,7 @@ def test_soft_embed_author_and_thumbnail():
     embed = wc.build_soft_welcome_message(
         7, member, 11, 22, 33, bot_avatar_url="https://cdn/bot.png")
     assert isinstance(embed, discord.Embed)
-    assert embed.author.name == "**Ты стал нашим 7-м участником !!**"
+    assert embed.author.name == "Ты стал нашим 7-м участником !!"
     assert embed.author.icon_url == "https://cdn/bot.png"
     assert embed.thumbnail.url == "https://cdn/x.png"
     assert "welcome to r!z3" in embed.description
@@ -230,7 +230,7 @@ def test_soft_embed_missing_avatars_safe():
     member = make_member(guild, avatar_url=None)
     embed = wc.build_soft_welcome_message(
         7, member, 11, 22, 33)
-    assert embed.author.name == "**Ты стал нашим 7-м участником !!**"
+    assert embed.author.name == "Ты стал нашим 7-м участником !!"
     assert embed.author.icon_url is None
     assert embed.thumbnail.url is None
 
@@ -247,7 +247,7 @@ def test_custom_template_author_and_thumbnail():
     embed, view = wc.render_template_embed(
         payload, member=member, bot_avatar_url="https://cdn/bot.png",
         member_count=7)
-    assert embed.author.name == "**Ты стал нашим 7-м участником !!**"
+    assert embed.author.name == "Ты стал нашим 7-м участником !!"
     assert embed.author.icon_url == "https://cdn/bot.png"
     assert embed.thumbnail.url == "https://cdn/x.png"
     assert embed.title == "Custom welcome"
@@ -301,7 +301,7 @@ async def test_send_standard_embed(monkeypatch):
     assert len(channel.sent) == 1
     kw = channel.sent[0]
     assert isinstance(kw["embed"], discord.Embed)
-    assert kw["embed"].author.name == "**Ты стал нашим 1 981-м участником !!**"
+    assert kw["embed"].author.name == "Ты стал нашим 1 981-м участником !!"
     assert "прочитай" in kw["embed"].description
     am = kw["allowed_mentions"]
     assert not am.everyone and not am.roles
@@ -330,7 +330,7 @@ async def test_send_soft_welcome_embed_with_banner(monkeypatch):
     assert kw["file"] is not None
     assert "welcome to r!z3" in kw["embed"].description
     # Единая шапка: author с номером участника + thumbnail участника.
-    assert kw["embed"].author.name == "**Ты стал нашим 1 981-м участником !!**"
+    assert kw["embed"].author.name == "Ты стал нашим 1 981-м участником !!"
     assert kw["embed"].author.icon_url == "https://cdn/bot.png"
     assert kw["embed"].thumbnail.url == "https://cdn/x.png"
     # Soft pingует только нового участника.
@@ -360,7 +360,7 @@ async def test_send_soft_welcome_invalid_falls_back(monkeypatch):
     assert isinstance(kw["embed"], discord.Embed)
     # Это стандартный welcome, не soft-баннер.
     assert kw.get("file") is None
-    assert kw["embed"].author.name == "**Ты стал нашим 1 981-м участником !!**"
+    assert kw["embed"].author.name == "Ты стал нашим 1 981-м участником !!"
 
 
 @pytest.mark.asyncio
@@ -381,7 +381,7 @@ async def test_send_custom_template_embed(monkeypatch):
     assert isinstance(kw["embed"], discord.Embed)
     assert kw["embed"].title == "Custom welcome"
     assert "custom body" in kw["embed"].description
-    assert kw["embed"].author.name == "**Ты стал нашим 1 981-м участником !!**"
+    assert kw["embed"].author.name == "Ты стал нашим 1 981-м участником !!"
     assert kw["embed"].author.icon_url == "https://cdn/bot.png"
     assert kw["embed"].thumbnail.url == "https://cdn/x.png"
     no_cv2(kw.get("view"))
@@ -400,7 +400,7 @@ async def test_send_custom_template_error_falls_back(monkeypatch):
     assert ok is True
     kw = channel.sent[0]
     assert isinstance(kw["embed"], discord.Embed)
-    assert kw["embed"].author.name == "**Ты стал нашим 1 981-м участником !!**"
+    assert kw["embed"].author.name == "Ты стал нашим 1 981-м участником !!"
 
 
 @pytest.mark.asyncio
