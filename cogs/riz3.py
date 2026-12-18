@@ -56,7 +56,11 @@ class Riz3Cog(commands.Cog):
         size="Размер турнира: 8, 16 или 32 игрока",
         mode="Режим формирования команд",
         notify="Уведомление в чат об открытии турнира")
-    @app_commands.choices(mode=[
+    @app_commands.choices(size=[
+        app_commands.Choice(name="8 игроков", value="8"),
+        app_commands.Choice(name="16 игроков", value="16"),
+        app_commands.Choice(name="32 игрока", value="32"),
+    ], mode=[
         app_commands.Choice(name="рандом", value="random"),
         app_commands.Choice(name="драфт", value="draft"),
     ], notify=[
@@ -68,11 +72,12 @@ class Riz3Cog(commands.Cog):
         self,
         interaction: discord.Interaction,
         mode: app_commands.Choice[str],
-        size: str = "16",
+        size: app_commands.Choice[str] = None,
         notify: app_commands.Choice[str] = None,
     ) -> None:
         await self._call_tc(
-            "tournament_create", interaction, size, mode.value,
+            "tournament_create", interaction,
+            size.value if size else "16", mode.value,
             notify is None or notify.value == "yes")
 
     # ------------------------------------------------------- /tournament
