@@ -355,6 +355,7 @@ class TournamentCog(commands.Cog):
         interaction: discord.Interaction,
         size: str,
         formation: Literal["draft", "random"] = "draft",
+        notify: bool = True,
     ) -> None:
         """Создать турнир с указанным размером."""
         try:
@@ -503,7 +504,8 @@ class TournamentCog(commands.Cog):
             stored = True
 
             # Send notification to notification channel
-            await send_tournament_notification(tournament, interaction.guild, "Создан новый турнир")
+            if notify:
+                await send_tournament_notification(tournament, interaction.guild, "Создан новый турнир")
 
             # Add organizer to channel organizers
             from storage.organizer_store import ChannelOrganizers, organizer_store
