@@ -45,9 +45,19 @@ Write-Host ""
 if ($SkipDeploy) { exit 0 }
 
 Write-Host "Deploy..." -ForegroundColor Green
-$sha = git rev-parse HEAD 2>$null
+$sha = $null
+try {
+    if (Get-Command git -ErrorAction SilentlyContinue) {
+        $candidate = git rev-parse HEAD 2>$null
+        if ("$candidate" -match '^[0-9a-fA-F]{40}$') {
+            $sha = "$candidate".Trim()
+        }
+    }
+} catch {
+    $sha = $null
+}
 
-if ($LASTEXITCODE -eq 0 -and $sha) {
+if ($sha) {
     [System.IO.File]::WriteAllText(
         "deploy.sha",
         $sha.Trim(),
