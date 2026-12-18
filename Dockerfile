@@ -21,6 +21,7 @@ COPY models/ models/
 COPY storage/ storage/
 COPY utils/ utils/
 COPY views/ views/
+COPY content/ content/
 COPY presence/ presence/
 COPY assets/ assets/
 COPY assets_ds_server/ assets_ds_server/
