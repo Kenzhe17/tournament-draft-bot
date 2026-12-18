@@ -49,7 +49,7 @@ PANEL_ART: dict[str, tuple[str, ...]] = {
     "roles": ("roles_top.webp", "roles_bottom.webp"),
     "ratings_voice": ("ratings_voice.jpg",),
     "ratings_msgs": ("ratings_msgs.png",),
-    "files": ("files_banner.jpg",),
+    "files": ("files_banner.png",),
 }
 
 
@@ -371,7 +371,7 @@ async def build_files_view(guild: discord.Guild, channel_id: int):
                 else f"{prefix}**{name}** — _ссылка скоро_")
     blocks = ["\n\n".join(rows)]
     container = discord.ui.Container()
-    art = _art_ref("files_banner.jpg")
+    art = _art_ref("files_banner.png")
     if art:
         container.add_item(social_panel_style._gallery(art))
     # Уведомление роли — отдельной строкой в самом низу карточки.
