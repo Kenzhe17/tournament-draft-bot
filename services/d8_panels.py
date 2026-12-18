@@ -49,7 +49,7 @@ PANEL_ART: dict[str, tuple[str, ...]] = {
     "roles": ("roles_top.webp", "roles_bottom.webp"),
     "ratings_voice": ("ratings_voice.jpg",),
     "ratings_msgs": ("ratings_msgs.png",),
-    "files": ("files_banner.png",),
+    "files": ("riz3_thumbnail_512.webp",),
 }
 
 
@@ -371,16 +371,24 @@ async def build_files_view(guild: discord.Guild, channel_id: int):
                 else f"{prefix}**{name}** — _ссылка скоро_")
     blocks = ["\n\n".join(rows)]
     container = discord.ui.Container()
-    art = _art_ref("files_banner.png")
-    if art:
-        container.add_item(social_panel_style._gallery(art))
     # Уведомление роли — отдельной строкой в самом низу карточки.
     # Пинг срабатывает только при публикации (allowed_mentions в
     # publish_panel для slot 'files'); правка сообщения не уведомляет.
     content = (header + "\n\n" + "\n\n".join(blocks)
                + f"\n\n<@&{_FILES_PING_ROLE_ID}>")
-    container.add_item(discord.ui.TextDisplay(content=content))
+    text = discord.ui.TextDisplay(content=content)
+    art = _art_ref("riz3_thumbnail_512.webp")
+    if art:
+        container.add_item(discord.ui.Section(
+            text,
+            accessory=discord.ui.Thumbnail(
+                media=social_panel_style._asset(art))))
+    else:
+        container.add_item(text)
     view = discord.ui.LayoutView(timeout=None)
+    # Files card — канонический дизайн без meta-футера
+    # «powered by <бот> • <время>».
+    view._rz3_no_footer = True
     view.add_item(container)
     return view, None
 
