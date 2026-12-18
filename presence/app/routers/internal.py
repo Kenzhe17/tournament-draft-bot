@@ -199,7 +199,16 @@ async def _usage_counts() -> dict[str, int] | None:
     except Exception:  # noqa: BLE001
         logger.warning("presence usage stats unavailable")
         return None
-    data = {str(r["template_id"]): int(r["n"]) for r in rows}
+    # Устаревшие template_id (удалённые из каталога шаблоны)
+    # резолвим через тот же fallback, что и publish (catalog.get ->
+    # DEFAULT_TEMPLATE), иначе их пользователи видны в total_users,
+    # но «теряются» в статистике конкретных шаблонов Select Menu.
+    # Множества disjoint (один template_id на пользователя),
+    # поэтому сумма resolved-агрегатов = DISTINCT discord_id.
+    data: dict[str, int] = {}
+    for r in rows:
+        resolved = catalog.get(str(r["template_id"])).id
+        data[resolved] = data.get(resolved, 0) + int(r["n"])
     _usage_cache["ts"] = now
     _usage_cache["data"] = data
     return data

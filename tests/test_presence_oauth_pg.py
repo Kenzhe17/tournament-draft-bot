@@ -364,6 +364,40 @@ async def test_catalog_usage_counts(pg):
     assert internal_router._usage_cache["data"] is not None
 
 
+async def test_catalog_usage_resolves_stale_template_ids(pg):
+    """Устаревшие template_id резолвятся через catalog fallback:
+    их пользователи попадают в статистику DEFAULT_TEMPLATE,
+    сумма per-template users равна total_users."""
+    internal_router._usage_cache.update({"ts": 0.0, "data": None})
+    await pdb.kv_set("invite_url", "https://discord.gg/test-invite")
+    base = """INSERT INTO presence.users
+        (discord_id, username, access_token, template_id, enabled, status, session_at)
+        VALUES ($1, 'u', 'enc', $2, true, 'active', now())"""
+    # 7 пользователей на актуальных шаблонах
+    current = ["fallen_angel"] * 2 + ["daydream", "gta_vi", "hell_sings",
+                                      "my_heart", "silver_bloom"]
+    stale = ["nothing"] * 2 + ["rainroom", "lost_in_stars", "somewhere_with_you"]
+    did = 800000000000000000
+    for tid in current + stale:
+        did += 1
+        await pdb.execute(base, str(did), tid)
+
+    cat = await internal_router.get_catalog()
+    by_id = {t["id"]: t for t in cat["templates"]}
+    # stale id -> DEFAULT_TEMPLATE (moonlight): 5 пользователей
+    assert by_id["moonlight"]["users"] == 5
+    # актуальные id считаются без изменений
+    assert by_id["fallen_angel"]["users"] == 2
+    assert by_id["daydream"]["users"] == 1
+    assert by_id["gta_vi"]["users"] == 1
+    assert by_id["hell_sings"]["users"] == 1
+    assert by_id["my_heart"]["users"] == 1
+    assert by_id["silver_bloom"]["users"] == 1
+    # total_users = 12, сумма по Select Menu = total_users
+    assert cat["total_users"] == 12
+    assert sum(t["users"] for t in cat["templates"]) == cat["total_users"]
+
+
 async def test_presence_state_pause_resume_timer(pg, monkeypatch):
     """Offline → сессия удаляется и ставится paused_at; online → пауза
     закрывается в paused_seconds и publish сдвигает timestamps.start
