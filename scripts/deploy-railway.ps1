@@ -27,18 +27,27 @@ if (-not $token -or $token -eq 'your_bot_token_here') {
 }
 
 $gitAvailable = [bool](Get-Command git -ErrorAction SilentlyContinue)
-try {
-    $dirty = $null
-    if ($gitAvailable) {
+$inWorkTree = $false
+if ($gitAvailable) {
+    try {
+        $inWorkTree = ("$(git rev-parse --is-inside-work-tree 2>$null)".Trim() -eq 'true')
+    } catch {
+        $inWorkTree = $false
+    }
+}
+if ($inWorkTree) {
+    try {
         $dirty = git status --porcelain -- . ':(exclude)deploy.sha' 2>$null
+        if ($LASTEXITCODE -ne 0) { throw "git status exit $LASTEXITCODE" }
+    } catch {
+        Write-Host "git status ne vypolnilsya - chistota dereva ne podtverzhdena, deploy otmenen" -ForegroundColor Red
+        exit 1
     }
     if ($dirty) {
         Write-Host "Rabochee derevogryaznoe - kommit ili uberite izmeneniya pered deploy:" -ForegroundColor Red
         $dirty | ForEach-Object { Write-Host "  $_" }
         exit 1
     }
-} catch {
-    Write-Host "Ne udalos proverit sostoyanie git - deploy.sha = unknown" -ForegroundColor Yellow
 }
 
 railway whoami 2>$null
@@ -62,7 +71,7 @@ if ($SkipDeploy) { exit 0 }
 Write-Host "Deploy..." -ForegroundColor Green
 $sha = $null
 try {
-    if ($gitAvailable) {
+    if ($inWorkTree) {
         $candidate = git rev-parse HEAD 2>$null
         if ("$candidate" -match '^[0-9a-fA-F]{40}$') {
             $sha = "$candidate".Trim()
