@@ -116,6 +116,10 @@ class CoreBot(commands.Bot):
         intents = discord.Intents.default()
         intents.members = True
         intents.message_content = True
+        # GUILD_PRESENCES: без интента Discord не присылает presences,
+        # member.status всегда offline → presence-state репорты
+        # помечали всех offline и удаляли headless-сессии.
+        intents.presences = True
         if hasattr(intents, "auto_moderation_execution"):
             intents.auto_moderation_execution = True
         super().__init__(

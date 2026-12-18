@@ -369,7 +369,12 @@ class StatusCardView(discord.ui.LayoutView):
         head=(f'{STATUS_HEADING}\n'
               f'-# Выбери понравившиеся оформление из меню снизу {STATUS_CARD_EMOJI}')
         if with_users:
-            total=sum(int(t.get('users') or 0) for t in with_users)
+            # total_users — distinct-пользователи с активной сессией
+            # из /catalog (включая шаблоны вне текущего каталога);
+            # fallback — сумма по отображаемым шаблонам.
+            total=catalog.get('total_users')
+            if total is None:
+                total=sum(int(t.get('users') or 0) for t in with_users)
             head+=f'\n-# Участников что уже используют: {total}'
         if STATUS_ART_URL:
             c.add_item(discord.ui.Section(
