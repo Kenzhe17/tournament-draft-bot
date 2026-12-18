@@ -49,7 +49,7 @@ PANEL_ART: dict[str, tuple[str, ...]] = {
     "roles": ("roles_top.webp", "roles_bottom.webp"),
     "ratings_voice": ("ratings_voice.jpg",),
     "ratings_msgs": ("ratings_msgs.png",),
-    "files": ("gojo_organizer_mock.jpg",),
+    "files": ("files_banner.jpg",),
 }
 
 
@@ -355,12 +355,11 @@ async def build_files_view(guild: discord.Guild, channel_id: int):
     """
     guild_emojis = getattr(guild, "emojis", None)
     header = (
-        "## 🪽 ) ノライズ // библиотека\n"
+        "## 🪽 ) ノライズ // хлам\n"
         "-# хз какбута нужное чот"
     )
-    blocks = []
-    for gtitle, items in _FILES_GROUPS:
-        rows = []
+    rows = []
+    for _gtitle, items in _FILES_GROUPS:
         for name, url, icon_name in items:
             prefix = ""
             if guild_emojis is not None:
@@ -368,11 +367,11 @@ async def build_files_view(guild: discord.Guild, channel_id: int):
                 if emoji is not None:
                     prefix = f"{emoji} "
             rows.append(
-                f"{prefix}[{name}]({url})" if url
+                f"{prefix}**[{name}]({url})**" if url
                 else f"{prefix}**{name}** — _ссылка скоро_")
-        blocks.append(f"**// {gtitle}**\n" + "\n\n".join(rows))
+    blocks = ["\n\n".join(rows)]
     container = discord.ui.Container()
-    art = _art_ref("gojo_organizer_mock.jpg")
+    art = _art_ref("files_banner.jpg")
     if art:
         container.add_item(social_panel_style._gallery(art))
     # Уведомление роли — отдельной строкой в самом низу карточки.
