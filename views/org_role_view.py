@@ -853,10 +853,7 @@ class OrgPanelView(discord.ui.LayoutView):
 
         container.add_item(
             discord.ui.TextDisplay(
-                content=(
-                    "## 🪽 ) ノрайз // организаторы\n"
-                    "-# получи доступ и займи свободную роль"
-                )
+                content="## 🪽 ) ノрайз // организаторы"
             )
         )
         container.add_item(_sep())
@@ -879,19 +876,10 @@ class OrgPanelView(discord.ui.LayoutView):
                 )
         container.add_item(
             discord.ui.TextDisplay(
-                content="◜ роли организаторов\n"
-                + "\n".join(status_lines)
+                content="< Роли\n" + "\n".join(status_lines)
             )
         )
         container.add_item(_sep())
-        container.add_item(
-            discord.ui.TextDisplay(
-                content=(
-                    "-# Выберите свободную роль. "
-                    "После завершения работы сдайте её."
-                )
-            )
-        )
 
         row = discord.ui.ActionRow()
         for slot, (role_id, role_name) in enumerate(roles):

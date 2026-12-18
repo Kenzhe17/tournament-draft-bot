@@ -21,9 +21,8 @@ def registration_text(tournament, sections, count):
     return (f'{sub}\n**{status}** ・ **{count}/{tournament.size.value}**\n'
             f'Режим : {mode}\nОрганизатор : {org}\n\n'
             + '\n\n'.join(sections)
-            + '\n\n-# '
-            + get_asset_emoji('guild_tag')
-            + ' Участники с тегом r!z3 могут войти в закрытый турнир при наличии места.')
+            + '\n\n-# Участники, что поставили тег '
+            + get_asset_emoji('guild_tag') + 'r!z3, могут войти даже в закрытые турниры.')
 
 
 def draft_text(tournament, sections, current):

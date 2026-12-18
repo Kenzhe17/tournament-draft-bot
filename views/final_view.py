@@ -19,8 +19,8 @@ class FinalView(discord.ui.View):
         super().__init__(timeout=None)
 
         # Панель организатора: победитель / статистика (r!z3 CLASSIC)
-        from views.matches_view import AdminPanelSelect
-        self.add_item(AdminPanelSelect(guild_id, channel_id, tournament, "final"))
+        from views.matches_view import AdminPanelButton
+        self.add_item(AdminPanelButton(guild_id, channel_id, tournament, "final"))
 
         # Team name button disabled - no team name changes allowed
         # has_editable_team = any(tournament.is_team_name_editable(i) for i in range(len(tournament.teams)))
