@@ -27,7 +27,8 @@ class _Role:
 
 
 class _Member:
-    def __init__(self, uid, role_ids=(), *, admin=False):
+    def __init__(self, uid, role_ids=(), *, admin=False,
+                 fail_remove=False):
         self.id = uid
         self.roles = [_Role(r) for r in role_ids]
         self.guild_permissions = SimpleNamespace(administrator=admin)
@@ -35,6 +36,7 @@ class _Member:
         self.name = f"user{uid}"
         self.added: list[int] = []
         self.removed: list[int] = []
+        self._fail_remove = fail_remove
 
     async def add_roles(self, role):
         self.added.append(role.id)
@@ -42,6 +44,9 @@ class _Member:
 
     async def remove_roles(self, role):
         self.removed.append(role.id)
+        if self._fail_remove:
+            raise discord.Forbidden(
+                SimpleNamespace(status=403), "Missing Permissions")
         self.roles = [r for r in self.roles if r.id != role.id]
 
 
@@ -246,6 +251,26 @@ class TestReleaseRole:
         assert orv.load_state().get_holders(ORG1) == [1]
         assert owner.removed == []
         assert ix.ephemeral and not ix.response.edited
+
+    @pytest.mark.asyncio
+    async def test_admin_release_forbidden_keeps_state(self, org_env):
+        """Discord Forbidden при снятии — state НЕ очищается,
+        иначе роль в Discord осталась бы «невидимой» для системы."""
+        orv = org_env
+        owner = _Member(1, role_ids=[ORG1], fail_remove=True)
+        admin = _Member(9, admin=True)
+        guild = _Guild([owner, admin])
+        state = orv.OrgSlotState()
+        state.role_holders[ORG1] = [1]
+        orv.save_state(state)
+        ix = await _press(orv, admin, guild, 0)
+        # state сохранил держателя — рассинхрона нет
+        assert orv.load_state().get_holders(ORG1) == [1]
+        assert owner.removed == [ORG1]  # попытка снятия была
+        # владельцу показано предупреждение, карточка не «освобождена»
+        assert ix.followups and "не удалось" in ix.followups[0]
+        new_view = ix.response.edited[0]["view"]
+        assert _slot_button(new_view, 0).label == "Сдать ORG-1"
 
     @pytest.mark.asyncio
     async def test_retake_after_release(self, org_env):

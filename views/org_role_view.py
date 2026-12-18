@@ -243,36 +243,59 @@ async def _handle_role_button(
                 )
                 return
             discord_role = guild.get_role(role_id)
+            failed_releases: list[int] = []
             for target_uid in sorted(foreign):
                 target = guild.get_member(target_uid)
+                member_gone = False
                 if target is None:
                     try:
                         target = await guild.fetch_member(target_uid)
+                    except discord.NotFound:
+                        member_gone = True
                     except Exception:
                         target = None
-                if (
-                    target is not None
-                    and discord_role is not None
-                    and role_id in {
+                # State чистим только когда Discord подтверждает
+                # отсутствие роли: успешное remove_roles, роль уже
+                # снята или удалена с сервера, либо участника нет
+                # на сервере. Иначе — рассинхрон.
+                confirmed = member_gone
+                if target is not None:
+                    member_rids = {
                         r.id for r in getattr(target, "roles", [])
                     }
-                ):
-                    try:
-                        await target.remove_roles(discord_role)
-                    except discord.Forbidden:
+                    if discord_role is None or role_id not in member_rids:
+                        confirmed = True
+                    else:
+                        try:
+                            await target.remove_roles(discord_role)
+                            confirmed = True
+                        except discord.Forbidden:
+                            logger.warning(
+                                "org release: Forbidden uid=%s role=%s",
+                                target_uid, role_id,
+                            )
+                        except Exception:
+                            logger.exception(
+                                "org release: remove_roles failed"
+                            )
+                if confirmed:
+                    while state.remove_holder(role_id, target_uid):
                         pass
-                    except Exception:
-                        logger.exception(
-                            "org release: remove_roles failed"
-                        )
-                while state.remove_holder(role_id, target_uid):
-                    pass
-                _audit_targets.append(target_uid)
+                    _audit_targets.append(target_uid)
+                else:
+                    failed_releases.append(target_uid)
             state.guild_id = guild.id
             state.channel_id = interaction.channel_id
             state.message_id = interaction.message.id
             save_state(state)
-            result_text = f"{role_name} сдана."
+            if failed_releases:
+                result_text = (
+                    f"{role_name}: не удалось снять у "
+                    f"{len(failed_releases)} участник(ов) — "
+                    "проверьте права бота."
+                )
+            else:
+                result_text = f"{role_name} сдана."
             _audit_action = "revoke"
         else:
             # Verify the authoritative role before any ORG slot mutation.
@@ -388,10 +411,10 @@ async def _handle_role_button(
 
         new_view = OrgPanelView(guild=guild, state=state)
 
-    if _audit_action:
+    if _audit_action and _audit_targets:
         try:
             from services import tournament_audit_service as audit_svc
-            for target_uid in _audit_targets or [uid]:
+            for target_uid in _audit_targets:
                 await audit_svc.record_interaction(
                     interaction,
                     action=(
