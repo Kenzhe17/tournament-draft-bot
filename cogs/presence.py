@@ -365,12 +365,56 @@ class PresenceCog(commands.Cog):
         from config import STATUS_CHANNEL_ID
         self._status_card = tasks.loop(seconds=60)(self._status_card_once)
         self._status_card.start()
+        self._sync_ticks = 0
         await self._status_card_once(STATUS_CHANNEL_ID)
 
     async def cog_unload(self):
         task=getattr(self,'_status_card',None)
         if task is not None:
             task.cancel()
+
+    # ------------------------------------------- online/offline репорт
+    #
+    # Presence-сервис не видит gateway: бот сообщать ему статусы,
+    # чтобы elapsed-таймер копил минуты только в онлайне, а сессия
+    # удалялась на оффлайне. Первичная синхронизация — on_ready,
+    # дальше — on_presence_update + периодический bulk-ресинк.
+
+    @staticmethod
+    def _member_online(member) -> bool:
+        # invisible считается оффлайном — активность не должна
+        # показываться «скрытым» пользователям.
+        return member.status not in (
+            discord.Status.offline, discord.Status.invisible)
+
+    async def _report_presence(self, member) -> None:
+        try:
+            if member is None or getattr(member, 'bot', False):
+                return
+            await _api('POST', '/presence-state', {
+                'discord_id': str(member.id),
+                'online': self._member_online(member)})
+        except Exception:  # noqa: BLE001
+            logger.debug('presence-state report failed')
+
+    async def _sync_presence_states(self) -> None:
+        states = {}
+        for guild in self.bot.guilds:
+            for member in guild.members:
+                if member.bot:
+                    continue
+                states[str(member.id)] = self._member_online(member)
+        if states:
+            await _api('POST', '/presence-state/bulk',
+                       {'states': states})
+
+    @commands.Cog.listener()
+    async def on_ready(self):
+        await self._sync_presence_states()
+
+    @commands.Cog.listener()
+    async def on_presence_update(self, before, after):
+        await self._report_presence(after)
 
     @staticmethod
     def _state_path():
@@ -401,6 +445,11 @@ class PresenceCog(commands.Cog):
         """Публикует ровно одну карточку в #статусы; при рестарте
         переиспользует существующее сообщение (state-файл + persistent view)."""
         try:
+            # Периодический ресинк online-статусов (~каждые 30 мин):
+            # подстраховка от пропущенных presence_update.
+            self._sync_ticks += 1
+            if self._sync_ticks % 30 == 0:
+                await self._sync_presence_states()
             from config import STATUS_CHANNEL_ID
             cid=channel_id or STATUS_CHANNEL_ID
             if not cid:
