@@ -156,6 +156,7 @@ def build_welcome_message(
         f"<#{roles_channel_id}>" if roles_channel_id else "#роли")
 
     description = (
+        f"Welcome {member.mention}\n"
         f"{_EMOJI_RULES} ・ прочитай {rules_ref}\n"
         f"{_EMOJI_HEART} ・ выбери {roles_ref}\n"
         f"{_EMOJI_INVITE} ・ пригласи друзей!"
