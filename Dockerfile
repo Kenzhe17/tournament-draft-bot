@@ -14,7 +14,7 @@ COPY requirements.txt ./
 COPY presence/requirements.txt ./presence/requirements.txt
 RUN pip install --no-cache-dir -r requirements.txt -r presence/requirements.txt
 
-COPY bot.py bot_minimal.py bot_core.py config.py ./
+COPY bot.py bot_minimal.py bot_core.py config.py deploy.sha ./
 COPY cogs/ cogs/
 COPY services/ services/
 COPY models/ models/

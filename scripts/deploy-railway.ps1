@@ -45,6 +45,22 @@ Write-Host ""
 if ($SkipDeploy) { exit 0 }
 
 Write-Host "Deploy..." -ForegroundColor Green
+$sha = git rev-parse HEAD 2>$null
+
+if ($LASTEXITCODE -eq 0 -and $sha) {
+    [System.IO.File]::WriteAllText(
+        "deploy.sha",
+        $sha.Trim(),
+        [System.Text.Encoding]::ASCII
+    )
+} else {
+    [System.IO.File]::WriteAllText(
+        "deploy.sha",
+        "unknown",
+        [System.Text.Encoding]::ASCII
+    )
+}
+
 railway up --detach
 
 Write-Host "Gotovo. Logi: railway logs" -ForegroundColor Green

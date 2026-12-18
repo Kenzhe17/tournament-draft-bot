@@ -1053,3 +1053,26 @@ def replace_emojis(text: str) -> str:
             result = result.replace(emoji_name, custom_emoji)
 
     return result
+
+
+def app_git_sha() -> str:
+    """Git SHA сборки для startup-логов.
+
+    Приоритет: APP_GIT_SHA -> RAILWAY_GIT_COMMIT_SHA -> GIT_COMMIT_SHA
+    -> deploy.sha (заполняется scripts/deploy-railway.ps1 при railway up)
+    -> "unknown".
+    """
+    sha = (
+        os.getenv("APP_GIT_SHA")
+        or os.getenv("RAILWAY_GIT_COMMIT_SHA")
+        or os.getenv("GIT_COMMIT_SHA")
+        or ""
+    ).strip()
+    if sha:
+        return sha
+    try:
+        path = BASE_DIR / "deploy.sha"
+        value = path.read_text(encoding="ascii").strip()
+        return value or "unknown"
+    except (OSError, UnicodeDecodeError):
+        return "unknown"
