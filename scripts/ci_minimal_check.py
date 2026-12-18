@@ -29,6 +29,7 @@ EXPECTED_EXTENSIONS = {
 
 EXPECTED_COMMANDS = {
     "create",
+    "delete",
     "tournament",
     "randomizer",
     "vac",
@@ -105,8 +106,7 @@ async def check_minimal_bot() -> None:
     for group in bot.tree.get_commands():
         for sub in getattr(group, "commands", []):
             sub_names.add(f"{group.name} {sub.name}")
-    expected_subs = {"tournament delete", "tournament deleteall",
-                     "tournament log"}
+    expected_subs = {"tournament log"}
     missing_subs = expected_subs - sub_names
     if missing_subs:
         raise SystemExit(

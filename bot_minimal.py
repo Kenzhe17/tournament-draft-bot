@@ -4,7 +4,7 @@
 
 Активный набор:
 - Community Cards: Info, Role, Status (#статусы), Welcome
-- Tournament: /create draft|random + управление, комнаты, победитель,
+- Tournament: /tournament create + управление, комнаты, победитель,
   история (существующая система)
 - /randomizer — случайное распределение
 - VAC, Voice Control

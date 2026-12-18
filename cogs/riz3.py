@@ -2,7 +2,8 @@
 
 /create — создание турнира (выбор режима: рандом или драфт),
   делегирует существующей турнирной логике (TournamentCog).
-/tournament delete|deleteall|log — управление и журнал турнира.
+/delete — удаление активного турнира.
+/tournament log — журнал турнира.
 /randomizer — самостоятельная утилита случайного распределения.
 """
 from __future__ import annotations
@@ -79,15 +80,10 @@ class Riz3Cog(commands.Cog):
     tournament_group = app_commands.Group(
         name="tournament", description="Управление турнирами")
 
-    @tournament_group.command(name="delete", description="Удалить активный турнир")
+    @app_commands.command(name="delete", description="Удалить активный турнир")
     @is_channel_organizer_decorator()
     async def tournament_delete(self, interaction: discord.Interaction) -> None:
         await self._call_tc("tournament_delete", interaction)
-
-    @tournament_group.command(
-        name="deleteall", description="Удалить все активные турниры (только владелец бота)")
-    async def tournament_deleteall(self, interaction: discord.Interaction) -> None:
-        await self._call_tc("tournament_deleteall", interaction)
 
     @tournament_group.command(name="log", description="Журнал действий турнира")
     async def tournament_log(self, interaction: discord.Interaction) -> None:
