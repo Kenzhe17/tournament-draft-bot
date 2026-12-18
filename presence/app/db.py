@@ -157,6 +157,13 @@ ALTER TABLE presence.users
     ADD COLUMN IF NOT EXISTS paused_seconds bigint NOT NULL DEFAULT 0;
 ALTER TABLE presence.users
     ADD COLUMN IF NOT EXISTS paused_at timestamptz;
+
+-- Gateway-статус из бота (presence-state репорты): true = online/idle/
+-- dnd, false = offline/invisible, NULL = ещё не репортили (legacy/
+-- неизвестно — worker трактует как «публиковать», как раньше).
+-- Offline = полная деактивация: сессия удаляется, таймер обнуляется.
+ALTER TABLE presence.users
+    ADD COLUMN IF NOT EXISTS gateway_online boolean;
 """
 
 

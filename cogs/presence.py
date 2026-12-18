@@ -410,6 +410,14 @@ class PresenceCog(commands.Cog):
 
     @commands.Cog.listener()
     async def on_ready(self):
+        # Member-cache может быть неполным сразу после READY (крупные
+        # гильдии догружаются chunk'ами). Догружаем members перед
+        # синком; отсутствие участника в кэше всё равно не считается
+        # offline — bulk обновляет только реально присутствующих.
+        try:
+            await self.bot.chunk_guilds()
+        except Exception:  # noqa: BLE001
+            logger.debug('chunk_guilds failed')
         await self._sync_presence_states()
 
     @commands.Cog.listener()

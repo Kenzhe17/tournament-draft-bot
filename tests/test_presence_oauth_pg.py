@@ -9,6 +9,7 @@ Discord API (exchange_code/get_user/headless_session) замокан.
 from __future__ import annotations
 
 import os
+import time
 from datetime import UTC, datetime, timedelta
 
 import pytest
@@ -359,9 +360,9 @@ async def test_catalog_usage_counts(pg):
 
 
 async def test_presence_state_pause_resume_timer(pg, monkeypatch):
-    """Offline → сессия удаляется и ставится paused_at; online → пауза
-    закрывается в paused_seconds и publish сдвигает timestamps.start
-    на длительность оффлайна — elapsed считает только online-время."""
+    """Offline → полный сброс (сессия удалена, таймер обнулён);
+    online → новая сессия, timestamps.start ≈ сейчас — таймер
+    начинает отсчёт заново, оффлайн-интервал не накапливается."""
     captured: dict = {}
 
     async def fake_headless(access, activity, session_token):
@@ -391,39 +392,43 @@ async def test_presence_state_pause_resume_timer(pg, monkeypatch):
     assert row["session_token"] is not None
     start_online = int(captured["activity"]["timestamps"]["start"]) // 1000
 
-    # Оффлайн: пауза фиксируется, headless-сессия удаляется.
+    # Оффлайн: полный сброс — сессия удалена, таймер обнулён.
     await internal_router._apply_online_state(DID_A, False)
     row = await pdb.fetch_one(
-        "SELECT paused_at, session_token FROM presence.users "
+        "SELECT gateway_online, timer_started_at, paused_at, "
+        "paused_seconds, session_token FROM presence.users "
         "WHERE discord_id=$1", DID_A)
-    assert row["paused_at"] is not None
+    assert row["gateway_online"] is False
+    assert row["timer_started_at"] is None
+    assert row["paused_at"] is None
+    assert row["paused_seconds"] == 0
     assert row["session_token"] is None
     assert captured.get("deleted") == "sess-1"
 
-    # Минуты оффлайна «проходят»: отматываем paused_at на 10 минут.
-    await pdb.execute(
-        "UPDATE presence.users SET paused_at = now() - interval '10 minutes' "
-        "WHERE discord_id=$1", DID_A)
+    # «Проходит» оффлайн-интервал — на таймер это не влияет:
+    # при возврате online отсчёт начинается с нуля.
 
-    # Онлайн: пауза закрывается, publish репаблишит сессию.
+    # Онлайн: репаблиш создаёт новую сессию со свежим start.
+    before = time.time()
     await internal_router._apply_online_state(DID_A, True, republish=True)
+    after = time.time()
     row = await pdb.fetch_one(
-        "SELECT paused_at, paused_seconds, session_token FROM presence.users "
-        "WHERE discord_id=$1", DID_A)
-    assert row["paused_at"] is None
-    assert row["paused_seconds"] >= 590
+        "SELECT gateway_online, timer_started_at, session_token "
+        "FROM presence.users WHERE discord_id=$1", DID_A)
+    assert row["gateway_online"] is True
     assert row["session_token"] is not None
-
-    # timestamps.start сдвинулся вперёд на ~10 минут: Discord покажет
-    # elapsed = online-время, а не полное время с установки.
-    start_after = int(captured["activity"]["timestamps"]["start"]) // 1000
-    assert 560 <= start_after - start_online <= 700
+    # Таймер обнулён на offline → новый отсчёт с момента возврата:
+    # timer_started_at ≈ сейчас, а не момент первой установки.
+    base_ts = row["timer_started_at"].timestamp()
+    assert before - 2 <= base_ts <= after + 2
+    start_after = int(captured["activity"]["timestamps"]["start"]) / 1000
+    assert abs(start_after - base_ts) < 2
 
 
 async def test_presence_state_duplicate_events(pg, monkeypatch):
-    """Повторные offline/online события идемпотентны: пауза не
-    начисляется дважды, дублей сессий нет, online при paused_at=NULL
-    не трогает paused_seconds."""
+    """Повторные offline/online события идемпотентны: повторный offline
+    не делает лишних delete, online-репаблиш переиспользует session_token
+    (update, не дубль сессии), paused_* остаются обнулёнными."""
     calls = {"headless": 0, "delete": 0}
 
     async def fake_headless(access, activity, session_token):
@@ -448,34 +453,34 @@ async def test_presence_state_duplicate_events(pg, monkeypatch):
     await internal_router.publish(
         PublishBody(discord_id=DID_A, template_id="only_you"))
 
-    # Двойной offline: paused_at ставится один раз, delete — один раз
-    # (второй раз session_token уже NULL).
+    # Двойной offline: delete — один раз (второй раз session_token
+    # уже NULL), таймер остаётся обнулённым.
     await internal_router._apply_online_state(DID_A, False)
     await internal_router._apply_online_state(DID_A, False)
     row = await pdb.fetch_one(
-        "SELECT paused_at, session_token FROM presence.users "
-        "WHERE discord_id=$1", DID_A)
-    assert row["paused_at"] is not None
+        "SELECT gateway_online, timer_started_at, session_token "
+        "FROM presence.users WHERE discord_id=$1", DID_A)
+    assert row["gateway_online"] is False
+    assert row["timer_started_at"] is None
     assert row["session_token"] is None
     assert calls["delete"] == 1
 
-    # Online → закрытие паузы; повторный online не должен
-    # доначислить paused_seconds (paused_at уже NULL).
-    await pdb.execute(
-        "UPDATE presence.users SET paused_at = now() - interval '5 minutes' "
-        "WHERE discord_id=$1", DID_A)
+    # Online → репаблиш; повторный online не меняет paused_*=0 и
+    # переиспользует session_token — дублей сессий нет.
     await internal_router._apply_online_state(DID_A, True, republish=True)
     row = await pdb.fetch_one(
-        "SELECT paused_seconds FROM presence.users WHERE discord_id=$1",
-        DID_A)
-    first_ps = row["paused_seconds"]
-    assert 280 <= first_ps <= 320
+        "SELECT paused_seconds, paused_at, session_token "
+        "FROM presence.users WHERE discord_id=$1", DID_A)
+    assert row["paused_seconds"] == 0
+    assert row["paused_at"] is None
+    first_token = crypto.decrypt(row["session_token"])
 
     await internal_router._apply_online_state(DID_A, True, republish=True)
     row = await pdb.fetch_one(
-        "SELECT paused_seconds FROM presence.users WHERE discord_id=$1",
-        DID_A)
-    assert row["paused_seconds"] == first_ps
+        "SELECT paused_seconds, session_token FROM presence.users "
+        "WHERE discord_id=$1", DID_A)
+    assert row["paused_seconds"] == 0
+    assert crypto.decrypt(row["session_token"]) == first_token
     # headless вызывался на каждый republish, но session_token
     # переиспользуется — дублей сессий на стороне Discord нет.
     assert calls["headless"] >= 3

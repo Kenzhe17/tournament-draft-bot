@@ -186,7 +186,7 @@ async def publish_user(user: dict[str, Any], public_url: str, record: bool = Tru
     for _ in range(3):
         result = await discord_api.headless_session(access, activity, session_token)
         if result.ok:
-            await db.execute(
+            res = await db.execute(
                 """UPDATE presence.users
                    SET session_token = $2, session_at = now(), fail_count = 0,
                        last_error = NULL, status = 'active',
@@ -205,12 +205,24 @@ async def publish_user(user: dict[str, Any], public_url: str, record: bool = Tru
                            THEN NULL ELSE paused_at END,
                        last_installed_template_id =
                            COALESCE($3, last_installed_template_id)
-                   WHERE discord_id = $1""",
+                   WHERE discord_id = $1
+                     -- Гонка: пользователь ушёл offline, пока шёл
+                     -- publish. Не сохраняем сессию оффлайн-юзеру.
+                     AND gateway_online IS DISTINCT FROM false""",
                 discord_id,
                 crypto.encrypt(result.session_token or session_token or ""),
                 user.get("template_id"),
                 timer_started_dt,
             )
+            if res == "UPDATE 0":
+                # Offline-сброс выиграл гонку: созданную сессию надо
+                # удалить, иначе останется «призрак» до TTL.
+                try:
+                    await discord_api.headless_delete(
+                        access, result.session_token or session_token or "")
+                except Exception:  # noqa: BLE001
+                    pass
+                return {"ok": False, "error": "user_offline", "retry_after": 0}
             if record:
                 await _event(discord_id, user["template_id"], "publish")
             return {"ok": True, "error": None, "retry_after": 0}
@@ -271,11 +283,14 @@ async def publish_user(user: dict[str, Any], public_url: str, record: bool = Tru
     return {"ok": False, "error": "unknown", "retry_after": 0}
 
 
-async def drop_session(user: dict[str, Any]) -> None:
+async def drop_session(user: dict[str, Any], *,
+                       preserve_on_error: bool = False) -> bool:
     """Удалить headless-сессию, не меняя enabled/template/status.
 
-    Используется оффлайн-паузой: активность пропадает, а при возврате
-    онлайн worker/endpoint публикует сессию заново.
+    preserve_on_error=True (оффлайн-сброс): при неудачном/невозможном
+    удалении session_token/session_at НЕ очищаются — информация о
+    сессии сохраняется до подтверждённого удаления, следующий
+    offline-репорт/bulk-ресинк повторит попытку.
     """
     discord_id = user["discord_id"]
     session_enc = user.get("session_token") or ""
@@ -286,17 +301,33 @@ async def drop_session(user: dict[str, Any]) -> None:
         except RuntimeError:
             session_token = None
     access = await ensure_fresh_token(dict(user))
-    if access and session_token:
-        try:
-            await discord_api.headless_delete(access, session_token)
-        except Exception:  # noqa: BLE001
-            logger.warning("session delete failed for %s", discord_id)
+    deleted = True
+    if session_token:
+        if access:
+            try:
+                deleted = await discord_api.headless_delete(
+                    access, session_token)
+            except Exception:  # noqa: BLE001
+                deleted = False
+                logger.warning("session delete failed for %s", discord_id)
+        else:
+            # Нет доступа к Discord API — удаление не подтверждено.
+            deleted = False
+    if preserve_on_error and session_token and not deleted:
+        await db.execute(
+            """UPDATE presence.users
+               SET last_error = 'session_delete_failed', updated_at = now()
+               WHERE discord_id = $1""",
+            discord_id,
+        )
+        return False
     await db.execute(
         """UPDATE presence.users
            SET session_token = NULL, session_at = NULL, updated_at = now()
            WHERE discord_id = $1""",
         discord_id,
     )
+    return True
 
 
 async def disable_user(discord_id: str) -> None:

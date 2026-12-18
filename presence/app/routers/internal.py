@@ -5,6 +5,7 @@
 
 from __future__ import annotations
 
+import asyncio
 import logging
 import secrets
 from datetime import UTC, datetime, timedelta
@@ -72,13 +73,40 @@ class PresenceStateBulkBody(BaseModel):
     states: dict[str, bool] = Field(max_length=5000)
 
 
+from contextlib import asynccontextmanager
+
+
+@asynccontextmanager
+async def _user_lock(discord_id: str):
+    """Per-user advisory lock: сериализует presence-state репорты,
+    publish и toggle между эндпоинтами и репликами."""
+    key = f"presence-user:{discord_id}"
+    conn = await db.pool().acquire()
+    try:
+        await conn.execute(
+            "SELECT pg_advisory_lock(hashtext($1)::bigint)", key)
+        yield
+    finally:
+        try:
+            await conn.execute(
+                "SELECT pg_advisory_unlock(hashtext($1)::bigint)", key)
+        finally:
+            await db.pool().release(conn)
+
+
 async def _apply_online_state(discord_id: str, online: bool,
                               *, republish: bool = False) -> None:
-    """Перевести пользователя в online/offline с точки зрения таймера.
+    """Перевести пользователя в online/offline с точки зрения Presence.
 
-    Оффлайн: фиксируем paused_at (если ещё не на паузе) и удаляем
-    headless-сессию — активность пропадает. Онлайн: закрываем паузу
-    (paused_seconds += длительность) и по запросу сразу републикуем.
+    Offline/Invisible = полная деактивация: headless-сессия удаляется
+    (с retry-сохранением session_token при ошибке API), elapsed-таймер
+    обнуляется (timer_started_at=NULL, paused_*=0), OAuth-токены,
+    шаблон и пользовательские настройки сохраняются. Оффлайн-пауза
+    с накоплением времени упразднена.
+
+    Online/Idle/DND = активация: gateway_online=true; по запросу
+    (republish, single-report) сразу публикуем сессию — таймер
+    стартует с нуля, т.к. timer_started_at был обнулён.
     """
     row = await db.fetch_one(
         "SELECT * FROM presence.users WHERE discord_id = $1", discord_id
@@ -86,27 +114,30 @@ async def _apply_online_state(discord_id: str, online: bool,
     if row is None:
         return
     if not online:
-        if row["paused_at"] is None:
-            await db.execute(
-                "UPDATE presence.users SET paused_at = now(), "
-                "updated_at = now() WHERE discord_id = $1",
-                discord_id,
-            )
-            row = dict(await db.fetch_one(
-                "SELECT * FROM presence.users WHERE discord_id = $1",
-                discord_id))
-        if row["session_token"]:
-            await presence.drop_session(dict(row))
-        return
-    if row["paused_at"] is not None:
         await db.execute(
             """UPDATE presence.users
-               SET paused_seconds = paused_seconds +
-                       GREATEST(0, EXTRACT(EPOCH FROM (now() - paused_at)))::bigint,
-                   paused_at = NULL, updated_at = now()
+               SET gateway_online = false,
+                   timer_started_at = NULL,
+                   paused_seconds = 0, paused_at = NULL,
+                   updated_at = now()
                WHERE discord_id = $1""",
             discord_id,
         )
+        if row["session_token"]:
+            # preserve_on_error: при сбое Discord API session_token
+            # остаётся — следующий offline-репорт повторит удаление.
+            await presence.drop_session(dict(row), preserve_on_error=True)
+        return
+    await db.execute(
+        """UPDATE presence.users
+           SET gateway_online = true,
+               -- legacy-строки могли иметь паузу от старой модели —
+               -- при возврате онлайн она больше не актуальна.
+               paused_seconds = 0, paused_at = NULL,
+               updated_at = now()
+           WHERE discord_id = $1""",
+        discord_id,
+    )
     if not republish:
         return
     fresh = dict(await db.fetch_one(
@@ -122,22 +153,28 @@ async def _apply_online_state(discord_id: str, online: bool,
 @router.post("/presence-state", dependencies=[Depends(require_internal)])
 async def presence_state(body: PresenceStateBody) -> dict:
     """Single-user online/offline репорт от бота (presence_update)."""
-    await _apply_online_state(body.discord_id, body.online,
-                              republish=True)
+    async with _user_lock(body.discord_id):
+        await _apply_online_state(body.discord_id, body.online,
+                                  republish=True)
     return {"ok": True}
 
 
 @router.post("/presence-state/bulk", dependencies=[Depends(require_internal)])
 async def presence_state_bulk(body: PresenceStateBulkBody) -> dict:
     """Bulk-ресинк статусов (ready/periodic): без републикации —
-    worker подхватит онлайн-пользователей ближайшим тиком."""
-    import asyncio
-    sem = asyncio.Semaphore(16)
+    worker подхватит онлайн-пользователей ближайшим тиком.
+    Применяется только к discord_id, реально присутствующим в
+    member-cache бота: отсутствие в выборке ≠ offline."""
+    # Лок держит одно pool-соединение + запросы внутри тоже идут
+    # через pool (max_size=5): sem должен быть < размера пула,
+    # иначе возможен deadlock на исчерпании соединений.
+    sem = asyncio.Semaphore(4)
 
     async def _one(did: str, online: bool) -> None:
         async with sem:
             try:
-                await _apply_online_state(did, online)
+                async with _user_lock(did):
+                    await _apply_online_state(did, online)
             except Exception:  # noqa: BLE001
                 logger.warning("presence-state failed for %s", did)
 
@@ -316,11 +353,11 @@ async def publish(body: PublishBody) -> dict:
             raise HTTPException(status_code=409, detail="operation_missing")
         if op["status"] != "charged":
             raise HTTPException(status_code=409, detail="operation_closed")
-    # Сериализация publish на пользователя: advisory lock на уровне БД —
-    # работает между процессами/репликами, в отличие от asyncio-lock.
-    # Два параллельных install не перезапишут друг друга: headless-
-    # сессия и last_installed_template_id обновляются под одним замком.
-    lock_key = f"presence-publish:{body.discord_id}"
+    # Сериализация операций на пользователя: advisory lock на уровне
+    # БД — работает между процессами/репликами. Тот же ключ, что у
+    # presence-state (_user_lock): online/offline-репорт не должен
+    # пересекаться с publish.
+    lock_key = f"presence-user:{body.discord_id}"
     pool = db.pool()
     async with pool.acquire() as lock_conn:
         await lock_conn.execute(
@@ -411,14 +448,15 @@ async def toggle(body: ToggleBody) -> dict:
         )
         if row is None or not row["template_id"]:
             raise HTTPException(status_code=409, detail="no_template")
-        await db.execute(
-            "UPDATE presence.users SET enabled = true, updated_at = now(), status_updated_at = now() WHERE discord_id = $1",
-            body.discord_id,
-        )
-        user = dict(await db.fetch_one(
-            "SELECT * FROM presence.users WHERE discord_id = $1", body.discord_id
-        ))
-        result = await presence.publish_user(user, SETTINGS.public_url, invite_url=await _refresh_invite_link())
+        async with _user_lock(body.discord_id):
+            await db.execute(
+                "UPDATE presence.users SET enabled = true, updated_at = now(), status_updated_at = now() WHERE discord_id = $1",
+                body.discord_id,
+            )
+            user = dict(await db.fetch_one(
+                "SELECT * FROM presence.users WHERE discord_id = $1", body.discord_id
+            ))
+            result = await presence.publish_user(user, SETTINGS.public_url, invite_url=await _refresh_invite_link())
         return {"ok": result["ok"], "error": result["error"]}
     await presence.disable_user(body.discord_id)
     await db.execute(
