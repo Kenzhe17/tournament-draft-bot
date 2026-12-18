@@ -25,6 +25,9 @@ sys.path.insert(0, str(ROOT))
 
 # Изолированные данные: org_slot.json / room_store не трогаем.
 os.environ.setdefault("DATA_DIR", str(ROOT / "tools" / "_preview_data"))
+# В превью показываем кастомный guild_tag (PNG), а не unicode-fallback.
+os.environ["EMOJI_ASSET_GUILD_TAG"] = os.environ.get(
+    "EMOJI_ASSET_GUILD_TAG") or "0"
 
 GID = 1196165488565289012
 CID = 555000111222333444
@@ -347,7 +350,15 @@ def _md(text: str) -> str:
     out = re.sub(r"&lt;t:(\d+):R&gt;", _ts, out)
     out = re.sub(r"&lt;@!?\d+&gt;", "@user", out)
     out = re.sub(r"&lt;#\d+&gt;", "#channel", out)
-    out = re.sub(r"&lt;[a-z]?:(\w+):\d+&gt;", r":\1:", out)
+
+    def _custom_emoji(m):
+        name = m.group(1)
+        uri = _data_uri(f"assets/emoji/{name}.png")
+        if uri:
+            return (f'<img class="emoji" src="{uri}" alt=":{name}:">')
+        return f":{name}:"
+
+    out = re.sub(r"&lt;[a-z]?:([a-zA-Z0-9_]+):\d+&gt;", _custom_emoji, out)
     out = re.sub(r"\*\*(.+?)\*\*", r"<b>\1</b>", out)
     out = re.sub(r"`([^`]+)`", r"<code>\1</code>", out)
     out = re.sub(
@@ -498,6 +509,7 @@ h1{font-size:20px;color:var(--bright)}
 .gallery{max-width:100%;border-radius:8px;margin:8px 0;display:block}
 .sep{border:none;border-top:1px solid var(--border);margin:10px 0}
 code{background:var(--code);border-radius:4px;padding:1px 5px;font-size:12px}
+.emoji{height:1.25em;width:1.25em;object-fit:contain;vertical-align:-0.25em}
 a{color:var(--link)}
 """
 
