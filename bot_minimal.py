@@ -122,9 +122,8 @@ class MinimalBot(CoreBot):
         # Startup-диагностика окружения (без секретов).
         try:
             import os as _os
-            commit = (
-                _os.getenv("RAILWAY_GIT_COMMIT_SHA")
-                or _os.getenv("GIT_COMMIT_SHA") or "unknown")
+            from config import app_git_sha
+            commit = app_git_sha()
             env_name = (
                 _os.getenv("RAILWAY_ENVIRONMENT_NAME")
                 or _os.getenv("APP_ENV") or "local/unknown")

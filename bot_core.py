@@ -497,10 +497,8 @@ class CoreBot(commands.Bot):
         турнирные карточки/комнаты, журнал, панель организаторов,
         матч-карточки. BR/Ultimatum/Access/MM/economy recovery нет.
         """
-        import os
-        commit = (
-            os.getenv("RAILWAY_GIT_COMMIT_SHA")
-            or os.getenv("GIT_COMMIT_SHA") or "unknown")
+        from config import app_git_sha
+        commit = app_git_sha()
         logger.info("Бот запущен (minimal) как %s (ID: %s), commit=%s",
                     self.user, self.user.id, commit[:10])
 

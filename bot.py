@@ -432,11 +432,8 @@ class TournamentBot(commands.Bot):
         try:
             import os as _os
 
-            commit = (
-                _os.getenv("RAILWAY_GIT_COMMIT_SHA")
-                or _os.getenv("GIT_COMMIT_SHA")
-                or "unknown"
-            )
+            from config import app_git_sha
+            commit = app_git_sha()
             env_name = (
                 _os.getenv("RAILWAY_ENVIRONMENT_NAME")
                 or _os.getenv("APP_ENV")
@@ -1181,12 +1178,8 @@ class TournamentBot(commands.Bot):
         await self._recovery_tasks.ready(self._recover_on_ready)
 
     async def _recover_on_ready(self) -> None:
-        import os
-        commit = (
-            os.getenv("RAILWAY_GIT_COMMIT_SHA")
-            or os.getenv("GIT_COMMIT_SHA")
-            or "unknown"
-        )
+        from config import app_git_sha
+        commit = app_git_sha()
         logger.info(
             "Бот запущен как %s (ID: %s), commit=%s",
             self.user, self.user.id, commit[:10],
