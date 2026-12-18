@@ -34,11 +34,15 @@ def soft_welcome_config(guild_id):
     return None
 
 
+def _member_count_text(count) -> str:
+    return f"{max(1, int(count or 0)):,}".replace(",", " ")
+
+
 def soft_welcome_text(member_number, member, info_id, roles_id, commands_id):
     gid = member.guild.id
     return (
         "**welcome to r!z3, enjoy your stay!**",
-        f"{member.mention} ♡\nТы наш **{member_number}**-й участник.",
+        f"{member.mention} ♡",
         f"[#начало](https://discord.com/channels/{gid}/{info_id}) ・ "
         f"[#роли](https://discord.com/channels/{gid}/{roles_id}) ・ "
         f"[#команды-бота](https://discord.com/channels/{gid}/{commands_id})",
@@ -51,10 +55,6 @@ _ACCENT = 0x44444B  # монохромный акцент карточки r!z3
 _EMOJI_RULES = "<:002_mwhite:1582518913646723133>"
 _EMOJI_HEART = "<:002_aheart:1582518881442988194>"
 _EMOJI_INVITE = "<a:002_white_swirl:1582519223421378730>"
-
-# Эмодзи вступления в заголовке карточки (ID из ТЗ; имя резолвится
-# из кэша гильдии, разметка строится по ID).
-_JOIN_EMOJI_ID = 1554202269594034227
 
 # Канал «🔊・перекинуть» — целевой для кнопки voice.
 VOICE_LINK_CHANNEL_ID = 1575514732302172344
@@ -94,12 +94,6 @@ def _member_avatar_url(member: discord.Member) -> str | None:
         return getattr(avatar, "url", None) or None
     except Exception:  # noqa: BLE001
         return None
-
-
-def _join_prefix(guild) -> str:
-    join_emoji = discord.utils.get(
-        getattr(guild, "emojis", None) or [], id=_JOIN_EMOJI_ID)
-    return f"{join_emoji} " if join_emoji is not None else ""
 
 
 def _link_buttons_view(
@@ -155,7 +149,6 @@ def build_welcome_message(
     guild = member.guild
     count = member_count if member_count is not None else (
         getattr(guild, "member_count", None) or 0)
-    count_text = f"{max(1, count):,}".replace(",", " ")
 
     rules_ref = (
         f"<#{rules_channel_id}>" if rules_channel_id else "#правила")
@@ -163,14 +156,13 @@ def build_welcome_message(
         f"<#{roles_channel_id}>" if roles_channel_id else "#роли")
 
     description = (
-        f"{_join_prefix(guild)}Ты стал нашим **{count_text}-м** участником !!\n\n"
         f"{_EMOJI_RULES} ・ прочитай {rules_ref}\n"
         f"{_EMOJI_HEART} ・ выбери {roles_ref}\n"
         f"{_EMOJI_INVITE} ・ пригласи друзей!"
     )
 
     embed = discord.Embed(description=description, color=_ACCENT)
-    _apply_member_identity(embed, member, bot_avatar_url)
+    _apply_member_identity(embed, member, bot_avatar_url, count)
 
     view = _link_buttons_view(
         guild,
@@ -185,10 +177,13 @@ def _apply_member_identity(
     embed: discord.Embed,
     member,
     bot_avatar_url: str | None,
+    member_count=None,
 ) -> None:
-    """Единый author «Welcome @user!» + thumbnail аватара участника
-    для всех режимов Welcome (standard / soft / custom)."""
-    author = {"name": f"Welcome @{getattr(member, 'name', 'user')}!"}
+    """Единый author с приветствием и номером участника +
+    thumbnail аватара участника для всех режимов Welcome
+    (standard / soft / custom)."""
+    count_text = _member_count_text(member_count)
+    author = {"name": f"**Ты стал нашим {count_text}-м участником !!**"}
     if bot_avatar_url:
         author["icon_url"] = bot_avatar_url
     embed.set_author(**author)
@@ -212,7 +207,8 @@ def build_soft_welcome_message(
         description=f"{heading}\n{greeting}\n{links}",
         color=_ACCENT,
     )
-    _apply_member_identity(embed, member, bot_avatar_url)
+    _apply_member_identity(
+        embed, member, bot_avatar_url, member_count=member_number)
     return embed
 
 
@@ -221,6 +217,7 @@ def render_template_embed(
     *,
     member=None,
     bot_avatar_url: str | None = None,
+    member_count=None,
 ) -> tuple[discord.Embed, discord.ui.View | None]:
     """Custom welcome.card template → обычный Embed + link-кнопки.
 
@@ -271,7 +268,8 @@ def render_template_embed(
     for btn in buttons:
         view.add_item(btn)
     if member is not None:
-        _apply_member_identity(embed, member, bot_avatar_url)
+        _apply_member_identity(
+            embed, member, bot_avatar_url, member_count=member_count)
     return embed, view if buttons else None
 
 
@@ -382,7 +380,8 @@ async def send_welcome_message(
         if tpl:
             embed, view = render_template_embed(
                 tpl["payload"], member=member,
-                bot_avatar_url=_bot_avatar_url(client))
+                bot_avatar_url=_bot_avatar_url(client),
+                member_count=number)
     except Exception as exc:  # noqa: BLE001 — шаблон не должен ломать welcome
         logger.warning(f"welcome.card template failed, using default: {exc}")
         embed, view = None, None
