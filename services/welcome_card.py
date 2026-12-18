@@ -1,12 +1,13 @@
-"""Welcome-карточка Components V2 для новых участников.
+"""Welcome-карточка (обычный Discord Embed) для новых участников.
 
-Утверждённый макет (I1): строка «welcome @участник!» → карточка
-с аватаром, счётчиком участников, ссылками на правила/роли,
-приглашением и кнопками-ссылками на каналы.
+Утверждённый макет (I1): автор «Welcome @участник!» с иконкой бота,
+thumbnail — аватар участника, счётчик участников, ссылки на
+правила/роли, приглашение и три link-кнопки на каналы.
 
 send_welcome_message() — полная логика отправки: проверка настройки,
 поиск канала WELCOME_CHANNEL_ID (env). Используется и on_member_join,
-и /welcometest.
+и /welcometest. Components V2 не используется: только
+``discord.Embed`` + ``discord.ui.View`` с link-кнопками.
 """
 
 from __future__ import annotations
@@ -44,17 +45,7 @@ def soft_welcome_text(member_number, member, info_id, roles_id, commands_id):
     )
 
 
-def build_soft_welcome_view(member_number, member, info_id, roles_id, commands_id):
-    from services.social.common import BANNER_WELCOME, social_view
-    view = social_view(BANNER_WELCOME, timeout=None)
-    heading, greeting, links = soft_welcome_text(member_number, member, info_id, roles_id, commands_id)
-    view.text(heading)
-    view.text(greeting)
-    view.sep()
-    view.text(links)
-    return view
-
-_ACCENT = 0x44444B  # левая кромка карточки из утверждённого макета
+_ACCENT = 0x44444B  # монохромный акцент карточки r!z3
 
 # Утверждённые кастомные эмодзи Welcome Card (не переименовывать).
 _EMOJI_RULES = "<:002_mwhite:1582518913646723133>"
@@ -77,6 +68,8 @@ _BTN_EMOJI_IDS = {
 }
 _BTN_FALLBACK = {"info": "🪐", "voice": "🔊", "chat": "💬"}
 
+_EMBED_DESC_LIMIT = 4000  # лимит description у Discord Embed — 4096
+
 
 def _channel_url(guild_id: int, channel_id: int | None) -> str | None:
     if not channel_id:
@@ -84,69 +77,40 @@ def _channel_url(guild_id: int, channel_id: int | None) -> str | None:
     return f"https://discord.com/channels/{guild_id}/{channel_id}"
 
 
-def build_welcome_view(
-    member: discord.Member,
-    *,
-    member_count: int | None = None,
-    rules_channel_id: int | None = None,
-    roles_channel_id: int | None = None,
-    chat_channel_id: int | None = None,
-    social_channel_id: int | None = None,
-    info_channel_id: int | None = None,
-    voice_channel_id: int | None = VOICE_LINK_CHANNEL_ID,
-) -> discord.ui.LayoutView:
-    """CV2-view приветствия — второй референс: заголовок с числом
-    участников и иконкой бота."""
-    guild = member.guild
-    gid = guild.id if guild else 0
-    count = member_count if member_count is not None else (
-        getattr(guild, "member_count", None) or 0)
-    count_text = f"{max(1, count):,}".replace(",", " ")
+def _bot_avatar_url(client) -> str | None:
+    """URL аватарки бота; безопасный fallback при недоступности."""
+    try:
+        user = getattr(client, "user", None)
+        avatar = getattr(user, "display_avatar", None)
+        url = getattr(avatar, "url", None)
+        return url or None
+    except Exception:  # noqa: BLE001
+        return None
 
-    rules_ref = (
-        f"<#{rules_channel_id}>" if rules_channel_id else "#правила")
-    roles_ref = (
-        f"<#{roles_channel_id}>" if roles_channel_id else "#роли")
 
-    flower = _EMOJI_RULES
-    heart = _EMOJI_HEART
-    invite = _EMOJI_INVITE
+def _member_avatar_url(member: discord.Member) -> str | None:
+    try:
+        avatar = getattr(member, "display_avatar", None)
+        return getattr(avatar, "url", None) or None
+    except Exception:  # noqa: BLE001
+        return None
 
-    # Thumbnail — аватар нового участника (display avatar; для
-    # пользователя без своего аватара Discord отдаёт дефолтный).
-    member_avatar = getattr(member, "display_avatar", None)
-    accessory = (
-        discord.ui.Thumbnail(media=member_avatar.url)
-        if member_avatar is not None else None
-    )
 
+def _join_prefix(guild) -> str:
     join_emoji = discord.utils.get(
         getattr(guild, "emojis", None) or [], id=_JOIN_EMOJI_ID)
-    join_prefix = f"{join_emoji} " if join_emoji is not None else ""
-    card_text = (
-        f"{join_prefix}Ты стал нашим {count_text} участником !!\n\n"
-        f"{flower} ・ прочитай {rules_ref}\n"
-        f"{heart} ・ выбери {roles_ref}\n"
-        f"{invite} ・ пригласи друзей!"
-    )
-    section_children = [discord.ui.TextDisplay(card_text)]
-    section = (
-        discord.ui.Section(*section_children, accessory=accessory)
-        if accessory is not None
-        else discord.ui.TextDisplay(card_text)
-    )
+    return f"{join_emoji} " if join_emoji is not None else ""
 
-    view = discord.ui.LayoutView(timeout=None)
-    # Приветствие — отдельной строкой над карточкой в том же сообщении
-    # (не дублируется внутри Embed).
-    view.add_item(discord.ui.TextDisplay(
-        content=f"Welcome {member.mention}!"))
-    container = discord.ui.Container(
-        section, accent_color=_ACCENT)
-    view.add_item(container)
 
-    # Три кнопки-ссылки под карточкой: info / voice / chat.
-    # Иконки — утверждённые кастомные эмодзи гильдии.
+def _link_buttons_view(
+    guild,
+    *,
+    info_channel_id: int | None = None,
+    voice_channel_id: int | None = VOICE_LINK_CHANNEL_ID,
+    chat_channel_id: int | None = None,
+) -> discord.ui.View | None:
+    """View с link-кнопками info/voice/chat (без callback)."""
+    gid = guild.id if guild else 0
     links: list[tuple[str, str, int]] = []
     seen: set[str] = set()
     for key, cid in (
@@ -158,28 +122,149 @@ def build_welcome_view(
         if url and url not in seen:
             seen.add(url)
             links.append((key, url, _BTN_EMOJI_IDS[key]))
-    if links:
-        row = discord.ui.ActionRow()
-        guild_emojis = getattr(guild, "emojis", None)
-        for key, url, emoji_id in links[:5]:
-            emoji = (
-                discord.utils.get(guild_emojis, id=emoji_id)
-                if guild_emojis is not None else None
-            )
-            label = key if emoji is not None else (
-                f"{_BTN_FALLBACK[key]} {key}")
-            row.add_item(discord.ui.Button(
-                label=label, url=url, emoji=emoji,
-                style=discord.ButtonStyle.link))
-        view.add_item(row)
-
+    if not links:
+        return None
+    view = discord.ui.View(timeout=None)
+    guild_emojis = getattr(guild, "emojis", None)
+    for key, url, emoji_id in links[:5]:
+        emoji = (
+            discord.utils.get(guild_emojis, id=emoji_id)
+            if guild_emojis is not None else None
+        )
+        label = key if emoji is not None else (
+            f"{_BTN_FALLBACK[key]} {key}")
+        view.add_item(discord.ui.Button(
+            label=label, url=url, emoji=emoji,
+            style=discord.ButtonStyle.link))
     return view
+
+
+def build_welcome_message(
+    member: discord.Member,
+    *,
+    member_count: int | None = None,
+    rules_channel_id: int | None = None,
+    roles_channel_id: int | None = None,
+    chat_channel_id: int | None = None,
+    social_channel_id: int | None = None,
+    info_channel_id: int | None = None,
+    voice_channel_id: int | None = VOICE_LINK_CHANNEL_ID,
+    bot_avatar_url: str | None = None,
+) -> tuple[discord.Embed, discord.ui.View | None]:
+    """Стандартный Welcome Embed + View с link-кнопками."""
+    guild = member.guild
+    count = member_count if member_count is not None else (
+        getattr(guild, "member_count", None) or 0)
+    count_text = f"{max(1, count):,}".replace(",", " ")
+
+    rules_ref = (
+        f"<#{rules_channel_id}>" if rules_channel_id else "#правила")
+    roles_ref = (
+        f"<#{roles_channel_id}>" if roles_channel_id else "#роли")
+
+    description = (
+        f"{_join_prefix(guild)}Ты стал нашим **{count_text}-м** участником !!\n\n"
+        f"{_EMOJI_RULES} ・ прочитай {rules_ref}\n"
+        f"{_EMOJI_HEART} ・ выбери {roles_ref}\n"
+        f"{_EMOJI_INVITE} ・ пригласи друзей!"
+    )
+
+    embed = discord.Embed(description=description, color=_ACCENT)
+    author = {"name": f"Welcome @{member.name}!"}
+    if bot_avatar_url:
+        author["icon_url"] = bot_avatar_url
+    embed.set_author(**author)
+    avatar_url = _member_avatar_url(member)
+    if avatar_url:
+        embed.set_thumbnail(url=avatar_url)
+
+    view = _link_buttons_view(
+        guild,
+        info_channel_id=info_channel_id,
+        voice_channel_id=voice_channel_id,
+        chat_channel_id=chat_channel_id,
+    )
+    return embed, view
+
+
+def build_soft_welcome_message(
+    member_number: int,
+    member: discord.Member,
+    info_id: int,
+    roles_id: int,
+    commands_id: int,
+) -> discord.Embed:
+    """Soft welcome как обычный Embed (баннер крепится отдельно)."""
+    heading, greeting, links = soft_welcome_text(
+        member_number, member, info_id, roles_id, commands_id)
+    return discord.Embed(
+        description=f"{heading}\n{greeting}\n{links}",
+        color=_ACCENT,
+    )
+
+
+def render_template_embed(
+    payload: dict,
+) -> tuple[discord.Embed, discord.ui.View | None]:
+    """Custom welcome.card template → обычный Embed + link-кнопки.
+
+    Тот же декларативный payload, что валидирует cv2_templates
+    (heading/text/separator/image/fields/button_link), но вывод —
+    стандартный Embed. Ошибки валидации пробрасываются —
+    вызывающий код откатывается на стандартный Welcome.
+    """
+    from services.cv2_templates import validate_payload
+
+    validate_payload(payload)
+    embed = discord.Embed(color=_ACCENT)
+    title = payload.get("title")
+    if title:
+        embed.title = str(title)[:80]
+
+    parts: list[str] = []
+    buttons: list[discord.ui.Button] = []
+    image_set = False
+    for b in payload.get("blocks", []):
+        t = b["type"]
+        if t == "heading":
+            parts.append(f"**{str(b['text'])[:256]}**")
+        elif t == "text":
+            parts.append(str(b["text"])[:4000])
+        elif t == "separator":
+            parts.append("———")
+        elif t == "image" and not image_set:
+            embed.set_image(url=str(b["url"]))
+            image_set = True
+        elif t == "fields":
+            for f in b["fields"][:25]:
+                parts.append(
+                    f"**{str(f['name'])[:256]}**\n{str(f['value'])[:4000]}")
+        elif t == "button_link" and len(buttons) < 5:
+            buttons.append(discord.ui.Button(
+                label=str(b["label"])[:80],
+                style=discord.ButtonStyle.link,
+                url=str(b["url"])))
+
+    description = "\n".join(parts)
+    if len(description) > _EMBED_DESC_LIMIT:
+        description = description[:_EMBED_DESC_LIMIT - 1] + "…"
+    if description:
+        embed.description = description
+
+    view = discord.ui.View(timeout=None)
+    for btn in buttons:
+        view.add_item(btn)
+    return embed, view if buttons else None
 
 
 async def _find_channel(
     client: discord.Client, member: discord.Member
 ) -> tuple[discord.abc.Messageable | None, discord.Guild | None]:
-    """Канал приветствий: сначала гильдия участника, затем все гильдии бота."""
+    """Канал приветствий — только в гильдии участника.
+
+    Никакого поиска одноимённого канала на других серверах бота:
+    welcome не должен уходить в чужую гильдию.
+    """
     channel = member.guild.get_channel(WELCOME_CHANNEL_ID)
     if channel is not None:
         return channel, member.guild
@@ -190,27 +275,13 @@ async def _find_channel(
         logger.warning(
             f"Welcome channel fetch failed in member guild "
             f"{member.guild.id}: {e}")
-
-    for g in client.guilds:
-        if g.id == member.guild.id:
-            continue
-        ch = g.get_channel(WELCOME_CHANNEL_ID)
-        if ch is None:
-            try:
-                ch = await g.fetch_channel(WELCOME_CHANNEL_ID)
-            except discord.HTTPException as e:
-                logger.warning(
-                    f"Welcome channel fetch failed in guild {g.id}: {e}")
-                ch = None
-        if ch is not None:
-            return ch, g
     return None, None
 
 
 async def send_welcome_message(
     client: discord.Client, member: discord.Member
 ) -> bool:
-    """Отправить welcome-карточку. True — сообщение отправлено."""
+    """Отправить welcome Embed. True — сообщение отправлено."""
     if member.bot or not WELCOME_CHANNEL_ID:
         return False
 
@@ -223,45 +294,51 @@ async def send_welcome_message(
     if channel is None:
         logger.error(
             f"Welcome channel {WELCOME_CHANNEL_ID} not found "
-            f"(member guild {member.guild.id}, bot guilds: "
-            f"{[g.id for g in client.guilds]})")
+            f"in member guild {member.guild.id}")
         return False
 
     guild = member.guild
 
     # Soft welcome (owner_soft_migration): утверждённый баннер и
     # отдельный шаблон — имеет приоритет над стандартной карточкой.
+    # Любая ошибка/невалидность → откат на стандартный Embed,
+    # пользователь не остаётся без приветствия.
     number = guild.member_count
     if number is None or number < 1:
         logger.warning("Welcome skipped: member_count unavailable guild=%s", guild.id)
         return False
     soft = soft_welcome_config(guild.id)
     if soft:
-        from services.social.common import BANNER_WELCOME, banner_file
-        gid = guild.id
-        if not channel.permissions_for(guild.me).attach_files:
-            logger.warning("Soft welcome skipped: missing attach_files guild=%s", gid)
-            return False
-        if channel.id != soft["welcome_id"]:
-            logger.warning("Soft welcome skipped: route changed guild=%s", gid)
-            return False
-        info_id, roles_id, commands_id = (soft[k] for k in ("info_id", "roles_id", "commands_id"))
-        for cid in (info_id, roles_id, commands_id):
-            if await channel_routing.resolve_explicit(guild, cid) is None:
-                logger.warning("Soft welcome skipped: invalid link guild=%s channel=%s", gid, cid)
-                return False
         try:
-            view = build_soft_welcome_view(number, member, info_id, roles_id, commands_id)
-            await channel.send(view=view, file=banner_file(BANNER_WELCOME),
-                               allowed_mentions=discord.AllowedMentions(
-                                   users=[member], roles=False, everyone=False, replied_user=False))
-            logger.info("Soft welcome sent guild=%s channel=%s member=%s", gid, channel.id, member.id)
+            from services.social.common import BANNER_WELCOME, banner_file
+            gid = guild.id
+            if not channel.permissions_for(guild.me).attach_files:
+                raise RuntimeError("missing attach_files")
+            if channel.id != soft["welcome_id"]:
+                raise RuntimeError("route changed")
+            info_id, roles_id, commands_id = (
+                soft[k] for k in ("info_id", "roles_id", "commands_id"))
+            for cid in (info_id, roles_id, commands_id):
+                if await channel_routing.resolve_explicit(guild, cid) is None:
+                    raise RuntimeError(f"invalid link {cid}")
+            embed = build_soft_welcome_message(
+                number, member, info_id, roles_id, commands_id)
+            embed.set_image(url=f"attachment://{BANNER_WELCOME}")
+            await channel.send(
+                embed=embed,
+                file=banner_file(BANNER_WELCOME),
+                allowed_mentions=discord.AllowedMentions(
+                    users=[member], roles=False, everyone=False,
+                    replied_user=False))
+            logger.info(
+                "Soft welcome sent guild=%s channel=%s member=%s",
+                gid, channel.id, member.id)
             return True
         except Exception:
-            logger.exception("Soft welcome send failed guild=%s", gid)
-            return False
+            logger.exception(
+                "Soft welcome failed guild=%s — fallback to standard",
+                guild.id)
 
-    from services import channel_routing
     rules_id = (
         channel_routing.configured_id(guild.id, "rules")
         or channel_routing.configured_id(guild.id, "info")
@@ -273,39 +350,38 @@ async def send_welcome_message(
     info_id = (
         channel_routing.configured_id(guild.id, "info")
         or rules_id)
-    social_id = (
-        channel_routing.configured_id(guild.id, "social")
-        or chat_id)
 
     # Control Center template override: admin_templates['welcome.card']
-    # (guild → global). Если шаблон есть и валиден — используем его
-    # вместо стандартной карточки; при ошибке — fallback на дефолт.
-    custom_view = None
+    # (guild → global). Шаблон рендерится в обычный Embed; при любой
+    # ошибке — стандартный Welcome.
+    embed = None
+    view = None
     try:
-        from services.cv2_templates import render_template
         from storage import admin_config_store as _cfg_store
         tpl = await _cfg_store.get_template(guild.id, "welcome.card") \
             or await _cfg_store.get_template(0, "welcome.card")
         if tpl:
-            custom_view = render_template(tpl["payload"])
+            embed, view = render_template_embed(tpl["payload"])
     except Exception as exc:  # noqa: BLE001 — шаблон не должен ломать welcome
         logger.warning(f"welcome.card template failed, using default: {exc}")
-        custom_view = None
+        embed, view = None, None
+
+    if embed is None:
+        embed, view = build_welcome_message(
+            member,
+            member_count=guild.member_count,
+            rules_channel_id=rules_id,
+            roles_channel_id=roles_id,
+            chat_channel_id=chat_id,
+            info_channel_id=info_id,
+            bot_avatar_url=_bot_avatar_url(client),
+        )
 
     try:
-        if custom_view is not None:
-            await channel.send(view=custom_view)
-        else:
-            view = build_welcome_view(
-                member,
-                member_count=guild.member_count,
-                rules_channel_id=rules_id,
-                roles_channel_id=roles_id,
-                chat_channel_id=chat_id,
-                social_channel_id=social_id,
-                info_channel_id=info_id,
-            )
-            await channel.send(view=view)
+        await channel.send(
+            embed=embed,
+            view=view,
+            allowed_mentions=discord.AllowedMentions.none())
         logger.info(
             f"Welcome sent to {channel.id} in guild "
             f"{channel_guild.id if channel_guild else '?'} "
