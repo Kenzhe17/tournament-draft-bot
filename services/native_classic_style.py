@@ -1,6 +1,8 @@
 """Classic 4×4 rendering only. Existing View/compose owns buttons and IDs."""
 from __future__ import annotations
 
+from config import get_asset_emoji
+
 MODE = {'draft': 'Драфт', 'random': 'Случайно'}
 REG = {'open': 'Набор открыт', 'closed': 'Набор закрыт', 'isolated': 'Изолирован'}
 
@@ -19,7 +21,9 @@ def registration_text(tournament, sections, count):
     return (f'{sub}\n**{status}** ・ **{count}/{tournament.size.value}**\n'
             f'Режим : {mode}\nОрганизатор : {org}\n\n'
             + '\n\n'.join(sections)
-            + '\n\n-# Участники с тегом r!z3 могут войти в закрытый турнир при наличии места.')
+            + '\n\n-# '
+            + get_asset_emoji('guild_tag')
+            + ' Участники с тегом r!z3 могут войти в закрытый турнир при наличии места.')
 
 
 def draft_text(tournament, sections, current):

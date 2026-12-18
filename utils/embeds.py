@@ -183,7 +183,7 @@ async def build_setup_embed(tournament: Tournament, guild: discord.Guild) -> dis
             shown_limit = str(limit) if enabled else "∞"
             line = _circle_line(players, tournament, guild.id) or "—"
             sections.append(f"**Круг {circle} ・ {counts[circle]}/{shown_limit}**\n{line}")
-    return discord.Embed(title="◜ битва отрядов", description=registration_text(tournament, sections, count), color=0x454545)
+    return discord.Embed(description=registration_text(tournament, sections, count), color=0x454545)
 
 
 async def build_draft_embed(tournament: Tournament, guild: discord.Guild) -> discord.Embed:
@@ -213,7 +213,7 @@ async def build_draft_embed(tournament: Tournament, guild: discord.Guild) -> dis
     available = tournament.available.get(str(tournament.current_circle), [])
     if len(available) > 25:
         sections.append("-# Выбор ограничен текущим кругом (25 вариантов).")
-    return discord.Embed(title="◜ драфт", description=draft_text(tournament, sections, current), color=0x454545)
+    return discord.Embed(description=draft_text(tournament, sections, current), color=0x454545)
 
 
 async def build_teams_embed(
@@ -281,7 +281,6 @@ async def build_qualifiers_embed(
     )
 
     embed = discord.Embed(
-        title="◜ битва отрядов ・ отбор",
         description=description,
         color=discord.Color.from_rgb(69, 69, 69)
     )
@@ -355,7 +354,6 @@ async def build_semifinals_embed(
     )
 
     embed = discord.Embed(
-        title="◜ битва отрядов ・ полуфинал",
         description=description,
         color=discord.Color.from_rgb(69, 69, 69)
     )
@@ -421,7 +419,6 @@ async def build_final_embed(
     )
 
     embed = discord.Embed(
-        title="◜ битва отрядов ・ финал",
         description=description,
         color=discord.Color.from_rgb(69, 69, 69)
     )
@@ -457,7 +454,6 @@ async def build_winner_embed(
     idx = tournament.winner_team_index
     if idx is None:
         return discord.Embed(
-            title="◜ битва отрядов ・ итоги",
             description="Победитель не определен",
             color=discord.Color.from_rgb(69, 69, 69)
         )
@@ -512,7 +508,6 @@ async def build_winner_embed(
     )
 
     embed = discord.Embed(
-        title="◜ битва отрядов ・ итоги",
         description=description,
         color=discord.Color.from_rgb(69, 69, 69)
     )

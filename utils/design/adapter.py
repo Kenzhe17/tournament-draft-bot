@@ -191,14 +191,27 @@ def _text_segments(
     """
     segments: list[str | None] = []
     block: list[str] = []
+
+    def _push_block() -> None:
+        text = "\n".join(block).strip("\n")
+        if text.strip():
+            segments.append(text)
+        block.clear()
+
     for line in content.split("\n"):
+        # Строка «-# » — мелкий текст: в Components V2 он рендерится
+        # только в начале TextDisplay, поэтому выносим каждую такую
+        # строку в отдельный сегмент.
+        _ls = line.lstrip()
+        if _ls == "-#" or _ls.startswith("-# "):
+            _push_block()
+            segments.append(_ls)
+            continue
         is_break = _DIVIDER_RE.match(line) or (
             split_headers and _HEADER_RE.match(line)
         )
         if is_break:
-            text ="\n".join(block).strip("\n")
-            if text.strip():
-                segments.append(text)
+            _push_block()
             if _DIVIDER_RE.match(line):
                 segments.append(None)
                 block = []

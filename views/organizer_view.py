@@ -16,70 +16,46 @@ logger = logging.getLogger(__name__)
 
 def build_multi_channel_embed(guild: discord.Guild) -> discord.Embed:
     """Построить embed с информацией о всех каналах турниров."""
-    description = f" **УПРАВЛЕНИЕ ОРГАНИЗАТОРАМИ ТУРНИРОВ**\n\n"
+    lines: list[str] = []
 
     for i, channel_id in enumerate(TOURNAMENT_CHANNELS, 1):
         channel = guild.get_channel(channel_id)
         if not channel:
-            description += f" **Канал {i}:** *Канал не найден*\n\n"
+            lines.append(f"**{i:02d}** ・ канал не найден")
             continue
 
-        # Получить турнир в канале
         tournament = store.get(guild.id, channel_id)
+        if not tournament:
+            lines.append(f"**{i:02d}** ・ {channel.mention} — нет турнира")
+            continue
 
-        # Информация о турнире
-        if tournament:
-            tournament_info = (
-                f"  **Канал:** {channel.mention}\n"
-                f"  **Турнир ID:** `{tournament.id}`\n"
-                f"  **Фаза:** {tournament.phase.value}\n"
-            )
+        channel_orgs = organizer_store.get(guild.id, channel_id)
+        orgs: list[str] = []
+        if channel_orgs:
+            if channel_orgs.organizer_id:
+                main_member = guild.get_member(channel_orgs.organizer_id)
+                main_name = (
+                    main_member.display_name
+                    if main_member else f"<@{channel_orgs.organizer_id}>"
+                )
+                orgs.append(f"{main_name} (осн)")
+            for org_id in channel_orgs.additional_organizers:
+                member = guild.get_member(org_id)
+                orgs.append(
+                    member.display_name if member else f"<@{org_id}>"
+                )
+        org_text = ", ".join(orgs) if orgs else "—"
 
-            # Получить организаторов канала только если есть турнир
-            channel_orgs = organizer_store.get(guild.id, channel_id)
-
-            # Организаторы
-            organizers_list = []
-            if channel_orgs:
-                all_orgs = channel_orgs.all_organizers()
-                if channel_orgs.organizer_id:
-                    main_member = guild.get_member(channel_orgs.organizer_id)
-                    main_name = main_member.display_name if main_member else f"<@{channel_orgs.organizer_id}>"
-                    organizers_list.append(f" {main_name} (основной)")
-
-                for org_id in channel_orgs.additional_organizers:
-                    member = guild.get_member(org_id)
-                    name = member.display_name if member else f"<@{org_id}>"
-                    organizers_list.append(f" {name}")
-
-            if not organizers_list:
-                organizers_text = "*Нет организаторов*"
-            else:
-                organizers_text = "\n".join(organizers_list)
-
-            description += (
-                f" **КАНАЛ {i}:**\n"
-                f"{tournament_info}\n"
-                f"  **Организаторы:**\n"
-                f"{organizers_text}\n\n"
-            )
-        else:
-            # Нет турнира - не показываем организаторов
-            description += (
-                f" **КАНАЛ {i}:**\n"
-                f"  **Канал:** {channel.mention}\n"
-                f"  **Турнир:** *Нет активного турнира*\n\n"
-            )
+        lines.append(
+            f"**{i:02d}** ・ {channel.mention} — `{tournament.id}`\n"
+            f"-# фаза: {tournament.phase.value} ・ орг: {org_text}"
+        )
 
     embed = discord.Embed(
-        title=f"r1z3 | УПРАВЛЕНИЕ ОРГАНИЗАТОРАМИ",
-        description=description,
+        title="Управление организаторами",
+        description="\n\n".join(lines) if lines else "Нет каналов турниров.",
         color=discord.Color.from_rgb(69, 69, 69)
     )
-
-    from config import WELCOME_BANNER_URL
-    if WELCOME_BANNER_URL:
-        embed.set_image(url=WELCOME_BANNER_URL)
 
     return embed
 
