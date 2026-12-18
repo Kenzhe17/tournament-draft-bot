@@ -41,18 +41,18 @@ def build_activity(user: Any, public_url: str, invite_url: str | None,
         "application_id": "",
         "platform": tpl.platform or "desktop",
         "assets": assets,
-        # buttons — массив объектов {label,url}: единственный формат,
-        # который Discord headless-sessions реально принимает (200 OK
-        # в проде). Документированные array[string]+metadata.button_urls
-        # отклоняются с 50035 Invalid Form Body (fields=activities).
-        # Все URL — инвайт сервера (политика замены ссылок Miwa).
-        "buttons": [
+    }
+    # buttons — массив объектов {label,url}: единственный формат,
+    # который Discord headless-sessions реально принимает (200 OK
+    # в проде). Документированные array[string]+metadata.button_urls
+    # отклоняются с 50035 Invalid Form Body (fields=activities).
+    # Discord требует 1–2 кнопки: пустой список не передаём вообще.
+    # Все URL — инвайт сервера (политика замены ссылок Miwa).
+    if link and tpl.button_labels:
+        activity["buttons"] = [
             {"label": label[:32], "url": link}
             for label in tpl.button_labels
-        ]
-        if link
-        else [],
-    }
+        ][:2]
     if link:
         activity["details_url"] = link
     if tpl.details:
@@ -64,7 +64,10 @@ def build_activity(user: Any, public_url: str, invite_url: str | None,
     if tpl.party_max:
         activity["party"] = {
             "id": str(user.get("discord_id") or ""),
-            "size": [int(tpl.party_current or 1), int(tpl.party_max)],
+            "size": {
+                "current": int(tpl.party_current or 1),
+                "max": int(tpl.party_max),
+            },
         }
     # POC шлёт start строкой миллисекунд — Discord валидирует тип.
     # start_ts — стабильный старт из БД: heartbeat не обнуляет

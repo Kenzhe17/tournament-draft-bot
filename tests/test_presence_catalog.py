@@ -114,6 +114,41 @@ def test_elapsed_offset_and_progress_windows():
     assert act["timestamps"]["start"] == str(int(1_700_000_000.0 * 1000))
 
 
+def test_buttons_never_empty_array():
+    # Discord требует 1–2 кнопки: пустой список нельзя передавать —
+    # поле должно отсутствовать вовсе (иначе 400/50035 в проде).
+    for tpl in catalog.TEMPLATES:
+        user = {"template_id": tpl.id, "discord_id": "1"}
+        act = presence.build_activity(
+            user, "https://p", INVITE, start_ts=time.time())
+        buttons = act.get("buttons")
+        if not tpl.button_labels:
+            assert buttons is None, tpl.id
+        else:
+            assert buttons is not None, tpl.id
+            assert 1 <= len(buttons) <= 2, tpl.id
+            for b in buttons:
+                assert b["url"] == INVITE
+                assert 1 <= len(b["label"]) <= 32
+
+
+def test_party_size_is_object_schema():
+    # Discord ожидает party.size = {"current": n, "max": m},
+    # а не массив [current, max] (ошибка 50035 в проде).
+    for tpl in catalog.TEMPLATES:
+        user = {"template_id": tpl.id, "discord_id": "1"}
+        act = presence.build_activity(
+            user, "https://p", INVITE, start_ts=time.time())
+        party = act.get("party")
+        if not tpl.party_max:
+            assert party is None, tpl.id
+            continue
+        assert isinstance(party["size"], dict), tpl.id
+        assert isinstance(party["size"]["current"], int)
+        assert isinstance(party["size"]["max"], int)
+        assert party["size"]["max"] == int(tpl.party_max)
+
+
 def test_unknown_template_falls_back_to_default():
     # Пользователи со старыми template_id не ломают publish:
     # catalog.get отдаёт DEFAULT_TEMPLATE.
