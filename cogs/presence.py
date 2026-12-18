@@ -367,7 +367,7 @@ class StatusCardView(discord.ui.LayoutView):
         c=discord.ui.Container()
         with_users=[t for t in catalog['templates'] if 'users' in t]
         head=(f'{STATUS_HEADING}\n'
-              f'-# {STATUS_CARD_EMOJI} Выбери понравившиеся оформление из меню снизу')
+              f'-# Выбери понравившиеся оформление из меню снизу {STATUS_CARD_EMOJI}')
         if with_users:
             total=sum(int(t.get('users') or 0) for t in with_users)
             head+=f'\n-# Участников что уже используют: {total}'
