@@ -211,7 +211,7 @@ class StatusView(discord.ui.LayoutView):
             if current:
                 install_btn=self._button('Установлено','installed',self._install,style=discord.ButtonStyle.success,disabled=True)
             else:
-                install_btn=self._button('Установить бесплатно' if linked else 'Подключить Discord','install' if linked else 'auth',self._install if linked else self._auth_start,style=discord.ButtonStyle.success,disabled=kill or self.user is None)
+                install_btn=self._button('Установить' if linked else 'Подключить Discord','install' if linked else 'auth',self._install if linked else self._auth_start,style=discord.ButtonStyle.success,disabled=kill or self.user is None)
             controls=[install_btn]
             if linked:
                 if self.user.get('enabled'):
