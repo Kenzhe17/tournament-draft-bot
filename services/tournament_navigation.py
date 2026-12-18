@@ -11,7 +11,7 @@ LABELS = {
 PHASES = {
     'setup': 'подготовка', 'open': 'регистрация открыта',
     'closed': 'регистрация закрыта', 'isolated': 'регистрация ограничена',
-    'registration': 'регистрация', 'rules_voting': 'голосование',
+    'registration': 'регистрация', 'rules_voting': 'регистрация',
     'draft': 'драфт', 'teams': 'составы', 'qualifiers': 'отбор',
     'semifinals': 'полуфинал', 'final': 'финал', 'playing': 'матчи',
     'collect': 'сбор результатов', 'results': 'результаты',

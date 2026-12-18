@@ -132,7 +132,7 @@ def _room_status_text(guild_id: int, channel_id: int, key: str) -> str:
     """Публичный статус комнаты для строки матча в карточке."""
     try:
         if room_store.has_room(guild_id, channel_id, key):
-            return "Комната готова"
+            return "Комната открыта"
     except Exception:
         pass
     return "Ожидаются данные"

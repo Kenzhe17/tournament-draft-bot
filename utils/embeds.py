@@ -50,7 +50,7 @@ def _room_status_suffix(tournament, phase: str, index: int) -> str:
         cid = getattr(tournament, "channel_id", 0)
         key = match_key(str(tournament.id), phase, index)
         if room_store.has_room(gid, cid, key):
-            return " · Комната готова"
+            return " · Комната открыта"
     except Exception:
         pass
     return " · Ожидаются данные"
@@ -168,11 +168,8 @@ async def build_setup_embed(tournament: Tournament, guild: discord.Guild) -> dis
     if tournament.formation_mode == FormationMode.RANDOM:
         pool = tournament.players_pool
         count = len(pool)
-        for start in range(0, max(1, count), 8):
-            chunk = pool[start:start+8]
-            line = _circle_line(chunk, tournament, guild.id) or "—"
-            title = f"Участники ・ {count}/{tournament.size.value}" if start == 0 else "Участники ・ продолжение"
-            sections.append(f"**{title}**\n{line}")
+        line = _circle_line(pool, tournament, guild.id) or "—"
+        sections.append(f"**Участники ・ {count}/{tournament.size.value}**\n{line}")
     else:
         counts = tournament.get_circle_counts()
         count = sum(counts.values())
@@ -210,9 +207,6 @@ async def build_draft_embed(tournament: Tournament, guild: discord.Guild) -> dis
             player = _player_display(tournament, pick, guild.id) if pick and circle <= tournament.current_circle else "—"
             lines.append(f"{captain} → {player}")
         sections.append("\n".join(lines))
-    available = tournament.available.get(str(tournament.current_circle), [])
-    if len(available) > 25:
-        sections.append("-# Выбор ограничен текущим кругом (25 вариантов).")
     return discord.Embed(description=draft_text(tournament, sections, current), color=0x454545)
 
 
@@ -241,17 +235,6 @@ async def build_qualifiers_embed(
     # Build matches section
     matches_section = []
     for i, (team_a, team_b) in enumerate(tournament.qualifier_matches):
-        # Get team names or default to captain names
-        team_a_data = tournament.teams[team_a] if team_a < len(tournament.teams) else {}
-        team_b_data = tournament.teams[team_b] if team_b < len(tournament.teams) else {}
-        captain_a = team_a_data.get("captain", f"П{team_a + 1}")
-        captain_b = team_b_data.get("captain", f"П{team_b + 1}")
-        name_a = team_display(tournament, team_a, captain_a)
-        name_b = team_display(tournament, team_b, captain_b)
-
-        # Get room info
-        # Not added to description anymore - will be added as embed fields later
-
         # Check if winner is set (only show confirmed winners, not pending)
         winner_info = ""
         if i < len(tournament.qualifier_winners) and tournament.qualifier_winners[i] is not None:
@@ -269,14 +252,14 @@ async def build_qualifiers_embed(
                 winner_info = f"\n  **Победитель:** {winner_name}"
 
         matches_section.append(
-            f"**Отбор {i + 1}** ・ **{name_a}** vs **{name_b}**{winner_info}"
+            f"**{team_a + 1}** vs **{team_b + 1}**{winner_info}"
             f"{_room_status_suffix(tournament, 'qualifier', i)}"
         )
 
     description = (
         f"-# 4×4 ・ {tournament.size.value} игроков ・ {int(tournament.size.value)//4} команд\n"
         f"Организатор : {organizer_mention}\n\n"
-        f" **Отборочные матчи:**\n"
+        f" **Матчи:**\n"
         + "\n\n".join(matches_section) + "\n\n"
     )
 
@@ -293,8 +276,8 @@ async def build_qualifiers_embed(
     for team_idx, team_data in enumerate(tournament.teams):
         mentions = team_roster_mentions(tournament, team_data)
         team_lines.append(
-            f"**{team_idx + 1:02d}** ・ {mentions}" if mentions
-            else f"**{team_idx + 1:02d}** ・ —"
+            f"**{team_idx + 1}** ・ {mentions}" if mentions
+            else f"**{team_idx + 1}** ・ —"
         )
     embed.description = (
         (embed.description or "")
@@ -316,17 +299,6 @@ async def build_semifinals_embed(
     # Build matches section
     matches_section = []
     for i, (team_a, team_b) in enumerate(tournament.semifinal_matches):
-        # Get team names or default to captain names
-        team_a_data = tournament.teams[team_a] if team_a < len(tournament.teams) else {}
-        team_b_data = tournament.teams[team_b] if team_b < len(tournament.teams) else {}
-        captain_a = team_a_data.get("captain", f"П{team_a + 1}")
-        captain_b = team_b_data.get("captain", f"П{team_b + 1}")
-        name_a = team_display(tournament, team_a, captain_a)
-        name_b = team_display(tournament, team_b, captain_b)
-
-        # Get room info
-        # Not added to description anymore - will be added as embed fields later
-
         # Check if winner is set (only show confirmed winners, not pending)
         winner_info = ""
         if i < len(tournament.semifinal_winners) and tournament.semifinal_winners[i] is not None:
@@ -342,14 +314,14 @@ async def build_semifinals_embed(
                 winner_info = f"\n  **Победитель:** {winner_name}"
 
         matches_section.append(
-            f"**Полуфинал {i + 1}** ・ **{name_a}** vs **{name_b}**{winner_info}"
+            f"**{team_a + 1}** vs **{team_b + 1}**{winner_info}"
             f"{_room_status_suffix(tournament, 'semifinal', i)}"
         )
 
     description = (
         f"-# 4×4 ・ {tournament.size.value} игроков ・ {int(tournament.size.value)//4} команд\n"
         f"Организатор : {organizer_mention}\n\n"
-        f" **Полуфинальные матчи:**\n"
+        f" **Матчи:**\n"
         + "\n\n".join(matches_section) + "\n\n"
     )
 
@@ -366,8 +338,8 @@ async def build_semifinals_embed(
     for team_idx, team_data in enumerate(tournament.teams):
         mentions = team_roster_mentions(tournament, team_data)
         team_lines.append(
-            f"**{team_idx + 1:02d}** ・ {mentions}" if mentions
-            else f"**{team_idx + 1:02d}** ・ —"
+            f"**{team_idx + 1}** ・ {mentions}" if mentions
+            else f"**{team_idx + 1}** ・ —"
         )
     embed.description = (
         (embed.description or "")
@@ -389,14 +361,6 @@ async def build_final_embed(
     team_a = tournament.final_teams[0]
     team_b = tournament.final_teams[1]
 
-    # Get team names or default to captain names
-    team_a_data = tournament.teams[team_a] if team_a < len(tournament.teams) else {}
-    team_b_data = tournament.teams[team_b] if team_b < len(tournament.teams) else {}
-    captain_a = team_a_data.get("captain", f"П{team_a + 1}")
-    captain_b = team_b_data.get("captain", f"П{team_b + 1}")
-    name_a = team_display(tournament, team_a, captain_a)
-    name_b = team_display(tournament, team_b, captain_b)
-
     # Get room info (not displayed in embed, only sent via DM)
     room_data = tournament.final_room
     room_info = ""
@@ -413,7 +377,8 @@ async def build_final_embed(
         f"-# 4×4 ・ {tournament.size.value} игроков ・ {int(tournament.size.value)//4} команд\n"
         f"Организатор : {organizer_mention}\n\n"
         
-        f"**Финал** ・ **{name_a}** vs **{name_b}**{winner_info}"
+        f" **Матчи:**\n"
+        f"**{team_a + 1}** vs **{team_b + 1}**{winner_info}"
         f"{_room_status_suffix(tournament, 'final', 0)}\n\n"
         f" **Участники команд:**\n"
     )
@@ -432,8 +397,8 @@ async def build_final_embed(
         team_data = tournament.teams[team_idx] if team_idx < len(tournament.teams) else {}
         mentions = team_roster_mentions(tournament, team_data)
         final_team_lines.append(
-            f"**{team_idx + 1:02d}** ・ {mentions}" if mentions
-            else f"**{team_idx + 1:02d}** ・ —"
+            f"**{team_idx + 1}** ・ {mentions}" if mentions
+            else f"**{team_idx + 1}** ・ —"
         )
     embed.description = (
         (embed.description or "")
@@ -499,9 +464,10 @@ async def build_winner_embed(
             team_list += f" **{team_name}:** {', '.join(players)}\n"
 
     description = (
-        f" **Организатор:** {organizer_mention}\n\n"
+        f"-# 4×4 ・ {tournament.size.value} игроков ・ {int(tournament.size.value)//4} команд\n"
         f" **Победитель:**\n"
-        f" **{winner_team_name}** — {replace_emojis('winner')}  {roster_str}\n\n\n"
+        f" **{winner_team_name}** — {replace_emojis('winner')}  {roster_str}\n\n"
+        f"Организатор: {organizer_mention}\n\n"
         f" **Список команд:**\n"
         f"{team_list}\n"
         f"Поздравляем победителей! Спасибо всем за участие"

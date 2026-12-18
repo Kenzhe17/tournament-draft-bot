@@ -196,38 +196,6 @@ def _can_reset(user, guild: discord.Guild | None) -> bool:
     return False
 
 
-async def _refresh_public_panel(
-    interaction: discord.Interaction,
-    guild: discord.Guild,
-    state: OrgSlotState,
-    new_view: "OrgPanelView",
-) -> None:
-    """Обновить публичное сообщение панели после изменения слотов."""
-    try:
-        channel_id = state.channel_id or interaction.channel_id
-        channel = guild.get_channel(channel_id) or interaction.channel
-        if channel is not None and state.message_id:
-            message = await channel.fetch_message(state.message_id)
-            await message.edit(
-                view=new_view,
-                attachments=[],
-                allowed_mentions=_NO_MENTIONS,
-            )
-    except Exception:
-        logger.exception("org panel refresh failed")
-
-
-async def _fresh_member(guild: discord.Guild, user) -> object:
-    """Свежий Member с актуальными ролями (fallback — interaction.user)."""
-    fetch = getattr(guild, "fetch_member", None)
-    if fetch is not None:
-        try:
-            return await fetch(user.id)
-        except Exception:
-            pass
-    return guild.get_member(user.id) or user
-
-
 async def _handle_role_button(
     interaction: discord.Interaction, slot: int
 ) -> None:
@@ -248,138 +216,216 @@ async def _handle_role_button(
     uid = interaction.user.id
     result_text = ""
     _audit_action = None
+    _audit_targets: list[int] = []
 
     async with _PANEL_LOCK:
-        # Verify the authoritative role before any ORG slot mutation.
-        from services.social_access_style import verify_org_press
-        member, denied = await verify_org_press(guild, uid)
-        if denied is not None:
-            await interaction.response.send_message(
-                denied, ephemeral=True, allowed_mentions=_NO_MENTIONS,
-            )
-            return
         state = load_state()
-        member_role_ids = {
-            r.id for r in getattr(member, "roles", [])
-        }
+
+        # Занята ли роль другими (state ∪ фактические Discord-роли).
         holders = set(state.get_holders(role_id))
-        # Фактические Discord-держатели этой роли (перепроверка)
         discord_holders = {
             m.id
             for m in getattr(guild, "members", []) or []
             if role_id
             and role_id in {r.id for r in getattr(m, "roles", [])}
         }
-        occupied_by = (holders | discord_holders) - {uid}
+        foreign = (holders | discord_holders) - {uid}
 
-        is_own = uid in holders or uid in discord_holders or (
-            bool(role_id) and role_id in member_role_ids
-        )
-
-        if is_own:
-            # --- Сдать свою роль ---
-            if not role_id:
+        if foreign:
+            # --- Роль занята другими: сдать может только администратор
+            # за владельца. Сам владелец сюда не попадает (uid исключён
+            # из foreign — его ветка «сдать свою» ниже).
+            if not _can_reset(interaction.user, guild):
                 await interaction.response.send_message(
-                    "Роль организатора не настроена.", ephemeral=True
+                    "Сдать роль может только её владелец "
+                    "или администратор.",
+                    ephemeral=True,
                 )
                 return
             discord_role = guild.get_role(role_id)
-            if (
-                discord_role is not None
-                and role_id in member_role_ids
-            ):
-                try:
-                    await member.remove_roles(discord_role)
-                except discord.Forbidden:
+            failed_releases: list[int] = []
+            for target_uid in sorted(foreign):
+                target = guild.get_member(target_uid)
+                member_gone = False
+                if target is None:
+                    try:
+                        target = await guild.fetch_member(target_uid)
+                    except discord.NotFound:
+                        member_gone = True
+                    except Exception:
+                        target = None
+                # State чистим только когда Discord подтверждает
+                # отсутствие роли: успешное remove_roles, роль уже
+                # снята или удалена с сервера, либо участника нет
+                # на сервере. Иначе — рассинхрон.
+                confirmed = member_gone
+                if target is not None:
+                    member_rids = {
+                        r.id for r in getattr(target, "roles", [])
+                    }
+                    if discord_role is None or role_id not in member_rids:
+                        confirmed = True
+                    else:
+                        try:
+                            await target.remove_roles(discord_role)
+                            confirmed = True
+                        except discord.Forbidden:
+                            logger.warning(
+                                "org release: Forbidden uid=%s role=%s",
+                                target_uid, role_id,
+                            )
+                        except Exception:
+                            logger.exception(
+                                "org release: remove_roles failed"
+                            )
+                if confirmed:
+                    while state.remove_holder(role_id, target_uid):
+                        pass
+                    _audit_targets.append(target_uid)
+                else:
+                    failed_releases.append(target_uid)
+            state.guild_id = guild.id
+            state.channel_id = interaction.channel_id
+            state.message_id = interaction.message.id
+            save_state(state)
+            if failed_releases:
+                result_text = (
+                    f"{role_name}: не удалось снять у "
+                    f"{len(failed_releases)} участник(ов) — "
+                    "проверьте права бота."
+                )
+            else:
+                result_text = f"{role_name} сдана."
+            _audit_action = "revoke"
+        else:
+            # Verify the authoritative role before any ORG slot mutation.
+            from services.social_access_style import verify_org_press
+            member, denied = await verify_org_press(guild, uid)
+            if denied is not None:
+                await interaction.response.send_message(
+                    denied, ephemeral=True, allowed_mentions=_NO_MENTIONS,
+                )
+                return
+            member_role_ids = {
+                r.id for r in getattr(member, "roles", [])
+            }
+
+            is_own = uid in holders or uid in discord_holders or (
+                bool(role_id) and role_id in member_role_ids
+            )
+
+            if is_own:
+                # --- Сдать свою роль ---
+                if not role_id:
                     await interaction.response.send_message(
-                        "У бота нет прав для снятия ролей.",
+                        "Роль организатора не настроена.", ephemeral=True
+                    )
+                    return
+                discord_role = guild.get_role(role_id)
+                if (
+                    discord_role is not None
+                    and role_id in member_role_ids
+                ):
+                    try:
+                        await member.remove_roles(discord_role)
+                    except discord.Forbidden:
+                        await interaction.response.send_message(
+                            "У бота нет прав для снятия ролей.",
+                            ephemeral=True,
+                        )
+                        return
+                while state.remove_holder(role_id, uid):
+                    pass
+                state.guild_id = guild.id
+                state.channel_id = interaction.channel_id
+                state.message_id = interaction.message.id
+                save_state(state)
+                result_text = f"{role_name} сдана."
+                _audit_action = "revoke"
+                _audit_targets = [uid]
+            else:
+                # --- Взять свободную роль ---
+                if not role_id:
+                    await interaction.response.send_message(
+                        "Роль организатора не настроена.", ephemeral=True
+                    )
+                    return
+                discord_role = guild.get_role(role_id)
+                if discord_role is None:
+                    await interaction.response.send_message(
+                        f"Роль {role_name} не найдена на сервере.",
                         ephemeral=True,
                     )
                     return
-            while state.remove_holder(role_id, uid):
-                pass
-            state.guild_id = guild.id
-            state.channel_id = interaction.channel_id
-            state.message_id = interaction.message.id
-            save_state(state)
-            result_text = f"{role_name} сдана."
-            _audit_action = "revoke"
-        elif occupied_by:
-            await interaction.response.send_message(
-                "Роль уже занята.", ephemeral=True
-            )
-            return
-        else:
-            # --- Взять свободную роль ---
-            if not role_id:
-                await interaction.response.send_message(
-                    "Роль организатора не настроена.", ephemeral=True
-                )
-                return
-            discord_role = guild.get_role(role_id)
-            if discord_role is None:
-                await interaction.response.send_message(
-                    f"Роль {role_name} не найдена на сервере.",
-                    ephemeral=True,
-                )
-                return
-            # Роль «Доступ» обязательна для получения ORG-1/2 —
-            # даже при прямом вызове кнопки по ссылке на сообщение.
-            if not has_access_role(member):
-                await interaction.response.send_message(
-                    "Сначала получите роль «Доступ» — заявки принимаются "
-                    "в канале ротации доступа.",
-                    ephemeral=True,
-                )
-                return
-            # Если у пользователя уже есть другая ORG-роль —
-            # сначала снимаем её, затем выдаём новую.
-            for other_id, other_name in roles:
-                if not other_id or other_id == role_id:
-                    continue
-                had_state = uid in state.get_holders(other_id)
-                had_discord = other_id in member_role_ids
-                if not (had_state or had_discord):
-                    continue
-                other_role = guild.get_role(other_id)
-                if other_role is not None and other_id in member_role_ids:
-                    try:
-                        await member.remove_roles(other_role)
-                    except discord.Forbidden:
+                # Роль «Доступ» обязательна для получения ORG-1/2 —
+                # даже при прямом вызове кнопки по ссылке на сообщение.
+                if not has_access_role(member):
+                    await interaction.response.send_message(
+                        "Сначала получите роль «Доступ» — заявки принимаются "
+                        "в канале ротации доступа.",
+                        ephemeral=True,
+                    )
+                    return
+                # Если у пользователя уже есть другая ORG-роль —
+                # сначала снимаем её, затем выдаём новую.
+                for other_id, other_name in roles:
+                    if not other_id or other_id == role_id:
+                        continue
+                    had_state = uid in state.get_holders(other_id)
+                    had_discord = other_id in member_role_ids
+                    if not (had_state or had_discord):
+                        continue
+                    other_role = guild.get_role(other_id)
+                    if other_role is not None and other_id in member_role_ids:
+                        try:
+                            await member.remove_roles(other_role)
+                        except discord.Forbidden:
+                            pass
+                    while state.remove_holder(other_id, uid):
                         pass
-                while state.remove_holder(other_id, uid):
-                    pass
-            try:
-                await member.add_roles(discord_role)
-            except discord.Forbidden:
-                await interaction.response.send_message(
-                    "У бота нет прав для выдачи ролей.", ephemeral=True
-                )
-                return
-            state.add_holder(role_id, uid)
-            state.guild_id = guild.id
-            state.channel_id = interaction.channel_id
-            state.message_id = interaction.message.id
-            save_state(state)
-            result_text = f"{role_name} взята."
-            _audit_action = "grant"
+                try:
+                    await member.add_roles(discord_role)
+                except discord.Forbidden:
+                    await interaction.response.send_message(
+                        "У бота нет прав для выдачи ролей.", ephemeral=True
+                    )
+                    return
+                if not state.add_holder(role_id, uid):
+                    # Роль оказалась занята между проверкой и записью —
+                    # откатываем Discord-роль, двойного назначения нет.
+                    try:
+                        await member.remove_roles(discord_role)
+                    except Exception:
+                        pass
+                    await interaction.response.send_message(
+                        "Роль уже занята.", ephemeral=True
+                    )
+                    return
+                state.guild_id = guild.id
+                state.channel_id = interaction.channel_id
+                state.message_id = interaction.message.id
+                save_state(state)
+                result_text = f"{role_name} взята."
+                _audit_action = "grant"
+                _audit_targets = [uid]
 
         new_view = OrgPanelView(guild=guild, state=state)
 
-    if _audit_action:
+    if _audit_action and _audit_targets:
         try:
             from services import tournament_audit_service as audit_svc
-            await audit_svc.record_interaction(
-                interaction,
-                action=(
-                    audit_svc.A.ORG_ROLE_REVOKE
-                    if _audit_action == "revoke"
-                    else audit_svc.A.ORG_ROLE_GRANT
-                ),
-                source="organizer",
-                target_user_id=uid,
-                after={"role": role_name},
-            )
+            for target_uid in _audit_targets:
+                await audit_svc.record_interaction(
+                    interaction,
+                    action=(
+                        audit_svc.A.ORG_ROLE_REVOKE
+                        if _audit_action == "revoke"
+                        else audit_svc.A.ORG_ROLE_GRANT
+                    ),
+                    source="organizer",
+                    target_user_id=target_uid,
+                    after={"role": role_name},
+                )
         except Exception:
             pass
 
@@ -424,412 +470,6 @@ class _RoleSlotButton(discord.ui.Button):
         await _handle_role_button(interaction, self.slot)
 
 
-class _ResetRolesButton(discord.ui.Button):
-    def __init__(self) -> None:
-        super().__init__(
-            label="Сбросить роли",
-            style=discord.ButtonStyle.danger,
-            custom_id="org_panel_reset",
-        )
-
-    async def callback(self, interaction: discord.Interaction) -> None:
-        if not _can_reset(interaction.user, interaction.guild):
-            await interaction.response.send_message(
-                "Сброс доступен только владельцу, администратору "
-                "или менеджеру сервера.",
-                ephemeral=True,
-            )
-            return
-        confirm = discord.ui.View(timeout=60)
-        confirm.add_item(_ResetConfirmButton())
-        confirm.add_item(_ResetCancelButton())
-        await interaction.response.send_message(
-            "Сбросить все организаторские роли (ORG-1/2) "
-            "у всех пользователей?",
-            view=confirm,
-            ephemeral=True,
-        )
-
-
-class _ResetConfirmButton(discord.ui.Button):
-    def __init__(self) -> None:
-        super().__init__(
-            label="Подтвердить",
-            style=discord.ButtonStyle.danger,
-            custom_id="org_panel_reset_yes",
-        )
-
-    async def callback(self, interaction: discord.Interaction) -> None:
-        if not _can_reset(interaction.user, interaction.guild):
-            await interaction.response.send_message(
-                "Нет прав на сброс.", ephemeral=True
-            )
-            return
-        guild = interaction.guild
-        async with _PANEL_LOCK:
-            state = load_state()
-            role_ids = [rid for rid, _ in _org_roles() if rid]
-            discord_roles = {
-                rid: guild.get_role(rid) for rid in role_ids
-            }
-            for member in getattr(guild, "members", []) or []:
-                member_rids = {
-                    r.id for r in getattr(member, "roles", [])
-                }
-                for rid, role in discord_roles.items():
-                    if role is not None and rid in member_rids:
-                        try:
-                            await member.remove_roles(role)
-                        except discord.Forbidden:
-                            pass
-                        except Exception:
-                            logger.exception(
-                                "org reset: remove_roles failed"
-                            )
-            state.role_holders = {}
-            state.guild_id = guild.id
-            save_state(state)
-            new_view = OrgPanelView(guild=guild, state=state)
-
-        try:
-            from services import tournament_audit_service as audit_svc
-            await audit_svc.record_interaction(
-                interaction,
-                action=audit_svc.A.ORG_RESET,
-                source="organizer",
-                after={"roles": [n for _, n in _org_roles()]},
-            )
-        except Exception:
-            pass
-
-        # Обновить публичную панель (не ephemeral-карточку подтверждения)
-        await _refresh_public_panel(interaction, guild, state, new_view)
-
-        await interaction.response.send_message(
-            "Все организаторские роли сброшены.", ephemeral=True
-        )
-
-
-class _ResetCancelButton(discord.ui.Button):
-    def __init__(self) -> None:
-        super().__init__(
-            label="Отмена",
-            style=discord.ButtonStyle.secondary,
-            custom_id="org_panel_reset_no",
-        )
-
-    async def callback(self, interaction: discord.Interaction) -> None:
-        await interaction.response.send_message(
-            "Сброс отменён.", ephemeral=True
-        )
-
-
-# ---------------------------------------------------------------------------
-# Административная сдача ORG-роли за другого участника
-# ---------------------------------------------------------------------------
-
-
-def _held_org_roles(
-    guild: discord.Guild | None,
-    state: OrgSlotState,
-    member,
-) -> list[tuple[int, str]]:
-    """ORG-роли, которые реально держит участник (state ∪ Discord)."""
-    member_role_ids = {
-        r.id for r in getattr(member, "roles", [])
-    }
-    discord_holders: dict[int, set[int]] = {}
-    if guild is not None:
-        wanted = {rid for rid, _ in _org_roles() if rid}
-        for m in getattr(guild, "members", []) or []:
-            hit = {r.id for r in getattr(m, "roles", [])} & wanted
-            for rid in hit:
-                discord_holders.setdefault(rid, set()).add(m.id)
-    uid = getattr(member, "id", 0)
-    held = []
-    for rid, name in _org_roles():
-        if not rid:
-            continue
-        if uid in state.get_holders(rid) or (
-            rid in member_role_ids
-        ) or uid in discord_holders.get(rid, set()):
-            held.append((rid, name))
-    return held
-
-
-class _AdminReleaseRoleButton(discord.ui.Button):
-    """Кнопка «Сдать роль участника» — только для администраторов.
-
-    Права проверяются на сервере при каждом нажатии; кнопка
-    видна всем, но не-админам отдаёт ephemeral-отказ.
-    """
-
-    def __init__(self) -> None:
-        super().__init__(
-            label="Сдать роль участника",
-            style=discord.ButtonStyle.secondary,
-            custom_id="org_panel_admin_release",
-        )
-
-    async def callback(self, interaction: discord.Interaction) -> None:
-        if not _can_reset(interaction.user, interaction.guild):
-            await interaction.response.send_message(
-                "Действие доступно только владельцу, администратору "
-                "или менеджеру сервера.",
-                ephemeral=True,
-            )
-            return
-        view = _AdminPickUserView()
-        await interaction.response.send_message(
-            "Выберите участника, у которого нужно снять ORG-роль:",
-            view=view,
-            ephemeral=True,
-        )
-
-
-class _AdminPickUserView(discord.ui.View):
-    """UserSelect организатора для админской сдачи роли."""
-
-    def __init__(self) -> None:
-        super().__init__(timeout=120)
-        select = discord.ui.UserSelect(
-            placeholder="Найдите участника",
-            min_values=1,
-            max_values=1,
-            custom_id="org_admin_pick_user",
-        )
-
-        async def _cb(interaction: discord.Interaction, _s=select):
-            await self._on_pick(interaction, _s)
-
-        select.callback = _cb
-        self.add_item(select)
-
-    @staticmethod
-    def _selected_id(select) -> int:
-        values = list(getattr(select, "values", None) or [])
-        if not values:
-            return 0
-        selected = values[0]
-        uid = getattr(selected, "id", None)
-        if uid is None:
-            try:
-                uid = int(selected)
-            except (TypeError, ValueError):
-                uid = 0
-        try:
-            return int(uid)
-        except (TypeError, ValueError):
-            return 0
-
-    async def _on_pick(
-        self, interaction: discord.Interaction,
-        select: discord.ui.UserSelect,
-    ) -> None:
-        # Права перепроверяются на сервере при каждом действии.
-        if not _can_reset(interaction.user, interaction.guild):
-            await interaction.response.send_message(
-                "Действие доступно только владельцу, администратору "
-                "или менеджеру сервера.",
-                ephemeral=True,
-            )
-            return
-        guild = interaction.guild
-        if guild is None:
-            await interaction.response.send_message(
-                "Панель работает только на сервере.", ephemeral=True
-            )
-            return
-        user_id = self._selected_id(select)
-        if user_id <= 0:
-            await interaction.response.edit_message(
-                content="Некорректный выбор пользователя.",
-                view=None,
-            )
-            return
-
-        state = load_state()
-        member = guild.get_member(user_id)
-        if member is None:
-            try:
-                member = await guild.fetch_member(user_id)
-            except Exception:
-                member = None
-        if member is None:
-            await interaction.response.edit_message(
-                content="Участник не найден на сервере.", view=None
-            )
-            return
-
-        held = _held_org_roles(guild, state, member)
-        display = getattr(member, "display_name", None) or member.name
-        if not held:
-            await interaction.response.edit_message(
-                content=(
-                    f"**{display}** не имеет ORG-роли — "
-                    "снимать нечего."
-                ),
-                view=None,
-            )
-            return
-
-        role_names = ", ".join(name for _, name in held)
-        confirm = _AdminReleaseConfirmView(
-            user_id=user_id,
-            display_name=display,
-            role_ids=[rid for rid, _ in held],
-        )
-        await interaction.response.edit_message(
-            content=(
-                f"**{display}** сейчас держит: {role_names}.\n"
-                "Снять роль?"
-            ),
-            view=confirm,
-        )
-
-
-class _AdminReleaseConfirmView(discord.ui.View):
-    """Подтверждение админской сдачи ORG-роли."""
-
-    def __init__(
-        self, *, user_id: int, display_name: str,
-        role_ids: list[int],
-    ) -> None:
-        super().__init__(timeout=120)
-        self.user_id = user_id
-        self.display_name = display_name
-        self.role_ids = role_ids
-
-        yes = discord.ui.Button(
-            label="Сдать роль",
-            style=discord.ButtonStyle.danger,
-            custom_id=f"org_admin_release_yes:{user_id}",
-        )
-        yes.callback = self._on_release
-        self.add_item(yes)
-
-        no = discord.ui.Button(
-            label="Отмена",
-            style=discord.ButtonStyle.secondary,
-            custom_id=f"org_admin_release_no:{user_id}",
-        )
-        no.callback = self._on_cancel
-        self.add_item(no)
-
-    async def _on_cancel(self, interaction: discord.Interaction) -> None:
-        await interaction.response.edit_message(
-            content="Действие отменено.", view=None
-        )
-
-    async def _on_release(self, interaction: discord.Interaction) -> None:
-        # Права и состояние перепроверяются на сервере
-        # непосредственно перед снятием роли.
-        if not _can_reset(interaction.user, interaction.guild):
-            await interaction.response.send_message(
-                "Действие доступно только владельцу, администратору "
-                "или менеджеру сервера.",
-                ephemeral=True,
-            )
-            return
-        guild = interaction.guild
-        if guild is None:
-            await interaction.response.send_message(
-                "Панель работает только на сервере.", ephemeral=True
-            )
-            return
-
-        roles = _org_roles()
-        name_by_id = {rid: name for rid, name in roles}
-        released: list[str] = []
-        new_view = None
-        state = None
-
-        async with _PANEL_LOCK:
-            state = load_state()
-            member = guild.get_member(self.user_id)
-            if member is None:
-                try:
-                    member = await guild.fetch_member(self.user_id)
-                except Exception:
-                    member = None
-            if member is not None:
-                member_role_ids = {
-                    r.id for r in getattr(member, "roles", [])
-                }
-                for rid in self.role_ids:
-                    role_name = name_by_id.get(rid, f"ORG-{rid}")
-                    # member свежий (fetch) — member_role_ids актуален;
-                    # state мог отставать, поэтому проверяем оба.
-                    still_held = (
-                        self.user_id in state.get_holders(rid)
-                        or rid in member_role_ids
-                    )
-                    if not still_held:
-                        continue
-                    discord_role = guild.get_role(rid)
-                    if (
-                        discord_role is not None
-                        and rid in member_role_ids
-                    ):
-                        try:
-                            await member.remove_roles(discord_role)
-                        except discord.Forbidden:
-                            await interaction.response.send_message(
-                                "У бота нет прав для снятия ролей.",
-                                ephemeral=True,
-                            )
-                            return
-                        except Exception:
-                            logger.exception(
-                                "admin release: remove_roles failed"
-                            )
-                    while state.remove_holder(rid, self.user_id):
-                        pass
-                    released.append(role_name)
-            # message_id/channel_id публичной панели НЕ трогаем —
-            # interaction здесь ephemeral-карточка, её id не является
-            # id сообщения панели.
-            state.guild_id = guild.id
-            save_state(state)
-            new_view = OrgPanelView(guild=guild, state=state)
-
-        if not released:
-            await interaction.response.edit_message(
-                content=(
-                    f"**{self.display_name}** больше не держит "
-                    "ORG-роль (уже освобождена)."
-                ),
-                view=None,
-            )
-            return
-
-        try:
-            from services import tournament_audit_service as audit_svc
-            await audit_svc.record_interaction(
-                interaction,
-                action=audit_svc.A.ORG_ROLE_REVOKE,
-                source="organizer",
-                target_user_id=self.user_id,
-                after={
-                    "role": ", ".join(released),
-                    "admin_forced": True,
-                },
-            )
-        except Exception:
-            pass
-
-        await _refresh_public_panel(
-            interaction, guild, state, new_view
-        )
-        await interaction.response.edit_message(
-            content=(
-                f"ORG-роль ({', '.join(released)}) снята "
-                f"с **{self.display_name}**."
-            ),
-            view=None,
-        )
-
-
 class OrgPanelView(discord.ui.LayoutView):
     """Единая CV2-панель организатора (persistent, timeout=None).
 
@@ -853,10 +493,7 @@ class OrgPanelView(discord.ui.LayoutView):
 
         container.add_item(
             discord.ui.TextDisplay(
-                content=(
-                    "## 🪽 ) ノрайз // организаторы\n"
-                    "-# получи доступ и займи свободную роль"
-                )
+                content="## 🪽 ) ノрайз // организаторы"
             )
         )
         container.add_item(_sep())
@@ -879,19 +516,10 @@ class OrgPanelView(discord.ui.LayoutView):
                 )
         container.add_item(
             discord.ui.TextDisplay(
-                content="◜ роли организаторов\n"
-                + "\n".join(status_lines)
+                content="< Роли\n" + "\n".join(status_lines)
             )
         )
         container.add_item(_sep())
-        container.add_item(
-            discord.ui.TextDisplay(
-                content=(
-                    "-# Выберите свободную роль. "
-                    "После завершения работы сдайте её."
-                )
-            )
-        )
 
         row = discord.ui.ActionRow()
         for slot, (role_id, role_name) in enumerate(roles):
@@ -908,11 +536,6 @@ class OrgPanelView(discord.ui.LayoutView):
                 )
             )
         container.add_item(row)
-
-        row2 = discord.ui.ActionRow()
-        row2.add_item(_AdminReleaseRoleButton())
-        row2.add_item(_ResetRolesButton())
-        container.add_item(row2)
 
         self.add_item(container)
         self._guild = guild

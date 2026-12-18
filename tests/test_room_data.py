@@ -255,6 +255,6 @@ def test_room_status_suffix(tmp_path, monkeypatch):
     key = match_key("t1", "semifinal", 0)
     room_store_mod.room_store.upsert_room(1, 2, key, "1", "p", 101)
     s = embeds._room_status_suffix(t, "semifinal", 0)
-    assert "Комната готова" in s
+    assert "Комната открыта" in s
     s2 = embeds._room_status_suffix(t, "semifinal", 1)
     assert "Ожидаются данные" in s2
