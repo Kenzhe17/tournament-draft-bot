@@ -93,31 +93,6 @@ class Riz3Cog(commands.Cog):
     async def tournament_log(self, interaction: discord.Interaction) -> None:
         await self._call_tc("tournament_log", interaction)
 
-    @tournament_group.command(name="create", description="Создать новый турнир")
-    @app_commands.describe(
-        size="Размер турнира: 8, 16 или 32 игрока",
-        formation="Режим: draft (драфт капитанами) или random (случайно)",
-        notify="Уведомление в чат об открытии турнира")
-    @app_commands.choices(formation=[
-        app_commands.Choice(name="драфт", value="draft"),
-        app_commands.Choice(name="рандом", value="random"),
-    ], notify=[
-        app_commands.Choice(name="да", value="yes"),
-        app_commands.Choice(name="нет", value="no"),
-    ])
-    @is_org()
-    async def tournament_create_cmd(
-        self,
-        interaction: discord.Interaction,
-        size: str,
-        formation: app_commands.Choice[str] = None,
-        notify: app_commands.Choice[str] = None,
-    ) -> None:
-        await self._call_tc(
-            "tournament_create", interaction, size,
-            formation.value if formation else "draft",
-            notify is None or notify.value == "yes")
-
     # -------------------------------------------------------- /randomizer
 
     @app_commands.command(
