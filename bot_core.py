@@ -573,6 +573,15 @@ class CoreBot(commands.Bot):
 
         self._recovery_tasks.start("match_cards", _refresh_match_cards)
 
+        # Музыкальная ротация активности бота (Bot Presence
+        # Listening). Отдельный сервис services/music_rotation;
+        # идемпотентен — reconnect не создаёт второй цикл.
+        try:
+            from services import music_rotation
+            music_rotation.ensure_started(self)
+        except Exception as exc:
+            logger.warning("music rotation start failed: %s", exc)
+
         commands = list(self.tree.walk_commands())
         logger.info("Зарегистрировано %d команд (minimal)", len(commands))
         for cmd in commands:
@@ -590,6 +599,11 @@ class CoreBot(commands.Bot):
             from utils import perf_metrics
 
             await perf_metrics.stop()
+        except Exception:
+            pass
+        try:
+            from services import music_rotation
+            await music_rotation.stop_service(self)
         except Exception:
             pass
         await super().close()
