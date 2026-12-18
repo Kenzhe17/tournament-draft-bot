@@ -27,6 +27,8 @@ STATUS_HEADING = '## 🪽 ) ノライズ // статусы'
 # Постоянная монохромная манга-иллюстрация (presence web assets).
 STATUS_ART_URL = (f'{_SERVICE_URL}/assets/manga_panel.png'
                   if _SERVICE_URL else '')
+# Пользовательский emoji-префикс описания статус-карточки.
+STATUS_CARD_EMOJI = '<:002_mwhite:1582518913646723133>'
 
 
 def _lock(uid):
@@ -162,7 +164,7 @@ class StatusView(discord.ui.LayoutView):
         return row
 
     def _render(self):
-        c=discord.ui.Container(accent_color=0x74747D)
+        c=discord.ui.Container()
         tpl=template_by_id(self.catalog,self.selected)
         # Текущая активность пользователя (установленная), иначе выбранная.
         active_tpl=None
@@ -344,7 +346,7 @@ class StatusCardSelect(discord.ui.Select):
                 description=(f"Используют: {t['users']}" if 'users' in t else None),
                 emoji=emap.get(t['id']))
               for t in catalog['templates']]
-        super().__init__(placeholder='Выбери оформление активности',custom_id='st:card:select',options=opts,min_values=1,max_values=1)
+        super().__init__(placeholder=': : : : :',custom_id='st:card:select',options=opts,min_values=1,max_values=1)
 
     async def callback(self, interaction: discord.Interaction):
         values=(interaction.data or {}).get('values') or []
@@ -362,12 +364,13 @@ class StatusCardView(discord.ui.LayoutView):
     """Постоянная карточка управления статусами (одна на канал)."""
     def __init__(self, catalog: dict, emoji_map=None):
         super().__init__(timeout=None)
-        c=discord.ui.Container(accent_color=0x74747D)
+        c=discord.ui.Container()
         with_users=[t for t in catalog['templates'] if 'users' in t]
-        head=f'{STATUS_HEADING}\n-# выбери оформление — оно применится к твоему Discord'
+        head=(f'{STATUS_HEADING}\n'
+              f'-# {STATUS_CARD_EMOJI} Выбери понравившиеся оформление из меню снизу')
         if with_users:
             total=sum(int(t.get('users') or 0) for t in with_users)
-            head+=f'\n-# участников с активностью: {total}'
+            head+=f'\n-# Участников что уже используют: {total}'
         if STATUS_ART_URL:
             c.add_item(discord.ui.Section(
                 discord.ui.TextDisplay(content=head),
