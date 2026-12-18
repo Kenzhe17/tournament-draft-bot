@@ -23,15 +23,17 @@ def validate_catalog(data):
         seen.add(t['id'])
         if not isinstance(t.get('display_name'), str) or not 1 <= len(t['display_name']) <= 100:
             raise ValueError('invalid template title')
-        if not isinstance(t.get('details'), str) or not 1 <= len(t['details']) <= 128:
+        if not isinstance(t.get('details'), str) or len(t['details']) > 128:
             raise ValueError('invalid details')
         if not isinstance(t.get('image'), str):
             raise ValueError('invalid image')
         u = urlsplit(t['image'])
         if u.scheme != 'https' or not u.hostname or u.username or u.password or u.fragment:
             raise ValueError('invalid image URL')
-        if t.get('activity_type') not in (0, 2, 3, 5) or t.get('timer') not in ('elapsed','none'):
+        if t.get('activity_type') not in (0, 1, 2, 3, 5) or t.get('timer') not in ('elapsed','progress','none'):
             raise ValueError('invalid activity')
+        if t.get('emoji_name') is not None and not isinstance(t['emoji_name'], str):
+            raise ValueError('invalid emoji')
     return data
 
 
@@ -67,7 +69,7 @@ def state_text(user, catalog):
 
 
 def activity_heading(t):
-    return {0:'Играет в',2:'Слушает',3:'Смотрит',5:'Соревнуется в'}[t['activity_type']] + ' ' + str(t.get('activity_name') or t['display_name'])
+    return {0:'Играет в',1:'Стримит',2:'Слушает',3:'Смотрит',5:'Соревнуется в'}[t['activity_type']] + ' ' + str(t.get('activity_name') or t['display_name'])
 
 
 def oauth_url(url):
