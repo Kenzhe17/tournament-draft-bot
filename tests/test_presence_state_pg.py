@@ -294,6 +294,71 @@ async def test_disable_user_resets_timer(pg):
     assert row["paused_at"] is None
 
 
+async def test_template_switch_after_pauses_resets_timer(pg, monkeypatch):
+    """Смена шаблона после накопленных оффлайн-пауз: новый elapsed-
+    таймер начинается с текущего времени, старые paused_seconds/
+    paused_at не влияют на новый отсчёт."""
+    calls: dict = {}
+    _mock_discord(monkeypatch, calls)
+    await _mk_user(template_id="only_you")
+    # Имитация: старый шаблон проработал сутки, накоплено 500с пауз
+    # и текущая пауза 60с.
+    await pdb.execute(
+        """UPDATE presence.users
+           SET timer_started_at = now() - interval '1 day',
+               paused_seconds = 500,
+               paused_at = now() - interval '60 seconds'
+           WHERE discord_id = $1""",
+        DID_A)
+    # Пользователь переключился на другой шаблон.
+    await pdb.execute(
+        "UPDATE presence.users SET template_id = 'daydream' "
+        "WHERE discord_id = $1", DID_A)
+
+    before = time.time()
+    r = await pmod.publish_user(await _row(), "http://test.local")
+    assert r["ok"] is True
+    after = time.time()
+
+    row = await _row()
+    # Базовое время — «сейчас», а не сутки назад.
+    base_ts = row["timer_started_at"].timestamp()
+    assert before - 2 <= base_ts <= after + 2
+    # Старые паузы обнулены.
+    assert row["paused_seconds"] == 0
+    assert row["paused_at"] is None
+    # Discord start ≈ сейчас — без сдвига на старые паузы.
+    start_ms = int(calls["activities"][-1]["timestamps"]["start"])
+    assert before - 2 <= start_ms / 1000 <= after + 2
+
+
+async def test_same_template_keeps_pause_compensation(pg, monkeypatch):
+    """Тот же шаблон: таймер стабилен, оффлайн-пауза компенсируется —
+    Discord start = timer_started_at + paused_seconds + текущая пауза."""
+    calls: dict = {}
+    _mock_discord(monkeypatch, calls)
+    await _mk_user(template_id="only_you")
+    await pdb.execute(
+        """UPDATE presence.users
+           SET timer_started_at = now() - interval '1 hour',
+               paused_seconds = 100,
+               paused_at = now() - interval '50 seconds'
+           WHERE discord_id = $1""",
+        DID_A)
+
+    r = await pmod.publish_user(await _row(), "http://test.local")
+    assert r["ok"] is True
+
+    row = await _row()
+    base_ts = row["timer_started_at"].timestamp()
+    # timer_started_at не изменился (стабильный heartbeat).
+    assert abs(base_ts - (time.time() - 3600)) < 10
+    # start = base + 100 (накоплено) + ~50 (текущая пауза).
+    start_s = int(calls["activities"][-1]["timestamps"]["start"]) / 1000
+    expected = base_ts + 150
+    assert abs(start_s - expected) < 10
+
+
 async def asyncio_sleep(seconds: float) -> None:
     import asyncio
     await asyncio.sleep(seconds)

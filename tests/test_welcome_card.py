@@ -194,6 +194,57 @@ def test_custom_template_invalid_raises():
         wc.render_template_embed({"blocks": [{"type": "hack"}]})
 
 
+def test_soft_embed_author_and_thumbnail():
+    """Soft-режим: единый author «Welcome @user!» + аватар бота,
+    thumbnail — аватар участника."""
+    guild = FakeGuild(member_count=7)
+    member = make_member(guild)
+    embed = wc.build_soft_welcome_message(
+        7, member, 11, 22, 33, bot_avatar_url="https://cdn/bot.png")
+    assert isinstance(embed, discord.Embed)
+    assert embed.author.name == "Welcome @nota!"
+    assert embed.author.icon_url == "https://cdn/bot.png"
+    assert embed.thumbnail.url == "https://cdn/x.png"
+    assert "welcome to r!z3" in embed.description
+
+
+def test_soft_embed_missing_avatars_safe():
+    guild = FakeGuild(member_count=7)
+    member = make_member(guild, avatar_url=None)
+    embed = wc.build_soft_welcome_message(
+        7, member, 11, 22, 33)
+    assert embed.author.name == "Welcome @nota!"
+    assert embed.author.icon_url is None
+    assert embed.thumbnail.url is None
+
+
+def test_custom_template_author_and_thumbnail():
+    """Custom-шаблон: поверх payload добавляются author/thumbnail
+    нового участника, контент шаблона не меняется."""
+    guild = FakeGuild(member_count=7)
+    member = make_member(guild)
+    payload = {
+        "title": "Custom welcome",
+        "blocks": [{"type": "text", "text": "custom body"}],
+    }
+    embed, view = wc.render_template_embed(
+        payload, member=member, bot_avatar_url="https://cdn/bot.png")
+    assert embed.author.name == "Welcome @nota!"
+    assert embed.author.icon_url == "https://cdn/bot.png"
+    assert embed.thumbnail.url == "https://cdn/x.png"
+    assert embed.title == "Custom welcome"
+    assert "custom body" in embed.description
+
+
+def test_custom_template_without_member_keeps_no_author():
+    """render_template_embed без member — обратная совместимость:
+    author/thumbnail не добавляются."""
+    payload = {"blocks": [{"type": "text", "text": "x"}]}
+    embed, _ = wc.render_template_embed(payload)
+    assert embed.author.name is None
+    assert embed.thumbnail.url is None
+
+
 # ---------------------------------------------------------------------------
 # send_welcome_message — ветки и fallback
 # ---------------------------------------------------------------------------
@@ -259,6 +310,10 @@ async def test_send_soft_welcome_embed_with_banner(monkeypatch):
     assert kw["embed"].image.url == "attachment://welcome.png"
     assert kw["file"] is not None
     assert "welcome to r!z3" in kw["embed"].description
+    # Единая шапка: author бота + thumbnail участника.
+    assert kw["embed"].author.name == "Welcome @nota!"
+    assert kw["embed"].author.icon_url == "https://cdn/bot.png"
+    assert kw["embed"].thumbnail.url == "https://cdn/x.png"
     # Soft pingует только нового участника.
     am = kw["allowed_mentions"]
     assert am.users == [member]
@@ -307,6 +362,9 @@ async def test_send_custom_template_embed(monkeypatch):
     assert isinstance(kw["embed"], discord.Embed)
     assert kw["embed"].title == "Custom welcome"
     assert "custom body" in kw["embed"].description
+    assert kw["embed"].author.name == "Welcome @nota!"
+    assert kw["embed"].author.icon_url == "https://cdn/bot.png"
+    assert kw["embed"].thumbnail.url == "https://cdn/x.png"
     no_cv2(kw.get("view"))
 
 

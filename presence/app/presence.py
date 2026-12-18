@@ -155,19 +155,26 @@ async def publish_user(user: dict[str, Any], public_url: str, record: bool = Tru
     # effective start сдвигается вперёд на сумму оффлайн-пауз
     # (завершённых + текущей) — Discord показывает online-время.
     timer_started = user.get("timer_started_at")
-    if (timer_started is not None
-            and user.get("last_installed_template_id")
-            == user.get("template_id")):
+    same_template = (
+        timer_started is not None
+        and user.get("last_installed_template_id")
+        == user.get("template_id"))
+    if same_template:
         base_ts = timer_started.timestamp()
     else:
         base_ts = time.time()
-    paused_total = int(user.get("paused_seconds") or 0)
-    paused_at = user.get("paused_at")
-    if paused_at is not None:
-        paused_at_ts = (
-            paused_at.timestamp() if hasattr(paused_at, "timestamp")
-            else float(paused_at))
-        paused_total += max(0, int(time.time() - paused_at_ts))
+    # Паузы прошлого шаблона не должны влиять на новый таймер:
+    # компенсация применяется только при неизменном шаблоне
+    # (в БД paused_* при этом обнуляются тем же UPDATE).
+    paused_total = 0
+    if same_template:
+        paused_total = int(user.get("paused_seconds") or 0)
+        paused_at = user.get("paused_at")
+        if paused_at is not None:
+            paused_at_ts = (
+                paused_at.timestamp() if hasattr(paused_at, "timestamp")
+                else float(paused_at))
+            paused_total += max(0, int(time.time() - paused_at_ts))
     start_ts = base_ts + paused_total
     timer_started_dt = datetime.fromtimestamp(base_ts, tz=timezone.utc)
 

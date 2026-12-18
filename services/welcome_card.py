@@ -170,13 +170,7 @@ def build_welcome_message(
     )
 
     embed = discord.Embed(description=description, color=_ACCENT)
-    author = {"name": f"Welcome @{member.name}!"}
-    if bot_avatar_url:
-        author["icon_url"] = bot_avatar_url
-    embed.set_author(**author)
-    avatar_url = _member_avatar_url(member)
-    if avatar_url:
-        embed.set_thumbnail(url=avatar_url)
+    _apply_member_identity(embed, member, bot_avatar_url)
 
     view = _link_buttons_view(
         guild,
@@ -187,24 +181,46 @@ def build_welcome_message(
     return embed, view
 
 
+def _apply_member_identity(
+    embed: discord.Embed,
+    member,
+    bot_avatar_url: str | None,
+) -> None:
+    """Единый author «Welcome @user!» + thumbnail аватара участника
+    для всех режимов Welcome (standard / soft / custom)."""
+    author = {"name": f"Welcome @{getattr(member, 'name', 'user')}!"}
+    if bot_avatar_url:
+        author["icon_url"] = bot_avatar_url
+    embed.set_author(**author)
+    avatar_url = _member_avatar_url(member)
+    if avatar_url:
+        embed.set_thumbnail(url=avatar_url)
+
+
 def build_soft_welcome_message(
     member_number: int,
     member: discord.Member,
     info_id: int,
     roles_id: int,
     commands_id: int,
+    bot_avatar_url: str | None = None,
 ) -> discord.Embed:
     """Soft welcome как обычный Embed (баннер крепится отдельно)."""
     heading, greeting, links = soft_welcome_text(
         member_number, member, info_id, roles_id, commands_id)
-    return discord.Embed(
+    embed = discord.Embed(
         description=f"{heading}\n{greeting}\n{links}",
         color=_ACCENT,
     )
+    _apply_member_identity(embed, member, bot_avatar_url)
+    return embed
 
 
 def render_template_embed(
     payload: dict,
+    *,
+    member=None,
+    bot_avatar_url: str | None = None,
 ) -> tuple[discord.Embed, discord.ui.View | None]:
     """Custom welcome.card template → обычный Embed + link-кнопки.
 
@@ -254,6 +270,8 @@ def render_template_embed(
     view = discord.ui.View(timeout=None)
     for btn in buttons:
         view.add_item(btn)
+    if member is not None:
+        _apply_member_identity(embed, member, bot_avatar_url)
     return embed, view if buttons else None
 
 
@@ -322,7 +340,8 @@ async def send_welcome_message(
                 if await channel_routing.resolve_explicit(guild, cid) is None:
                     raise RuntimeError(f"invalid link {cid}")
             embed = build_soft_welcome_message(
-                number, member, info_id, roles_id, commands_id)
+                number, member, info_id, roles_id, commands_id,
+                bot_avatar_url=_bot_avatar_url(client))
             embed.set_image(url=f"attachment://{BANNER_WELCOME}")
             await channel.send(
                 embed=embed,
@@ -361,7 +380,9 @@ async def send_welcome_message(
         tpl = await _cfg_store.get_template(guild.id, "welcome.card") \
             or await _cfg_store.get_template(0, "welcome.card")
         if tpl:
-            embed, view = render_template_embed(tpl["payload"])
+            embed, view = render_template_embed(
+                tpl["payload"], member=member,
+                bot_avatar_url=_bot_avatar_url(client))
     except Exception as exc:  # noqa: BLE001 — шаблон не должен ломать welcome
         logger.warning(f"welcome.card template failed, using default: {exc}")
         embed, view = None, None
