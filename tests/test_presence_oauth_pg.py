@@ -343,15 +343,21 @@ async def test_catalog_usage_counts(pg):
     await pdb.execute(base, DID_B, "only_you", True, "active", datetime.now(UTC))
     await pdb.execute(base, "333333333333333333", "only_you", True, "pending", None)
     await pdb.execute(base, "444444444444444444", "only_you", False, "active", datetime.now(UTC))
-    await pdb.execute(base, "555555555555555555", "rainroom", True, "error", datetime.now(UTC))
-    await pdb.execute(base, "666666666666666666", "rainroom", True, "active", datetime.now(UTC))
+    await pdb.execute(base, "555555555555555555", "meow_meow", True, "error", datetime.now(UTC))
+    await pdb.execute(base, "666666666666666666", "meow_meow", True, "active", datetime.now(UTC))
+    # Пользователь с шаблоном, удалённым из каталога: не виден
+    # per-template, но обязан попасть в total_users.
+    await pdb.execute(base, "777777777777777777", "rainroom", True, "active", datetime.now(UTC))
 
     cat = await internal_router.get_catalog()
     by_id = {t["id"]: t for t in cat["templates"]}
-    assert len(cat["templates"]) == 15
+    assert len(cat["templates"]) == 16
     assert by_id["only_you"]["users"] == 2
-    assert by_id["rainroom"]["users"] == 1
-    assert by_id["in_silence"]["users"] == 0
+    assert by_id["meow_meow"]["users"] == 1
+    assert by_id["fallen_angel"]["users"] == 0
+    # total_users = DISTINCT discord_id с активной сессией:
+    # only_you(2) + meow_meow(1) + rainroom(1, stale id) = 4.
+    assert cat["total_users"] == 4
     # в ответе нет discord_id
     assert all("discord_id" not in t for t in cat["templates"])
     # кэш заполнен — повторный вызов не ходит в БД

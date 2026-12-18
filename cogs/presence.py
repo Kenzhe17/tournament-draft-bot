@@ -1,6 +1,6 @@
 """Presence shared private UI + постоянная карточка статусов (#статусы).
 
-Система Discord Presence activities: 15 шаблонов из presence-сервиса.
+Система Discord Presence activities: 16 шаблонов из presence-сервиса.
 Переключение бесплатное — вся экономика/REP-логика удалена.
 Кнопка `/status` удалена; вход — через постоянную карточку в канале
 статусов (StatusCardView) и D8-навигацию (status_message_kwargs).
@@ -27,6 +27,8 @@ STATUS_HEADING = '## 🪽 ) ノライズ // статусы'
 # Постоянная монохромная манга-иллюстрация (presence web assets).
 STATUS_ART_URL = (f'{_SERVICE_URL}/assets/manga_panel.png'
                   if _SERVICE_URL else '')
+# Пользовательский emoji-префикс описания статус-карточки.
+STATUS_CARD_EMOJI = '<:002_mwhite:1582518913646723133>'
 
 
 def _lock(uid):
@@ -72,6 +74,23 @@ def _ok(result):
     return bool(result and result[0]==200 and result[1].get('ok') is True)
 
 
+def _emoji_map(guild, catalog):
+    """template_id -> custom emoji гильдии по имени pz_<id>.
+
+    Select Menu не принимает внешние URL — превью шаблонов это
+    загруженные custom emoji. Отсутствующие emoji просто
+    пропускаются (option без картинки).
+    """
+    if guild is None:
+        return {}
+    by_name = {e.name: e for e in guild.emojis}
+    return {
+        t['id']: by_name[t['emoji_name']]
+        for t in catalog['templates']
+        if t.get('emoji_name') and t['emoji_name'] in by_name
+    }
+
+
 async def _set_status_text(discord_id, text):
     result=await _api('POST','/status-text',{'discord_id':str(discord_id),'text':text})
     return _ok(result)
@@ -99,7 +118,8 @@ class StatusTextModal(discord.ui.Modal):
         catalog=await _catalog() or v.catalog
         new=StatusView(v.discord_id,catalog,fresh if fresh is not None else v.user,
                        guild_id=v.guild_id,selected=v.selected,
-                       notice='Статус обновлён.' if ok else 'Не удалось обновить статус.')
+                       notice='Статус обновлён.' if ok else 'Не удалось обновить статус.',
+                       emoji_map=v.emoji_map)
         # stop() до edit — иначе remove_view сносит dispatch нового view
         # (те же custom_id), см. StatusView._replace.
         v.stop()
@@ -112,12 +132,14 @@ class StatusTextModal(discord.ui.Modal):
 class StatusView(discord.ui.LayoutView):
     """Ephemeral per-user presence UI. Бесплатное переключение активностей."""
     def __init__(self, discord_id:int, catalog:dict, user:dict|None, *, guild_id=None,
-                 selected=None, notice=None, manage=False, confirm_revoke=False, link=None):
+                 selected=None, notice=None, manage=False, confirm_revoke=False, link=None,
+                 emoji_map=None):
         super().__init__(timeout=600)
         self.discord_id=discord_id
         self.guild_id=guild_id
         self.catalog=catalog
         self.user=user
+        self.emoji_map=emoji_map or {}
         self.selected=(template_by_id(catalog,selected) or template_by_id(catalog,(user or {}).get('template_id')) or catalog['templates'][0])['id']
         self.notice=notice
         self.manage=manage
@@ -142,7 +164,7 @@ class StatusView(discord.ui.LayoutView):
         return row
 
     def _render(self):
-        c=discord.ui.Container(accent_color=0x74747D)
+        c=discord.ui.Container()
         tpl=template_by_id(self.catalog,self.selected)
         # Текущая активность пользователя (установленная), иначе выбранная.
         active_tpl=None
@@ -172,12 +194,15 @@ class StatusView(discord.ui.LayoutView):
             else:
                 c.add_item(self._row(self._button('Отозвать доступ','rev',self._confirm,style=discord.ButtonStyle.danger,disabled=not bool(self.user and self.user['linked'])),self._button('К оформлению','back',self._back)))
         else:
-            lines=[f'-# {activity_heading(tpl)}',f"**{tpl['details']}**"]
+            lines=[f'-# {activity_heading(tpl)}']
+            if tpl.get('details'): lines.append(f"**{tpl['details']}**")
             if tpl.get('state'): lines.append(tpl['state'])
             # URL is the existing server-hosted HTTPS image, not attachment://.
             c.add_item(discord.ui.Section(discord.ui.TextDisplay(content='\n'.join(lines)),accessory=discord.ui.Thumbnail(media=tpl['image'])))
+            emap=self.emoji_map or {}
             opts=[discord.SelectOption(label=t['display_name'],value=t['id'],default=t['id']==self.selected,
-                    description=(f"Используют: {t['users']}" if 'users' in t else None)) for t in self.catalog['templates']]
+                    description=(f"Используют: {t['users']}" if 'users' in t else None),
+                    emoji=emap.get(t['id'])) for t in self.catalog['templates']]
             select=discord.ui.Select(placeholder='Выбери оформление',custom_id='st:v4:select',options=opts,min_values=1,max_values=1)
             select.callback=self._select
             c.add_item(self._row(select))
@@ -196,7 +221,7 @@ class StatusView(discord.ui.LayoutView):
         self.add_item(c)
 
     async def _replace(self,i,**kw):
-        args=dict(guild_id=self.guild_id,selected=self.selected)
+        args=dict(guild_id=self.guild_id,selected=self.selected,emoji_map=self.emoji_map)
         args.update(kw)
         view=StatusView(self.discord_id,self.catalog,self.user,**args)
         # stop() ДО edit: remove_view старого view сносит dispatch-записи
@@ -309,16 +334,19 @@ async def status_message_kwargs(interaction, selected=None):
     if catalog is None:
         return {'content':'Сервис статусов временно недоступен.'}
     user=await _status(interaction.user.id)
-    return {'view':StatusView(interaction.user.id,catalog,user,guild_id=interaction.guild_id,selected=selected)}
+    return {'view':StatusView(interaction.user.id,catalog,user,guild_id=interaction.guild_id,selected=selected,
+                              emoji_map=_emoji_map(interaction.guild,catalog))}
 
 
 class StatusCardSelect(discord.ui.Select):
-    """Постоянное меню из 15 активностей на карточке #статусы."""
-    def __init__(self, catalog: dict):
+    """Постоянное меню оформлений на карточке #статусы."""
+    def __init__(self, catalog: dict, emoji_map=None):
+        emap=emoji_map or {}
         opts=[discord.SelectOption(label=t['display_name'],value=t['id'],
-                description=(f"Используют: {t['users']}" if 'users' in t else None))
+                description=(f"Используют: {t['users']}" if 'users' in t else None),
+                emoji=emap.get(t['id']))
               for t in catalog['templates']]
-        super().__init__(placeholder='Выбери оформление активности',custom_id='st:card:select',options=opts,min_values=1,max_values=1)
+        super().__init__(placeholder=': : : : :',custom_id='st:card:select',options=opts,min_values=1,max_values=1)
 
     async def callback(self, interaction: discord.Interaction):
         values=(interaction.data or {}).get('values') or []
@@ -334,14 +362,20 @@ class StatusCardSelect(discord.ui.Select):
 
 class StatusCardView(discord.ui.LayoutView):
     """Постоянная карточка управления статусами (одна на канал)."""
-    def __init__(self, catalog: dict):
+    def __init__(self, catalog: dict, emoji_map=None):
         super().__init__(timeout=None)
-        c=discord.ui.Container(accent_color=0x74747D)
+        c=discord.ui.Container()
         with_users=[t for t in catalog['templates'] if 'users' in t]
-        head=f'{STATUS_HEADING}\n-# выбери оформление — оно применится к твоему Discord'
+        head=(f'{STATUS_HEADING}\n'
+              f'-# Выбери понравившиеся оформление из меню снизу {STATUS_CARD_EMOJI}')
         if with_users:
-            total=sum(int(t.get('users') or 0) for t in with_users)
-            head+=f'\n-# участников с активностью: {total}'
+            # total_users — distinct-пользователи с активной сессией
+            # из /catalog (включая шаблоны вне текущего каталога);
+            # fallback — сумма по отображаемым шаблонам.
+            total=catalog.get('total_users')
+            if total is None:
+                total=sum(int(t.get('users') or 0) for t in with_users)
+            head+=f'\n-# Участников что уже используют: {total}'
         if STATUS_ART_URL:
             c.add_item(discord.ui.Section(
                 discord.ui.TextDisplay(content=head),
@@ -350,7 +384,7 @@ class StatusCardView(discord.ui.LayoutView):
             c.add_item(discord.ui.TextDisplay(content=head))
         c.add_item(discord.ui.Separator(visible=True))
         row=discord.ui.ActionRow()
-        row.add_item(StatusCardSelect(catalog))
+        row.add_item(StatusCardSelect(catalog,emoji_map))
         c.add_item(row)
         self.add_item(c)
 
@@ -468,8 +502,9 @@ class PresenceCog(commands.Cog):
                     existing=await channel.fetch_message(msg_id)
                 except Exception:
                     existing=None
+            emap=_emoji_map(getattr(channel,'guild',None),catalog)
             if existing is not None:
-                fresh_view=StatusCardView(catalog)
+                fresh_view=StatusCardView(catalog,emap)
                 try:
                     await existing.edit(
                         view=fresh_view,
@@ -488,10 +523,10 @@ class PresenceCog(commands.Cog):
             # Сообщение потеряно/удалено — публикуем заново и запоминаем id.
             # add_view без message_id: custom_id view подхватится при
             # следующем fetch; message_id известен только после send.
-            msg=await channel.send(view=StatusCardView(catalog),allowed_mentions=discord.AllowedMentions.none())
+            msg=await channel.send(view=StatusCardView(catalog,emap),allowed_mentions=discord.AllowedMentions.none())
             self._save_state({'channel_id':cid,'message_id':msg.id})
             try:
-                self.bot.add_view(StatusCardView(catalog),message_id=msg.id)
+                self.bot.add_view(StatusCardView(catalog,emap),message_id=msg.id)
             except Exception:
                 pass
         except Exception:

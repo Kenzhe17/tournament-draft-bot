@@ -26,36 +26,63 @@ def build_activity(user: Any, public_url: str, invite_url: str | None,
     """
     tpl = catalog.get(user["template_id"])
     link = invite_url or None
+    assets: dict[str, Any] = {
+        "large_image": f"{public_url}/assets/{tpl.image_file}",
+    }
+    if tpl.image_text:
+        assets["large_text"] = tpl.image_text[:128]
+    if tpl.small_image_file:
+        assets["small_image"] = f"{public_url}/assets/{tpl.small_image_file}"
+        if tpl.small_image_text:
+            assets["small_text"] = tpl.small_image_text[:128]
     activity: dict[str, Any] = {
         "name": tpl.activity_name[:128],
         "type": tpl.activity_type,
         "application_id": "",
-        "platform": "desktop",
-        "details": tpl.details[:128],
-        "assets": {
-            "large_image": f"{public_url}/assets/{tpl.image_key}.png",
-            "large_text": tpl.image_text[:128],
-        },
+        "platform": tpl.platform or "desktop",
+        "assets": assets,
         # buttons — массив объектов {label,url}: единственный формат,
         # который Discord headless-sessions реально принимает (200 OK
         # в проде). Документированные array[string]+metadata.button_urls
         # отклоняются с 50035 Invalid Form Body (fields=activities).
-        "buttons": [{"label": tpl.button_label[:32], "url": link}]
-        if tpl.button_label and link
+        # Все URL — инвайт сервера (политика замены ссылок Miwa).
+        "buttons": [
+            {"label": label[:32], "url": link}
+            for label in tpl.button_labels
+        ]
+        if link
         else [],
     }
     if link:
         activity["details_url"] = link
+    if tpl.details:
+        activity["details"] = tpl.details[:128]
     if tpl.state:
         activity["state"] = tpl.state[:128]
         if link:
             activity["state_url"] = link
+    if tpl.party_max:
+        activity["party"] = {
+            "id": str(user.get("discord_id") or ""),
+            "size": [int(tpl.party_current or 1), int(tpl.party_max)],
+        }
+    # POC шлёт start строкой миллисекунд — Discord валидирует тип.
+    # start_ts — стабильный старт из БД: heartbeat не обнуляет
+    # счётчик минут у пользователя.
+    base = start_ts or time.time()
     if tpl.timer == "elapsed":
-        # POC шлёт start строкой миллисекунд — Discord валидирует тип.
-        # start_ts — стабильный старт из БД: heartbeat не обнуляет
-        # счётчик минут у пользователя.
+        # offset — смещение Miwa-шаблонов: таймер стартует
+        # «уже отсчитавшим» offset минут.
         activity["timestamps"] = {
-            "start": str(int((start_ts or time.time()) * 1000))
+            "start": str(int((base - tpl.timer_offset_mins * 60) * 1000))
+        }
+    elif tpl.timer == "progress" and tpl.timer_duration_secs:
+        # Discord-native progress bar: заполнение между start и end.
+        # Один цикл на сессию (не зацикливается) — ближайший
+        # эквивалент Miwa progress-таймера.
+        activity["timestamps"] = {
+            "start": str(int(base * 1000)),
+            "end": str(int((base + tpl.timer_duration_secs) * 1000)),
         }
     return activity
 

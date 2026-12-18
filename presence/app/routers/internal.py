@@ -216,6 +216,11 @@ async def get_catalog() -> dict:
         "templates": templates,
         "invite_url": await _refresh_invite_link(),
         "kill_switch": await db.kv_get("kill_switch", SETTINGS.kill_switch),
+        # Всего уникальных пользователей с активной сессией —
+        # включая шаблоны, удалённые из текущего каталога
+        # (GROUP BY template_id уже даёт disjoint-множества,
+        # сумма = DISTINCT discord_id).
+        "total_users": sum(usage.values()) if usage is not None else None,
         # Publish с op_id поддерживается только этой версией сервиса —
         # бот по этому флагу запрещает платные переключения на старом API.
         "features": {"install_ops": True},
