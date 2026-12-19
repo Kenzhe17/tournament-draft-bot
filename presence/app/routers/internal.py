@@ -174,10 +174,12 @@ _usage_cache: dict = {"ts": 0.0, "data": None}
 
 
 async def _usage_counts() -> dict[str, int] | None:
-    """Популярность шаблонов: уникальные пользователи с подтверждённой
-    активной сессией (тот же предикат, что и connected в _user_state).
+    """Установки по шаблонам: уникальные пользователи с сохранённой
+    установкой (enabled + выбранный шаблон, не disabled, OAuth жив).
 
-    Один агрегирующий запрос на все шаблоны, кэш 30 секунд.
+    Не зависит от online/session/paused — считаем факт установки,
+    а не факт текущей публикации. Один агрегирующий запрос на все
+    шаблоны, кэш 30 секунд.
     None при недоступности БД — UI не должен показывать ложные нули.
     """
     import time
@@ -191,9 +193,16 @@ async def _usage_counts() -> dict[str, int] | None:
             """SELECT template_id, count(DISTINCT discord_id)::int AS n
                FROM presence.users
                WHERE enabled = true
-                 AND status = 'active'
-                 AND session_at IS NOT NULL
                  AND template_id IS NOT NULL
+                 AND status <> 'disabled'
+                 -- Установка существует, пока enabled и шаблон выбран:
+                 -- онлайн/офлайн, paused_at и session_at не влияют.
+                 -- Исключаем только мёртвый OAuth (status='error' после
+                 -- no_access_token); транзиентные ошибки токена и
+                 -- http_400-парковки остаются в счётчике.
+                 AND (status <> 'error'
+                      OR last_error IS NULL
+                      OR last_error <> 'no_access_token')
                GROUP BY template_id"""
         )
     except Exception:  # noqa: BLE001

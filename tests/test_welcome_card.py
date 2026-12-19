@@ -441,3 +441,61 @@ async def test_member_without_avatar_and_disabled(monkeypatch):
     member.bot = False
     assert await wc.send_welcome_message(make_client(), member) is False
     assert channel.sent == []
+
+
+# ---------------------------------------------------------------------------
+# send_simple_welcome_message — компактный текст Welcome @user
+# ---------------------------------------------------------------------------
+
+@pytest.mark.asyncio
+async def test_simple_welcome_sends_content_only(monkeypatch):
+    guild = FakeGuild(member_count=10)
+    channel = FakeChannel(guild=guild)
+    guild._channels[channel.id] = channel
+    member = make_member(guild)
+    _setup_send(monkeypatch, channel, guild)
+
+    ok = await wc.send_simple_welcome_message(make_client(), member)
+    assert ok is True
+    assert len(channel.sent) == 1
+    kw = channel.sent[0]
+    assert kw["content"] == "Welcome <@42>"
+    assert "embed" not in kw and "view" not in kw
+
+
+@pytest.mark.asyncio
+async def test_simple_welcome_disabled_and_bot(monkeypatch):
+    guild = FakeGuild(member_count=10)
+    channel = FakeChannel(guild=guild)
+    guild._channels[channel.id] = channel
+    member = make_member(guild)
+    _setup_send(monkeypatch, channel, guild)
+
+    member.bot = True
+    assert await wc.send_simple_welcome_message(make_client(), member) is False
+    member.bot = False
+
+    patch_settings(monkeypatch, False)
+    assert await wc.send_simple_welcome_message(make_client(), member) is False
+    assert channel.sent == []
+
+
+@pytest.mark.asyncio
+async def test_simple_welcome_no_channel_and_send_error(monkeypatch):
+    guild = FakeGuild(member_count=10)
+    member = make_member(guild)
+    _setup_send(monkeypatch, FakeChannel(), guild)  # канал не в guild
+
+    assert await wc.send_simple_welcome_message(make_client(), member) is False
+
+    channel = FakeChannel(guild=guild)
+    guild._channels[channel.id] = channel
+
+    class _BoomChannel(FakeChannel):
+        async def send(self, **kwargs):
+            raise RuntimeError("discord down")
+
+    boom = _BoomChannel(guild=guild)
+    guild._channels[boom.id] = boom
+    monkeypatch.setattr(wc, "WELCOME_CHANNEL_ID", boom.id)
+    assert await wc.send_simple_welcome_message(make_client(), member) is False

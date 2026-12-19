@@ -626,9 +626,11 @@ class CoreBot(commands.Bot):
             return
         await log_guild_join(self, guild)
     async def on_member_join(self, member: discord.Member) -> None:
-        """Welcome-сообщение Components V2 для новых участников."""
+        """Welcome: компактный текст + CV2-карточка для новых участников."""
         if not guild_allowed(member.guild.id):
             return
-        from services.welcome_card import send_welcome_message
+        from services.welcome_card import (
+            send_simple_welcome_message, send_welcome_message)
+        await send_simple_welcome_message(self, member)
         await send_welcome_message(self, member)
 

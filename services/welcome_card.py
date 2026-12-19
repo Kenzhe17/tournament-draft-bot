@@ -414,3 +414,40 @@ async def send_welcome_message(
             "Failed to send welcome message to channel %s",
             WELCOME_CHANNEL_ID)
         return False
+
+
+async def send_simple_welcome_message(
+    client: discord.Client, member: discord.Member
+) -> bool:
+    """Компактное текстовое приветствие ``Welcome @user``.
+
+    Отправляется в тот же настроенный welcome-канал, что и карточка.
+    Не зависит от результата send_welcome_message: даже если карточка
+    не ушла, простое приветствие всё равно отправляется (и наоборот).
+    True — сообщение отправлено.
+    """
+    if member.bot or not WELCOME_CHANNEL_ID:
+        return False
+
+    from services.settings_service import settings_service
+    if not settings_service.peek(member.guild.id, "feature.welcome_enabled"):
+        return False
+
+    channel, _ = await _find_channel(client, member)
+    if channel is None:
+        logger.error(
+            f"Welcome channel {WELCOME_CHANNEL_ID} not found "
+            f"in member guild {member.guild.id}")
+        return False
+
+    try:
+        await channel.send(content=f"Welcome {member.mention}")
+        logger.info(
+            "Simple welcome sent to %s in guild %s for member %s",
+            channel.id, member.guild.id, member.id)
+        return True
+    except Exception:
+        logger.exception(
+            "Failed to send simple welcome to channel %s",
+            channel.id)
+        return False
