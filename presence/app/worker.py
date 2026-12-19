@@ -6,7 +6,7 @@ import asyncio
 import logging
 import time
 
-from . import db, discord_api, presence
+from . import catalog, db, discord_api, presence
 from .config import SETTINGS
 
 logger = logging.getLogger(__name__)
@@ -78,6 +78,39 @@ async def _tick() -> None:
            ORDER BY session_at NULLS FIRST
            LIMIT 200"""
     )
+
+    # Циклические progress-таймеры: сессия свежая, но окно трека
+    # заканчивается — републикуем, чтобы Discord-bar перешёл на
+    # следующий цикл (0:00→…→3:30→0:00). Порог d-(TICK+30) гарантирует
+    # минимум одну публикацию за цикл; ранняя републикация безвредна —
+    # build_activity пересчитывает окно от стабильного якоря.
+    progress_rows = await db.fetch_all(
+        """SELECT * FROM presence.users
+           WHERE enabled = true
+             AND status <> 'disabled'
+             AND paused_at IS NULL
+             AND session_at IS NOT NULL
+             AND (next_retry_at IS NULL OR next_retry_at < now())
+             AND (status <> 'error' OR next_retry_at < now())"""
+    )
+    seen = {r["discord_id"] for r in rows}
+    now_ts = time.time()
+    for r in progress_rows:
+        if r["discord_id"] in seen or r["session_at"] is None:
+            continue
+        tpl = catalog.get(r.get("template_id"))
+        if tpl.timer != "progress" or not tpl.timer_duration_secs:
+            continue
+        dur = float(tpl.timer_duration_secs)
+        if dur <= TICK_SECONDS + 30:
+            continue
+        session_ts = (
+            r["session_at"].timestamp()
+            if hasattr(r["session_at"], "timestamp")
+            else float(r["session_at"]))
+        if now_ts - session_ts >= dur - (TICK_SECONDS + 30):
+            rows.append(r)
+
     sem = asyncio.Semaphore(8)
 
     async def _one(row) -> None:

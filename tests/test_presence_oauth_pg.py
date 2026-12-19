@@ -332,8 +332,10 @@ async def test_kill_switch_blocks_link_and_publish(pg):
 
 
 async def test_catalog_usage_counts(pg):
-    """usage: считаются только enabled+active+session_at пользователи,
-    один агрегат на все шаблоны, без идентификаторов в ответе."""
+    """usage: считаются пользователи с установленным Presence
+    (enabled + шаблон, не disabled, OAuth жив) — независимо от
+    online/session/paused. Один агрегат на все шаблоны,
+    без идентификаторов в ответе."""
     internal_router._usage_cache.update({"ts": 0.0, "data": None})
     await pdb.kv_set("invite_url", "https://discord.gg/test-invite")
     base = """INSERT INTO presence.users
@@ -341,25 +343,32 @@ async def test_catalog_usage_counts(pg):
         VALUES ($1, 'u', 'enc', $2, $3, $4, $5)"""
     await pdb.execute(base, DID_A, "only_you", True, "active", datetime.now(UTC))
     await pdb.execute(base, DID_B, "only_you", True, "active", datetime.now(UTC))
+    # pending без сессии — установка есть, публикация ещё нет: считается
     await pdb.execute(base, "333333333333333333", "only_you", True, "pending", None)
+    # enabled=false — установка удалена: не считается
     await pdb.execute(base, "444444444444444444", "only_you", False, "active", datetime.now(UTC))
+    # status=error без no_access_token (http_400 и пр.) — установка есть
     await pdb.execute(base, "555555555555555555", "meow_meow", True, "error", datetime.now(UTC))
     await pdb.execute(base, "666666666666666666", "meow_meow", True, "active", datetime.now(UTC))
-    # Пользователь с шаблоном, удалённым из каталога: не виден
-    # per-template, но обязан попасть в total_users.
+    # Пользователь с шаблоном, удалённым из каталога: резолвится
+    # через fallback в DEFAULT_TEMPLATE и попадает в total_users.
     await pdb.execute(base, "777777777777777777", "rainroom", True, "active", datetime.now(UTC))
 
     cat = await internal_router.get_catalog()
     by_id = {t["id"]: t for t in cat["templates"]}
     assert len(cat["templates"]) == 16
-    assert by_id["only_you"]["users"] == 2
-    assert by_id["meow_meow"]["users"] == 1
+    assert by_id["only_you"]["users"] == 3
+    assert by_id["meow_meow"]["users"] == 2
     assert by_id["fallen_angel"]["users"] == 0
-    # total_users = DISTINCT discord_id с активной сессией:
-    # only_you(2) + meow_meow(1) + rainroom(1, stale id) = 4.
-    assert cat["total_users"] == 4
+    # moonlight = DEFAULT_TEMPLATE: stale id rainroom резолвится сюда
+    assert by_id["moonlight"]["users"] == 1
+    # total_users = DISTINCT discord_id с установкой:
+    # only_you(3) + meow_meow(2) + rainroom→moonlight(1) = 6.
+    assert cat["total_users"] == 6
     # в ответе нет discord_id
     assert all("discord_id" not in t for t in cat["templates"])
+    # сумма per-template users == total_users
+    assert sum(t["users"] for t in cat["templates"]) == cat["total_users"]
     # кэш заполнен — повторный вызов не ходит в БД
     assert internal_router._usage_cache["data"] is not None
 
@@ -395,6 +404,48 @@ async def test_catalog_usage_resolves_stale_template_ids(pg):
     assert by_id["silver_bloom"]["users"] == 1
     # total_users = 12, сумма по Select Menu = total_users
     assert cat["total_users"] == 12
+    assert sum(t["users"] for t in cat["templates"]) == cat["total_users"]
+
+
+async def test_catalog_usage_counts_installed_not_online(pg):
+    """Счётчик = факт установки, а не факт публикации:
+    offline/paused считаются; disabled и мёртвый OAuth — нет;
+    смена шаблона переносит пользователя между счётчиками."""
+    internal_router._usage_cache.update({"ts": 0.0, "data": None})
+    await pdb.kv_set("invite_url", "https://discord.gg/test-invite")
+    ins = """INSERT INTO presence.users
+        (discord_id, username, access_token, template_id, enabled,
+         status, session_at, paused_at, last_error)
+        VALUES ($1, 'u', 'enc', $2, $3, $4, $5, $6, $7)"""
+    now = datetime.now(UTC)
+    # онлайн с сессией
+    await pdb.execute(ins, "910000000000000001", "only_you", True, "active", now, None, None)
+    # оффлайн: enabled, paused_at, session удалён — всё ещё установка
+    await pdb.execute(ins, "910000000000000002", "only_you", True, "active", None,
+                      now, None)
+    # offline grace / pending без сессии
+    await pdb.execute(ins, "910000000000000003", "daydream", True, "pending", None,
+                      now, None)
+    # мёртвый OAuth: error + no_access_token — доступ отозван, не считаем
+    await pdb.execute(ins, "910000000000000004", "daydream", True, "error", None,
+                      None, "no_access_token")
+    # http_400-парковка: error, но last_error не OAuth — установка есть
+    await pdb.execute(ins, "910000000000000005", "fallen_angel", True, "error", now,
+                      None, "http_400: code=50035")
+    # disabled — удалено
+    await pdb.execute(ins, "910000000000000006", "fallen_angel", False, "disabled",
+                      None, None, None)
+    # смена шаблона: был only_you → стал silver_bloom
+    await pdb.execute(ins, "910000000000000007", "silver_bloom", True, "active", now,
+                      None, None)
+
+    cat = await internal_router.get_catalog()
+    by_id = {t["id"]: t for t in cat["templates"]}
+    assert by_id["only_you"]["users"] == 2      # онлайн + оффлайн
+    assert by_id["daydream"]["users"] == 1      # pending; oauth-dead исключён
+    assert by_id["fallen_angel"]["users"] == 1  # http_400 считается; disabled нет
+    assert by_id["silver_bloom"]["users"] == 1  # смена шаблона
+    assert cat["total_users"] == 5
     assert sum(t["users"] for t in cat["templates"]) == cat["total_users"]
 
 

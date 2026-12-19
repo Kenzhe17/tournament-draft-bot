@@ -18,7 +18,8 @@ TOKEN_REFRESH_MARGIN = 300  # обновлять access token за 5 минут 
 
 
 def build_activity(user: Any, public_url: str, invite_url: str | None,
-                   start_ts: float | None = None) -> dict[str, Any]:
+                   start_ts: float | None = None,
+                   now: float | None = None) -> dict[str, Any]:
     """Rich Presence активность.
 
     Все ссылки ведут напрямую на инвайт сервера — без /go-редиректов,
@@ -80,12 +81,19 @@ def build_activity(user: Any, public_url: str, invite_url: str | None,
             "start": str(int((base - tpl.timer_offset_mins * 60) * 1000))
         }
     elif tpl.timer == "progress" and tpl.timer_duration_secs:
-        # Discord-native progress bar: заполнение между start и end.
-        # Один цикл на сессию (не зацикливается) — ближайший
-        # эквивалент Miwa progress-таймера.
+        # Discord-native progress bar, циклический: окно [cycle_start,
+        # cycle_end] — текущий цикл трека относительно стабильного
+        # якоря base (timer_started_at + паузы). При каждой републикации
+        # окно пересчитывается, поэтому бар никогда не «застывает» на
+        # конце — позиция внутри цикла сохраняется (0:00→3:30→0:00).
+        # Worker републикует progress-пользователей чаще одного цикла.
+        dur = float(tpl.timer_duration_secs)
+        now_ts = now if now is not None else time.time()
+        elapsed = max(0.0, now_ts - base)
+        cycle_start = now_ts - (elapsed % dur)
         activity["timestamps"] = {
-            "start": str(int(base * 1000)),
-            "end": str(int((base + tpl.timer_duration_secs) * 1000)),
+            "start": str(int(cycle_start * 1000)),
+            "end": str(int((cycle_start + dur) * 1000)),
         }
     return activity
 

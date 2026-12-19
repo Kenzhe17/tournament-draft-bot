@@ -105,13 +105,68 @@ def test_elapsed_offset_and_progress_windows():
 
     user["template_id"] = "heavenly"
     act = presence.build_activity(
-        user, "https://p", INVITE, start_ts=1_700_000_000.0)
+        user, "https://p", INVITE, start_ts=1_700_000_000.0,
+        now=1_700_000_000.0)
     assert act["timestamps"]["end"] == str(int((1_700_000_000.0 + 210) * 1000))
 
     user["template_id"] = "only_you"
     act = presence.build_activity(
         user, "https://p", INVITE, start_ts=1_700_000_000.0)
     assert act["timestamps"]["start"] == str(int(1_700_000_000.0 * 1000))
+
+
+def test_progress_timer_loops_cycles():
+    # heavenly: duration 210s (3:30). Окно — текущий цикл от якоря.
+    user = {"template_id": "heavenly", "discord_id": "1"}
+    base = 1_700_000_000.0
+
+    # t=base+100: середина первого цикла
+    act = presence.build_activity(
+        user, "https://p", INVITE, start_ts=base, now=base + 100)
+    assert act["timestamps"]["start"] == str(int(base * 1000))
+    assert act["timestamps"]["end"] == str(int((base + 210) * 1000))
+
+    # t=base+215: 5 секунд во втором цикле — переход 3:30 → 0:00 → 0:05
+    act = presence.build_activity(
+        user, "https://p", INVITE, start_ts=base, now=base + 215)
+    assert act["timestamps"]["start"] == str(int((base + 210) * 1000))
+    assert act["timestamps"]["end"] == str(int((base + 420) * 1000))
+
+    # t=base+500: третий цикл, позиция 80с
+    act = presence.build_activity(
+        user, "https://p", INVITE, start_ts=base, now=base + 500)
+    assert act["timestamps"]["start"] == str(int((base + 420) * 1000))
+    assert act["timestamps"]["end"] == str(int((base + 630) * 1000))
+
+
+def test_progress_timer_resume_after_offline():
+    # Якорь start_ts сдвигается на сумму пауз (считает publish_user):
+    # после offline/online цикл продолжается от новой точки,
+    # окно остаётся валидным и не застывает.
+    user = {"template_id": "heavenly", "discord_id": "1"}
+    resumed_anchor = 1_700_003_600.0  # base + 1ч оффлайн-компенсации
+    act = presence.build_activity(
+        user, "https://p", INVITE, start_ts=resumed_anchor,
+        now=resumed_anchor + 30)
+    assert act["timestamps"]["start"] == str(int(resumed_anchor * 1000))
+    assert act["timestamps"]["end"] == str(int((resumed_anchor + 210) * 1000))
+
+
+def test_progress_timer_all_templates_valid_window():
+    for tpl in catalog.TEMPLATES:
+        if tpl.timer != "progress" or not tpl.timer_duration_secs:
+            continue
+        user = {"template_id": tpl.id, "discord_id": "1"}
+        base = 1_700_000_000.0
+        for offset in (1.0, tpl.timer_duration_secs / 2,
+                       tpl.timer_duration_secs + 7):
+            act = presence.build_activity(
+                user, "https://p", INVITE, start_ts=base, now=base + offset)
+            start = int(act["timestamps"]["start"])
+            end = int(act["timestamps"]["end"])
+            assert end - start == int(tpl.timer_duration_secs * 1000)
+            # окно содержит now (допуск на ms-усечение)
+            assert start <= int((base + offset) * 1000) <= end + 1000
 
 
 def test_buttons_never_empty_array():
