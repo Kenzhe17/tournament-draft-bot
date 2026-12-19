@@ -161,6 +161,13 @@ def _user_state(row) -> dict:
         "first_install_used": bool(row["first_install_used"]),
         "last_installed_template_id": row["last_installed_template_id"],
         "status_text": row["status_text"],
+        # Мёртвый OAuth (refresh отозван): аккаунт формально linked,
+        # но публикация невозможна — UI предлагает переподключение.
+        # Только no_access_token: http_403 и прочие ошибки токеном
+        # не лечатся и повторную авторизацию не требуют.
+        "needs_reauth": bool(
+            row["enabled"] and row["status"] == "error"
+            and row["last_error"] == "no_access_token"),
         "status_updated_at": (
             row["status_updated_at"].timestamp()
             if row["status_updated_at"] is not None
