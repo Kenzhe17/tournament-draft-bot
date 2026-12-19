@@ -207,8 +207,13 @@ class StatusView(discord.ui.LayoutView):
             select.callback=self._select
             c.add_item(self._row(select))
             linked=bool(self.user and self.user['linked'])
+            needs_reauth=bool(self.user and self.user.get('needs_reauth'))
             current=is_current=self.user is not None and self.user.get('template_id')==self.selected
-            if current:
+            if needs_reauth:
+                # OAuth отозван: установка бесполезна — вместо неё
+                # предлагаем переподключение аккаунта.
+                install_btn=self._button('Переподключить Discord','auth',self._auth_start,style=discord.ButtonStyle.success,disabled=kill or self.user is None)
+            elif current:
                 install_btn=self._button('Установлено','installed',self._install,style=discord.ButtonStyle.success,disabled=True)
             else:
                 install_btn=self._button('Установить' if linked else 'Подключить Discord','install' if linked else 'auth',self._install if linked else self._auth_start,style=discord.ButtonStyle.success,disabled=kill or self.user is None)
@@ -217,6 +222,8 @@ class StatusView(discord.ui.LayoutView):
                 if self.user.get('enabled'):
                     controls.append(self._button('Отключить','disable',self._disable))
                 controls.append(self._button('Доступ','manage',self._manage))
+            if needs_reauth:
+                c.add_item(discord.ui.TextDisplay(content='-# Доступ Discord истёк — переподключи аккаунт, оформление и таймер сохранятся.'))
             c.add_item(self._row(*controls))
         self.add_item(c)
 
@@ -281,7 +288,10 @@ class StatusView(discord.ui.LayoutView):
                     await self._replace(i,notice='Установка временно недоступна.');return
                 self.catalog=catalog
             if action=='auth':
-                if fresh['linked']:
+                # linked=True блокирует повторную авторизацию, КРОМЕ
+                # случая мёртвого OAuth (needs_reauth) — там reconnect
+                # является единственным способом восстановить доступ.
+                if fresh['linked'] and not fresh.get('needs_reauth'):
                     await self._replace(i,notice='Аккаунт уже подключён.');return
                 r=await _api('POST','/link/start',body)
                 if r and r[0]==200 and oauth_url(r[1].get('url')) and isinstance(r[1].get('link_id'),str) and 10<=len(r[1]['link_id'])<=100:

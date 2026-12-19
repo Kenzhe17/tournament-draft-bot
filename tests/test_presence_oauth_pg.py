@@ -570,3 +570,82 @@ async def test_presence_state_duplicate_events(pg, monkeypatch):
     # headless вызывался на каждый republish, но session_token
     # переиспользуется — дублей сессий на стороне Discord нет.
     assert calls["headless"] >= 3
+
+
+# ---------------------------------------------------------------- reconnect (no_access_token)
+
+
+async def test_user_state_needs_reauth_flag(pg):
+    """needs_reauth=true только для enabled+error+no_access_token;
+    http_403 и transient-ошибки флаг не ставят."""
+    async def _insert(did, status, err):
+        await pdb.execute(
+            """INSERT INTO presence.users
+                 (discord_id, username, access_token, template_id,
+                  enabled, status, last_error)
+               VALUES ($1, 'u', 'enc', 'only_you', true, $2, $3)""",
+            did, status, err)
+
+    await _insert(DID_A, "error", "no_access_token")
+    await _insert(DID_B, "error", "http_403: code=40002")
+    await _insert("333333333333333333", "error", None)
+    await _insert("444444444444444444", "active", None)
+
+    st = internal_router._user_state
+    row_a = await pdb.fetch_one(
+        "SELECT * FROM presence.users WHERE discord_id=$1", DID_A)
+    assert st(row_a)["needs_reauth"] is True
+    row_b = await pdb.fetch_one(
+        "SELECT * FROM presence.users WHERE discord_id=$1", DID_B)
+    assert st(row_b)["needs_reauth"] is False
+    row_c = await pdb.fetch_one(
+        "SELECT * FROM presence.users WHERE discord_id=$1",
+        "333333333333333333")
+    assert st(row_c)["needs_reauth"] is False
+    row_d = await pdb.fetch_one(
+        "SELECT * FROM presence.users WHERE discord_id=$1",
+        "444444444444444444")
+    assert st(row_d)["needs_reauth"] is False
+
+
+async def test_reconnect_dead_oauth_restores_install(pg, monkeypatch):
+    """Reconnect пользователя с no_access_token: токены обновляются,
+    template_id/timer/паузы сохраняются, статус восстанавливается
+    после успешной публикации, дублей нет."""
+    calls: dict = {}
+    _mock_discord(monkeypatch, DID_A, calls)
+    started = datetime.now(UTC) - timedelta(hours=2)
+    await pdb.execute(
+        """INSERT INTO presence.users
+             (discord_id, username, access_token, refresh_token,
+              token_expires_at, scope, template_id, enabled, status,
+              last_error, fail_count, timer_started_at, paused_seconds,
+              last_installed_template_id)
+           VALUES ($1, 'old', $2, $3, now() - interval '1 day',
+                   'scope', 'only_you', true, 'error', 'no_access_token',
+                   248, $4, 3600, 'only_you')""",
+        DID_A,
+        crypto.encrypt("at-dead"), crypto.encrypt("rt-dead"), started)
+
+    state = await _mk_link(DID_A, "state-reconnect")
+    resp = await auth_router.auth_callback(code="c", state=state, error=None)
+    assert resp.status_code == 200
+    assert calls.get("headless", 0) >= 1  # автопубликация после reauth
+
+    row = await pdb.fetch_one(
+        "SELECT * FROM presence.users WHERE discord_id=$1", DID_A)
+    # Настройки и таймер нетронуты
+    assert row["template_id"] == "only_you"
+    assert row["enabled"] is True
+    assert row["timer_started_at"] == started
+    assert row["paused_seconds"] == 3600
+    assert row["last_installed_template_id"] == "only_you"
+    # Токены обновлены, ошибка сброшена публикацией
+    assert crypto.decrypt(row["access_token"]) == "at-" + DID_A
+    assert row["status"] == "active"
+    assert row["last_error"] is None
+    assert row["fail_count"] == 0
+    # Дубликатов нет — одна строка на discord_id
+    n = await pdb.fetch_val(
+        "SELECT count(*) FROM presence.users WHERE discord_id=$1", DID_A)
+    assert n == 1
