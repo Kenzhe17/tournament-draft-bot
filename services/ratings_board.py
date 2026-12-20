@@ -335,6 +335,7 @@ async def render_card(
             if reward_names.get(int(r["user_id"]))
             else f"<@{int(r['user_id'])}>"
             for r in reward_rows) + "\n\n"
+    row_sections: list = []
     if rows:
         lines = []
         for rank, (uid, score) in enumerate(
@@ -343,21 +344,32 @@ async def render_card(
             name = names.get(uid)
             who = f"**{name}**" if name else f"<@{uid}>"
             if kind == "elo":
+                # Строка ELO: слева «ник — N ELO», справа в скобках
+                # последнее изменение — отдельный Section с
+                # accessory-кнопкой, Discord сам прижимает её
+                # к правому краю (без пробелов-имитации).
                 det = elo_details.get(uid) or {}
                 delta = det.get("last_delta")
                 arrow = ("🟢" if (det.get("last_result") == "win"
                                   or (delta or 0) > 0) else "🔴")
-                delta_s = (f"{arrow} "
-                           f"{'+' if (delta or 0) >= 0 else '−'}"
-                           f"{abs(delta or 0)} · ")
-                lines.append(
-                    f"`{rank}.` {who}{crown} — "
-                    f"{delta_s}**{_VALUE_FMT[kind](score)}**")
+                sign = "+" if (delta or 0) >= 0 else "−"
+                badge = discord.ui.Button(
+                    label=f"({arrow} {sign}{abs(delta or 0)})",
+                    style=discord.ButtonStyle.secondary,
+                    disabled=True)
+                row_sections.append(discord.ui.Section(
+                    discord.ui.TextDisplay(content=(
+                        f"`{rank}.` {who}{crown} · "
+                        f"**{_VALUE_FMT[kind](score)}**")),
+                    accessory=badge))
             else:
                 lines.append(
                     f"`{rank}.` {who}{crown} — "
                     f"**{_VALUE_FMT[kind](score)}**")
-        body = head + "\n\n" + reward_line + "\n".join(lines)
+        if kind == "elo":
+            body = head + "\n\n" + reward_line
+        else:
+            body = head + "\n\n" + reward_line + "\n".join(lines)
     else:
         body = head + "\n\n" + reward_line + "за эту неделю пока нет записей"
     if len(body) > 1900:
@@ -406,6 +418,8 @@ async def render_card(
     view = discord.ui.LayoutView(timeout=None)
     container = discord.ui.Container()
     container.add_item(head_component)
+    for sec in row_sections:
+        container.add_item(sec)
     container.add_item(discord.ui.Separator())
     container.add_item(discord.ui.TextDisplay(
         content=f"-# страница {page + 1}/{pages} · райз // "

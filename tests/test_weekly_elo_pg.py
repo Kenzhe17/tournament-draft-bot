@@ -317,17 +317,23 @@ class _FakeGuild:
 
 
 def _card_text(view) -> str:
-    """Собрать текст всех TextDisplay из LayoutView."""
+    """Собрать текст TextDisplay + label кнопок из LayoutView."""
     out = []
-    for item in getattr(view, "children", []):
-        for sub in getattr(item, "children", []):
-            content = getattr(sub, "content", None)
+
+    def walk(items):
+        for it in items:
+            content = getattr(it, "content", None)
             if content:
                 out.append(content)
-            for sub2 in getattr(sub, "children", []):
-                c2 = getattr(sub2, "content", None)
-                if c2:
-                    out.append(c2)
+            label = getattr(it, "label", None)
+            if label:
+                out.append(label)
+            walk(getattr(it, "children", []) or [])
+            acc = getattr(it, "accessory", None)
+            if acc is not None:
+                walk([acc])
+
+    walk(getattr(view, "children", []) or [])
     return "\n".join(out)
 
 
@@ -338,8 +344,11 @@ async def test_elo_card_row_format_and_no_cfg():
     view = await ratings_board.render_card("elo", _FakeGuild(), 0)
     text = _card_text(view)
     assert "ELO" in text
-    assert "🟢 +20" in text
-    assert "🔴 −20" in text or "🔴 -20" in text
+    # Изменение — в скобках, правый край через Section accessory.
+    assert "(🟢 +20)" in text
+    assert "(🔴 −20)" in text or "(🔴 -20)" in text
+    # Строка рейтинга: слева ник + ELO, без inline-дельты.
+    assert "· **20 ELO**" in text
     # custom_id кнопок — те же шаблоны, ⚙ для elo нет.
     cids = []
     for item in view.children:
