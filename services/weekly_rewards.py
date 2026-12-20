@@ -232,11 +232,6 @@ class AccessPanel(discord.ui.View):
                 continue
         return out
 
-    async def _refresh(self, interaction) -> None:
-        await interaction.edit_original_response(
-            view=AccessPanel(self.interaction, self.holder),
-            allowed_mentions=discord.AllowedMentions.none())
-
     async def _on_pick(self, interaction: discord.Interaction) -> None:
         """UserSelect шлёт interaction на каждое изменение выбора —
         сохраняем picked, выдача по кнопке «Выдать доступ»."""
@@ -295,10 +290,12 @@ class AccessPanel(discord.ui.View):
             msg += "Пропущено: " + ", ".join(skipped) + "."
         if not msg:
             msg = "Никому доступ не выдан."
-        await interaction.response.send_message(
+        await interaction.response.edit_message(
+            view=AccessPanel(self.interaction, self.holder),
+            allowed_mentions=discord.AllowedMentions.none())
+        await interaction.followup.send(
             msg, ephemeral=True,
             allowed_mentions=discord.AllowedMentions.none())
-        await self._refresh(interaction)
 
     async def _on_revoke_pick(self, interaction: discord.Interaction) -> None:
         if not self._check_owner():
@@ -329,10 +326,12 @@ class AccessPanel(discord.ui.View):
         await update_voice_state(
             interaction.guild_id, interaction.user.id, invited=invited)
         self.holder["invited"] = invited
-        await interaction.response.send_message(
+        await interaction.response.edit_message(
+            view=AccessPanel(self.interaction, self.holder),
+            allowed_mentions=discord.AllowedMentions.none())
+        await interaction.followup.send(
             "Доступ отозван.", ephemeral=True,
             allowed_mentions=discord.AllowedMentions.none())
-        await self._refresh(interaction)
 
     async def _on_cancel(self, interaction: discord.Interaction) -> None:
         if not self._check_owner():
@@ -414,10 +413,14 @@ class VoiceRewardPanel(discord.ui.View):
                 "Канал уже существует.", ephemeral=True)
             return
         self.holder["channel_id"] = ch.id
-        await interaction.response.send_message(
-            f"Канал {ch.mention} создан.", ephemeral=True)
-        await interaction.edit_original_response(
-            view=VoiceRewardPanel(self.interaction, self.holder))
+        # edit_message обновляет само сообщение с кнопками;
+        # подтверждение — отдельным ephemeral followup.
+        await interaction.response.edit_message(
+            view=VoiceRewardPanel(self.interaction, self.holder).build(),
+            allowed_mentions=discord.AllowedMentions.none())
+        await interaction.followup.send(
+            f"Канал {ch.mention} создан.", ephemeral=True,
+            allowed_mentions=discord.AllowedMentions.none())
 
     async def _rename(self, interaction: discord.Interaction) -> None:
         if not self._check_owner():
@@ -462,12 +465,14 @@ class VoiceRewardPanel(discord.ui.View):
         await update_voice_state(
             interaction.guild_id, interaction.user.id, is_open=new_open)
         self.holder["is_open"] = new_open
-        await interaction.response.send_message(
+        await interaction.response.edit_message(
+            view=VoiceRewardPanel(self.interaction, self.holder).build(),
+            allowed_mentions=discord.AllowedMentions.none())
+        await interaction.followup.send(
             "Канал открыт для всех." if new_open
             else "Канал закрыт — доступ только у приглашённых.",
-            ephemeral=True)
-        await interaction.edit_original_response(
-            view=VoiceRewardPanel(self.interaction, self.holder))
+            ephemeral=True,
+            allowed_mentions=discord.AllowedMentions.none())
 
     async def _toggle_hide(self, interaction: discord.Interaction) -> None:
         if not self._check_owner():
@@ -493,12 +498,14 @@ class VoiceRewardPanel(discord.ui.View):
             interaction.guild_id, interaction.user.id,
             is_hidden=new_hidden)
         self.holder["is_hidden"] = new_hidden
-        await interaction.response.send_message(
+        await interaction.response.edit_message(
+            view=VoiceRewardPanel(self.interaction, self.holder).build(),
+            allowed_mentions=discord.AllowedMentions.none())
+        await interaction.followup.send(
             "Канал скрыт от @everyone." if new_hidden
             else "Канал снова виден для @everyone.",
-            ephemeral=True)
-        await interaction.edit_original_response(
-            view=VoiceRewardPanel(self.interaction, self.holder))
+            ephemeral=True,
+            allowed_mentions=discord.AllowedMentions.none())
 
     async def _invite(self, interaction: discord.Interaction) -> None:
         if not self._check_owner():

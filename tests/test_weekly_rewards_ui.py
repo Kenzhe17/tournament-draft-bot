@@ -30,6 +30,14 @@ class _Resp:
         self.edited.append(kwargs)
 
 
+class _Followup:
+    def __init__(self):
+        self.sent = []
+
+    async def send(self, content=None, **kwargs):
+        self.sent.append((content, kwargs))
+
+
 class _Inter:
     """Fake interaction с edit_original_response и data."""
 
@@ -39,6 +47,7 @@ class _Inter:
         self.guild_id = gid
         self.client = object()
         self.response = _Resp()
+        self.followup = _Followup()
         self.edits = []
         self.data = {}
 
@@ -358,6 +367,35 @@ async def test_hide_show_combinations(monkeypatch, is_open, is_hidden):
     assert updates2 == [{"is_open": new_open}]
 
 
+async def test_toggle_refresh_keeps_buttons(monkeypatch):
+    """После toggle сообщение с кнопками обновляется через
+    edit_message — view не пустой, followup несёт подтверждение."""
+    import discord
+    holder = {"user_id": 101, "rank": 1, "channel_id": 555,
+              "invited": [], "is_open": False, "is_hidden": False}
+    inter = _interaction(uid=101)
+    ch = _ToggleChannel()
+    inter.guild.channels[555] = ch
+    inter.guild.default_role = ch.guild.default_role
+    monkeypatch.setattr(discord, "VoiceChannel", _ToggleChannel)
+
+    async def fake_update(gid, uid, **kw):
+        pass
+
+    monkeypatch.setattr(wr, "update_voice_state", fake_update)
+    panel = wr.VoiceRewardPanel(inter, holder)
+    await panel._toggle_hide(inter)
+    # Панель отредактирована: view содержит кнопки.
+    assert inter.response.edited, "edit_message не вызван"
+    view = inter.response.edited[-1]["view"]
+    labels = [getattr(b, "label", None) for b in view.children]
+    assert labels == [
+        "Дать доступ", "Лимит", "Показать", "Открыть",
+        "Название", "Статус"]
+    # Подтверждение — отдельным ephemeral followup.
+    assert "скрыт" in inter.followup.sent[-1][0]
+
+
 async def test_everyone_overwrite_fields():
     ow = wr._everyone_overwrite(view=False, connect=True)
     assert ow.view_channel is False
@@ -490,7 +528,7 @@ async def test_access_panel_skips_owner_and_self(monkeypatch):
     await panel._on_confirm(inter)
     assert [t.id for t, _ in ch.perm_calls] == [201]
     assert panel.holder["invited"] == [201]
-    content = inter.response.messages[-1][0]
+    content = inter.followup.sent[-1][0]
     assert "владелец" in content
 
 
