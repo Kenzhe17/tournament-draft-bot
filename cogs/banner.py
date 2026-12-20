@@ -164,6 +164,35 @@ class BannerCog(commands.Cog):
                                 guild.id, result.get("status"))
             except Exception:
                 logger.exception("banner daily failed guild=%s", guild.id)
+            try:
+                await self._weekly_rewards_tick(guild)
+            except Exception:
+                logger.exception(
+                    "weekly rewards tick failed guild=%s", guild.id)
+
+    async def _weekly_rewards_tick(self, guild: discord.Guild) -> None:
+        """Недельная ротация наград: при смене периода фиксирует
+        TOP-3 прошлой недели и отзывает доступ к старым каналам.
+        Идемпотентно — внутри периода ensure_period no-op."""
+        if not DB_ENABLED:
+            return
+        from services.ratings_board import week_start_almaty
+        from storage.weekly_rewards_store import ensure_period
+        period = week_start_almaty()
+        periods = getattr(self, "_wr_periods", None)
+        if periods is None:
+            periods = self._wr_periods = {}
+        if periods.get(guild.id) == period:
+            # Период тот же — только догоняем очередь отзыва доступов.
+            from storage.weekly_rewards_store import (
+                process_pending_cleanups)
+            await process_pending_cleanups(guild.id, bot=self.bot)
+            return
+        for kind in ("voice", "msgs"):
+            await ensure_period(guild.id, kind, bot=self.bot)
+        periods[guild.id] = period
+        from storage.weekly_rewards_store import process_pending_cleanups
+        await process_pending_cleanups(guild.id, bot=self.bot)
 
     @daily_banner_loop.before_loop
     async def _before_daily(self):

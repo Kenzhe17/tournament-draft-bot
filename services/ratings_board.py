@@ -38,10 +38,11 @@ _HEADING_ICON = {"voice": "🪽", "msgs": _MSGS_EMOJI}
 _FOOTER_NAME = {"voice": "голосовые", "msgs": "сообщения"}
 # Кастомная монохромная корона для первого места (эмодзи гильдии).
 _CROWN = "<:black_crown:1562782580984782848>"
-INFO_BY_KIND = {
-    "voice": "Время, зачтённое за неделю в голосовых каналах.",
-    "msgs": "Количество зачтённых сообщений за неделю.",
-}
+
+
+def _info_text(kind: str) -> str:
+    from services.weekly_rewards import INFO_MSGS, INFO_VOICE
+    return INFO_VOICE if kind == "voice" else INFO_MSGS
 _THUMB_EMOJI = {"voice": "voice", "msgs": "chat"}
 _VALUE_FMT = {
     "voice": lambda v: _fmt_hours(v),
@@ -50,7 +51,9 @@ _VALUE_FMT = {
 
 # «Моё место»: страница пользователя в рейтинге.
 _ME_PAGE = -2
-_RT_RE = r"rz3:rt:(?P<kind>voice|msgs):(?P<page>\d+|i|me)"
+# ⚙ управление voice-наградой (только kind=voice).
+_CFG_PAGE = -3
+_RT_RE = r"rz3:rt:(?P<kind>voice|msgs):(?P<page>\d+|i|me|cfg)"
 
 
 def _almaty_tz():
@@ -270,7 +273,30 @@ async def render_card(
         f"## {_HEADING_ICON[kind]} ) ノライズ // {TITLE_BY_KIND[kind]}\n"
         f"Сброс <t:{_next_reset_ts()}:R> 🔄"
     )
+    # Строка обладателей наград прошлой недели (TOP-3) — обновляется
+    # только при недельном распределении, не зависит от текущего
+    # рейтинга. ensure_period лениво фиксирует новый период при первом
+    # обращении после сброса (пн 00:00 Asia/Almaty) и закрывает старый.
+    try:
+        from models.tournament import get_bot_instance
+        from storage.weekly_rewards_store import (
+            ensure_period, holders as _holders)
+        await ensure_period(
+            guild.id, kind, bot=get_bot_instance())
+        reward_rows = await _holders(guild.id, kind)
+    except Exception:  # noqa: BLE001 — награды не должны ломать карточку
+        logger.exception("weekly rewards holders failed kind=%s", kind)
+        reward_rows = []
+    reward_names = await _display_names(
+        guild, [int(r["user_id"]) for r in reward_rows])
     names = await _display_names(guild, [uid for uid, _ in rows])
+    reward_line = ""
+    if reward_rows:
+        reward_line = "♛ " + " · ".join(
+            f"**{reward_names[int(r['user_id'])]}**"
+            if reward_names.get(int(r["user_id"]))
+            else f"<@{int(r['user_id'])}>"
+            for r in reward_rows) + "\n\n"
     if rows:
         lines = []
         for rank, (uid, score) in enumerate(
@@ -281,9 +307,9 @@ async def render_card(
             lines.append(
                 f"`{rank}.` {who}{crown} — "
                 f"**{_VALUE_FMT[kind](score)}**")
-        body = head + "\n\n" + "\n".join(lines)
+        body = head + "\n\n" + reward_line + "\n".join(lines)
     else:
-        body = head + "\n\nза эту неделю пока нет записей"
+        body = head + "\n\n" + reward_line + "за эту неделю пока нет записей"
     if len(body) > 1900:
         body = body[:1900]
 
@@ -317,6 +343,12 @@ async def render_card(
     nav.add_item(discord.ui.Button(
         label="ⓘ", style=discord.ButtonStyle.secondary,
         custom_id=f"rz3:rt:{kind}:i"))
+    if kind == "voice":
+        # ⚙ — приватная панель управления персональным каналом
+        # для обладателей Voice-награды; остальным — отказ.
+        nav.add_item(discord.ui.Button(
+            label="⚙", style=discord.ButtonStyle.secondary,
+            custom_id=f"rz3:rt:{kind}:cfg"))
 
     view = discord.ui.LayoutView(timeout=None)
     container = discord.ui.Container()
@@ -341,7 +373,8 @@ class RatingPageButton(
         kind = match.group("kind")
         token = match.group("page")
         page = (-1 if token == "i"
-                else _ME_PAGE if token == "me" else int(token))
+                else _ME_PAGE if token == "me"
+                else _CFG_PAGE if token == "cfg" else int(token))
         button = discord.ui.Button(
             label=item.label or "•",
             style=discord.ButtonStyle.secondary,
@@ -378,8 +411,12 @@ async def _on_page(
         return
     if page == -1:
         await interaction.response.send_message(
-            INFO_BY_KIND[kind], ephemeral=True,
+            _info_text(kind), ephemeral=True,
             allowed_mentions=discord.AllowedMentions.none())
+        return
+    if page == _CFG_PAGE:
+        from services.weekly_rewards import handle_cfg
+        await handle_cfg(interaction, kind)
         return
     if page == _ME_PAGE:
         # «Моё место»: страница, где находится нажавший.
