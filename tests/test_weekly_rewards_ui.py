@@ -22,6 +22,21 @@ class _Resp:
         self.messages.append((content, kwargs))
 
 
+class _Inter:
+    """Fake interaction с edit_original_response."""
+
+    def __init__(self, uid, gid):
+        self.user = _User(uid)
+        self.guild = _Guild(gid)
+        self.guild_id = gid
+        self.client = object()
+        self.response = _Resp()
+        self.edits = []
+
+    async def edit_original_response(self, **kwargs):
+        self.edits.append(kwargs)
+
+
 class _User:
     def __init__(self, uid: int):
         self.id = uid
@@ -52,15 +67,7 @@ class _Guild:
 
 
 def _interaction(uid: int = 101, gid: int = 42):
-    class I:
-        pass
-    i = I()
-    i.user = _User(uid)
-    i.guild = _Guild(gid)
-    i.guild_id = gid
-    i.client = object()
-    i.response = _Resp()
-    return i
+    return _Inter(uid, gid)
 
 
 @pytest.fixture(autouse=True)
@@ -121,7 +128,7 @@ async def test_cfg_owner_with_channel_gets_manage_buttons(
         _patch_store, monkeypatch):
     _patch_store["holder"] = {
         "user_id": 101, "rank": 1, "channel_id": 555,
-        "invited": [77], "is_open": True,
+        "invited": [77], "is_open": True, "is_hidden": False,
     }
     inter = _interaction(uid=101)
     # Живой voice-канал в целевой категории — isinstance-проверка
@@ -133,9 +140,12 @@ async def test_cfg_owner_with_channel_gets_manage_buttons(
     _content, kw = inter.response.messages[0]
     view = kw["view"]
     labels = [getattr(b, "label", None) for b in view.children]
-    for expected in ("Название", "Лимит", "Битрейт", "Закрыть",
-                     "Пригласить"):
-        assert expected in labels
+    # Ровно 6 настроек в порядке ТЗ.
+    assert labels == [
+        "Дать доступ", "Лимит", "Скрыть", "Закрыть",
+        "Название", "Статус"]
+    for removed in ("Битрейт", "Отозвать доступ", "Пригласить"):
+        assert removed not in labels
 
 
 async def test_cfg_deleted_channel_clears_and_offers_recreate(
@@ -242,10 +252,14 @@ async def test_create_reward_channel_permissions(monkeypatch):
     everyone_ow = ow[guild.default_role]
     assert everyone_ow.view_channel is True
     assert everyone_ow.connect is False
+    # VAD всегда разрешён @everyone — не форсируем Push-to-Talk.
+    assert everyone_ow.use_voice_activation is True
 
     owner_ow = ow[guild.get_member(101)]
     assert owner_ow.view_channel is True
     assert owner_ow.connect is True
+    assert owner_ow.speak is True
+    assert owner_ow.use_voice_activation is True
     for attr in ("manage_channels", "manage_roles", "administrator"):
         assert getattr(owner_ow, attr) in (None, False), attr
 
@@ -256,6 +270,91 @@ async def test_create_reward_channel_permissions(monkeypatch):
     # Канал создан в целевой категории.
     assert guild.created["category"] is guild._channels[
         wr.VOICE_CATEGORY_ID]
+
+
+# ------------------------------------------- скрыть/открыть (п. 5)
+
+
+class _ToggleChannel:
+    """Фейковый voice-канал с записью set_permissions."""
+
+    def __init__(self, gid=42):
+        self.id = 555
+        self.category_id = wr.VOICE_CATEGORY_ID
+        self.guild = _PermGuild(gid)
+        self.calls = []
+
+    async def set_permissions(self, target, overwrite=None,
+                              reason=None):
+        self.calls.append((target, overwrite))
+
+
+async def _run_toggle(panel_method, holder_overrides,
+                      monkeypatch):
+    """Прогон toggle-кнопки панели на фейковом канале.
+
+    Возвращает (overwrite для @everyone, список update_voice_state).
+    """
+    import discord
+    holder = {"user_id": 101, "rank": 1, "channel_id": 555,
+              "invited": [], "is_open": False, "is_hidden": False,
+              **holder_overrides}
+    inter = _interaction(uid=101)
+    ch = _ToggleChannel()
+    inter.guild.channels[555] = ch
+    inter.guild.default_role = ch.guild.default_role
+    monkeypatch.setattr(discord, "VoiceChannel", _ToggleChannel)
+    updates = []
+
+    async def fake_update(gid, uid, **kw):
+        updates.append(kw)
+
+    monkeypatch.setattr(wr, "update_voice_state", fake_update)
+    panel = wr.VoiceRewardPanel(inter, holder)
+    await panel_method(panel, inter)
+    assert len(ch.calls) == 1
+    target, overwrite = ch.calls[0]
+    assert target is ch.guild.default_role  # трогаем только @everyone
+    return overwrite, updates, holder
+
+
+@pytest.mark.parametrize("is_open,is_hidden", [
+    (False, False), (True, False), (False, True), (True, True),
+])
+async def test_hide_show_combinations(monkeypatch, is_open, is_hidden):
+    """Все 4 комбинации: скрыть/показать не меняет connect,
+    открыть/закрыть не меняет view; VAD всегда allow, speak = open."""
+    # Текущее состояние → toggle hide → проверяем overwrite.
+    ow, updates, holder = await _run_toggle(
+        lambda p, i: p._toggle_hide(i),
+        {"is_open": is_open, "is_hidden": is_hidden}, monkeypatch)
+    new_hidden = not is_hidden
+    assert ow.view_channel is (not new_hidden)
+    assert ow.connect is is_open          # connect не изменился
+    assert ow.speak is is_open            # speak = open
+    assert ow.use_voice_activation is True
+    assert updates == [{"is_hidden": new_hidden}]
+    assert holder["is_hidden"] is new_hidden
+    assert holder["is_open"] is is_open   # open не изменился
+
+    # Toggle open → view сохраняется.
+    ow2, updates2, holder2 = await _run_toggle(
+        lambda p, i: p._toggle_open(i),
+        {"is_open": is_open, "is_hidden": new_hidden}, monkeypatch)
+    new_open = not is_open
+    assert ow2.view_channel is (not new_hidden)
+    assert ow2.connect is new_open
+    assert ow2.speak is new_open
+    assert ow2.use_voice_activation is True
+    assert updates2 == [{"is_open": new_open}]
+
+
+async def test_everyone_overwrite_fields():
+    ow = wr._everyone_overwrite(view=False, connect=True)
+    assert ow.view_channel is False
+    assert ow.connect is True
+    assert ow.speak is True
+    assert ow.use_voice_activation is True
 
 
 async def test_create_reward_channel_idempotent(monkeypatch):

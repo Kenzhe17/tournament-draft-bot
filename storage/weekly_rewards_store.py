@@ -41,10 +41,15 @@ CREATE TABLE IF NOT EXISTS weekly_rewards (
     channel_id   BIGINT,
     invited      JSONB  NOT NULL DEFAULT '[]'::jsonb,
     is_open      BOOLEAN NOT NULL DEFAULT false,
+    is_hidden    BOOLEAN NOT NULL DEFAULT false,
     created_at   TIMESTAMPTZ NOT NULL DEFAULT now(),
     updated_at   TIMESTAMPTZ NOT NULL DEFAULT now(),
     PRIMARY KEY (guild_id, kind, period_start, rank)
 );
+-- Добавлено позже: видимость канала для @everyone (независимо
+-- от is_open — «скрыть» и «закрыть» это разные настройки).
+ALTER TABLE weekly_rewards
+    ADD COLUMN IF NOT EXISTS is_hidden BOOLEAN NOT NULL DEFAULT false;
 CREATE UNIQUE INDEX IF NOT EXISTS ux_weekly_rewards_holder
     ON weekly_rewards (guild_id, kind, period_start, user_id);
 -- Очередь отзыва доступа к каналам завершённых периодов.
@@ -87,6 +92,7 @@ def _row_to_dict(r) -> dict[str, Any]:
             inv = []
     d["invited"] = [int(x) for x in (inv or [])]
     d["is_open"] = bool(d.get("is_open", False))
+    d["is_hidden"] = bool(d.get("is_hidden", False))
     return d
 
 
@@ -302,6 +308,7 @@ async def update_voice_state(
     guild_id: int, user_id: int, *,
     invited: list[int] | None = None,
     is_open: bool | None = None,
+    is_hidden: bool | None = None,
 ) -> None:
     await _ensure()
     from services.ratings_board import week_start_almaty
@@ -311,12 +318,13 @@ async def update_voice_state(
             """UPDATE weekly_rewards
                SET invited = COALESCE($4::jsonb, invited),
                    is_open = COALESCE($5, is_open),
+                   is_hidden = COALESCE($6, is_hidden),
                    updated_at = now()
                WHERE guild_id=$1 AND kind='voice' AND period_start=$2
                  AND user_id=$3""",
             guild_id, week_start_almaty(), user_id,
             json.dumps(invited) if invited is not None else None,
-            is_open)
+            is_open, is_hidden)
 
 
 def _member_overwrite_target(target) -> bool:
@@ -481,13 +489,21 @@ async def create_reward_channel(
         raise RuntimeError("reward_category_missing")
 
     me = guild.me
+    owner = guild.get_member(interaction.user.id) or interaction.user
+    # @everyone: видимость и подключение — независимые настройки
+    # (is_open/is_hidden хранятся в weekly_rewards). VAD всегда
+    # разрешён, чтобы не форсировать Push-to-Talk; speak — только
+    # когда канал открыт. Участник-allow перекрывает роль.
     overwrites = {
         guild.default_role: discord.PermissionOverwrite(
-            view_channel=True, connect=False),
-        guild.get_member(interaction.user.id) or interaction.user:
-            discord.PermissionOverwrite(view_channel=True, connect=True),
+            view_channel=True, connect=False, speak=False,
+            use_voice_activation=True),
+        owner: discord.PermissionOverwrite(
+            view_channel=True, connect=True, speak=True,
+            use_voice_activation=True),
         me: discord.PermissionOverwrite(
-            view_channel=True, connect=True, manage_channels=True),
+            view_channel=True, connect=True, speak=True,
+            use_voice_activation=True, manage_channels=True),
     }
     name = f"🔊 {interaction.user.display_name}"[:100]
     try:
