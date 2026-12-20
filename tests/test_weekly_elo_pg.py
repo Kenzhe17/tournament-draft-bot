@@ -344,9 +344,9 @@ async def test_elo_card_row_format_and_no_cfg():
     view = await ratings_board.render_card("elo", _FakeGuild(), 0)
     text = _card_text(view)
     assert "ELO" in text
-    # Изменение — в скобках, правый край через Section accessory.
-    assert "(🟢 +20)" in text
-    assert "(🔴 −20)" in text or "(🔴 -20)" in text
+    # Изменение без скобок, правый край через Section accessory.
+    assert "🟢 +20" in text
+    assert "🔴 −20" in text or "🔴 -20" in text
     # Строка рейтинга: слева ник + ELO, без inline-дельты.
     assert "· **20 ELO**" in text
     # custom_id кнопок — те же шаблоны, ⚙ для elo нет.

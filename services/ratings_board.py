@@ -354,7 +354,7 @@ async def render_card(
                                   or (delta or 0) > 0) else "🔴")
                 sign = "+" if (delta or 0) >= 0 else "−"
                 badge = discord.ui.Button(
-                    label=f"({arrow} {sign}{abs(delta or 0)})",
+                    label=f"{arrow} {sign}{abs(delta or 0)}",
                     style=discord.ButtonStyle.secondary,
                     disabled=True)
                 row_sections.append(discord.ui.Section(
