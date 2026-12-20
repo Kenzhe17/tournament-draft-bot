@@ -124,50 +124,223 @@ class _StatusModal(discord.ui.Modal, title="Статус канала"):
             "Статус обновлён.", ephemeral=True)
 
 
-class _InviteModal(discord.ui.Modal, title="Дать доступ"):
-    def __init__(self, panel):
-        super().__init__()
-        self.panel = panel
-        self.target = discord.ui.TextInput(
-            label="Discord ID или @упоминание", max_length=30,
-            required=True)
-        self.add_item(self.target)
+_MEMBER_OVERWRITE = discord.PermissionOverwrite(
+    view_channel=True, connect=True, speak=True,
+    use_voice_activation=True)
 
-    async def on_submit(self, interaction: discord.Interaction) -> None:
-        ch = await self.panel._channel()
+
+async def _resolve_member(interaction, uid: int):
+    """Member по id: кэш → fetch → None (не на сервере)."""
+    guild = interaction.guild
+    if guild is None:
+        return None
+    member = guild.get_member(uid)
+    if member is not None:
+        return member
+    try:
+        return await guild.fetch_member(uid)
+    except Exception:  # noqa: BLE001 — NotFound/HTTP/timeout
+        return None
+
+
+class AccessPanel(discord.ui.View):
+    """Ephemeral-панель «Дать доступ»: нативный User Select
+    (поиск, аватары, до 25 за раз) + отзыв доступа + подтверждение.
+
+    Управлять может только владелец активной voice-награды —
+    проверяется в каждом callback.
+    """
+
+    def __init__(self, interaction: discord.Interaction,
+                 holder: dict):
+        super().__init__(timeout=300)
+        self.interaction = interaction
+        self.holder = holder
+        self._picked: list[int] = []
+        self._build()
+
+    def _check_owner(self) -> bool:
+        return self.holder.get("user_id") == self.interaction.user.id
+
+    async def _deny(self, interaction: discord.Interaction) -> None:
+        await interaction.response.send_message(
+            "Управление доступно только владельцу канала награды.",
+            ephemeral=True)
+
+    async def _channel(self):
+        ch_id = self.holder.get("channel_id")
+        if not ch_id:
+            return None
+        guild = self.interaction.guild
+        ch = guild.get_channel(ch_id) if guild else None
+        if ch is None and guild is not None:
+            try:
+                ch = await guild.fetch_channel(ch_id)
+            except Exception:  # noqa: BLE001
+                ch = None
+        if not isinstance(ch, discord.VoiceChannel):
+            return None
+        if ch.category_id != VOICE_CATEGORY_ID:
+            return None
+        return ch
+
+    def _build(self) -> None:
+        self.clear_items()
+        invite = discord.ui.UserSelect(
+            placeholder="Выбери участников сервера…",
+            min_values=1, max_values=25)
+        invite.callback = self._on_pick
+        self.add_item(invite)
+
+        invited = self.holder.get("invited") or []
+        guild = self.interaction.guild
+        options = []
+        for uid in invited[:25]:
+            member = guild.get_member(uid) if guild else None
+            label = (member.display_name if member else str(uid))[:100]
+            options.append(discord.SelectOption(
+                label=label, value=str(uid)))
+        revoke = discord.ui.Select(
+            placeholder=("Отозвать доступ у…" if invited
+                         else "— нет приглашённых —"),
+            options=options or [discord.SelectOption(
+                label="—", value="0", default=True)],
+            min_values=1, max_values=1,
+            disabled=not invited)
+        revoke.callback = self._on_revoke_pick
+        self.add_item(revoke)
+
+        grant = discord.ui.Button(
+            label="Выдать доступ", style=discord.ButtonStyle.success)
+        grant.callback = self._on_confirm
+        cancel = discord.ui.Button(
+            label="Отмена", style=discord.ButtonStyle.secondary)
+        cancel.callback = self._on_cancel
+        self.add_item(grant)
+        self.add_item(cancel)
+
+    @staticmethod
+    def _uids_from_data(data: dict) -> list[int]:
+        """UIDs из interaction.data['values'] — user_select шлёт
+        snowflake-строки, обычный select — строки значений."""
+        out = []
+        for item in (data or {}).get("values", []):
+            raw = item.get("id") if isinstance(item, dict) else item
+            try:
+                out.append(int(raw))
+            except (TypeError, ValueError):
+                continue
+        return out
+
+    async def _refresh(self, interaction) -> None:
+        await interaction.edit_original_response(
+            view=AccessPanel(self.interaction, self.holder),
+            allowed_mentions=discord.AllowedMentions.none())
+
+    async def _on_pick(self, interaction: discord.Interaction) -> None:
+        """UserSelect шлёт interaction на каждое изменение выбора —
+        сохраняем picked, выдача по кнопке «Выдать доступ»."""
+        if not self._check_owner():
+            await self._deny(interaction)
+            return
+        self._picked = self._uids_from_data(interaction.data)
+        await interaction.response.defer()
+
+    async def _on_confirm(self, interaction: discord.Interaction) -> None:
+        if not self._check_owner():
+            await self._deny(interaction)
+            return
+        ch = await self._channel()
         if ch is None:
             await interaction.response.send_message(
                 "Канал недоступен.", ephemeral=True)
             return
-        raw = self.target.value.strip().strip("<@!>")
-        try:
-            uid = int(raw)
-        except ValueError:
+        uids = self._picked
+        if not uids:
             await interaction.response.send_message(
-                "Нужен Discord ID пользователя.", ephemeral=True)
+                "Сначала выбери участников в списке выше.",
+                ephemeral=True)
             return
-        member = interaction.guild.get_member(uid)
-        if member is None:
+        owner_id = self.holder.get("user_id")
+        invited = list(self.holder.get("invited") or [])
+        granted, skipped = [], []
+        for uid in uids:
+            if uid == owner_id:
+                skipped.append("владелец")
+                continue
+            if uid in invited:
+                skipped.append("уже есть доступ")
+                continue
+            member = await _resolve_member(interaction, uid)
+            if member is None:
+                skipped.append("не на сервере")
+                continue
+            try:
+                await ch.set_permissions(
+                    member, overwrite=_MEMBER_OVERWRITE)
+            except discord.HTTPException as exc:
+                skipped.append(f"Discord {exc.status}")
+                continue
+            invited.append(uid)
+            granted.append(member.display_name)
+        if granted:
+            await update_voice_state(
+                interaction.guild_id, interaction.user.id,
+                invited=invited)
+            self.holder["invited"] = invited
+        msg = ""
+        if granted:
+            msg += "Доступ выдан: " + ", ".join(granted) + ". "
+        if skipped:
+            msg += "Пропущено: " + ", ".join(skipped) + "."
+        if not msg:
+            msg = "Никому доступ не выдан."
+        await interaction.response.send_message(
+            msg, ephemeral=True,
+            allowed_mentions=discord.AllowedMentions.none())
+        await self._refresh(interaction)
+
+    async def _on_revoke_pick(self, interaction: discord.Interaction) -> None:
+        if not self._check_owner():
+            await self._deny(interaction)
+            return
+        ch = await self._channel()
+        if ch is None:
             await interaction.response.send_message(
-                "Участник не найден на сервере.", ephemeral=True)
+                "Канал недоступен.", ephemeral=True)
             return
+        uids = self._uids_from_data(interaction.data)
+        if not uids:
+            return
+        uid = uids[0]
+        if uid == 0:
+            return
+        member = await _resolve_member(interaction, uid)
+        target = member if member is not None else discord.Object(
+            uid, type=discord.Member)
         try:
-            await ch.set_permissions(
-                member, overwrite=discord.PermissionOverwrite(
-                    view_channel=True, connect=True, speak=True,
-                    use_voice_activation=True))
+            await ch.set_permissions(target, overwrite=None)
         except discord.HTTPException as exc:
             await interaction.response.send_message(
                 f"Discord отказал: {exc.status}", ephemeral=True)
             return
-        invited = list(self.panel.holder.get("invited") or [])
-        if uid not in invited:
-            invited.append(uid)
+        invited = [x for x in (self.holder.get("invited") or [])
+                   if x != uid]
         await update_voice_state(
             interaction.guild_id, interaction.user.id, invited=invited)
-        self.panel.holder["invited"] = invited
+        self.holder["invited"] = invited
         await interaction.response.send_message(
-            f"{member.mention} получил доступ к каналу.", ephemeral=True)
+            "Доступ отозван.", ephemeral=True,
+            allowed_mentions=discord.AllowedMentions.none())
+        await self._refresh(interaction)
+
+    async def _on_cancel(self, interaction: discord.Interaction) -> None:
+        if not self._check_owner():
+            await self._deny(interaction)
+            return
+        await interaction.response.edit_message(
+            content="Отменено.", view=None,
+            allowed_mentions=discord.AllowedMentions.none())
 
 
 def _everyone_overwrite(view: bool, connect: bool
@@ -335,7 +508,11 @@ class VoiceRewardPanel(discord.ui.View):
             await interaction.response.send_message(
                 "Сначала создай канал.", ephemeral=True)
             return
-        await interaction.response.send_modal(_InviteModal(self))
+        panel = AccessPanel(self.interaction, self.holder)
+        await interaction.response.send_message(
+            "Доступ к каналу награды:",
+            view=panel, ephemeral=True,
+            allowed_mentions=discord.AllowedMentions.none())
 
     async def _status(self, interaction: discord.Interaction) -> None:
         if not self._check_owner():

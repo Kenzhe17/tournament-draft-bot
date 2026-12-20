@@ -17,13 +17,21 @@ pytestmark = pytest.mark.asyncio
 class _Resp:
     def __init__(self):
         self.messages = []
+        self.deferred = False
+        self.edited = []
 
     async def send_message(self, content=None, **kwargs):
         self.messages.append((content, kwargs))
 
+    async def defer(self, **kwargs):
+        self.deferred = True
+
+    async def edit_message(self, **kwargs):
+        self.edited.append(kwargs)
+
 
 class _Inter:
-    """Fake interaction с edit_original_response."""
+    """Fake interaction с edit_original_response и data."""
 
     def __init__(self, uid, gid):
         self.user = _User(uid)
@@ -32,6 +40,7 @@ class _Inter:
         self.client = object()
         self.response = _Resp()
         self.edits = []
+        self.data = {}
 
     async def edit_original_response(self, **kwargs):
         self.edits.append(kwargs)
@@ -379,3 +388,162 @@ async def test_create_reward_channel_idempotent(monkeypatch):
         _perm_interaction(guild), holder)
     assert ch.id == 777
     assert calls == []
+
+
+# ------------------------------------------- «Дать доступ» AccessPanel
+
+
+class _Member:
+    def __init__(self, uid, name):
+        self.id = uid
+        self.display_name = name
+        self.mention = f"<@{uid}>"
+
+
+class _AccessGuild:
+    def __init__(self, gid=42):
+        self.id = gid
+        self.default_role = object()
+        self.me = _User(999)
+        self.members = {101: _Member(101, "Owner"),
+                        201: _Member(201, "Alice"),
+                        202: _Member(202, "Bob")}
+        self.channels = {}
+
+    def get_channel(self, cid):
+        return self.channels.get(cid)
+
+    async def fetch_channel(self, cid):
+        return self.channels.get(cid)
+
+    def get_member(self, uid):
+        return self.members.get(uid)
+
+    async def fetch_member(self, uid):
+        m = self.members.get(uid)
+        if m is None:
+            raise Exception("Not Found")
+        return m
+
+
+class _AccessChannel:
+    def __init__(self, gid=42):
+        self.id = 555
+        self.category_id = wr.VOICE_CATEGORY_ID
+        self.guild = _AccessGuild(gid)
+        self.perm_calls = []
+
+    async def set_permissions(self, target, overwrite=None,
+                              reason=None):
+        self.perm_calls.append((target, overwrite))
+
+
+def _access_setup(monkeypatch, holder=None, uid=101):
+    """AccessPanel + фейковый канал; возвращает (panel, inter, ch,
+    updates)."""
+    import discord
+    import storage.weekly_rewards_store as wrs  # noqa: F401
+
+    holder = holder or {"user_id": 101, "rank": 1, "channel_id": 555,
+                        "invited": [], "is_open": False,
+                        "is_hidden": False}
+    inter = _interaction(uid=uid)
+    ch = _AccessChannel()
+    inter.guild = ch.guild
+    ch.guild.channels[555] = ch
+    monkeypatch.setattr(discord, "VoiceChannel", _AccessChannel)
+    updates = []
+
+    async def fake_update(gid, user_id, **kw):
+        updates.append(kw)
+
+    monkeypatch.setattr(wr, "update_voice_state", fake_update)
+    return wr.AccessPanel(inter, holder), inter, ch, updates
+
+
+async def test_access_panel_single_and_multi_grant(monkeypatch):
+    panel, inter, ch, updates = _access_setup(monkeypatch)
+    # Имитируем выбор в UserSelect: interaction.data.values.
+    panel._picked = [201]
+    await panel._on_confirm(inter)
+    assert len(ch.perm_calls) == 1
+    target, ow = ch.perm_calls[0]
+    assert target.id == 201
+    assert ow.view_channel is True and ow.connect is True
+    assert ow.speak is True and ow.use_voice_activation is True
+    assert panel.holder["invited"] == [201]
+    assert updates == [{"invited": [201]}]
+
+    # Повторное открытие панели — состояние сохраняется.
+    panel2 = wr.AccessPanel(inter, panel.holder)
+    panel2._picked = [201, 202]
+    await panel2._on_confirm(inter)
+    # 201 уже приглашён — пропущен, 202 выдан.
+    assert [t.id for t, _ in ch.perm_calls] == [201, 202]
+    assert panel2.holder["invited"] == [201, 202]
+    assert updates[-1] == {"invited": [201, 202]}
+
+
+async def test_access_panel_skips_owner_and_self(monkeypatch):
+    panel, inter, ch, updates = _access_setup(monkeypatch)
+    panel._picked = [101, 201]  # 101 — сам владелец
+    await panel._on_confirm(inter)
+    assert [t.id for t, _ in ch.perm_calls] == [201]
+    assert panel.holder["invited"] == [201]
+    content = inter.response.messages[-1][0]
+    assert "владелец" in content
+
+
+async def test_access_panel_denies_non_owner(monkeypatch):
+    panel, inter, ch, updates = _access_setup(
+        monkeypatch, holder={"user_id": 101, "channel_id": 555,
+                             "invited": [], "is_open": False,
+                             "is_hidden": False}, uid=999)
+    panel._picked = [201]
+    await panel._on_confirm(inter)
+    assert ch.perm_calls == []
+    assert updates == []
+    assert "владельцу" in inter.response.messages[-1][0]
+    # И revoke/select пути тоже закрыты.
+    await panel._on_cancel(inter)
+    assert "владельцу" in inter.response.messages[-1][0]
+
+
+async def test_access_panel_does_not_touch_other_members(monkeypatch):
+    panel, inter, ch, updates = _access_setup(monkeypatch)
+    panel._picked = [201]
+    await panel._on_confirm(inter)
+    # Только выбранный участник получил overwrite —
+    # владелец и @everyone не затронуты.
+    targets = {t.id for t, _ in ch.perm_calls}
+    assert targets == {201}
+
+
+async def test_access_panel_revoke_after_grant(monkeypatch):
+    panel, inter, ch, updates = _access_setup(monkeypatch)
+    panel._picked = [201, 202]
+    await panel._on_confirm(inter)
+    assert panel.holder["invited"] == [201, 202]
+
+    # Отзыв 201 через revoke-select.
+    inter.data = {"values": ["201"]}
+    await panel._on_revoke_pick(inter)
+    last_target, last_ow = ch.perm_calls[-1]
+    assert last_target.id == 201
+    assert last_ow is None  # overwrite удалён
+    assert panel.holder["invited"] == [202]
+    assert updates[-1] == {"invited": [202]}
+
+
+async def test_access_panel_empty_selection(monkeypatch):
+    panel, inter, ch, updates = _access_setup(monkeypatch)
+    await panel._on_confirm(inter)  # _picked пуст
+    assert ch.perm_calls == []
+    assert "выбери участников" in inter.response.messages[-1][0]
+
+
+async def test_access_panel_cancel(monkeypatch):
+    panel, inter, ch, updates = _access_setup(monkeypatch)
+    await panel._on_cancel(inter)
+    assert inter.response.edited[-1]["view"] is None
+    assert "Отменено" in inter.response.edited[-1]["content"]
