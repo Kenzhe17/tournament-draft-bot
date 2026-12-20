@@ -187,12 +187,18 @@ class BannerCog(commands.Cog):
             from storage.weekly_rewards_store import (
                 process_pending_cleanups)
             await process_pending_cleanups(guild.id, bot=self.bot)
+            from storage.weekly_elo_store import process_pending_elo
+            await process_pending_elo(guild.id, bot=self.bot)
             return
-        for kind in ("voice", "msgs"):
+        for kind in ("voice", "msgs", "elo"):
             await ensure_period(guild.id, kind, bot=self.bot)
         periods[guild.id] = period
         from storage.weekly_rewards_store import process_pending_cleanups
         await process_pending_cleanups(guild.id, bot=self.bot)
+        # Очередь повторной обработки ELO-событий (страховка от
+        # сбоев при подтверждении матча).
+        from storage.weekly_elo_store import process_pending_elo
+        await process_pending_elo(guild.id, bot=self.bot)
 
     @daily_banner_loop.before_loop
     async def _before_daily(self):

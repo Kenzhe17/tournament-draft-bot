@@ -26,7 +26,7 @@ from storage.db import get_pool
 
 logger = logging.getLogger(__name__)
 
-KINDS = ("voice", "msgs")
+KINDS = ("voice", "msgs", "elo")
 VOICE_CATEGORY_ID = 1265301011996872788
 
 _DDL_LOCK_KEY = 0x5757454B5257  # "WREKR"
@@ -113,6 +113,22 @@ async def _top_n(
     kind: str, guild_id: int, start: date, end: date, n: int
 ) -> list[tuple[int, int]]:
     """TOP-N за [start, end) — та же агрегация, что у рейтинга."""
+    if kind == "elo":
+        # ELO недели хранится по period_start, а не по дням —
+        # TOP-3 берём из таблицы weekly_elo за предыдущий период.
+        from storage import weekly_elo_store
+        await weekly_elo_store._ensure()
+        pool = await get_pool()
+        async with pool.acquire() as conn:
+            rows = await conn.fetch(
+                """SELECT user_id, elo AS total FROM weekly_elo
+                   WHERE guild_id=$1 AND period_start=$2
+                     AND elo <> 0
+                   ORDER BY elo DESC, user_id ASC
+                   LIMIT $3""",
+                guild_id, start, n)
+        return [(int(r["user_id"]), int(r["total"])) for r in rows]
+
     if kind != "voice":
         # Гарантируем существование таблицы до acquire — _ensure
         # сам берёт соединение из пула.

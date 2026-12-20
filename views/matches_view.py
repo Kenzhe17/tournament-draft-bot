@@ -286,6 +286,27 @@ class ConfirmFinalWinnerButton(discord.ui.Button):
 
         store.set(tournament)
 
+        # Weekly ELO: результат зафиксирован — начисляем ELO всем
+        # участникам победившей/проигравшей стороны. Ошибки ELO не
+        # ломают подтверждение матча: внутри on_match_confirmed
+        # событие уходит в очередь повторов.
+        try:
+            from services.weekly_elo import on_match_confirmed
+            _win_players = (team_a_players if team_a_idx == self.team_index
+                            else team_b_players)
+            _lose_players = (team_b_players if team_a_idx == self.team_index
+                             else team_a_players)
+            _win_uids = [p["user_id"] for p in _win_players
+                         if p.get("user_id")]
+            _lose_uids = [p["user_id"] for p in _lose_players
+                          if p.get("user_id")]
+            if _win_uids:
+                await on_match_confirmed(
+                    self.guild_id, match_id, _win_uids, _lose_uids,
+                    bot=interaction.client, guild=interaction.guild)
+        except Exception:
+            logger.exception("weekly elo hook failed match=%s", match_id)
+
         # Аудит подтверждения результата (дедупликация по match_id —
         # повторное нажатие/рестарт не создаёт вторую запись).
         _winner_data = (tournament.teams[self.team_index]

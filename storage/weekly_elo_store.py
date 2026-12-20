@@ -1,0 +1,348 @@
+"""Weekly ELO: недельный рейтинг за результаты матчей турниров (PG).
+
+Три таблицы:
+
+- weekly_elo(guild_id, period_start, user_id) — текущий недельный
+  ELO игрока + последнее изменение (для строки рейтинга 🟢/🔴).
+  Строки НЕ удаляются при недельной ротации — история сохраняется.
+- elo_match_events(guild_id, match_id) — журнал обработанных
+  матчей: PRIMARY KEY гарантирует, что один матч начисляет ELO
+  ровно один раз, даже при параллельных/повторных вызовах.
+- elo_pending_events — очередь повторной обработки: если применение
+  ELO упало (БД/временная ошибка), событие сохраняется и
+  обрабатывается на тиках daily-loop, результат не теряется.
+
+Период — неделя Asia/Almaty (week_start_almaty), та же, что у
+Voice/Message Activity.
+"""
+
+from __future__ import annotations
+
+import json
+import logging
+from datetime import date
+from typing import Any
+
+from storage.db import get_pool
+
+logger = logging.getLogger(__name__)
+
+_DDL_LOCK_KEY = 0x57454C4F31  # "WELO1"
+
+_DDL = """
+CREATE TABLE IF NOT EXISTS weekly_elo (
+    guild_id     BIGINT NOT NULL,
+    period_start DATE   NOT NULL,
+    user_id      BIGINT NOT NULL,
+    elo          INTEGER NOT NULL DEFAULT 0,
+    last_delta   INTEGER,
+    last_result  TEXT,
+    last_match_id TEXT,
+    updated_at   TIMESTAMPTZ NOT NULL DEFAULT now(),
+    PRIMARY KEY (guild_id, period_start, user_id)
+);
+CREATE TABLE IF NOT EXISTS elo_match_events (
+    guild_id     BIGINT NOT NULL,
+    match_id     TEXT   NOT NULL,
+    period_start DATE   NOT NULL,
+    winner_ids   JSONB  NOT NULL,
+    loser_ids    JSONB  NOT NULL,
+    applied_at   TIMESTAMPTZ NOT NULL DEFAULT now(),
+    PRIMARY KEY (guild_id, match_id)
+);
+CREATE TABLE IF NOT EXISTS elo_pending_events (
+    id           BIGSERIAL PRIMARY KEY,
+    guild_id     BIGINT NOT NULL,
+    match_id     TEXT   NOT NULL,
+    winner_ids   JSONB  NOT NULL,
+    loser_ids    JSONB  NOT NULL,
+    attempts     INTEGER NOT NULL DEFAULT 0,
+    last_error   TEXT,
+    created_at   TIMESTAMPTZ NOT NULL DEFAULT now(),
+    UNIQUE (guild_id, match_id)
+);
+"""
+
+_ready = False
+
+
+async def _ensure() -> None:
+    global _ready
+    if _ready:
+        return
+    pool = await get_pool()
+    async with pool.acquire() as conn, conn.transaction():
+        await conn.execute("SELECT pg_advisory_xact_lock($1)", _DDL_LOCK_KEY)
+        await conn.execute(_DDL)
+    _ready = True
+
+
+def _clamp(v: float, lo: float, hi: float) -> float:
+    return max(lo, min(hi, v))
+
+
+def _win_delta(diff: float) -> int:
+    """diff = player_elo - weekly_average. Ниже среднего — больше."""
+    return round(20 * _clamp(1 - diff / 200, 0.5, 1.5))
+
+
+def _loss_delta(diff: float) -> int:
+    return -round(20 * _clamp(1 + diff / 200, 0.5, 1.5))
+
+
+async def apply_match_result(
+    guild_id: int, match_id: str,
+    winner_ids: list[int], loser_ids: list[int],
+) -> dict[str, Any]:
+    """Начислить ELO за один завершённый матч. Идемпотентно.
+
+    Одна транзакция: claim матча в elo_match_events (PK — защита от
+    повторного начисления) + пересчёт рейтингов всех участников.
+    Среднее ELO — по уникальным игрокам, сыгравшим матч в этой
+    неделе (текущие значения + участники этого матча с elo=0).
+
+    Возвращает {"applied": bool, "deltas": {uid: delta},
+    "period_start": date}.
+    """
+    from services.ratings_board import week_start_almaty
+
+    await _ensure()
+    period = week_start_almaty()
+    winners = sorted({int(u) for u in winner_ids})
+    losers = sorted(
+        {int(u) for u in loser_ids} - set(winners))
+    participants = winners + losers
+    if not participants:
+        return {"applied": False, "deltas": {},
+                "period_start": period, "reason": "empty"}
+
+    pool = await get_pool()
+    async with pool.acquire() as conn:
+        async with conn.transaction():
+            # Claim события: PK (guild_id, match_id). Повторный вызов
+            # или параллельный дубль получит 0 строк — ELO не
+            # начисляется дважды.
+            claimed = await conn.fetchval(
+                """INSERT INTO elo_match_events
+                     (guild_id, match_id, period_start,
+                      winner_ids, loser_ids)
+                   VALUES ($1,$2,$3,$4::jsonb,$5::jsonb)
+                   ON CONFLICT (guild_id, match_id) DO NOTHING
+                   RETURNING match_id""",
+                guild_id, match_id, period,
+                json.dumps(winners), json.dumps(losers))
+            if claimed is None:
+                return {"applied": False, "deltas": {},
+                        "period_start": period,
+                        "reason": "duplicate"}
+
+            # Текущий ELO всех уже игравших на этой неделе +
+            # участники матча без строки считаются с elo=0.
+            rows = await conn.fetch(
+                """SELECT user_id, elo FROM weekly_elo
+                   WHERE guild_id=$1 AND period_start=$2""",
+                guild_id, period)
+            elos = {int(r["user_id"]): int(r["elo"]) for r in rows}
+            for uid in participants:
+                elos.setdefault(uid, 0)
+            avg = sum(elos.values()) / len(elos)
+
+            deltas: dict[int, int] = {}
+            for uid in winners:
+                deltas[uid] = _win_delta(elos[uid] - avg)
+            for uid in losers:
+                deltas[uid] = _loss_delta(elos[uid] - avg)
+
+            # Upsert в детерминированном порядке user_id — снижает
+            # риск deadlock между параллельными матчами.
+            for uid in sorted(deltas):
+                delta = deltas[uid]
+                result = "win" if uid in winners else "loss"
+                await conn.execute(
+                    """INSERT INTO weekly_elo
+                         (guild_id, period_start, user_id, elo,
+                          last_delta, last_result, last_match_id)
+                       VALUES ($1,$2,$3,$4,$5,$6,$7)
+                       ON CONFLICT (guild_id, period_start, user_id)
+                       DO UPDATE SET
+                           elo = weekly_elo.elo + $4,
+                           last_delta = $5,
+                           last_result = $6,
+                           last_match_id = $7,
+                           updated_at = now()""",
+                    guild_id, period, uid, delta, delta, result,
+                    match_id)
+    logger.info(
+        "weekly elo applied guild=%s match=%s players=%d avg=%.1f",
+        guild_id, match_id, len(deltas), avg)
+    return {"applied": True, "deltas": deltas,
+            "period_start": period}
+
+
+async def leaderboard(
+    guild_id: int, start: date, *, limit: int, offset: int = 0
+) -> tuple[list[dict[str, Any]], int]:
+    """Страница недельного рейтинга ELO + total.
+
+    Только игроки, сыгравшие хотя бы один матч на этой неделе.
+    """
+    await _ensure()
+    pool = await get_pool()
+    async with pool.acquire() as conn:
+        rows = await conn.fetch(
+            """SELECT user_id, elo, last_delta, last_result
+               FROM weekly_elo
+               WHERE guild_id=$1 AND period_start=$2
+               ORDER BY elo DESC, user_id ASC
+               LIMIT $3 OFFSET $4""",
+            guild_id, start, limit, offset)
+        total = await conn.fetchval(
+            """SELECT COUNT(*) FROM weekly_elo
+               WHERE guild_id=$1 AND period_start=$2""",
+            guild_id, start)
+    return ([dict(r) for r in rows], int(total or 0))
+
+
+async def weekly_rank(
+    guild_id: int, start: date, user_id: int
+) -> dict[str, Any] | None:
+    """Позиция и данные пользователя в недельном ELO (или None)."""
+    await _ensure()
+    pool = await get_pool()
+    async with pool.acquire() as conn:
+        row = await conn.fetchrow(
+            """WITH totals AS (
+                   SELECT user_id, elo, last_delta, last_result,
+                          last_match_id
+                   FROM weekly_elo
+                   WHERE guild_id=$1 AND period_start=$2
+               )
+               SELECT t.elo, t.last_delta, t.last_result,
+                   t.last_match_id,
+                   (SELECT COUNT(*) FROM totals x
+                    WHERE x.elo > t.elo
+                       OR (x.elo = t.elo AND x.user_id < t.user_id)
+                   ) + 1 AS rank
+               FROM totals t WHERE t.user_id=$3""",
+            guild_id, start, user_id)
+    return dict(row) if row else None
+
+
+async def details_map(
+    guild_id: int, period_start: date, user_ids: list[int]
+) -> dict[int, dict[str, Any]]:
+    """user_id → {elo, last_delta, last_result} для отображения."""
+    if not user_ids:
+        return {}
+    await _ensure()
+    pool = await get_pool()
+    async with pool.acquire() as conn:
+        rows = await conn.fetch(
+            """SELECT user_id, elo, last_delta, last_result
+               FROM weekly_elo
+               WHERE guild_id=$1 AND period_start=$2
+                 AND user_id = ANY($3::bigint[])""",
+            guild_id, period_start, list(user_ids))
+    return {int(r["user_id"]): dict(r) for r in rows}
+
+
+async def top_n(
+    guild_id: int, period_start: date, n: int
+) -> list[tuple[int, int]]:
+    """TOP-N по elo за указанный период — для weekly_rewards."""
+    await _ensure()
+    pool = await get_pool()
+    async with pool.acquire() as conn:
+        rows = await conn.fetch(
+            """SELECT user_id, elo AS total FROM weekly_elo
+               WHERE guild_id=$1 AND period_start=$2
+                 AND elo <> 0
+               ORDER BY elo DESC, user_id ASC
+               LIMIT $3""",
+            guild_id, period_start, n)
+    return [(int(r["user_id"]), int(r["total"])) for r in rows]
+
+
+async def enqueue_pending(
+    guild_id: int, match_id: str,
+    winner_ids: list[int], loser_ids: list[int],
+) -> None:
+    """Поставить событие в очередь повторной обработки.
+
+    Вызывается, когда apply_match_result упал — результат матча
+    не теряется: процессор очереди повторит на тиках daily-loop.
+    """
+    await _ensure()
+    pool = await get_pool()
+    async with pool.acquire() as conn:
+        await conn.execute(
+            """INSERT INTO elo_pending_events
+                 (guild_id, match_id, winner_ids, loser_ids)
+               VALUES ($1,$2,$3::jsonb,$4::jsonb)
+               ON CONFLICT (guild_id, match_id) DO NOTHING""",
+            guild_id, match_id,
+            json.dumps(sorted({int(u) for u in winner_ids})),
+            json.dumps(sorted({int(u) for u in loser_ids})))
+
+
+async def process_pending_elo(guild_id: int, bot=None) -> int:
+    """Обработать очередь elo_pending_events. Возвращает число
+    завершённых событий (включая уже применённые дубли)."""
+    await _ensure()
+    pool = await get_pool()
+    async with pool.acquire() as conn:
+        rows = await conn.fetch(
+            """SELECT * FROM elo_pending_events
+               WHERE guild_id=$1 ORDER BY id""",
+            guild_id)
+    done = 0
+    guild = bot.get_guild(guild_id) if bot is not None else None
+    for r in rows:
+        mid = r["match_id"]
+        try:
+            winners_raw = r["winner_ids"]
+            losers_raw = r["loser_ids"]
+            if isinstance(winners_raw, str):
+                winners_raw = json.loads(winners_raw)
+            if isinstance(losers_raw, str):
+                losers_raw = json.loads(losers_raw)
+            winners = [int(x) for x in (winners_raw or [])]
+            losers = [int(x) for x in (losers_raw or [])]
+            res = await apply_match_result(
+                guild_id, mid, winners, losers)
+        except Exception as exc:  # noqa: BLE001
+            async with pool.acquire() as conn:
+                await conn.execute(
+                    """UPDATE elo_pending_events
+                       SET attempts = attempts + 1,
+                           last_error = $3
+                       WHERE id=$1 AND guild_id=$2""",
+                    r["id"], guild_id, str(exc)[:500])
+            logger.warning(
+                "weekly elo pending retry guild=%s match=%s: %s",
+                guild_id, mid, exc)
+            continue
+        async with pool.acquire() as conn:
+            await conn.execute(
+                "DELETE FROM elo_pending_events WHERE id=$1",
+                r["id"])
+        done += 1
+        if res.get("applied") and bot is not None and guild is not None:
+            await refresh_elo_card(bot, guild)
+    return done
+
+
+async def refresh_elo_card(bot, guild) -> str | None:
+    """Немедленное обновление карточки ELO Activity (edit in-place).
+
+    Возвращает статус publish_panel или None при ошибке — ошибка
+    не должна ломать начисление ELO: карточку догонит периодический
+    рефреш и/или повторная обработка очереди.
+    """
+    try:
+        from services import d8_panels
+        return await d8_panels.publish_panel(bot, guild, "ratings_elo")
+    except Exception as exc:  # noqa: BLE001
+        logger.warning(
+            "elo card refresh failed guild=%s: %s", guild.id, exc)
+        return None
