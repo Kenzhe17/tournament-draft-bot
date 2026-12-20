@@ -151,12 +151,16 @@ class AccessPanel(discord.ui.View):
     проверяется в каждом callback.
     """
 
+    _PAGE_SIZE = 25  # лимит options у Discord Select
+
     def __init__(self, interaction: discord.Interaction,
-                 holder: dict):
+                 holder: dict, page: int = 0,
+                 picked: list[int] | None = None):
         super().__init__(timeout=300)
         self.interaction = interaction
         self.holder = holder
-        self._picked: list[int] = []
+        self._page = max(0, page)
+        self._picked: list[int] = list(picked or [])
         self._build()
 
     def _check_owner(self) -> bool:
@@ -193,22 +197,40 @@ class AccessPanel(discord.ui.View):
         self.add_item(invite)
 
         invited = self.holder.get("invited") or []
+        pages = max(1, -(-len(invited) // self._PAGE_SIZE))
+        self._page = min(self._page, pages - 1)
+        page_items = invited[
+            self._page * self._PAGE_SIZE:
+            (self._page + 1) * self._PAGE_SIZE]
         guild = self.interaction.guild
         options = []
-        for uid in invited[:25]:
+        for uid in page_items:
             member = guild.get_member(uid) if guild else None
             label = (member.display_name if member else str(uid))[:100]
             options.append(discord.SelectOption(
                 label=label, value=str(uid)))
         revoke = discord.ui.Select(
-            placeholder=("Отозвать доступ у…" if invited
-                         else "— нет приглашённых —"),
+            placeholder=(
+                f"Отозвать доступ ({self._page + 1}/{pages})…"
+                if invited else "— нет приглашённых —"),
             options=options or [discord.SelectOption(
                 label="—", value="0", default=True)],
             min_values=1, max_values=1,
             disabled=not invited)
         revoke.callback = self._on_revoke_pick
         self.add_item(revoke)
+
+        if pages > 1:
+            prev = discord.ui.Button(
+                label="◀", style=discord.ButtonStyle.secondary,
+                disabled=self._page == 0)
+            prev.callback = self._on_page_prev
+            self.add_item(prev)
+            nxt = discord.ui.Button(
+                label="▶", style=discord.ButtonStyle.secondary,
+                disabled=self._page >= pages - 1)
+            nxt.callback = self._on_page_next
+            self.add_item(nxt)
 
         grant = discord.ui.Button(
             label="Выдать доступ", style=discord.ButtonStyle.success)
@@ -240,6 +262,25 @@ class AccessPanel(discord.ui.View):
             return
         self._picked = self._uids_from_data(interaction.data)
         await interaction.response.defer()
+
+    async def _on_page(self, interaction: discord.Interaction,
+                       delta: int) -> None:
+        """Перелистывание списка приглашённых для отзыва."""
+        if not self._check_owner():
+            await self._deny(interaction)
+            return
+        new_panel = AccessPanel(
+            self.interaction, self.holder,
+            page=self._page + delta, picked=self._picked)
+        await interaction.response.edit_message(
+            view=new_panel,
+            allowed_mentions=discord.AllowedMentions.none())
+
+    async def _on_page_prev(self, interaction) -> None:
+        await self._on_page(interaction, -1)
+
+    async def _on_page_next(self, interaction) -> None:
+        await self._on_page(interaction, +1)
 
     async def _on_confirm(self, interaction: discord.Interaction) -> None:
         if not self._check_owner():
@@ -291,7 +332,8 @@ class AccessPanel(discord.ui.View):
         if not msg:
             msg = "Никому доступ не выдан."
         await interaction.response.edit_message(
-            view=AccessPanel(self.interaction, self.holder),
+            view=AccessPanel(
+                self.interaction, self.holder, page=self._page),
             allowed_mentions=discord.AllowedMentions.none())
         await interaction.followup.send(
             msg, ephemeral=True,
@@ -327,7 +369,8 @@ class AccessPanel(discord.ui.View):
             interaction.guild_id, interaction.user.id, invited=invited)
         self.holder["invited"] = invited
         await interaction.response.edit_message(
-            view=AccessPanel(self.interaction, self.holder),
+            view=AccessPanel(
+                self.interaction, self.holder, page=self._page),
             allowed_mentions=discord.AllowedMentions.none())
         await interaction.followup.send(
             "Доступ отозван.", ephemeral=True,

@@ -585,3 +585,107 @@ async def test_access_panel_cancel(monkeypatch):
     await panel._on_cancel(inter)
     assert inter.response.edited[-1]["view"] is None
     assert "Отменено" in inter.response.edited[-1]["content"]
+
+
+# ------------------------------------- пагинация revoke-списка (>25)
+
+
+def _invited_holder(n):
+    return {"user_id": 101, "rank": 1, "channel_id": 555,
+            "invited": list(range(201, 201 + n)),
+            "is_open": False, "is_hidden": False}
+
+
+def _revoke_select(panel):
+    import discord
+    for item in panel.children:
+        if isinstance(item, discord.ui.Select) and \
+                item is not panel.children[0]:
+            return item
+    return None
+
+
+def test_access_panel_revoke_pagination_over_25(monkeypatch):
+    """30 приглашённых: страница 0 — первые 25, страница 1 — остальные;
+    отозвать можно любого, включая за пределами первых 25."""
+    import discord
+    holder = _invited_holder(30)
+    inter = _interaction(uid=101)
+    panel = wr.AccessPanel(inter, holder)
+
+    sel = _revoke_select(panel)
+    assert len(sel.options) == 25
+    assert sel.options[0].value == "201"
+    assert sel.options[-1].value == "225"
+
+    # Страница 1 — оставшиеся 5.
+    panel2 = wr.AccessPanel(inter, holder, page=1)
+    sel2 = _revoke_select(panel2)
+    assert len(sel2.options) == 5
+    assert sel2.options[0].value == "226"
+    assert sel2.options[-1].value == "230"
+
+
+async def test_access_panel_revoke_beyond_first_25(monkeypatch):
+    """Отзыв участника со второй страницы: удаляется только его
+    overwrite, invited в БД обновляется."""
+    import discord
+    holder = _invited_holder(30)
+    _p, inter, ch, updates = _access_setup(
+        monkeypatch, holder=holder)
+    panel = wr.AccessPanel(inter, holder, page=1)
+    inter.data = {"values": ["230"]}
+    await panel._on_revoke_pick(inter)
+    targets = [t.id for t, _ in ch.perm_calls]
+    assert targets == [230]
+    assert ch.perm_calls[-1][1] is None  # overwrite удалён
+    assert 230 not in holder["invited"]
+    assert len(holder["invited"]) == 29
+    assert updates[-1]["invited"] == holder["invited"]
+    # Остальные приглашённые не затронуты.
+    assert set(targets) == {230}
+
+
+def test_access_panel_page_navigation_buttons(monkeypatch):
+    """Стрелки ◀/▶ есть только при >25 приглашённых; на границах
+    соответствующая кнопка disabled."""
+    import discord
+    inter = _interaction(uid=101)
+    holder = _invited_holder(30)
+    panel = wr.AccessPanel(inter, holder, page=0)
+    nav = [i for i in panel.children
+           if isinstance(i, discord.ui.Button)
+           and i.label in ("◀", "▶")]
+    assert len(nav) == 2
+    assert nav[0].disabled is True    # ◀ на первой странице
+    assert nav[1].disabled is False   # ▶ активна
+
+    panel_mid = wr.AccessPanel(inter, holder, page=1)
+    nav_mid = [i for i in panel_mid.children
+               if isinstance(i, discord.ui.Button)
+               and i.label in ("◀", "▶")]
+    assert nav_mid[0].disabled is False
+    assert nav_mid[1].disabled is True  # ▶ на последней странице
+
+    # Одна страница — навигации нет.
+    panel_small = wr.AccessPanel(inter, _invited_holder(10))
+    assert not [i for i in panel_small.children
+                if isinstance(i, discord.ui.Button)
+                and i.label in ("◀", "▶")]
+
+
+async def test_access_panel_page_turn_via_callback(monkeypatch):
+    """Callback ▶ обновляет сообщение новой страницей и сохраняет
+    выбор пользователя."""
+    import discord
+    holder = _invited_holder(30)
+    inter = _interaction(uid=101)
+    panel = wr.AccessPanel(inter, holder, page=0)
+    panel._picked = [201]
+    nxt = [i for i in panel.children
+           if isinstance(i, discord.ui.Button) and i.label == "▶"][0]
+    await nxt.callback(inter)
+    new_view = inter.response.edited[-1]["view"]
+    sel = _revoke_select(new_view)
+    assert sel.options[0].value == "226"
+    assert new_view._picked == [201]
