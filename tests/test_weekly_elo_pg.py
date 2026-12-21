@@ -395,6 +395,52 @@ async def test_elo_card_thumbnail_asset():
     assert "ratings_elo.png" in d8_panels.PANEL_ART["ratings_elo"]
 
 
+def _fake_leaderboard(monkeypatch, n: int):
+    """Подменить _rows фейковым лидербордом из n участников."""
+    rows = [(7000 + i, 2000 - i * 10) for i in range(n)]
+
+    async def fake_rows(kind, guild_id, start, limit, offset):
+        return rows[offset:offset + limit], n
+
+    monkeypatch.setattr(ratings_board, "_rows", fake_rows)
+
+
+@pytest.mark.parametrize("n", [0, 1, 8, 9, 10])
+async def test_elo_card_fits_cv2_component_limit(monkeypatch, n):
+    """Каждая строка ELO — Section (3 компонента CV2); страница
+    не должна превышать лимит LayoutView в 40 компонентов.
+    Регрессия: 10 строк на странице давали ~41 → ValueError."""
+    _fake_leaderboard(monkeypatch, n)
+    view = await ratings_board.render_card("elo", _FakeGuild(), 0)
+    assert view._total_children <= 40
+
+
+async def test_elo_card_ten_players_two_pages(monkeypatch):
+    """10 участников → 2 страницы по 9: обе в пределах лимита,
+    10-е место на второй странице, пагинация работает."""
+    _fake_leaderboard(monkeypatch, 10)
+    v0 = await ratings_board.render_card("elo", _FakeGuild(), 0)
+    assert v0._total_children <= 40
+    assert "`10.`" not in _card_text(v0)
+    assert "страница 1/2" in _card_text(v0)
+
+    v1 = await ratings_board.render_card("elo", _FakeGuild(), 1)
+    assert v1._total_children <= 40
+    text1 = _card_text(v1)
+    assert "`10.`" in text1
+    assert "страница 2/2" in text1
+
+
+async def test_voice_msgs_page_size_unchanged(monkeypatch):
+    """PAGE_SIZE voice/msgs остаётся 10 — лимит CV2 их не касается
+    (строки — текст, не Section'ы)."""
+    _fake_leaderboard(monkeypatch, 15)
+    v = await ratings_board.render_card("voice", _FakeGuild(), 0)
+    text = _card_text(v)
+    assert "`10.`" in text  # 10 строк на первой странице
+    assert "страница 1/2" in text
+
+
 async def test_on_match_confirmed_success_refreshes_card(
         monkeypatch):
     """После успешного начисления карточка обновляется через

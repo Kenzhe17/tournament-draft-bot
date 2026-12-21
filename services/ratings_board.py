@@ -25,6 +25,11 @@ from utils.design import social_style
 logger = logging.getLogger(__name__)
 
 PAGE_SIZE = 10
+# ELO: каждая строка рейтинга — отдельный Section (текст +
+# accessory-кнопка дельты), CV2 LayoutView ограничен 40
+# компонентами: 10 строк дают ~41 → render_card падал бы на
+# полном странице. Для elo — 9 строк на страницу.
+_PAGE_SIZE = {"voice": 10, "msgs": 10, "elo": 9}
 
 KINDS = ("voice", "msgs", "elo")
 SLOT_BY_KIND = {k: f"ratings_{k}" for k in KINDS}
@@ -293,9 +298,10 @@ async def render_card(
     if kind not in KINDS:
         raise ValueError(f"unknown rating kind: {kind}")
     start = week_start_almaty()
+    page_size = _PAGE_SIZE.get(kind, PAGE_SIZE)
     rows, total = await _rows(
-        kind, guild.id, start, PAGE_SIZE, page * PAGE_SIZE)
-    pages = max(1, (total + PAGE_SIZE - 1) // PAGE_SIZE)
+        kind, guild.id, start, page_size, page * page_size)
+    pages = max(1, (total + page_size - 1) // page_size)
     page = max(0, min(page, pages - 1))
 
     head = (
@@ -339,7 +345,7 @@ async def render_card(
     if rows:
         lines = []
         for rank, (uid, score) in enumerate(
-                rows, start=page * PAGE_SIZE + 1):
+                rows, start=page * page_size + 1):
             crown = f" {_CROWN}" if rank == 1 else ""
             name = names.get(uid)
             who = f"**{name}**" if name else f"<@{uid}>"
