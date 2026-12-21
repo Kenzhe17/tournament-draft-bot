@@ -540,6 +540,24 @@ async def process_pending_cleanups(
     return done
 
 
+REWARD_CHANNEL_PREFIX = "[🪽] "
+
+
+def reward_channel_name(raw: str) -> str:
+    """Каноническое имя канала награды: «[🪽] name», ≤100 символов.
+
+    Префикс не дублируется, если пользователь уже ввёл «[🪽]».
+    """
+    name = (raw or "").strip()
+    for prefix in (REWARD_CHANNEL_PREFIX, "[🪽]"):
+        if name.startswith(prefix):
+            name = name[len(prefix):].lstrip()
+            break
+    if not name:
+        return REWARD_CHANNEL_PREFIX.rstrip()
+    return (REWARD_CHANNEL_PREFIX + name)[:100]
+
+
 async def create_reward_channel(
     interaction, holder: dict[str, Any]
 ) -> discord.VoiceChannel | None:
@@ -591,7 +609,7 @@ async def create_reward_channel(
             view_channel=True, connect=True, speak=True,
             use_voice_activation=True, manage_channels=True),
     }
-    name = f"🔊 {interaction.user.display_name}"[:100]
+    name = reward_channel_name(interaction.user.display_name)
     try:
         channel = await guild.create_voice_channel(
             name=name, category=category,

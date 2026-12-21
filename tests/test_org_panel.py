@@ -314,3 +314,66 @@ class TestPanelLayout:
         }
         assert btns[0].label == "Сдать ORG-1"
         assert btns[1].label == "Взять ORG-2"
+
+
+class TestIdleMarksCleanup:
+    """Регрессия: ручное взять/сдать ORG-роли сбрасывает
+    накопленный таймер авто-освобождения — повторное назначение
+    начинает отсчёт 10 минут заново."""
+
+    def _seed_marks(self, orv, role_id=ORG1, uid=1,
+                    observed=550.0):
+        state = orv.load_state()
+        state.idle_since[f"{role_id}:{uid}"] = 1000.0
+        state.idle_observed[f"{role_id}:{uid}"] = observed
+        orv.save_state(state)
+
+    @pytest.mark.asyncio
+    async def test_owner_release_clears_idle_marks(self, org_env):
+        orv = org_env
+        u = _Member(1, role_ids=[ACCESS, ORG1])
+        guild = _Guild([u])
+        state = orv.load_state()
+        state.role_holders[ORG1] = [1]
+        orv.save_state(state)
+        self._seed_marks(orv)
+
+        await _press(orv, u, guild, 0)  # «Сдать ORG-1»
+
+        s = orv.load_state()
+        assert s.get_holders(ORG1) == []
+        assert "101:1" not in s.idle_since
+        assert "101:1" not in s.idle_observed
+
+    @pytest.mark.asyncio
+    async def test_retake_starts_timer_fresh(self, org_env):
+        """Сдать → снова взять: старый observed=550 не должен
+        дожимать новый срок до 10 минут."""
+        orv = org_env
+        u = _Member(1, role_ids=[ACCESS])
+        guild = _Guild([u])
+        self._seed_marks(orv, observed=599.0)
+
+        await _press(orv, u, guild, 0)  # «Взять ORG-1»
+
+        s = orv.load_state()
+        assert s.get_holders(ORG1) == [1]
+        assert "101:1" not in s.idle_since
+        assert "101:1" not in s.idle_observed
+
+    @pytest.mark.asyncio
+    async def test_admin_release_clears_idle_marks(self, org_env):
+        orv = org_env
+        owner = _Member(7, role_ids=[ACCESS, ORG1])
+        admin = _Member(9, role_ids=[ACCESS], admin=True)
+        guild = _Guild([owner, admin])
+        state = orv.load_state()
+        state.role_holders[ORG1] = [7]
+        orv.save_state(state)
+        self._seed_marks(orv, uid=7)
+
+        await _press(orv, admin, guild, 0)  # админ жмёт «Сдать ORG-1»
+
+        s = orv.load_state()
+        assert s.get_holders(ORG1) == []
+        assert "101:7" not in s.idle_observed

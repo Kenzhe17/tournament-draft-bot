@@ -6,6 +6,7 @@ on:
       - main
       - feat/riz3-minimal
       - feat/elo-activity
+      - release/riz3-minimum-rollback
   push:
     branches:
       - feat/riz3-minimal

@@ -30,6 +30,8 @@ from discord.ext import commands
 
 from config import VOICE_CONTROL_ENABLED
 from services import voice_control as vc
+from storage.weekly_rewards_store import (
+    VOICE_CATEGORY_ID, reward_channel_name)
 from utils.design.layouts import DesignView
 
 log = logging.getLogger(__name__)
@@ -2113,12 +2115,15 @@ class RenameModal(_PanelModal, title="Переименовать войс"):
                 return
             guild = interaction.guild
             old_name = getattr(channel, "name", None)
+            new_name = self.name.value[:100]
+            if getattr(channel, "category_id", None) == VOICE_CATEGORY_ID:
+                new_name = reward_channel_name(self.name.value)
             mode = await vc.db.mode(guild.id, channel.id)
             await vc.db.put_mode(
-                guild.id, channel.id, name_override=self.name.value,
+                guild.id, channel.id, name_override=new_name,
                 name_before=(mode or {}).get("name_before") or old_name)
             try:
-                await channel.edit(name=self.name.value[:100],
+                await channel.edit(name=new_name,
                                    reason="r!z3 Voice Control")
             except discord.HTTPException as exc:
                 await vc.db.put_mode(guild.id, channel.id,
@@ -2129,7 +2134,7 @@ class RenameModal(_PanelModal, title="Переименовать войс"):
                 return
             await vc.log_event(guild.id, interaction.user.id, "voice.rename",
                                channel_id=channel.id,
-                               detail={"name": self.name.value})
+                               detail={"name": new_name})
             await self._finish(interaction, panel)
 
 
