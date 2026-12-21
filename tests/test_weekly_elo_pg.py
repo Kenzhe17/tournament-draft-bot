@@ -919,8 +919,24 @@ async def test_reset_all_elo_idempotent_and_scoped():
     await _seed_elo(GUILD, prev, [(9, 555)])
     await wes.enqueue_pending(GUILD, "rst_p", [1], [2])
     await wrs._ensure()
+    # Voice/msgs статистика — должна пережить сброс.
+    from storage.banner_store import banner_store
+    from storage.message_activity_store import (
+        message_activity_store)
+    await banner_store._ensure()
+    await message_activity_store._ensure()
     pool = await sdb.get_pool()
     async with pool.acquire() as conn:
+        await conn.execute(
+            """INSERT INTO banner_voice_daily
+                 (guild_id, user_id, day, seconds)
+               VALUES ($1,424242,'2026-12-21',3600)
+               ON CONFLICT DO NOTHING""", GUILD)
+        await conn.execute(
+            """INSERT INTO panel_message_daily
+                 (guild_id, user_id, day, count)
+               VALUES ($1,424242,'2026-12-21',5)
+               ON CONFLICT DO NOTHING""", GUILD)
         await conn.execute(
             """INSERT INTO weekly_rewards
                  (guild_id, kind, period_start, rank, user_id)
@@ -947,6 +963,15 @@ async def test_reset_all_elo_idempotent_and_scoped():
         assert await conn.fetchval(
             """SELECT COUNT(*) FROM db_migrations
                WHERE migration_name='reset_weekly_elo_v3_2026'""") == 1
+        # Voice/msgs статистика не тронута.
+        assert await conn.fetchval(
+            """SELECT seconds FROM banner_voice_daily
+               WHERE guild_id=$1 AND user_id=424242
+                 AND day='2026-12-21'""", GUILD) == 3600
+        assert await conn.fetchval(
+            """SELECT count FROM panel_message_daily
+               WHERE guild_id=$1 AND user_id=424242
+                 AND day='2026-12-21'""", GUILD) == 5
 
     # Повторный запуск — no-op.
     assert await wes.reset_all_elo() is False
