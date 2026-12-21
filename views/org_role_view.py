@@ -62,10 +62,15 @@ class OrgSlotState:
         self.guild_id = 0
         self.message_id = 0
         self.channel_id = 0
-        # Авто-освобождение: "role_id:user_id" -> epoch начала
-        # периода без активного турнира в привязанном канале.
-        # Персистится в org_slot.json — переживает рестарт бота.
+        # Авто-освобождение: "role_id:user_id" -> epoch первой
+        # зафиксированной минуты без активного турнира (инфо).
+        # Реальный отсчёт — idle_observed (секунды, накопленные
+        # тиками): простой бота НЕ идёт в зачёт 10 минут.
         self.idle_since: dict[str, float] = {}
+        self.idle_observed: dict[str, float] = {}
+        # Epoch последнего тика проверки — для оценки gap
+        # между тиками (рестарт/простой).
+        self.idle_last_tick: float = 0.0
 
     def to_dict(self) -> dict:
         return {
@@ -74,6 +79,8 @@ class OrgSlotState:
             "message_id": self.message_id,
             "channel_id": self.channel_id,
             "idle_since": self.idle_since,
+            "idle_observed": self.idle_observed,
+            "idle_last_tick": self.idle_last_tick,
         }
 
     @classmethod
@@ -87,6 +94,11 @@ class OrgSlotState:
             str(k): float(v)
             for k, v in (data.get("idle_since") or {}).items()
         }
+        state.idle_observed = {
+            str(k): float(v)
+            for k, v in (data.get("idle_observed") or {}).items()
+        }
+        state.idle_last_tick = float(data.get("idle_last_tick") or 0.0)
         return state
 
     def get_holders(self, role_id: int) -> list[int]:

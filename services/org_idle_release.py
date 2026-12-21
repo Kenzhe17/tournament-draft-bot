@@ -2,32 +2,101 @@
 
 Держатель ORG-роли «занят» каналом из ORG_ROLE_MAP. Если в этом
 канале нет активного турнира (store.get → None или phase=COMPLETE)
-дольше IDLE_TIMEOUT_SECONDS — роль снимается автоматически:
-Discord-роль удаляется, держатель убирается из OrgSlotState,
-карточка орг-панели обновляется.
+суммарно IDLE_TIMEOUT_SECONDS *наблюдаемого* времени — роль
+снимается автоматически: Discord-роль удаляется, держатель
+убирается из OrgSlotState, карточка орг-панели обновляется.
 
 Гарантии:
-- метки idle_since хранятся в org_slot.json — переживают рестарт;
+- отсчёт — накопленные секунды тиков (idle_observed в
+  org_slot.json), а не wall-clock: простой/даунтайм бота не идёт
+  в зачёт, обычный рестарт сохраняет накопленное время;
 - один периодический тик check_org_idle обходит все пары
   (канал, роль) — отдельных таймеров на организатора нет;
-- вся проверка+снятие под _PANEL_LOCK, состояние перечитывается
-  и перепроверяется перед remove_roles — гонок с ручным
-  «Взять/Сдать» нет;
+- метки независимы per "role_id:user_id" — два держателя одной
+  роли имеют собственные отсчёты;
+- межпроцессная защита: lock-файл org_idle_release.lock (O_EXCL,
+  stale > LOCK_STALE_SECONDS) — два экземпляра core не снимут
+  роль дважды и не гоняют org_slot.json;
+- внутри процесса — _PANEL_LOCK; перед remove_roles состояние
+  и турнир перепроверяются — гонок с ручным «Взять/Сдать» нет;
 - при недоступности канала, ошибке store.get или Discord API
   ничего не освобождается — проверка повторится на следующем
-  тике; неудачное снятие оставляет метку (ретрай каждый тик).
+  тике; неудачное снятие сохраняет накопленное время (ретрай).
 """
 
 from __future__ import annotations
 
 import logging
+import os
 import time
+from contextlib import contextmanager
 
 import discord
 
 logger = logging.getLogger(__name__)
 
 IDLE_TIMEOUT_SECONDS = 600  # 10 минут без активного турнира
+CHECK_INTERVAL_SECONDS = 60  # тик org_idle_release_loop в bot.py
+# Gap между тиками больше этого — считаем простоем/рестартом:
+# время простоя в зачёт не идёт.
+_MAX_TICK_GAP = CHECK_INTERVAL_SECONDS * 3
+# Начисление за тик ограничено двумя интервалами — защита от
+# «догоняющих» начислений после редких сбоев планировщика.
+_MAX_TICK_CREDIT = CHECK_INTERVAL_SECONDS * 2
+# Lock-файл живого тика старше этого считается stale (упал процесс).
+_LOCK_STALE_SECONDS = 300
+
+
+def _lock_path():
+    from config import DATA_DIR
+    return DATA_DIR / "org_idle_release.lock"
+
+
+@contextmanager
+def _tick_file_lock():
+    """Межпроцессный lock тика: O_EXCL-файл; stale по mtime.
+
+    Возвращает False через yield, если lock занят живым процессом —
+    вызывающий код пропускает тик (другой экземпляр уже работает).
+    """
+    path = _lock_path()
+    for _attempt in range(2):
+        try:
+            fd = os.open(
+                str(path), os.O_CREAT | os.O_EXCL | os.O_WRONLY)
+        except FileExistsError:
+            try:
+                stale = (
+                    time.time() - path.stat().st_mtime
+                    > _LOCK_STALE_SECONDS
+                )
+            except OSError:
+                stale = False
+            if stale:
+                try:
+                    path.unlink()
+                except OSError:
+                    pass
+                continue
+            yield False
+            return
+        except OSError:
+            # FS без поддержки lock-файлов — работаем без него.
+            yield True
+            return
+        try:
+            os.write(fd, str(os.getpid()).encode())
+        finally:
+            os.close(fd)
+        try:
+            yield True
+        finally:
+            try:
+                path.unlink()
+            except OSError:
+                pass
+        return
+    yield False
 
 
 def _role_channel_pairs() -> list[tuple[int, int]]:
@@ -45,10 +114,9 @@ def _role_channel_pairs() -> list[tuple[int, int]]:
 
 
 def _active_tournament(guild_id: int, channel_id: int):
-    """Активный турнир канала или None. COMPLETE не считается
-    активным (остаётся в store до архивации при следующем create).
-    При ошибке хранилища возвращает sentinel _UNKNOWN, чтобы
-    вызывающий код НЕ освобождал организатора."""
+    """Активный турнир канала, None — нет, _UNKNOWN — состояние
+    неопределённо (ошибка store): в этом случае ничего не
+    освобождаем и не начисляем время."""
     from models.tournament import TournamentPhase
     from storage.json_store import store
 
@@ -95,15 +163,13 @@ async def _release_holder(
     # Повторная проверка перед снятием: турнир мог начаться
     # между тиками, роль — быть сдана/взята вручную.
     tournament = _active_tournament(guild.id, channel_id)
-    if tournament is _UNKNOWN:
-        return False
-    if tournament is not None:
+    if tournament is _UNKNOWN or tournament is not None:
         return False
 
     holders = _holders_for(guild, state, role_id)
     if user_id not in holders:
-        # Уже свободен — просто чистим возможный мусорный маркер.
-        state.idle_since.pop(f"{role_id}:{user_id}", None)
+        # Уже свободен — чистим возможный мусорный маркер.
+        _clear_idle(state, role_id, user_id)
         return False
 
     # Подтверждённое отсутствие Discord-роли:
@@ -147,7 +213,7 @@ async def _release_holder(
 
     while state.remove_holder(role_id, user_id):
         pass
-    state.idle_since.pop(f"{role_id}:{user_id}", None)
+    _clear_idle(state, role_id, user_id)
 
     try:
         from services import tournament_audit_service as audit_svc
@@ -164,8 +230,19 @@ async def _release_holder(
         pass
     logger.info(
         "org idle: released %s uid=%s guild=%s (no active tournament "
-        ">= %ss)", role_name, user_id, guild.id, IDLE_TIMEOUT_SECONDS)
+        ">= %ss observed)", role_name, user_id, guild.id,
+        IDLE_TIMEOUT_SECONDS)
     return True
+
+
+def _idle_key(role_id: int, user_id: int) -> str:
+    return f"{role_id}:{user_id}"
+
+
+def _clear_idle(state, role_id: int, user_id: int) -> None:
+    key = _idle_key(role_id, user_id)
+    state.idle_since.pop(key, None)
+    state.idle_observed.pop(key, None)
 
 
 async def _refresh_org_panel(guild, state) -> None:
@@ -197,73 +274,105 @@ async def _refresh_org_panel(guild, state) -> None:
 
 
 async def check_org_idle(bot, *, now: float | None = None) -> dict:
-    """Один тик проверки: метки безтурнирного времени + освобождение.
+    """Один тик проверки: накопление наблюдаемого времени +
+    освобождение. Возвращает статистику тика.
 
-    Возвращает статистику тика. Безопасен при пустом/отсутствующем
-    состоянии панели и повторном запуске.
+    now — для тестов; в проде time.time(). Идемпотентен и
+    безопасен при пустом состоянии и повторном запуске.
     """
     from views.org_role_view import _PANEL_LOCK, load_state, save_state
 
-    stats = {"released": [], "markers": 0, "skipped": 0}
+    stats = {"released": [], "markers": 0, "skipped": 0,
+             "locked": False}
     now = time.time() if now is None else now
 
-    async with _PANEL_LOCK:
-        state = load_state()
-        guild = (
-            bot.get_guild(state.guild_id)
-            if state.guild_id else None
-        )
-        if guild is None:
+    with _tick_file_lock() as acquired:
+        if not acquired:
+            stats["locked"] = True
             return stats
 
-        changed = False
-        pairs = _role_channel_pairs()
-        for role_id, channel_id in pairs:
-            channel = guild.get_channel(channel_id)
-            if channel is None:
-                # Канал недоступен — состояние неопределённо:
-                # ни меток, ни освобождения.
-                stats["skipped"] += 1
-                continue
-            tournament = _active_tournament(guild.id, channel_id)
-            if tournament is _UNKNOWN:
-                stats["skipped"] += 1
-                continue
-            holders = _holders_for(guild, state, role_id)
-            prefix = f"{role_id}:"
-            if tournament is not None:
-                # Активный турнир — сбрасываем отсчёт у всех
-                # держателей этой роли (и чистим осиротевшие метки).
-                for key in [k for k in state.idle_since
-                            if k.startswith(prefix)]:
-                    del state.idle_since[key]
-                    changed = True
-                continue
-            for uid in sorted(holders):
-                key = f"{role_id}:{uid}"
-                since = state.idle_since.get(key)
-                if since is None:
-                    state.idle_since[key] = now
-                    stats["markers"] += 1
-                    changed = True
-                    continue
-                if now - since < IDLE_TIMEOUT_SECONDS:
-                    continue
-                # Истёк таймаут — внутри _release_holder состояние
-                # и турнир перепроверяются ещё раз.
-                if await _release_holder(
-                        guild, state, role_id, uid, channel_id):
-                    stats["released"].append(
-                        {"role_id": role_id, "user_id": uid})
-                    changed = True
+        async with _PANEL_LOCK:
+            state = load_state()
+            guild = (
+                bot.get_guild(state.guild_id)
+                if state.guild_id else None
+            )
+            if guild is None:
+                return stats
 
-        if changed:
-            save_state(state)
-        released = stats["released"]
+            # Кредит тика: реальное наблюдаемое время отсутствия
+            # турнира. Gap > _MAX_TICK_GAP — простой/рестарт:
+            # даунтайм в 10-минутный отсчёт не идёт.
+            gap = (
+                now - state.idle_last_tick
+                if state.idle_last_tick else 0.0
+            )
+            if 0 < gap <= _MAX_TICK_GAP:
+                tick_credit = min(gap, _MAX_TICK_CREDIT)
+            else:
+                tick_credit = 0.0
+
+            changed = False
+            pairs = _role_channel_pairs()
+            for role_id, channel_id in pairs:
+                channel = guild.get_channel(channel_id)
+                if channel is None:
+                    # Канал недоступен — состояние неопределённо:
+                    # ни меток, ни освобождения, ни кредита.
+                    stats["skipped"] += 1
+                    continue
+                tournament = _active_tournament(guild.id, channel_id)
+                if tournament is _UNKNOWN:
+                    stats["skipped"] += 1
+                    continue
+                holders = _holders_for(guild, state, role_id)
+                prefix = f"{role_id}:"
+                if tournament is not None:
+                    # Активный турнир — сбрасываем отсчёт у всех
+                    # держателей этой роли (и чистим осиротевшие
+                    # метки).
+                    stale_uids = {
+                        int(k.split(":", 1)[1])
+                        for k in (
+                            set(state.idle_since) |
+                            set(state.idle_observed))
+                        if k.startswith(prefix)
+                    }
+                    for uid in stale_uids:
+                        _clear_idle(state, role_id, uid)
+                        changed = True
+                    continue
+                for uid in sorted(holders):
+                    key = _idle_key(role_id, uid)
+                    if key not in state.idle_since:
+                        state.idle_since[key] = now
+                        stats["markers"] += 1
+                        changed = True
+                    observed = state.idle_observed.get(key, 0.0)
+                    observed += tick_credit
+                    state.idle_observed[key] = observed
+                    changed = True
+                    if observed < IDLE_TIMEOUT_SECONDS:
+                        continue
+                    # Наблюдаемый таймаут истёк — внутри
+                    # _release_holder состояние и турнир
+                    # перепроверяются ещё раз.
+                    if await _release_holder(
+                            guild, state, role_id, uid, channel_id):
+                        stats["released"].append(
+                            {"role_id": role_id, "user_id": uid})
+                        changed = True
+
+            if state.idle_last_tick != now:
+                state.idle_last_tick = now
+                changed = True
+            if changed:
+                save_state(state)
+            released = stats["released"]
 
     if released:
-        # state перечитываем после save — внутри lock уже
-        # финальный; карточку обновляем вне lock.
         state = load_state()
-        await _refresh_org_panel(guild, state)
+        guild = bot.get_guild(state.guild_id)
+        if guild is not None:
+            await _refresh_org_panel(guild, state)
     return stats
