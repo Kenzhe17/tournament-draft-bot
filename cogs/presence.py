@@ -9,7 +9,9 @@ from __future__ import annotations
 import asyncio
 import logging
 import os
+import time
 import weakref
+from contextlib import contextmanager
 
 import aiohttp
 import discord
@@ -29,6 +31,18 @@ STATUS_ART_URL = (f'{_SERVICE_URL}/assets/manga_panel.png'
                   if _SERVICE_URL else '')
 # Пользовательский emoji-префикс описания статус-карточки.
 STATUS_CARD_EMOJI = '<:002_mwhite:1582518913646723133>'
+
+# custom_id SelectMenu на постоянной карточке — идентификатор
+# структуры StatusCardView при поиске в истории канала.
+CARD_SELECT_CUSTOM_ID = 'st:card:select'
+# Сколько сообщений истории канала сканируем при восстановлении
+# карточки после потери state-файла.
+CARD_HISTORY_SCAN_LIMIT = 100
+# Lock-файл живого процесса публикации старше этого — stale
+# (упал контейнер). Rolling deploy Railway держит старый и новый
+# инстансы core одновременно — без lock оба могут отправить
+# карточку в окне между fetch и save_state.
+CARD_LOCK_STALE_SECONDS = 300
 
 
 def _lock(uid):
@@ -403,7 +417,11 @@ class PresenceCog(commands.Cog):
     """Фоновая задача: публикация/восстановление карточки статусов."""
     CARD_CUSTOM_ID='status_card_v1'
 
-    def __init__(self,bot): self.bot=bot
+    def __init__(self,bot):
+        self.bot=bot
+        # In-process сериализация тика: ручной вызов из cog_load
+        # и тик tasks.loop не должны публиковать параллельно.
+        self._publish_inproc_lock=asyncio.Lock()
 
     async def cog_load(self):
         from config import STATUS_CHANNEL_ID
@@ -485,60 +503,252 @@ class PresenceCog(commands.Cog):
             json.dump(data,f)
         os.replace(tmp,path)
 
+    # ------------------------------------------- статус-карточка: helpers
+
+    @staticmethod
+    def _lock_path():
+        from config import DATA_DIR
+        return DATA_DIR / 'status_card_publish.lock'
+
+    @contextmanager
+    def _publish_file_lock(self):
+        """Межпроцессный lock публикации (O_EXCL + atomic-rename stale).
+
+        Rolling deploy Railway: старый и новый контейнер core живут
+        одновременно — оба крутят _status_card_once. Без lock в окне
+        «fetch → send → save_state» возможны две карточки. Lock
+        best-effort: ошибка ФС не блокирует тик.
+        """
+        path = self._lock_path()
+        acquired = False
+        fd = None
+        try:
+            path.parent.mkdir(parents=True, exist_ok=True)
+            fd = os.open(str(path),
+                         os.O_CREAT | os.O_EXCL | os.O_WRONLY)
+            acquired = True
+        except FileExistsError:
+            try:
+                stale = (time.time() - path.stat().st_mtime
+                         > CARD_LOCK_STALE_SECONDS)
+            except OSError:
+                stale = False
+            if stale:
+                # Атомарный rename: выигрывает ровно один процесс,
+                # остальные получают FileNotFoundError.
+                stale_path = path.with_name(
+                    f'{path.name}.stale.{os.getpid()}.'
+                    f'{int(time.time() * 1000)}')
+                try:
+                    os.rename(path, stale_path)
+                except FileNotFoundError:
+                    pass  # stale уже снял другой процесс
+                except OSError:
+                    pass
+                else:
+                    try:
+                        os.unlink(stale_path)
+                    except OSError:
+                        pass
+                    try:
+                        fd = os.open(
+                            str(path),
+                            os.O_CREAT | os.O_EXCL | os.O_WRONLY)
+                        acquired = True
+                    except OSError:
+                        pass
+        except OSError:
+            pass
+        try:
+            yield acquired
+        finally:
+            if acquired and fd is not None:
+                try:
+                    os.close(fd)
+                except OSError:
+                    pass
+                try:
+                    path.unlink()
+                except OSError:
+                    pass
+
+    @staticmethod
+    def _has_select_custom_id(components, custom_id):
+        """Рекурсивный поиск компонента с custom_id в дереве
+        распарсенных компонентов сообщения (Container → children)."""
+        for comp in components or []:
+            if getattr(comp, 'custom_id', None) == custom_id:
+                return True
+            children = getattr(comp, 'children', None)
+            if children and PresenceCog._has_select_custom_id(
+                    children, custom_id):
+                return True
+        return False
+
+    def _is_status_card_message(self, msg) -> bool:
+        """Идентификация Status Card по СТРУКТУРЕ, не по тексту:
+        сообщение этого бота, верхнеуровневый Container (CV2) и
+        внутри SelectMenu с custom_id 'st:card:select'."""
+        author = getattr(msg, 'author', None)
+        bot_user = getattr(self.bot, 'user', None)
+        if (author is None or bot_user is None
+                or getattr(author, 'id', None) != bot_user.id):
+            return False
+        comps = getattr(msg, 'components', None) or []
+        try:
+            from discord.components import Container as _ParsedContainer
+        except Exception:
+            return False
+        has_container = any(
+            isinstance(c, _ParsedContainer) for c in comps)
+        return (has_container
+                and self._has_select_custom_id(comps,
+                                               CARD_SELECT_CUSTOM_ID))
+
+    async def _find_status_cards(self, channel):
+        """Все Status Card в канале (новые → старые).
+
+        None — скан не удался (неопределённость): вызывающий код
+        НЕ должен создавать новую карточку в этом тике.
+        """
+        found = []
+        try:
+            async for msg in channel.history(
+                    limit=CARD_HISTORY_SCAN_LIMIT):
+                try:
+                    if self._is_status_card_message(msg):
+                        found.append(msg)
+                except Exception:
+                    continue
+        except Exception as exc:
+            logger.warning(
+                'status card history scan failed channel=%s err=%r',
+                getattr(channel, 'id', '?'), exc)
+            return None
+        return found
+
+    async def _edit_card_message(self, msg, fresh_view):
+        """Edit карточки. Возвращает:
+        'ok' — отредактировано; 'gone' — NotFound (можно публиковать);
+        'error' — прочая ошибка (НЕ публиковать, повтор позже)."""
+        try:
+            await msg.edit(view=fresh_view,
+                           allowed_mentions=discord.AllowedMentions.none())
+            return 'ok'
+        except discord.NotFound:
+            return 'gone'
+        except Exception as exc:
+            logger.warning(
+                'status card edit failed channel_msg=%s err=%r',
+                getattr(msg, 'id', '?'), exc)
+            return 'error'
+
+    async def _register_card_view(self, bot, view, message_id):
+        try:
+            bot.add_view(view, message_id=message_id)
+        except Exception:
+            pass
+
+    async def _publish_card(self, channel, cid, catalog):
+        """Ровно одна Status Card в канале. Все решения логируются:
+        fetch/edit/send, тип ошибки, channel_id, message_id."""
+        state = self._load_state()
+        msg_id = int(state.get('message_id') or 0)
+        channel_ok = int(state.get('channel_id') or 0) == cid
+        existing = None
+        if msg_id and channel_ok:
+            try:
+                existing = await channel.fetch_message(msg_id)
+                logger.info('status card fetch ok channel=%s msg=%s',
+                            cid, msg_id)
+            except discord.NotFound:
+                logger.info('status card missing channel=%s msg=%s '
+                            '-> republish path', cid, msg_id)
+            except Exception as exc:
+                # Forbidden/HTTPException/сеть — карточка может
+                # существовать: НЕ создаём дубль, ретрай на тике.
+                logger.warning(
+                    'status card fetch failed channel=%s msg=%s '
+                    'err=%r -> keep state, retry next tick',
+                    cid, msg_id, exc)
+                return
+        emap = _emoji_map(getattr(channel, 'guild', None), catalog)
+        fresh_view = StatusCardView(catalog, emap)
+        if existing is not None:
+            result = await self._edit_card_message(existing, fresh_view)
+            if result == 'ok':
+                await self._register_card_view(
+                    self.bot, fresh_view, existing.id)
+                return
+            if result == 'error':
+                return  # state не трогаем — повтор на следующем тике
+            existing = None  # 'gone' → путь публикации ниже
+
+        # Путь публикации: сначала ищем существующую карточку в
+        # истории — покрывает потерю status_card.json, смену
+        # channel_id и NotFound tracked-сообщения.
+        found = await self._find_status_cards(channel)
+        if found is None:
+            logger.warning('status card publish skipped channel=%s: '
+                           'history scan failed', cid)
+            return
+        if found:
+            newest, extras = found[0], found[1:]
+            if extras:
+                # Дубли не удаляем автоматически — только лог.
+                logger.warning(
+                    'multiple status cards channel=%s ids=%s — '
+                    'adopting newest %s, others left in place',
+                    cid, [m.id for m in found], newest.id)
+            result = await self._edit_card_message(newest, fresh_view)
+            if result == 'ok':
+                self._save_state({'channel_id': cid,
+                                  'message_id': newest.id})
+                await self._register_card_view(
+                    self.bot, fresh_view, newest.id)
+                logger.info('status card restored from history '
+                            'channel=%s msg=%s', cid, newest.id)
+                return
+            if result == 'error':
+                return
+            # 'gone' — найденная карточка исчезла: публикуем новую.
+
+        msg = await channel.send(
+            view=StatusCardView(catalog, emap),
+            allowed_mentions=discord.AllowedMentions.none())
+        self._save_state({'channel_id': cid, 'message_id': msg.id})
+        await self._register_card_view(
+            self.bot, StatusCardView(catalog, emap), msg.id)
+        logger.info('status card published channel=%s msg=%s',
+                    cid, msg.id)
+
     async def _status_card_once(self, channel_id=None):
         """Публикует ровно одну карточку в #статусы; при рестарте
         переиспользует существующее сообщение (state-файл + persistent view)."""
         try:
             # Периодический ресинк online-статусов (~каждые 30 мин):
             # подстраховка от пропущенных presence_update.
-            self._sync_ticks += 1
+            self._sync_ticks = getattr(self, '_sync_ticks', 0) + 1
             if self._sync_ticks % 30 == 0:
                 await self._sync_presence_states()
             from config import STATUS_CHANNEL_ID
-            cid=channel_id or STATUS_CHANNEL_ID
+            cid = channel_id or STATUS_CHANNEL_ID
             if not cid:
                 return
-            channel=self.bot.get_channel(cid)
+            channel = self.bot.get_channel(cid)
             if channel is None:
-                channel=await self.bot.fetch_channel(cid)
-            catalog=await _catalog()
+                channel = await self.bot.fetch_channel(cid)
+            catalog = await _catalog()
             if catalog is None:
                 return
-            state=self._load_state()
-            msg_id=int(state.get('message_id') or 0)
-            existing=None
-            if msg_id and int(state.get('channel_id') or 0)==cid:
-                try:
-                    existing=await channel.fetch_message(msg_id)
-                except Exception:
-                    existing=None
-            emap=_emoji_map(getattr(channel,'guild',None),catalog)
-            if existing is not None:
-                fresh_view=StatusCardView(catalog,emap)
-                try:
-                    await existing.edit(
-                        view=fresh_view,
-                        allowed_mentions=discord.AllowedMentions.none())
-                except Exception:
-                    # Edit не прошёл — сообщение удалено или прав нет;
-                    # проваливаемся в репаблиш ниже.
-                    existing=None
-                else:
-                    try:
-                        self.bot.add_view(
-                            fresh_view,message_id=existing.id)
-                    except Exception:
-                        pass
-                    return
-            # Сообщение потеряно/удалено — публикуем заново и запоминаем id.
-            # add_view без message_id: custom_id view подхватится при
-            # следующем fetch; message_id известен только после send.
-            msg=await channel.send(view=StatusCardView(catalog,emap),allowed_mentions=discord.AllowedMentions.none())
-            self._save_state({'channel_id':cid,'message_id':msg.id})
-            try:
-                self.bot.add_view(StatusCardView(catalog,emap),message_id=msg.id)
-            except Exception:
-                pass
+            async with self._publish_inproc_lock:
+                with self._publish_file_lock() as acquired:
+                    if not acquired:
+                        logger.info('status card tick skipped '
+                                    'channel=%s: publish lock busy',
+                                    cid)
+                        return
+                    await self._publish_card(channel, cid, catalog)
         except Exception:
             logger.exception('status card publish failed')
 
