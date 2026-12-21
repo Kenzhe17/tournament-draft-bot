@@ -689,3 +689,81 @@ async def test_access_panel_page_turn_via_callback(monkeypatch):
     sel = _revoke_select(new_view)
     assert sel.options[0].value == "226"
     assert new_view._picked == [201]
+
+
+# ------------------------------------------- имя канала «[🪽] name»
+
+
+def test_reward_channel_name_basic_and_dedup():
+    from storage.weekly_rewards_store import reward_channel_name
+    assert reward_channel_name("Winner") == "[🪽] Winner"
+    assert reward_channel_name("  spaced  ") == "[🪽] spaced"
+    # Пользователь сам ввёл префикс — не дублируем.
+    assert reward_channel_name("[🪽] Winner") == "[🪽] Winner"
+    assert reward_channel_name("[🪽]Winner") == "[🪽] Winner"
+    assert reward_channel_name("[🪽]  double  ") == "[🪽] double"
+
+
+def test_reward_channel_name_empty_and_limit():
+    from storage.weekly_rewards_store import reward_channel_name
+    assert reward_channel_name("") == "[🪽]"
+    assert reward_channel_name("[🪽]") == "[🪽]"
+    assert reward_channel_name(None) == "[🪽]"
+    long_name = reward_channel_name("x" * 200)
+    assert len(long_name) <= 100
+    assert long_name.startswith("[🪽] ")
+    assert long_name == "[🪽] " + "x" * 96
+
+
+async def test_create_reward_channel_uses_prefix(monkeypatch):
+    """Создание канала награды: имя «[🪽] <display_name>»."""
+    import discord
+    import storage.weekly_rewards_store as wrs
+
+    guild = _PermGuild()
+
+    async def fake_set_channel(gid, kind, uid, cid):
+        pass
+
+    monkeypatch.setattr(wrs, "set_channel", fake_set_channel)
+    monkeypatch.setattr(discord, "CategoryChannel", _FakeCategory)
+
+    holder = {"user_id": 101, "channel_id": None,
+              "invited": [], "is_open": False}
+    await wrs.create_reward_channel(_perm_interaction(guild), holder)
+    assert guild.created["name"] == "[🪽] Winner"
+
+
+class _RenameChannel(_FakeVoiceChannel):
+    def __init__(self):
+        super().__init__()
+        self.edits = []
+        self.name = "old"
+
+    async def edit(self, name=None, **kwargs):
+        self.edits.append(name)
+        self.name = name
+
+
+async def test_name_modal_prefix_and_dedup(monkeypatch):
+    """Переименование через панель: префикс добавляется автоматически
+    и не дублируется при повторном вводе «[🪽]»."""
+    import discord
+    inter = _interaction(uid=101)
+    ch = _RenameChannel()
+    inter.guild.channels[ch.id] = ch
+    holder = {"user_id": 101, "channel_id": ch.id,
+              "invited": [], "is_open": False}
+    panel = wr.VoiceRewardPanel(inter, holder)
+    monkeypatch.setattr(discord, "VoiceChannel", _RenameChannel)
+
+    modal = wr._NameModal(panel)
+    modal.name._value = "my room"
+    await modal.on_submit(inter)
+    assert ch.edits == ["[🪽] my room"]
+
+    modal2 = wr._NameModal(panel)
+    modal2.name._value = "[🪽] my room"
+    await modal2.on_submit(inter)
+    assert ch.edits[-1] == "[🪽] my room"
+    assert ch.edits.count("[🪽] [🪽] my room") == 0
