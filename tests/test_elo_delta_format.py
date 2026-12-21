@@ -28,12 +28,12 @@ def test_config_covers_41_emoji():
     assert len(f.ELO_DELTA_FILES) == 41
     names = set(f.ELO_DELTA_FILES)
     for i in range(1, 21):
-        assert f"elo_pos_{i:02d}" in names
-        assert f"elo_neg_{i:02d}" in names
+        assert f"elo_plus_{i:02d}" in names
+        assert f"elo_minus_{i:02d}" in names
     assert "elo_zero" in names
     # Старые стрелки/цифры удалены из конфигурации.
     assert "elo_up" not in names and "elo_down" not in names
-    assert not any(n.startswith(("elo_g", "elo_r")) for n in names)
+    assert not any(n.startswith(("elo_g", "elo_r", "elo_pos", "elo_neg")) for n in names)
 
 
 @pytest.mark.parametrize("delta", range(1, 21))
@@ -69,13 +69,13 @@ def test_no_arrows_or_digit_assembly():
 
 @pytest.mark.parametrize("delta", [1, 7, 12, 20])
 def test_positive_custom_emoji(with_ids, delta):
-    name = f"elo_pos_{delta:02d}"
+    name = f"elo_plus_{delta:02d}"
     assert f.format_elo_delta(delta) == f"<:{name}:{with_ids[name]}>"
 
 
 @pytest.mark.parametrize("delta", [-1, -7, -12, -20])
 def test_negative_custom_emoji(with_ids, delta):
-    name = f"elo_neg_{-delta:02d}"
+    name = f"elo_minus_{-delta:02d}"
     assert f.format_elo_delta(delta) == f"<:{name}:{with_ids[name]}>"
 
 
@@ -87,8 +87,8 @@ def test_zero_custom_emoji(with_ids):
 def test_partial_ids_fallback_per_value(monkeypatch):
     """Эмодзи без ID → fallback только для этого значения."""
     monkeypatch.setattr(f, "ELO_DELTA_IDS",
-                        {"elo_pos_07": 555})
-    assert f.format_elo_delta(7) == "<:elo_pos_07:555>"
+                        {"elo_plus_07": 555})
+    assert f.format_elo_delta(7) == "<:elo_plus_07:555>"
     assert f.format_elo_delta(8) == "+8"
     assert f.format_elo_delta(-7) == "−7"
     assert f.format_elo_delta(0) == "0"

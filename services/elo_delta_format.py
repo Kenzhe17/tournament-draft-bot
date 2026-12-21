@@ -1,8 +1,8 @@
 """ELO delta → одно кастомное эмодзи на значение (V3).
 
-Пак из 41 эмодзи (assets/emoji/elo_v3/*.png):
-- elo_pos_01..elo_pos_20 — зелёные «+N»;
-- elo_neg_01..elo_neg_20 — красные «−N»;
+Пак из 41 эмодзи (assets/emoji/elo_v2/*.png):
+- elo_plus_01..elo_plus_20 — зелёные «+N»;
+- elo_minus_01..elo_minus_20 — красные «−N»;
 - elo_zero — нейтральный «0».
 
 Дельта ограничена ±MAX_ELO_DELTA (см. storage.weekly_elo_store) —
@@ -17,9 +17,9 @@ Discord emoji IDs: новый набор загружается на серве�
 """
 
 ELO_DELTA_FILES = {
-    **{f"elo_pos_{i:02d}": f"pos_{i:02d}.png" for i in range(1, 21)},
-    **{f"elo_neg_{i:02d}": f"neg_{i:02d}.png" for i in range(1, 21)},
-    "elo_zero": "zero.png",
+    **{f"elo_plus_{i:02d}": f"elo_plus_{i:02d}.png" for i in range(1, 21)},
+    **{f"elo_minus_{i:02d}": f"elo_minus_{i:02d}.png" for i in range(1, 21)},
+    "elo_zero": "elo_zero.png",
 }
 
 # Discord emoji IDs — заполняются после загрузки набора V3
@@ -32,9 +32,9 @@ def _emoji_name(delta: int) -> str | None:
     if delta == 0:
         return "elo_zero"
     if 1 <= delta <= 20:
-        return f"elo_pos_{delta:02d}"
+        return f"elo_plus_{delta:02d}"
     if -20 <= delta <= -1:
-        return f"elo_neg_{-delta:02d}"
+        return f"elo_minus_{-delta:02d}"
     return None
 
 
