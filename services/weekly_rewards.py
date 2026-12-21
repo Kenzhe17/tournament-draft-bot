@@ -17,7 +17,7 @@ import discord
 
 from storage.weekly_rewards_store import (
     VOICE_CATEGORY_ID, clear_channel, create_reward_channel,
-    ensure_period, holder_for, update_voice_state,
+    ensure_period, holder_for, reward_channel_name, update_voice_state,
 )
 
 logger = logging.getLogger(__name__)
@@ -56,7 +56,7 @@ class _NameModal(discord.ui.Modal, title="Название канала"):
                 "Канал недоступен.", ephemeral=True)
             return
         try:
-            await ch.edit(name=self.name.value.strip()[:100])
+            await ch.edit(name=reward_channel_name(self.name.value))
         except discord.HTTPException as exc:
             await interaction.response.send_message(
                 f"Discord отказал: {exc.status}", ephemeral=True)
