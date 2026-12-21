@@ -62,6 +62,10 @@ class OrgSlotState:
         self.guild_id = 0
         self.message_id = 0
         self.channel_id = 0
+        # Авто-освобождение: "role_id:user_id" -> epoch начала
+        # периода без активного турнира в привязанном канале.
+        # Персистится в org_slot.json — переживает рестарт бота.
+        self.idle_since: dict[str, float] = {}
 
     def to_dict(self) -> dict:
         return {
@@ -69,6 +73,7 @@ class OrgSlotState:
             "guild_id": self.guild_id,
             "message_id": self.message_id,
             "channel_id": self.channel_id,
+            "idle_since": self.idle_since,
         }
 
     @classmethod
@@ -78,6 +83,10 @@ class OrgSlotState:
         state.guild_id = data.get("guild_id", 0)
         state.message_id = data.get("message_id", 0)
         state.channel_id = data.get("channel_id", 0)
+        state.idle_since = {
+            str(k): float(v)
+            for k, v in (data.get("idle_since") or {}).items()
+        }
         return state
 
     def get_holders(self, role_id: int) -> list[int]:
