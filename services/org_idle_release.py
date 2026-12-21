@@ -58,8 +58,14 @@ def _tick_file_lock():
 
     Возвращает False через yield, если lock занят живым процессом —
     вызывающий код пропускает тик (другой экземпляр уже работает).
+
+    Stale-lock снимается АТОМАРНЫМ rename в уникальное имя: два
+    процесса не могут оба «убить» чужой свежий lock — rename
+    выигрывает ровно один, остальные получают FileNotFoundError
+    и идут на повторный O_EXCL-create.
     """
     path = _lock_path()
+    _cleanup_stale_locks(path)
     for _attempt in range(2):
         try:
             fd = os.open(
@@ -73,10 +79,19 @@ def _tick_file_lock():
             except OSError:
                 stale = False
             if stale:
+                # Атомарный захват stale-lock: rename удаляет
+                # файл из-под lock-имени за один syscall —
+                # конкурент либо уже сделал rename (у нас
+                # FileNotFoundError → идём на create), либо
+                # создаст свой lock раньше нас (наш create
+                # упадёт → yield False). Двойного входа нет.
+                stale_name = path.with_name(
+                    f"{path.name}.stale.{os.getpid()}."
+                    f"{int(time.time() * 1000)}")
                 try:
-                    path.unlink()
+                    os.rename(path, stale_name)
                 except OSError:
-                    pass
+                    pass  # уже снят конкурентом
                 continue
             yield False
             return
@@ -97,6 +112,20 @@ def _tick_file_lock():
                 pass
         return
     yield False
+
+
+def _cleanup_stale_locks(path) -> None:
+    """Удалить осиротевшие .stale.* файлы lock'а (best-effort)."""
+    try:
+        for p in path.parent.glob(f"{path.name}.stale.*"):
+            try:
+                if (time.time() - p.stat().st_mtime
+                        > _LOCK_STALE_SECONDS):
+                    p.unlink()
+            except OSError:
+                pass
+    except OSError:
+        pass
 
 
 def _role_channel_pairs() -> list[tuple[int, int]]:
@@ -215,6 +244,11 @@ async def _release_holder(
         pass
     _clear_idle(state, role_id, user_id)
 
+    # dedup_key: crash между remove_roles и save_state → следующий
+    # тик повторит освобождение — аудит не дублируется. idle_since
+    # epoch уникален для каждого периода «занятости».
+    _idle_epoch = int(
+        state.idle_since.get(_idle_key(role_id, user_id), 0))
     try:
         from services import tournament_audit_service as audit_svc
         await audit_svc.record(
@@ -225,6 +259,8 @@ async def _release_holder(
             action=audit_svc.A.ORG_ROLE_REVOKE,
             source="organizer",
             after={"role": role_name, "reason": "idle_timeout"},
+            dedup_key=(
+                f"orgidle:{guild.id}:{role_id}:{user_id}:{_idle_epoch}"),
         )
     except Exception:  # noqa: BLE001
         pass

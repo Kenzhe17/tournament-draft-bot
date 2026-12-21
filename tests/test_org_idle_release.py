@@ -117,10 +117,14 @@ def env(tmp_path, monkeypatch):
         lambda gid, cid: tournaments.get((gid, cid)))
     # Lock-файл тоже в tmp — DATA_DIR реальный, подменяем путь.
     monkeypatch.setattr(oir, "_lock_path", lambda: lock_file)
-    # Аудит не должен ходить в PG/файлы pending при тестах.
+    # Аудит не должен ходить в PG/файлы pending при тестах;
+    # вызовы записываем для проверки dedup_key.
     from services import tournament_audit_service as audit_svc
 
+    audit_calls: list[dict] = []
+
     async def _noop_record(**kw):
+        audit_calls.append(kw)
         return None
 
     monkeypatch.setattr(audit_svc, "record", _noop_record)
@@ -130,6 +134,7 @@ def env(tmp_path, monkeypatch):
         "tournaments": tournaments,
         "role_id": ROLE_ID,
         "ch_id": CH_ID,
+        "audit_calls": audit_calls,
     }
 
 
@@ -435,3 +440,107 @@ async def test_file_lock_blocks_second_process(env, tmp_path):
         assert member.roles  # роль не тронута
     finally:
         env["lock_file"].unlink()
+
+
+async def test_stale_lock_broken_by_atomic_rename(env):
+    """Stale lock (mtime > 300с) снимается атомарным rename —
+    тик проходит; свежий lock по-прежнему блокирует."""
+    import os
+    import time as _time
+
+    guild, member, ch, msg = _make_world()
+    _make_state(holders={ROLE_ID: [UID]},
+                observed={f"{ROLE_ID}:{UID}":
+                          oir.IDLE_TIMEOUT_SECONDS})
+    bot = FakeBot(guild)
+
+    # Stale lock: создаём и старим mtime.
+    fd = os.open(str(env["lock_file"]),
+                 os.O_CREAT | os.O_EXCL | os.O_WRONLY)
+    os.write(fd, b"old")
+    os.close(fd)
+    old = _time.time() - oir._LOCK_STALE_SECONDS - 10
+    os.utime(env["lock_file"], (old, old))
+
+    s = await oir.check_org_idle(bot, now=T0)
+    assert s["locked"] is False
+    assert s["released"] == [{"role_id": ROLE_ID, "user_id": UID}]
+    # Lock освобождён после тика.
+    assert not env["lock_file"].exists()
+    # Переименованный stale-файл остался под .stale.* именем.
+    stale_files = list(env["lock_file"].parent.glob(
+        f"{env['lock_file'].name}.stale.*"))
+    assert stale_files  # evidence of atomic rename path
+
+
+async def test_crash_between_discord_and_save_self_heals(env,
+                                                         monkeypatch):
+    """Падение между remove_roles и save_state: Discord-роль уже
+    снята, org_slot.json — старый. Следующий тик подтверждает
+    отсутствие роли без повторного remove_roles, аудит уходит
+    с ТЕМ ЖЕ dedup_key — дубля в PG не будет."""
+    guild, member, ch, msg = _make_world()
+    _make_state(holders={ROLE_ID: [UID]},
+                observed={f"{ROLE_ID}:{UID}":
+                          oir.IDLE_TIMEOUT_SECONDS},
+                idle={f"{ROLE_ID}:{UID}": T0 - 700})
+    bot = FakeBot(guild)
+
+    # Первый тик: remove_roles + audit проходят, save_state падает
+    # — имитация crash до записи org_slot.json.
+    real_save = orv.save_state
+    calls = {"n": 0}
+
+    def flaky_save(state):
+        calls["n"] += 1
+        if calls["n"] == 1:
+            raise RuntimeError("crash before save")
+        return real_save(state)
+
+    monkeypatch.setattr(orv, "save_state", flaky_save)
+    with pytest.raises(RuntimeError):
+        await oir.check_org_idle(bot, now=T0)
+    # Lock освобождён даже при исключении.
+    assert not env["lock_file"].exists()
+    # Discord-роль снята, state на диске — ещё со старым holder.
+    assert member.removed == [ROLE_ID]
+    state_disk = orv.OrgSlotState.from_dict(
+        __import__("json").loads(env["slot_file"].read_text()))
+    assert UID in state_disk.get_holders(ROLE_ID)
+
+    # «Рестарт»: save_state снова работает. Повторный тик видит
+    # держателя из старого файла, но Discord-роль уже снята —
+    # подтверждённое отсутствие, remove_roles НЕ вызывается повторно.
+    monkeypatch.setattr(orv, "save_state", real_save)
+    s = await oir.check_org_idle(bot, now=T0 + TICK)
+    assert s["released"] == [{"role_id": ROLE_ID, "user_id": UID}]
+    assert member.removed == [ROLE_ID]  # без повторного вызова
+    state = orv.load_state()
+    assert UID not in state.get_holders(ROLE_ID)
+    # Аудит записан дважды (crash-тик + повтор), но dedup_key
+    # идентичен — PG-дедупликация отсечёт дубль.
+    keys = [c.get("dedup_key") for c in env["audit_calls"]]
+    assert len(keys) == 2 and keys[0] == keys[1]
+    assert keys[0].startswith(f"orgidle:{GUILD_ID}:{ROLE_ID}:{UID}:")
+
+
+async def test_panel_refresh_failure_keeps_release(env,
+                                                    monkeypatch):
+    """Discord-роль снята, но обновление карточки упало —
+    освобождение не откатывается, ошибка только логируется."""
+    guild, member, ch, msg = _make_world()
+    _make_state(holders={ROLE_ID: [UID]},
+                channel_id=CH_ID, message_id=42,
+                observed={f"{ROLE_ID}:{UID}":
+                          oir.IDLE_TIMEOUT_SECONDS})
+    bot = FakeBot(guild)
+
+    async def boom(mid):
+        raise RuntimeError("message gone")
+
+    monkeypatch.setattr(ch, "fetch_message", boom)
+    s = await oir.check_org_idle(bot, now=T0)
+    assert s["released"] == [{"role_id": ROLE_ID, "user_id": UID}]
+    assert member.removed == [ROLE_ID]
+    state = orv.load_state()
+    assert UID not in state.get_holders(ROLE_ID)
