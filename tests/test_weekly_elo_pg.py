@@ -445,22 +445,21 @@ def _card_text(view) -> str:
 
 
 async def test_elo_card_row_format_and_no_cfg(monkeypatch):
-    """Строка ELO: «ник · N ELO» + дельта отдельной -# subtext
-    строкой; кнопки как у voice/msgs, но без ⚙."""
+    """Строка ELO: «ник — N ELO · дельта» одной строкой;
+    кнопки как у voice/msgs, но без ⚙."""
     from services import elo_delta_format as edf
     monkeypatch.setattr(edf, "ELO_DELTA_IDS", {})  # fallback-режим
     await wes.apply_match_result(GUILD, "card_1", [1], [2])
     view = await ratings_board.render_card("elo", _FakeGuild(), 0)
     text = _card_text(view)
     assert "ELO" in text
-    # Дельта — одним значением на subtext-строке, без стрелок.
+    # Дельта — одним значением в той же строке, без стрелок
+    # и без отдельной subtext-строки (-# только в футере).
     assert "🔼" not in text and "🔽" not in text and "➖" not in text
-    assert "· +" not in text and "· −" not in text and "· -" not in text
+    assert "-# +20" not in text and "-# −20" not in text
     # Победитель: 100+20=120 ELO, дельта +20; проигравший: 80, −20.
-    assert "`1.`" in text and "**120 ELO**" in text
-    assert "**80 ELO**" in text
-    assert "-# +20" in text
-    assert "-# −20" in text
+    assert "`1.`" in text and "**120 ELO** · +20" in text
+    assert "**80 ELO** · −20" in text
     # custom_id кнопок — те же шаблоны, ⚙ для elo нет.
     cids = []
     for item in view.children:
@@ -476,7 +475,7 @@ async def test_elo_card_row_format_and_no_cfg(monkeypatch):
 
 async def test_elo_card_delta_custom_emoji(monkeypatch):
     """С настроенными Discord emoji ID дельта — одно эмодзи V3
-    на subtext-строке (-#), без стрелки и сборки из цифр."""
+    в той же строке после «·», без стрелки и сборки из цифр."""
     from services import elo_delta_format as edf
     ids = {name: 2000 + i
            for i, name in enumerate(edf.ELO_DELTA_FILES)}
@@ -484,10 +483,12 @@ async def test_elo_card_delta_custom_emoji(monkeypatch):
     await wes.apply_match_result(GUILD, "card_emoji", [1], [2])
     view = await ratings_board.render_card("elo", _FakeGuild(), 0)
     text = _card_text(view)
-    # Победитель: дельта +20 → одно эмодзи elo_plus_20 на -# строке.
-    assert f"-# <:elo_plus_20:{ids['elo_plus_20']}>" in text
+    # Победитель: дельта +20 → одно эмодзи elo_plus_20 в строке.
+    assert (f"**120 ELO** · <:elo_plus_20:{ids['elo_plus_20']}>"
+            in text)
     # Проигравший: дельта −20 → elo_minus_20.
-    assert f"-# <:elo_minus_20:{ids['elo_minus_20']}>" in text
+    assert (f"**80 ELO** · <:elo_minus_20:{ids['elo_minus_20']}>"
+            in text)
     # Без старой схемы «стрелка + цифры».
     assert "elo_up" not in text and "elo_g" not in text
     assert "elo_down" not in text and "elo_r" not in text
