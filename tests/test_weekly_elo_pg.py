@@ -900,6 +900,7 @@ async def test_elo_card_heading_custom_emoji(monkeypatch):
     _fake_leaderboard(monkeypatch, 1)
     v = await ratings_board.render_card("elo", _FakeGuild(), 0)
     text = _card_text(v)
+    assert "ノライズ // TOP ELO" in text
     assert "<:002_mwhite:1582518913646723133>" in text
     assert "⚔" not in text
     vv = await ratings_board.render_card("voice", _FakeGuild(), 0)

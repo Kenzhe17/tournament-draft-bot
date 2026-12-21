@@ -35,7 +35,7 @@ SLOT_BY_KIND = {k: f"ratings_{k}" for k in KINDS}
 TITLE_BY_KIND = {
     "voice": "голосовые",
     "msgs": "сообщения",
-    "elo": "ELO",
+    "elo": "TOP ELO",
 }
 # Кастомный эмодзи сообщений (утверждённый набор 002_*).
 _MSGS_EMOJI = "<:002_aheart:1582518881442988194>"
