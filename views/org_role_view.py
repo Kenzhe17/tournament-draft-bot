@@ -150,6 +150,19 @@ def save_state(state: OrgSlotState) -> None:
         pass
 
 
+def clear_idle_marks(state: OrgSlotState, role_id: int,
+                     user_id: int) -> None:
+    """Сбросить накопленное время авто-освобождения держателя.
+
+    Вызывается при любом ручном изменении держателей роли
+    (взять/сдать/админский сброс), чтобы повторное назначение
+    начинало отсчёт 10 минут заново, а не продолжало старый.
+    """
+    key = f"{role_id}:{user_id}"
+    state.idle_since.pop(key, None)
+    state.idle_observed.pop(key, None)
+
+
 def _sep(*, large: bool = False) -> discord.ui.Separator:
     spacing = (
         discord.SeparatorSpacing.large
@@ -302,6 +315,7 @@ async def _handle_role_button(
                 if confirmed:
                     while state.remove_holder(role_id, target_uid):
                         pass
+                    clear_idle_marks(state, role_id, target_uid)
                     _audit_targets.append(target_uid)
                 else:
                     failed_releases.append(target_uid)
@@ -357,6 +371,7 @@ async def _handle_role_button(
                         return
                 while state.remove_holder(role_id, uid):
                     pass
+                clear_idle_marks(state, role_id, uid)
                 state.guild_id = guild.id
                 state.channel_id = interaction.channel_id
                 state.message_id = interaction.message.id
@@ -404,6 +419,7 @@ async def _handle_role_button(
                             pass
                     while state.remove_holder(other_id, uid):
                         pass
+                    clear_idle_marks(state, other_id, uid)
                 try:
                     await member.add_roles(discord_role)
                 except discord.Forbidden:
@@ -422,6 +438,7 @@ async def _handle_role_button(
                         "Роль уже занята.", ephemeral=True
                     )
                     return
+                clear_idle_marks(state, role_id, uid)
                 state.guild_id = guild.id
                 state.channel_id = interaction.channel_id
                 state.message_id = interaction.message.id

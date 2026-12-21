@@ -276,9 +276,8 @@ def _idle_key(role_id: int, user_id: int) -> str:
 
 
 def _clear_idle(state, role_id: int, user_id: int) -> None:
-    key = _idle_key(role_id, user_id)
-    state.idle_since.pop(key, None)
-    state.idle_observed.pop(key, None)
+    from views.org_role_view import clear_idle_marks
+    clear_idle_marks(state, role_id, user_id)
 
 
 async def _refresh_org_panel(guild, state) -> None:
