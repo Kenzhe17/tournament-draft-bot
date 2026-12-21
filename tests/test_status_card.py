@@ -275,8 +275,10 @@ async def test_reinit_does_not_duplicate(env):
 
 
 async def test_parallel_instances_single_card(env, tmp_path):
-    """Два «процесса» (два cog с общим DATA_DIR): file-lock
-    не даёт обоим пройти publish-секцию одновременно."""
+    """Два «процесса» (два cog с общим DATA_DIR): занятый
+    publish-lock не даёт второму инстансу выполнить тик.
+    Механизм-агностично: держим lock через сам context manager
+    (flock на Linux, O_EXCL-файл на Windows)."""
     channel = env.channel
     card = FakeMessage(111, components=_card_components())
     channel.add_message(card)
@@ -285,17 +287,11 @@ async def test_parallel_instances_single_card(env, tmp_path):
     cog2 = presence.PresenceCog(env.bot)
     cog2._sync_ticks = 0
 
-    # Займём file-lock вручную — второй инстанс должен пропустить тик.
-    lock_path = tmp_path / 'status_card_publish.lock'
-    fd = os.open(str(lock_path),
-                 os.O_CREAT | os.O_EXCL | os.O_WRONLY)
-    try:
+    with env.cog._publish_file_lock() as acquired:
+        assert acquired
         await cog2._status_card_once(CHANNEL_ID)
         assert len(channel.sent) == 0
         assert len(card.edits) == 0  # тик пропущен целиком
-    finally:
-        os.close(fd)
-        os.unlink(lock_path)
 
     # После освобождения lock — обычная работа.
     await cog2._status_card_once(CHANNEL_ID)
@@ -374,8 +370,9 @@ async def test_lock_path_fs_error_skips_tick(env, tmp_path):
 
 
 async def test_stale_lock_is_broken_and_tick_runs(env, tmp_path):
-    """Lock старше STALE-порога (упавший процесс) — снимается
-    atomic-rename'ом, тик выполняется."""
+    """Fallback-путь (Windows/O_EXCL): lock старше STALE-порога
+    снимается atomic-rename'ом, тик выполняется, lock свободен.
+    На Linux flock игнорирует mtime — файл не блокирует."""
     import os, time
     lock_path = tmp_path / 'status_card_publish.lock'
     fd = os.open(str(lock_path),
@@ -390,4 +387,6 @@ async def test_stale_lock_is_broken_and_tick_runs(env, tmp_path):
     await env.cog._status_card_once(CHANNEL_ID)
 
     assert len(card.edits) == 1
-    assert not lock_path.exists()  # lock освобождён в finally
+    # Lock свободен: повторный захват успешен на любом механизме.
+    with env.cog._publish_file_lock() as again:
+        assert again

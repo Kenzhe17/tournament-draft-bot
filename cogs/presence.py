@@ -513,14 +513,64 @@ class PresenceCog(commands.Cog):
 
     @contextmanager
     def _publish_file_lock(self):
-        """Межпроцессный lock публикации (O_EXCL + atomic-rename stale).
+        """Межпроцессный lock публикации карточки.
 
-        Rolling deploy Railway: старый и новый контейнер core живут
-        одновременно — оба крутят _status_card_once. Без lock в окне
-        «fetch → send → save_state» возможны две карточки. Lock
-        best-effort: ошибка ФС не блокирует тик.
+        Основной механизм — fcntl.flock (Linux/Railway prod):
+        блокировка держится ядром на open file description всё
+        время публикации и АВТОМАТИЧЕСКИ снимается при смерти
+        процесса — stale-lock сценарии и TOCTOU при снятии
+        не существуют. Lock-файл НЕ удаляется: unlink между
+        close и чужим open создал бы новый inode и сломал бы
+        взаимное исключение.
+
+        На платформах без fcntl (Windows dev) — fallback на
+        O_EXCL-файл с atomic-rename stale-break. В обоих случаях
+        занятый/недоступный lock → yield False → тик пропускается:
+        карточка без защиты не отправляется.
         """
         path = self._lock_path()
+        try:
+            import fcntl
+        except ImportError:
+            fcntl = None
+        if fcntl is not None:
+            fd = None
+            try:
+                path.parent.mkdir(parents=True, exist_ok=True)
+                fd = os.open(str(path), os.O_CREAT | os.O_RDWR)
+                try:
+                    fcntl.flock(fd, fcntl.LOCK_EX | fcntl.LOCK_NB)
+                except OSError:
+                    os.close(fd)
+                    fd = None
+                    logger.info('status card publish lock busy '
+                                'path=%s', path)
+                    yield False
+                    return
+                try:
+                    yield True
+                finally:
+                    try:
+                        fcntl.flock(fd, fcntl.LOCK_UN)
+                    except OSError:
+                        pass
+                    try:
+                        os.close(fd)
+                    except OSError:
+                        pass
+                return
+            except OSError as exc:
+                if fd is not None:
+                    try:
+                        os.close(fd)
+                    except OSError:
+                        pass
+                logger.warning('status card publish lock '
+                               'unavailable path=%s err=%r -> '
+                               'tick skipped', path, exc)
+                yield False
+                return
+        # Fallback (Windows dev): O_EXCL + atomic-rename stale.
         acquired = False
         fd = None
         try:
@@ -536,25 +586,21 @@ class PresenceCog(commands.Cog):
             except OSError:
                 stale = False
             if stale:
-                # TOCTOU-guard: между первым stat и rename
-                # конкурент мог снять stale-lock и создать СВЕЖИЙ.
-                # Повторный stat по st_mtime_ns — если файл сменился,
-                # rename'ить нельзя: сдвинем чужой живой lock.
+                # TOCTOU-guard: re-stat st_mtime_ns перед rename —
+                # не сдвинуть свежий lock конкурента.
                 try:
                     if path.stat().st_mtime_ns != st.st_mtime_ns:
                         stale = False
                 except OSError:
                     stale = False
             if stale:
-                # Атомарный rename: выигрывает ровно один процесс,
-                # остальные получают FileNotFoundError.
                 stale_path = path.with_name(
                     f'{path.name}.stale.{os.getpid()}.'
                     f'{int(time.time() * 1000)}')
                 try:
                     os.rename(path, stale_path)
                 except FileNotFoundError:
-                    pass  # stale уже снял другой процесс
+                    pass
                 except OSError:
                     pass
                 else:
@@ -570,8 +616,6 @@ class PresenceCog(commands.Cog):
                     except OSError:
                         pass
         except OSError as exc:
-            # FS недоступна/нет прав — НЕ публикуем без защиты:
-            # тик пропускается, повтор на следующем интервале.
             logger.warning('status card publish lock unavailable '
                            'path=%s err=%r -> tick skipped', path, exc)
         try:
