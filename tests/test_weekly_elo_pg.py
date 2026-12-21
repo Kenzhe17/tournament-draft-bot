@@ -257,6 +257,53 @@ async def test_players_without_matches_not_listed():
     assert await wes.weekly_rank(GUILD, period, 99) is None
 
 
+# ------------------------------------------------- статистика матчей
+
+
+async def test_user_match_stats_empty():
+    """Игрок без матчей недели: нули, без деления на ноль."""
+    await wes.apply_match_result(GUILD, "st_0", [1], [2])
+    stats = await wes.user_match_stats(GUILD, _week(), 99)
+    assert stats == {"wins": 0, "losses": 0, "matches": 0}
+
+
+async def test_user_match_stats_mixed_results():
+    """Победы и поражения считаются по elo_match_events —
+    только по матчам, реально начислившим ELO."""
+    await wes.apply_match_result(GUILD, "st_1", [1, 3], [2])
+    await wes.apply_match_result(GUILD, "st_2", [2], [1])
+    s1 = await wes.user_match_stats(GUILD, _week(), 1)
+    assert s1 == {"wins": 1, "losses": 1, "matches": 2}
+    # Соратник по команде st_1 — тоже победа.
+    s3 = await wes.user_match_stats(GUILD, _week(), 3)
+    assert s3 == {"wins": 1, "losses": 0, "matches": 1}
+    # st_2: user2 — победитель, user1 — проигравший.
+    s2 = await wes.user_match_stats(GUILD, _week(), 2)
+    assert s2 == {"wins": 1, "losses": 1, "matches": 2}
+
+
+async def test_user_match_stats_only_wins_only_losses():
+    await wes.apply_match_result(GUILD, "st_w1", [1], [2])
+    await wes.apply_match_result(GUILD, "st_w2", [1, 4], [3])
+    await wes.apply_match_result(GUILD, "st_l1", [5], [2])
+    assert await wes.user_match_stats(GUILD, _week(), 1) == {
+        "wins": 2, "losses": 0, "matches": 2}
+    assert await wes.user_match_stats(GUILD, _week(), 2) == {
+        "wins": 0, "losses": 2, "matches": 2}
+
+
+async def test_user_match_stats_week_boundary():
+    """Матчи прошлой недели не попадают в статистику текущей —
+    недельный сброс обнуляет счётчики."""
+    prev = _week() - timedelta(days=7)
+    await wes.apply_match_result(
+        GUILD, "st_prev", [1], [2], period_start=prev)
+    assert await wes.user_match_stats(GUILD, _week(), 1) == {
+        "wins": 0, "losses": 0, "matches": 0}
+    assert await wes.user_match_stats(GUILD, prev, 1) == {
+        "wins": 1, "losses": 0, "matches": 1}
+
+
 # ------------------------------------------------------ недельная ротация
 
 
@@ -337,18 +384,20 @@ def _card_text(view) -> str:
     return "\n".join(out)
 
 
-async def test_elo_card_row_format_and_no_cfg():
-    """Строка ELO: 🟢/🔴 + дельта · total ELO; кнопки как у
-    voice/msgs, но без ⚙."""
+async def test_elo_card_row_format_and_no_cfg(monkeypatch):
+    """Строка ELO: «ник · N ELO · стрелка+цифры» одним
+    TextDisplay; кнопки как у voice/msgs, но без ⚙."""
+    from services import elo_delta_format as edf
+    monkeypatch.setattr(edf, "ELO_EMOJI_IDS", {})  # fallback-режим
     await wes.apply_match_result(GUILD, "card_1", [1], [2])
     view = await ratings_board.render_card("elo", _FakeGuild(), 0)
     text = _card_text(view)
     assert "ELO" in text
-    # Изменение без скобок, правый край через Section accessory.
-    assert "🟢 +20" in text
-    assert "🔴 −20" in text or "🔴 -20" in text
-    # Строка рейтинга: слева ник + ELO, без inline-дельты.
-    assert "· **20 ELO**" in text
+    # FACEIT-формат в fallback: стрелка перед цифрами, без «+»/«−».
+    assert "🟢" not in text and "🔴" not in text
+    assert "· +" not in text and "· −" not in text and "· -" not in text
+    assert "· **20 ELO** · 🔼 20" in text   # победитель: +20
+    assert "· **-20 ELO** · 🔽 20" in text  # рейтинг −20, дельта −20
     # custom_id кнопок — те же шаблоны, ⚙ для elo нет.
     cids = []
     for item in view.children:
@@ -360,6 +409,28 @@ async def test_elo_card_row_format_and_no_cfg():
     assert any(":me" in c for c in cids)
     assert any(":i" in c for c in cids)
     assert not any(":cfg" in c for c in cids)
+
+
+async def test_elo_card_delta_custom_emoji(monkeypatch):
+    """С настроенными Discord emoji ID вся последовательность
+    «стрелка → цветные цифры» — custom emoji в одном TextDisplay."""
+    from services import elo_delta_format as edf
+    ids = {name: 2000 + i
+           for i, name in enumerate(edf.ELO_EMOJI_FILES)}
+    monkeypatch.setattr(edf, "ELO_EMOJI_IDS", ids)
+    await wes.apply_match_result(GUILD, "card_emoji", [1], [2])
+    view = await ratings_board.render_card("elo", _FakeGuild(), 0)
+    text = _card_text(view)
+    # +20 → зелёная стрелка + зелёные цифры 2 и 0 подряд.
+    assert (f"<:elo_up:{ids['elo_up']}> "
+            f"<:elo_g2:{ids['elo_g2']}>"
+            f"<:elo_g0:{ids['elo_g0']}>") in text
+    # −20 → красная стрелка + красные цифры 2 и 0.
+    assert (f"<:elo_down:{ids['elo_down']}> "
+            f"<:elo_r2:{ids['elo_r2']}>"
+            f"<:elo_r0:{ids['elo_r0']}>") in text
+    # Порядок «стрелка перед цифрами» и отсутствие +/- в дельте.
+    assert "· +" not in text and "· −" not in text and "· -" not in text
 
 
 async def test_elo_card_empty_state():
@@ -407,27 +478,27 @@ def _fake_leaderboard(monkeypatch, n: int):
 
 @pytest.mark.parametrize("n", [0, 1, 8, 9, 10])
 async def test_elo_card_fits_cv2_component_limit(monkeypatch, n):
-    """Каждая строка ELO — Section (3 компонента CV2); страница
-    не должна превышать лимит LayoutView в 40 компонентов.
-    Регрессия: 10 строк на странице давали ~41 → ValueError."""
+    """Строки ELO — текст в одном TextDisplay; страница из
+    PAGE_SIZE=10 строк далеко от лимита LayoutView в 40
+    компонентов (регрессия от Section-строк убрана)."""
     _fake_leaderboard(monkeypatch, n)
     view = await ratings_board.render_card("elo", _FakeGuild(), 0)
     assert view._total_children <= 40
 
 
-async def test_elo_card_ten_players_two_pages(monkeypatch):
-    """10 участников → 2 страницы по 9: обе в пределах лимита,
-    10-е место на второй странице, пагинация работает."""
-    _fake_leaderboard(monkeypatch, 10)
+async def test_elo_card_eleven_players_two_pages(monkeypatch):
+    """11 участников → 2 страницы по 10: 11-е место на второй
+    странице, пагинация работает."""
+    _fake_leaderboard(monkeypatch, 11)
     v0 = await ratings_board.render_card("elo", _FakeGuild(), 0)
     assert v0._total_children <= 40
-    assert "`10.`" not in _card_text(v0)
+    assert "`11.`" not in _card_text(v0)
     assert "страница 1/2" in _card_text(v0)
 
     v1 = await ratings_board.render_card("elo", _FakeGuild(), 1)
     assert v1._total_children <= 40
     text1 = _card_text(v1)
-    assert "`10.`" in text1
+    assert "`11.`" in text1
     assert "страница 2/2" in text1
 
 
