@@ -889,3 +889,16 @@ async def test_resync_noop_when_rotation_not_done():
     # TOP-3 по убыванию elo: 300, 120, 87 — все не нулевые.
     assert [(h["rank"], h["user_id"]) for h in holders] == [
         (1, 1), (2, 2), (3, 3)]
+
+
+async def test_elo_card_heading_custom_emoji(monkeypatch):
+    """Заголовок ELO-карточки — кастомный эмодзи 002_mwhite
+    (ID 1582518913646723133), а не unicode ⚔️. Остальные
+    карточки (voice/msgs) не затронуты."""
+    _fake_leaderboard(monkeypatch, 1)
+    v = await ratings_board.render_card("elo", _FakeGuild(), 0)
+    text = _card_text(v)
+    assert "<:002_mwhite:1582518913646723133>" in text
+    assert "⚔" not in text
+    vv = await ratings_board.render_card("voice", _FakeGuild(), 0)
+    assert "⚔" not in _card_text(vv)
