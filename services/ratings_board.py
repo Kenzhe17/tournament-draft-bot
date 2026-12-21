@@ -362,15 +362,15 @@ async def render_card(
             name = names.get(uid)
             who = f"**{name}**" if name else f"<@{uid}>"
             if kind == "elo":
-                # Строка ELO: «ник · N ELO · стрелка+цифры дельты»
-                # одним TextDisplay — custom emoji markup рендерится
-                # в markdown, порядок «стрелка → цифры» сохраняется.
+                # Строка ELO: «ник · N ELO» + дельта отдельной
+                # subtext-строкой (-#) — custom emoji V3 рендерится
+                # в markdown и в subtext меньше основного текста.
                 det = elo_details.get(uid) or {}
                 delta = det.get("last_delta") or 0
                 lines.append(
                     f"`{rank}.` {who}{crown} · "
-                    f"**{_VALUE_FMT[kind](score)}** · "
-                    f"{format_elo_delta(delta)}")
+                    f"**{_VALUE_FMT[kind](score)}**")
+                lines.append(f"-# {format_elo_delta(delta)}")
             else:
                 lines.append(
                     f"`{rank}.` {who}{crown} — "

@@ -38,6 +38,13 @@ _UNKNOWN_PERIOD = date(1970, 1, 1)
 # при позднем восстановлении начислится в свой период).
 MAX_PENDING_ATTEMPTS = 30
 
+# Максимальное изменение рейтинга за один матч. Расчётная дельта
+# формулы ограничивается этим диапазоном, затем применяется
+# нижняя граница elo >= 0 — в last_delta сохраняется фактическая
+# дельта (new_elo - old_elo), а не расчётная.
+MAX_ELO_DELTA = 20
+MIN_ELO = 0
+
 _DDL = """
 CREATE TABLE IF NOT EXISTS weekly_elo (
     guild_id     BIGINT NOT NULL,
@@ -104,6 +111,18 @@ def _loss_delta(diff: float) -> int:
     return -round(20 * _clamp(1 + diff / 200, 0.5, 1.5))
 
 
+def _actual_delta(old_elo: int, calculated: int) -> tuple[int, int]:
+    """(new_elo, actual_delta) с учётом ограничений V3.
+
+    calculated уже ограничен ±MAX_ELO_DELTA; затем рейтинг не
+    может уйти ниже MIN_ELO, поэтому фактическая дельта может
+    быть меньше расчётной по модулю (вплоть до 0).
+    """
+    calculated = max(-MAX_ELO_DELTA, min(MAX_ELO_DELTA, calculated))
+    new_elo = max(MIN_ELO, old_elo + calculated)
+    return new_elo, new_elo - old_elo
+
+
 async def apply_match_result(
     guild_id: int, match_id: str,
     winner_ids: list[int], loser_ids: list[int],
@@ -168,12 +187,16 @@ async def apply_match_result(
 
             deltas: dict[int, int] = {}
             for uid in winners:
-                deltas[uid] = _win_delta(elos[uid] - avg)
+                _, deltas[uid] = _actual_delta(
+                    elos[uid], _win_delta(elos[uid] - avg))
             for uid in losers:
-                deltas[uid] = _loss_delta(elos[uid] - avg)
+                _, deltas[uid] = _actual_delta(
+                    elos[uid], _loss_delta(elos[uid] - avg))
 
             # Upsert в детерминированном порядке user_id — снижает
             # риск deadlock между параллельными матчами.
+            # delta здесь — фактическая (после clamp ±MAX_ELO_DELTA
+            # и границы MIN_ELO), её же видит игрок в карточке.
             for uid in sorted(deltas):
                 delta = deltas[uid]
                 result = "win" if uid in winners else "loss"
