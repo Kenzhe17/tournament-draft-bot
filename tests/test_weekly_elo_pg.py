@@ -397,7 +397,7 @@ async def test_on_match_confirmed_db_error_enqueues_and_recovers(
     real_apply = store.apply_match_result
     state = {"fail": True}
 
-    async def flaky_apply(gid, mid, w, l):
+    async def flaky_apply(gid, mid, w, l, *, period_start=None):
         if state["fail"]:
             raise RuntimeError("db down")
         return await real_apply(gid, mid, w, l)
@@ -439,3 +439,71 @@ async def test_refresh_card_failure_does_not_lose_result(
         bot=object(), guild=_FakeGuild())
     assert res["applied"] is True
     assert await _elo_of(GUILD, _week(), 1) == 20
+
+
+# ------------------------------------------- граница недель (очередь)
+
+
+async def test_pending_event_applies_to_original_period():
+    """Матч подтверждён в прошлой неделе, начисление упало, очередь
+    обработана на следующей — ELO уходит в ИСХОДНЫЙ period_start."""
+    prev = _week() - timedelta(days=7)
+    # Событие «воскресного» матча в очереди с period_start=prev.
+    await wes.enqueue_pending(
+        GUILD, "sun_match", [1, 2], [3], period_start=prev)
+    # Прямая обработка очереди — до ротации.
+    done = await wes.process_pending_elo(GUILD, bot=None)
+    assert done == 1
+    # ELO записан в прошлую неделю, не в текущую.
+    pool = await sdb.get_pool()
+    async with pool.acquire() as conn:
+        r = await conn.fetchrow(
+            """SELECT period_start, elo FROM weekly_elo
+               WHERE guild_id=$1 AND user_id=1""", GUILD)
+    assert r["period_start"] == prev
+    assert r["elo"] == 20
+    # В текущей неделе рейтинга нет.
+    rows, total = await wes.leaderboard(GUILD, _week(), limit=10)
+    assert total == 0
+
+
+async def test_rotation_waits_for_pending_previous_week(
+        monkeypatch):
+    """Пока события прошлой недели в очереди — TOP-3 не
+    фиксируется (неполный рейтинг не становится финальным)."""
+    prev = _week() - timedelta(days=7)
+    # Частично заполненная прошлая неделя + ожидающее событие.
+    await _seed_elo(GUILD, prev, [(1, 300), (2, 200)])
+    await wes.enqueue_pending(
+        GUILD, "sun_pending", [3], [4], period_start=prev)
+
+    # apply падает — событие остаётся в очереди.
+    real_apply = wes.apply_match_result
+
+    async def failing_apply(*a, **kw):
+        raise RuntimeError("db down")
+
+    monkeypatch.setattr(wes, "apply_match_result", failing_apply)
+    holders = await wrs.ensure_period(GUILD, "elo")
+    assert holders == []  # ротация отложена
+
+    # Очередь восстановилась — следующий ensure_period:
+    # сначала обрабатывает событие (в prev-неделю), потом TOP-3.
+    monkeypatch.setattr(wes, "apply_match_result", real_apply)
+    holders = await wrs.ensure_period(GUILD, "elo")
+    assert [(h["rank"], h["user_id"]) for h in holders] == [
+        (1, 1), (2, 2), (3, 3)]
+    # Очередь пуста, повторная обработка не дублирует.
+    assert await wes.process_pending_elo(GUILD, bot=None) == 0
+    pool = await sdb.get_pool()
+    async with pool.acquire() as conn:
+        n = await conn.fetchval(
+            "SELECT COUNT(*) FROM elo_match_events")
+    assert n == 1
+    # ELO игрока 3 — в прошлой неделе.
+    async with pool.acquire() as conn:
+        r = await conn.fetchrow(
+            """SELECT period_start, elo FROM weekly_elo
+               WHERE guild_id=$1 AND user_id=3""", GUILD)
+    # diff = 0 − 125 = −125 → win = round(20·1.5) = +30.
+    assert r["period_start"] == prev and r["elo"] == 30

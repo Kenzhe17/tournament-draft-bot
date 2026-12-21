@@ -184,6 +184,18 @@ async def ensure_period(guild_id: int, kind: str, bot=None) -> list[dict[str, An
         return rows
 
     prev_start = period - timedelta(days=7)
+    if kind == "elo":
+        # Граница недель: сначала догоняем очередь ELO — матчи,
+        # подтверждённые в прошлой неделе, но не начисленные из-за
+        # сбоя, должны попасть в рейтинг ДО фиксации TOP-3.
+        # Если очередь не пуста — неполный TOP-3 не фиксируем.
+        from storage import weekly_elo_store
+        await weekly_elo_store.process_pending_elo(guild_id, bot=bot)
+        if await weekly_elo_store.has_pending_before(guild_id, period):
+            logger.info(
+                "weekly elo: pending events from previous periods "
+                "guild=%s — TOP-3 rotation deferred", guild_id)
+            return []
     top = await _top_n(kind, guild_id, prev_start, period, 3)
     await _log_left_guild_winners(guild_id, top, bot)
     # Каналы старых обладателей собираем ДО удаления строк периода —

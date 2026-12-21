@@ -54,6 +54,7 @@ CREATE TABLE IF NOT EXISTS elo_pending_events (
     id           BIGSERIAL PRIMARY KEY,
     guild_id     BIGINT NOT NULL,
     match_id     TEXT   NOT NULL,
+    period_start DATE   NOT NULL DEFAULT '1970-01-01',
     winner_ids   JSONB  NOT NULL,
     loser_ids    JSONB  NOT NULL,
     attempts     INTEGER NOT NULL DEFAULT 0,
@@ -61,6 +62,10 @@ CREATE TABLE IF NOT EXISTS elo_pending_events (
     created_at   TIMESTAMPTZ NOT NULL DEFAULT now(),
     UNIQUE (guild_id, match_id)
 );
+-- Период матча для событий, поставленных до появления колонки.
+ALTER TABLE elo_pending_events
+    ADD COLUMN IF NOT EXISTS period_start DATE NOT NULL
+    DEFAULT '1970-01-01';
 """
 
 _ready = False
@@ -93,6 +98,7 @@ def _loss_delta(diff: float) -> int:
 async def apply_match_result(
     guild_id: int, match_id: str,
     winner_ids: list[int], loser_ids: list[int],
+    *, period_start: date | None = None,
 ) -> dict[str, Any]:
     """Начислить ELO за один завершённый матч. Идемпотентно.
 
@@ -101,13 +107,17 @@ async def apply_match_result(
     Среднее ELO — по уникальным игрокам, сыгравшим матч в этой
     неделе (текущие значения + участники этого матча с elo=0).
 
+    period_start — период матча. Для событий из очереди повторов
+    передаётся исходная неделя, чтобы результат воскресного матча
+    не «переезжал» в новую неделю.
+
     Возвращает {"applied": bool, "deltas": {uid: delta},
     "period_start": date}.
     """
     from services.ratings_board import week_start_almaty
 
     await _ensure()
-    period = week_start_almaty()
+    period = period_start or week_start_almaty()
     winners = sorted({int(u) for u in winner_ids})
     losers = sorted(
         {int(u) for u in loser_ids} - set(winners))
@@ -266,23 +276,47 @@ async def top_n(
 async def enqueue_pending(
     guild_id: int, match_id: str,
     winner_ids: list[int], loser_ids: list[int],
+    *, period_start: date | None = None,
 ) -> None:
     """Поставить событие в очередь повторной обработки.
 
     Вызывается, когда apply_match_result упал — результат матча
     не теряется: процессор очереди повторит на тиках daily-loop.
+    period_start фиксирует неделю матча — повторное начисление
+    произойдёт в исходный период, даже если очередь обработается
+    после недельной границы.
     """
+    from services.ratings_board import week_start_almaty
+
     await _ensure()
+    period = period_start or week_start_almaty()
     pool = await get_pool()
     async with pool.acquire() as conn:
         await conn.execute(
             """INSERT INTO elo_pending_events
-                 (guild_id, match_id, winner_ids, loser_ids)
-               VALUES ($1,$2,$3::jsonb,$4::jsonb)
+                 (guild_id, match_id, period_start,
+                  winner_ids, loser_ids)
+               VALUES ($1,$2,$3,$4::jsonb,$5::jsonb)
                ON CONFLICT (guild_id, match_id) DO NOTHING""",
-            guild_id, match_id,
+            guild_id, match_id, period,
             json.dumps(sorted({int(u) for u in winner_ids})),
             json.dumps(sorted({int(u) for u in loser_ids})))
+
+
+async def has_pending_before(guild_id: int, period: date) -> bool:
+    """Есть ли в очереди события матчей прошлых недель.
+
+    Пока они не обработаны, TOP-3 предыдущей недели может быть
+    неполным — ротация наград ELO должна подождать.
+    """
+    await _ensure()
+    pool = await get_pool()
+    async with pool.acquire() as conn:
+        n = await conn.fetchval(
+            """SELECT COUNT(*) FROM elo_pending_events
+               WHERE guild_id=$1 AND period_start < $2""",
+            guild_id, period)
+    return bool(n)
 
 
 async def process_pending_elo(guild_id: int, bot=None) -> int:
@@ -309,7 +343,8 @@ async def process_pending_elo(guild_id: int, bot=None) -> int:
             winners = [int(x) for x in (winners_raw or [])]
             losers = [int(x) for x in (losers_raw or [])]
             res = await apply_match_result(
-                guild_id, mid, winners, losers)
+                guild_id, mid, winners, losers,
+                period_start=r["period_start"])
         except Exception as exc:  # noqa: BLE001
             async with pool.acquire() as conn:
                 await conn.execute(

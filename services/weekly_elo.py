@@ -33,17 +33,24 @@ async def on_match_confirmed(
     При сбое начисления событие уходит в очередь повторов.
     """
     from storage import weekly_elo_store as store
+    from services.ratings_board import week_start_almaty
 
+    # Период матча фиксируется в момент подтверждения — событие из
+    # очереди повторов начислится в исходную неделю, даже если
+    # обработается после границы.
+    period = week_start_almaty()
     try:
         res = await store.apply_match_result(
-            guild_id, match_id, winner_ids, loser_ids)
+            guild_id, match_id, winner_ids, loser_ids,
+            period_start=period)
     except Exception as exc:  # noqa: BLE001
         logger.exception(
             "weekly elo apply failed guild=%s match=%s", guild_id,
             match_id)
         try:
             await store.enqueue_pending(
-                guild_id, match_id, winner_ids, loser_ids)
+                guild_id, match_id, winner_ids, loser_ids,
+                period_start=period)
             # Немедленная повторная попытка из очереди — закрывает
             # случайный транзиентный сбой без ожидания тика.
             await store.process_pending_elo(guild_id, bot=bot)
