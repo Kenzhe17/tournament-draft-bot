@@ -29,6 +29,15 @@ logger = logging.getLogger(__name__)
 
 _DDL_LOCK_KEY = 0x57454C4F31  # "WELO1"
 
+# period_start по умолчанию для строк, созданных до появления
+# колонки — sentinel «период неизвестен», восстанавливается
+# из created_at при обработке.
+_UNKNOWN_PERIOD = date(1970, 1, 1)
+# После стольких неудачных попыток событие перестаёт блокировать
+# недельную ротацию TOP-3 (остаётся в очереди и ретраится дальше —
+# при позднем восстановлении начислится в свой период).
+MAX_PENDING_ATTEMPTS = 30
+
 _DDL = """
 CREATE TABLE IF NOT EXISTS weekly_elo (
     guild_id     BIGINT NOT NULL,
@@ -314,8 +323,9 @@ async def has_pending_before(guild_id: int, period: date) -> bool:
     async with pool.acquire() as conn:
         n = await conn.fetchval(
             """SELECT COUNT(*) FROM elo_pending_events
-               WHERE guild_id=$1 AND period_start < $2""",
-            guild_id, period)
+               WHERE guild_id=$1 AND period_start < $2
+                 AND attempts < $3""",
+            guild_id, period, MAX_PENDING_ATTEMPTS)
     return bool(n)
 
 
@@ -342,9 +352,19 @@ async def process_pending_elo(guild_id: int, bot=None) -> int:
                 losers_raw = json.loads(losers_raw)
             winners = [int(x) for x in (winners_raw or [])]
             losers = [int(x) for x in (losers_raw or [])]
+            # Legacy-строки без period_start (sentinel 1970-01-01):
+            # неделя матча восстанавливается по created_at —
+            # момент постановки в очередь ≈ подтверждение результата.
+            period = r["period_start"]
+            if period == _UNKNOWN_PERIOD:
+                from services.ratings_board import week_start_almaty
+                created = r["created_at"]
+                period = (week_start_almaty(created)
+                          if created is not None
+                          else week_start_almaty())
             res = await apply_match_result(
                 guild_id, mid, winners, losers,
-                period_start=r["period_start"])
+                period_start=period)
         except Exception as exc:  # noqa: BLE001
             async with pool.acquire() as conn:
                 await conn.execute(

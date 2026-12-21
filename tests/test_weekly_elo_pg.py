@@ -10,7 +10,7 @@ from __future__ import annotations
 
 import asyncio
 import os
-from datetime import date, timedelta
+from datetime import date, datetime, timedelta, timezone
 
 import pytest
 import pytest_asyncio
@@ -507,3 +507,75 @@ async def test_rotation_waits_for_pending_previous_week(
                WHERE guild_id=$1 AND user_id=3""", GUILD)
     # diff = 0 − 125 = −125 → win = round(20·1.5) = +30.
     assert r["period_start"] == prev and r["elo"] == 30
+
+
+# ------------------------------------------- аудит: legacy + cap
+
+
+async def test_legacy_pending_row_derives_period_from_created_at():
+    """Строка очереди без period_start (sentinel 1970-01-01,
+    создана до появления колонки) — неделя восстанавливается
+    из created_at, а не пишется в мусорный период."""
+    prev = _week() - timedelta(days=7)
+    # created_at — среда прошлой недели (Almaty, UTC+5):
+    # week_start_almaty(created_at) == prev при любой дате запуска.
+    created = datetime.combine(
+        prev + timedelta(days=2), datetime.min.time(),
+        tzinfo=timezone(timedelta(hours=5))) + timedelta(hours=12)
+    await wes._ensure()
+    pool = await sdb.get_pool()
+    async with pool.acquire() as conn:
+        await conn.execute(
+            """INSERT INTO elo_pending_events
+                 (guild_id, match_id, period_start,
+                  winner_ids, loser_ids, created_at)
+               VALUES ($1,'legacy_1',$2,$3::jsonb,$4::jsonb,$5)""",
+            GUILD, date(1970, 1, 1), "[1,2]", "[3]", created)
+    done = await wes.process_pending_elo(GUILD, bot=None)
+    assert done == 1
+    async with pool.acquire() as conn:
+        r = await conn.fetchrow(
+            """SELECT period_start, elo FROM weekly_elo
+               WHERE guild_id=$1 AND user_id=1""", GUILD)
+    # Неделя восстановлена из created_at = prev.
+    assert r["period_start"] == prev
+    assert r["elo"] == 20
+
+
+async def test_pending_attempts_cap_unblocks_rotation(
+        monkeypatch):
+    """Событие с attempts >= MAX_PENDING_ATTEMPTS продолжает
+    ретраиться, но больше не блокирует фиксацию TOP-3."""
+    prev = _week() - timedelta(days=7)
+    await _seed_elo(GUILD, prev, [(1, 300), (2, 200)])
+    await wes.enqueue_pending(
+        GUILD, "stuck_match", [3], [4], period_start=prev)
+    pool = await sdb.get_pool()
+    async with pool.acquire() as conn:
+        await conn.execute(
+            """UPDATE elo_pending_events
+               SET attempts=$3 WHERE guild_id=$1 AND match_id=$2""",
+            GUILD, "stuck_match", wes.MAX_PENDING_ATTEMPTS)
+
+    # apply продолжает падать — событие не обрабатывается, но
+    # ротация не блокируется: TOP-3 фиксируется без этого матча.
+    real_apply = wes.apply_match_result
+
+    async def failing_apply(*a, **kw):
+        raise RuntimeError("still down")
+
+    monkeypatch.setattr(wes, "apply_match_result", failing_apply)
+    assert not await wes.has_pending_before(GUILD, _week())
+    holders = await wrs.ensure_period(GUILD, "elo")
+    assert [(h["rank"], h["user_id"]) for h in holders] == [
+        (1, 1), (2, 2)]
+
+    # Событие остаётся в очереди и при восстановлении БД
+    # всё равно будет применено в свой период.
+    monkeypatch.setattr(wes, "apply_match_result", real_apply)
+    assert await wes.process_pending_elo(GUILD, bot=None) == 1
+    async with pool.acquire() as conn:
+        r = await conn.fetchrow(
+            """SELECT period_start, elo FROM weekly_elo
+               WHERE guild_id=$1 AND user_id=3""", GUILD)
+    assert r["period_start"] == prev
