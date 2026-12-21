@@ -20,18 +20,15 @@ from typing import Any
 import discord
 
 from services import panel_binding_guard
-from services.elo_delta_format import (
-    elo_delta_arrow, elo_delta_digits, format_elo_delta)
+from services.elo_delta_format import format_elo_delta
 from utils.design import social_style
 
 logger = logging.getLogger(__name__)
 
 PAGE_SIZE = 10
-# ELO: каждая строка рейтинга — отдельный Section (текст +
-# accessory-кнопка дельты), CV2 LayoutView ограничен 40
-# компонентами: 10 строк дают ~41 → render_card падал бы на
-# полном странице. Для elo — 9 строк на страницу.
-_PAGE_SIZE = {"voice": 10, "msgs": 10, "elo": 9}
+# Все строки рейтинга — текстовые линии в одном TextDisplay,
+# CV2 LayoutView ограничен 40 компонентами и страница из
+# PAGE_SIZE строк им не угрожает.
 
 KINDS = ("voice", "msgs", "elo")
 SLOT_BY_KIND = {k: f"ratings_{k}" for k in KINDS}
@@ -300,7 +297,7 @@ async def render_card(
     if kind not in KINDS:
         raise ValueError(f"unknown rating kind: {kind}")
     start = week_start_almaty()
-    page_size = _PAGE_SIZE.get(kind, PAGE_SIZE)
+    page_size = PAGE_SIZE
     rows, total = await _rows(
         kind, guild.id, start, page_size, page * page_size)
     pages = max(1, (total + page_size - 1) // page_size)
@@ -327,7 +324,8 @@ async def render_card(
     reward_names = await _display_names(
         guild, [int(r["user_id"]) for r in reward_rows])
     names = await _display_names(guild, [uid for uid, _ in rows])
-    # ELO: последние изменения (🟢/🔴 + дельта) для строк рейтинга.
+    # ELO: последние изменения (стрелка + цветные цифры) для
+    # строк рейтинга.
     elo_details: dict[int, dict] = {}
     if kind == "elo" and rows:
         try:
@@ -343,7 +341,6 @@ async def render_card(
             if reward_names.get(int(r["user_id"]))
             else f"<@{int(r['user_id'])}>"
             for r in reward_rows) + "\n\n"
-    row_sections: list = []
     if rows:
         lines = []
         for rank, (uid, score) in enumerate(
@@ -352,30 +349,20 @@ async def render_card(
             name = names.get(uid)
             who = f"**{name}**" if name else f"<@{uid}>"
             if kind == "elo":
-                # Строка ELO: слева «ник — N ELO» + цветные цифры
-                # дельты, справа стрелка направления — Section
-                # accessory-кнопкой (один emoji-слот), Discord сам
-                # прижимает её к правому краю.
+                # Строка ELO: «ник · N ELO · стрелка+цифры дельты»
+                # одним TextDisplay — custom emoji markup рендерится
+                # в markdown, порядок «стрелка → цифры» сохраняется.
                 det = elo_details.get(uid) or {}
                 delta = det.get("last_delta") or 0
-                badge = discord.ui.Button(
-                    emoji=elo_delta_arrow(delta),
-                    style=discord.ButtonStyle.secondary,
-                    disabled=True)
-                row_sections.append(discord.ui.Section(
-                    discord.ui.TextDisplay(content=(
-                        f"`{rank}.` {who}{crown} · "
-                        f"**{_VALUE_FMT[kind](score)}** · "
-                        f"{elo_delta_digits(delta)}")),
-                    accessory=badge))
+                lines.append(
+                    f"`{rank}.` {who}{crown} · "
+                    f"**{_VALUE_FMT[kind](score)}** · "
+                    f"{format_elo_delta(delta)}")
             else:
                 lines.append(
                     f"`{rank}.` {who}{crown} — "
                     f"**{_VALUE_FMT[kind](score)}**")
-        if kind == "elo":
-            body = head + "\n\n" + reward_line
-        else:
-            body = head + "\n\n" + reward_line + "\n".join(lines)
+        body = head + "\n\n" + reward_line + "\n".join(lines)
     else:
         body = head + "\n\n" + reward_line + "за эту неделю пока нет записей"
     if len(body) > 1900:
@@ -424,8 +411,6 @@ async def render_card(
     view = discord.ui.LayoutView(timeout=None)
     container = discord.ui.Container()
     container.add_item(head_component)
-    for sec in row_sections:
-        container.add_item(sec)
     container.add_item(discord.ui.Separator())
     container.add_item(discord.ui.TextDisplay(
         content=f"-# страница {page + 1}/{pages} · райз // "

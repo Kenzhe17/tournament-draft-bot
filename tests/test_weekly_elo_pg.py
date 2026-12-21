@@ -338,18 +338,17 @@ def _card_text(view) -> str:
 
 
 async def test_elo_card_row_format_and_no_cfg():
-    """Строка ELO: цветные цифры дельты в тексте + стрелка
-    accessory; кнопки как у voice/msgs, но без ⚙."""
+    """Строка ELO: «ник · N ELO · стрелка+цифры» одним
+    TextDisplay; кнопки как у voice/msgs, но без ⚙."""
     await wes.apply_match_result(GUILD, "card_1", [1], [2])
     view = await ratings_board.render_card("elo", _FakeGuild(), 0)
     text = _card_text(view)
     assert "ELO" in text
-    # FACEIT-формат: без «+»/«−» у дельты, дельта — отдельный
-    # сегмент «· N» после рейтинга (рейтинг сам может быть < 0).
+    # FACEIT-формат в fallback: стрелка перед цифрами, без «+»/«−».
     assert "🟢" not in text and "🔴" not in text
     assert "· +" not in text and "· −" not in text and "· -" not in text
-    assert "· **20 ELO** · 20" in text   # победитель: +20
-    assert "· **-20 ELO** · 20" in text  # проигравший: рейтинг −20, дельта 20
+    assert "· **20 ELO** · 🔼 20" in text   # победитель: +20
+    assert "· **-20 ELO** · 🔽 20" in text  # рейтинг −20, дельта −20
     # custom_id кнопок — те же шаблоны, ⚙ для elo нет.
     cids = []
     for item in view.children:
@@ -364,8 +363,8 @@ async def test_elo_card_row_format_and_no_cfg():
 
 
 async def test_elo_card_delta_custom_emoji(monkeypatch):
-    """С настроенными Discord emoji ID: цифры дельты — custom
-    emoji в тексте строки, стрелка — в accessory-кнопке."""
+    """С настроенными Discord emoji ID вся последовательность
+    «стрелка → цветные цифры» — custom emoji в одном TextDisplay."""
     from services import elo_delta_format as edf
     ids = {name: 2000 + i
            for i, name in enumerate(edf.ELO_EMOJI_FILES)}
@@ -373,23 +372,16 @@ async def test_elo_card_delta_custom_emoji(monkeypatch):
     await wes.apply_match_result(GUILD, "card_emoji", [1], [2])
     view = await ratings_board.render_card("elo", _FakeGuild(), 0)
     text = _card_text(view)
-    # +20 → зелёные цифры 2 и 0 в тексте строки.
-    assert (f"<:elo_g2:{ids['elo_g2']}>"
+    # +20 → зелёная стрелка + зелёные цифры 2 и 0 подряд.
+    assert (f"<:elo_up:{ids['elo_up']}> "
+            f"<:elo_g2:{ids['elo_g2']}>"
             f"<:elo_g0:{ids['elo_g0']}>") in text
-    # Стрелки — emoji accessory-кнопок (не попадают в text-labels).
-    arrows = []
-
-    def walk(items):
-        for it in items:
-            acc = getattr(it, "accessory", None)
-            if acc is not None:
-                arrows.append(getattr(acc, "emoji", None))
-            walk(getattr(it, "children", []) or [])
-
-    walk(getattr(view, "children", []) or [])
-    names = {str(a) for a in arrows if a is not None}
-    assert any("elo_up" in s for s in names)
-    assert any("elo_down" in s for s in names)
+    # −20 → красная стрелка + красные цифры 2 и 0.
+    assert (f"<:elo_down:{ids['elo_down']}> "
+            f"<:elo_r2:{ids['elo_r2']}>"
+            f"<:elo_r0:{ids['elo_r0']}>") in text
+    # Порядок «стрелка перед цифрами» и отсутствие +/- в дельте.
+    assert "· +" not in text and "· −" not in text and "· -" not in text
 
 
 async def test_elo_card_empty_state():
@@ -410,27 +402,27 @@ def _fake_leaderboard(monkeypatch, n: int):
 
 @pytest.mark.parametrize("n", [0, 1, 8, 9, 10])
 async def test_elo_card_fits_cv2_component_limit(monkeypatch, n):
-    """Каждая строка ELO — Section (3 компонента CV2); страница
-    не должна превышать лимит LayoutView в 40 компонентов.
-    Регрессия: 10 строк на странице давали ~41 → ValueError."""
+    """Строки ELO — текст в одном TextDisplay; страница из
+    PAGE_SIZE=10 строк далеко от лимита LayoutView в 40
+    компонентов (регрессия от Section-строк убрана)."""
     _fake_leaderboard(monkeypatch, n)
     view = await ratings_board.render_card("elo", _FakeGuild(), 0)
     assert view._total_children <= 40
 
 
-async def test_elo_card_ten_players_two_pages(monkeypatch):
-    """10 участников → 2 страницы по 9: обе в пределах лимита,
-    10-е место на второй странице, пагинация работает."""
-    _fake_leaderboard(monkeypatch, 10)
+async def test_elo_card_eleven_players_two_pages(monkeypatch):
+    """11 участников → 2 страницы по 10: 11-е место на второй
+    странице, пагинация работает."""
+    _fake_leaderboard(monkeypatch, 11)
     v0 = await ratings_board.render_card("elo", _FakeGuild(), 0)
     assert v0._total_children <= 40
-    assert "`10.`" not in _card_text(v0)
+    assert "`11.`" not in _card_text(v0)
     assert "страница 1/2" in _card_text(v0)
 
     v1 = await ratings_board.render_card("elo", _FakeGuild(), 1)
     assert v1._total_children <= 40
     text1 = _card_text(v1)
-    assert "`10.`" in text1
+    assert "`11.`" in text1
     assert "страница 2/2" in text1
 
 
