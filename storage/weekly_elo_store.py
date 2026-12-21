@@ -382,6 +382,21 @@ async def process_pending_elo(guild_id: int, bot=None) -> int:
                 "DELETE FROM elo_pending_events WHERE id=$1",
                 r["id"])
         done += 1
+        # Позднее событие прошлой недели могло примениться ПОСЛЕ
+        # фиксации TOP-3 (событие доходило до MAX_PENDING_ATTEMPTS
+        # и не блокировало ротацию) — снимок weekly_rewards
+        # пересинхронизируем, иначе история разойдётся с weekly_elo.
+        if res.get("applied") and res.get("period_start"):
+            try:
+                from services.ratings_board import week_start_almaty
+                from storage.weekly_rewards_store import (
+                    resync_elo_winners)
+                if res["period_start"] < week_start_almaty():
+                    await resync_elo_winners(guild_id)
+            except Exception:  # noqa: BLE001
+                logger.exception(
+                    "weekly elo winners resync failed guild=%s",
+                    guild_id)
         if res.get("applied") and bot is not None and guild is not None:
             await refresh_elo_card(bot, guild)
     return done

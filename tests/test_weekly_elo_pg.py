@@ -603,3 +603,79 @@ async def test_same_match_id_concurrent_single_credit():
     assert n == 1
     # Первая неделя, среднее = (0+0)/2 = 0 → diff=0 → win +20.
     assert elo1 == 20
+
+
+async def test_late_pending_resyncs_frozen_top3():
+    """Регрессия: capped-событие применилось к прошлой неделе
+    ПОСЛЕ фиксации TOP-3 — снимок weekly_rewards пересинхронизируется,
+    дублей и повторных наград нет, текущая неделя не тронута."""
+    prev = _week() - timedelta(days=7)
+    cur = _week()
+    # Прошлая неделя: два игрока, TOP-3 текущей недели = они.
+    await _seed_elo(GUILD, prev, [(1, 300), (2, 290)])
+    holders = await wrs.ensure_period(GUILD, "elo")
+    assert [(h["rank"], h["user_id"]) for h in holders] == [
+        (1, 1), (2, 2)]
+
+    # «Воскресный» матч в очереди: игрок 3 обыгрывает игрока 1.
+    # attempts на капе — ротация уже не заблокирована.
+    await wes.enqueue_pending(
+        GUILD, "late_win", [3], [1], period_start=prev)
+    pool = await sdb.get_pool()
+    async with pool.acquire() as conn:
+        await conn.execute(
+            """UPDATE elo_pending_events SET attempts=$3
+               WHERE guild_id=$1 AND match_id=$2""",
+            GUILD, "late_win", wes.MAX_PENDING_ATTEMPTS)
+
+    done = await wes.process_pending_elo(GUILD, bot=None)
+    assert done == 1
+
+    # weekly_elo прошлой недели обновлён: avg=(300+290)/4=147.5,
+    # uid3 diff=-147.5 → +30; uid1 diff=+152.5 → -30.
+    async with pool.acquire() as conn:
+        for uid, elo in ((3, 30), (1, 270)):
+            r = await conn.fetchrow(
+                """SELECT elo FROM weekly_elo
+                   WHERE guild_id=$1 AND period_start=$2
+                     AND user_id=$3""",
+                GUILD, prev, uid)
+            assert r["elo"] == elo
+        # Снимок пересчитан: 2:290 > 1:270 > 3:30 — новый TOP-3.
+        rows = await conn.fetch(
+            """SELECT rank, user_id FROM weekly_rewards
+               WHERE guild_id=$1 AND kind='elo' AND period_start=$2
+               ORDER BY rank""", GUILD, cur)
+    assert [(int(r["rank"]), int(r["user_id"])) for r in rows] == [
+        (1, 2), (2, 1), (3, 3)]
+    # Дублей нет — ровно 3 строки текущего периода.
+    assert len(rows) == 3
+    # Текущая неделя ELO не создана — событие ушло в prev.
+    async with pool.acquire() as conn:
+        n = await conn.fetchval(
+            """SELECT COUNT(*) FROM weekly_elo
+               WHERE guild_id=$1 AND period_start=$2""",
+            GUILD, cur)
+    assert n == 0
+    # Повторная обработка ничего не меняет.
+    assert await wes.process_pending_elo(GUILD, bot=None) == 0
+    holders = await wrs.ensure_period(GUILD, "elo")
+    assert [(h["rank"], h["user_id"]) for h in holders] == [
+        (1, 2), (2, 1), (3, 3)]
+
+
+async def test_resync_noop_when_rotation_not_done():
+    """Если ротация ещё не зафиксирована — resync ничего не делает,
+    ensure_period позже посчитает TOP-3 со всеми событиями."""
+    prev = _week() - timedelta(days=7)
+    await _seed_elo(GUILD, prev, [(1, 300)])
+    await wes.enqueue_pending(
+        GUILD, "early_evt", [2], [3], period_start=prev)
+    assert await wes.process_pending_elo(GUILD, bot=None) == 1
+    # Строк weekly_rewards ещё нет — resync вернул False, но и
+    # ensure_period теперь считает TOP-3 с уже применённым матчем.
+    holders = await wrs.ensure_period(GUILD, "elo")
+    # avg=(300+0+0)/3=100; uid2 diff=-100 → win +25, uid3 → −10.
+    # TOP-3 по убыванию elo среди не нулевых: 300, 25, −10.
+    assert [(h["rank"], h["user_id"]) for h in holders] == [
+        (1, 1), (2, 2), (3, 3)]
