@@ -368,6 +368,33 @@ async def test_elo_card_empty_state():
     assert "пока нет записей" in text
 
 
+async def test_elo_card_thumbnail_asset():
+    """Thumbnail ELO-карточки — утверждённый ratings_elo.png:
+    Section accessory с attachment:// и файл в assets/panels,
+    PANEL_ART прикрепляет его при publish."""
+    from pathlib import Path
+
+    from services import d8_panels
+
+    view = await ratings_board.render_card("elo", _FakeGuild(), 0)
+    media = []
+
+    def walk(items):
+        for it in items or []:
+            acc = getattr(it, "accessory", None)
+            if acc is not None:
+                m = getattr(acc, "media", None)
+                media.append(getattr(m, "url", m))
+            walk(getattr(it, "children", []) or [])
+
+    walk(getattr(view, "children", []) or [])
+    assert "attachment://ratings_elo.png" in media
+    art = (Path(ratings_board.__file__).resolve().parent.parent
+           / "assets" / "panels" / "ratings_elo.png")
+    assert art.exists()
+    assert "ratings_elo.png" in d8_panels.PANEL_ART["ratings_elo"]
+
+
 async def test_on_match_confirmed_success_refreshes_card(
         monkeypatch):
     """После успешного начисления карточка обновляется через

@@ -378,7 +378,8 @@ async def render_card(
     # Утверждённая иллюстрация из дизайн-превью (assets/panels).
     # attachment:// резолвится из файлов, приложенных при publish_panel.
     art = {"voice": "ratings_voice.jpg",
-           "msgs": "ratings_msgs.png"}.get(kind)
+           "msgs": "ratings_msgs.png",
+           "elo": "ratings_elo.png"}.get(kind)
     art_path = (
         __import__("pathlib").Path(__file__).resolve().parent.parent
         / "assets" / "panels" / art
