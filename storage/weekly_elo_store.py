@@ -464,6 +464,62 @@ async def process_pending_elo(guild_id: int, bot=None) -> int:
     return done
 
 
+# Разовая миграция V3: полный сброс Weekly ELO — все игроки
+# начинают новый период со START_ELO (DEFAULT_ELO=100).
+_RESET_MIGRATION = "reset_weekly_elo_v3_2026"
+
+
+async def reset_all_elo() -> bool:
+    """Полный сброс Weekly ELO для всех гильдий. Идемпотентно.
+
+    Маркер в db_migrations: повторный запуск — no-op (даже если
+    маркер потерян, DELETE-ы сами по себе безопасны). Одна
+    транзакция: weekly_elo, elo_match_events и elo_pending_events
+    очищаются полностью (матчи/победы/поражения/win rate/дельты
+    обнуляются), из weekly_rewards удаляются только строки
+    kind='elo' (история TOP-3). Голосовой и текстовый рейтинги,
+    турниры, REP, профили и прочие данные не затрагиваются.
+
+    Новые/вернувшиеся игроки стартуют с DEFAULT_ELO=100 при
+    следующем матче (см. apply_match_result).
+
+    Возвращает True, если сброс был применён.
+    """
+    await _ensure()
+    from storage import weekly_rewards_store as _wrs
+    await _wrs._ensure()
+    pool = await get_pool()
+    async with pool.acquire() as conn:
+        async with conn.transaction():
+            await conn.execute(
+                """CREATE TABLE IF NOT EXISTS db_migrations (
+                       migration_name TEXT PRIMARY KEY,
+                       applied_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
+                   )""")
+            done = await conn.fetchval(
+                """SELECT EXISTS (
+                       SELECT 1 FROM db_migrations
+                       WHERE migration_name=$1)""",
+                _RESET_MIGRATION)
+            if done:
+                return False
+            await conn.execute("DELETE FROM weekly_elo")
+            await conn.execute("DELETE FROM elo_match_events")
+            await conn.execute("DELETE FROM elo_pending_events")
+            await conn.execute(
+                "DELETE FROM weekly_rewards WHERE kind='elo'")
+            await conn.execute(
+                """INSERT INTO db_migrations (migration_name)
+                   VALUES ($1) ON CONFLICT DO NOTHING""",
+                _RESET_MIGRATION)
+    logger.warning(
+        "weekly elo FULL RESET applied (migration %s): "
+        "weekly_elo/elo_match_events/elo_pending_events cleared, "
+        "weekly_rewards kind='elo' removed",
+        _RESET_MIGRATION)
+    return True
+
+
 async def refresh_elo_card(bot, guild) -> str | None:
     """Немедленное обновление карточки ELO Activity (edit in-place).
 

@@ -35,7 +35,7 @@ SLOT_BY_KIND = {k: f"ratings_{k}" for k in KINDS}
 TITLE_BY_KIND = {
     "voice": "голосовые",
     "msgs": "сообщения",
-    "elo": "ELO",
+    "elo": "TOP ELO",
 }
 # Кастомный эмодзи сообщений (утверждённый набор 002_*).
 _MSGS_EMOJI = "<:002_aheart:1582518881442988194>"
@@ -366,15 +366,14 @@ async def render_card(
             name = names.get(uid)
             who = f"**{name}**" if name else f"<@{uid}>"
             if kind == "elo":
-                # Строка ELO: «ник · N ELO» + дельта отдельной
-                # subtext-строкой (-#) — custom emoji V3 рендерится
-                # в markdown и в subtext меньше основного текста.
+                # Строка ELO: «ник — N ELO · дельта» одной строкой;
+                # дельта — одно эмодзи V3 (или текстовый fallback).
                 det = elo_details.get(uid) or {}
                 delta = det.get("last_delta") or 0
                 lines.append(
-                    f"`{rank}.` {who}{crown} · "
-                    f"**{_VALUE_FMT[kind](score)}**")
-                lines.append(f"-# {format_elo_delta(delta)}")
+                    f"`{rank}.` {who}{crown} — "
+                    f"**{_VALUE_FMT[kind](score)}** · "
+                    f"{format_elo_delta(delta)}")
             else:
                 lines.append(
                     f"`{rank}.` {who}{crown} — "

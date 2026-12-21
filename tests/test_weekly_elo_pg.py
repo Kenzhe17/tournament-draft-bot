@@ -53,7 +53,8 @@ async def _reset():
     pool = await sdb.get_pool()
     async with pool.acquire() as conn:
         for t in ("weekly_elo", "elo_match_events",
-                  "elo_pending_events", "weekly_rewards"):
+                  "elo_pending_events", "weekly_rewards",
+                  "db_migrations"):
             await conn.execute(f"DROP TABLE IF EXISTS {t}")
     wes._ready = False
     wrs._ready = False
@@ -445,22 +446,21 @@ def _card_text(view) -> str:
 
 
 async def test_elo_card_row_format_and_no_cfg(monkeypatch):
-    """Строка ELO: «ник · N ELO» + дельта отдельной -# subtext
-    строкой; кнопки как у voice/msgs, но без ⚙."""
+    """Строка ELO: «ник — N ELO · дельта» одной строкой;
+    кнопки как у voice/msgs, но без ⚙."""
     from services import elo_delta_format as edf
     monkeypatch.setattr(edf, "ELO_DELTA_IDS", {})  # fallback-режим
     await wes.apply_match_result(GUILD, "card_1", [1], [2])
     view = await ratings_board.render_card("elo", _FakeGuild(), 0)
     text = _card_text(view)
     assert "ELO" in text
-    # Дельта — одним значением на subtext-строке, без стрелок.
+    # Дельта — одним значением в той же строке, без стрелок
+    # и без отдельной subtext-строки (-# только в футере).
     assert "🔼" not in text and "🔽" not in text and "➖" not in text
-    assert "· +" not in text and "· −" not in text and "· -" not in text
+    assert "-# +20" not in text and "-# −20" not in text
     # Победитель: 100+20=120 ELO, дельта +20; проигравший: 80, −20.
-    assert "`1.`" in text and "**120 ELO**" in text
-    assert "**80 ELO**" in text
-    assert "-# +20" in text
-    assert "-# −20" in text
+    assert "`1.`" in text and "**120 ELO** · +20" in text
+    assert "**80 ELO** · −20" in text
     # custom_id кнопок — те же шаблоны, ⚙ для elo нет.
     cids = []
     for item in view.children:
@@ -476,7 +476,7 @@ async def test_elo_card_row_format_and_no_cfg(monkeypatch):
 
 async def test_elo_card_delta_custom_emoji(monkeypatch):
     """С настроенными Discord emoji ID дельта — одно эмодзи V3
-    на subtext-строке (-#), без стрелки и сборки из цифр."""
+    в той же строке после «·», без стрелки и сборки из цифр."""
     from services import elo_delta_format as edf
     ids = {name: 2000 + i
            for i, name in enumerate(edf.ELO_DELTA_FILES)}
@@ -484,10 +484,12 @@ async def test_elo_card_delta_custom_emoji(monkeypatch):
     await wes.apply_match_result(GUILD, "card_emoji", [1], [2])
     view = await ratings_board.render_card("elo", _FakeGuild(), 0)
     text = _card_text(view)
-    # Победитель: дельта +20 → одно эмодзи elo_plus_20 на -# строке.
-    assert f"-# <:elo_plus_20:{ids['elo_plus_20']}>" in text
+    # Победитель: дельта +20 → одно эмодзи elo_plus_20 в строке.
+    assert (f"**120 ELO** · <:elo_plus_20:{ids['elo_plus_20']}>"
+            in text)
     # Проигравший: дельта −20 → elo_minus_20.
-    assert f"-# <:elo_minus_20:{ids['elo_minus_20']}>" in text
+    assert (f"**80 ELO** · <:elo_minus_20:{ids['elo_minus_20']}>"
+            in text)
     # Без старой схемы «стрелка + цифры».
     assert "elo_up" not in text and "elo_g" not in text
     assert "elo_down" not in text and "elo_r" not in text
@@ -898,7 +900,88 @@ async def test_elo_card_heading_custom_emoji(monkeypatch):
     _fake_leaderboard(monkeypatch, 1)
     v = await ratings_board.render_card("elo", _FakeGuild(), 0)
     text = _card_text(v)
+    assert "ノライズ // TOP ELO" in text
     assert "<:002_mwhite:1582518913646723133>" in text
     assert "⚔" not in text
     vv = await ratings_board.render_card("voice", _FakeGuild(), 0)
     assert "⚔" not in _card_text(vv)
+
+
+async def test_reset_all_elo_idempotent_and_scoped():
+    """Миграция V3: полный сброс Weekly ELO — все elo-таблицы
+    пусты, TOP-3 kind='elo' удалён, voice-награда и чужие
+    guild'ы не тронуты; повторный запуск — no-op; после сброса
+    игроки снова стартуют со 100 ELO."""
+    prev = _week() - timedelta(days=7)
+    # Текущий и прошлый периоды + pending-событие.
+    await wes.apply_match_result(GUILD, "rst_1", [1], [2])
+    await wes.apply_match_result(GUILD2, "rst_g2", [7], [8])
+    await _seed_elo(GUILD, prev, [(9, 555)])
+    await wes.enqueue_pending(GUILD, "rst_p", [1], [2])
+    await wrs._ensure()
+    # Voice/msgs статистика — должна пережить сброс.
+    from storage.banner_store import banner_store
+    from storage.message_activity_store import (
+        message_activity_store)
+    await banner_store._ensure()
+    await message_activity_store._ensure()
+    pool = await sdb.get_pool()
+    async with pool.acquire() as conn:
+        await conn.execute(
+            """INSERT INTO banner_voice_daily
+                 (guild_id, user_id, day, seconds)
+               VALUES ($1,424242,'2026-12-21',3600)
+               ON CONFLICT DO NOTHING""", GUILD)
+        await conn.execute(
+            """INSERT INTO panel_message_daily
+                 (guild_id, user_id, day, count)
+               VALUES ($1,424242,'2026-12-21',5)
+               ON CONFLICT DO NOTHING""", GUILD)
+        await conn.execute(
+            """INSERT INTO weekly_rewards
+                 (guild_id, kind, period_start, rank, user_id)
+               VALUES ($1,'elo',$2,1,1),($1,'voice',$2,1,9),
+                      ($3,'elo',$2,1,7)""",
+            GUILD, _week(), GUILD2)
+
+    assert await wes.reset_all_elo() is True
+    async with pool.acquire() as conn:
+        for t in ("weekly_elo", "elo_match_events",
+                  "elo_pending_events"):
+            n = await conn.fetchval(f"SELECT COUNT(*) FROM {t}")
+            assert n == 0, t
+        kinds = await conn.fetch(
+            """SELECT guild_id, kind FROM weekly_rewards
+               ORDER BY guild_id, kind""")
+        # Остались только voice-награды обоих guild'ов.
+        assert [(r["guild_id"], r["kind"]) for r in kinds] == [
+            (GUILD, "voice"), (GUILD2, "voice")] or \
+            [(r["guild_id"], r["kind"]) for r in kinds] == [
+            (GUILD, "voice")]
+        # GUILD2 voice-строки не было — только elo, она удалена.
+        assert all(r["kind"] != "elo" for r in kinds)
+        assert await conn.fetchval(
+            """SELECT COUNT(*) FROM db_migrations
+               WHERE migration_name='reset_weekly_elo_v3_2026'""") == 1
+        # Voice/msgs статистика не тронута.
+        assert await conn.fetchval(
+            """SELECT seconds FROM banner_voice_daily
+               WHERE guild_id=$1 AND user_id=424242
+                 AND day='2026-12-21'""", GUILD) == 3600
+        assert await conn.fetchval(
+            """SELECT count FROM panel_message_daily
+               WHERE guild_id=$1 AND user_id=424242
+                 AND day='2026-12-21'""", GUILD) == 5
+
+    # Повторный запуск — no-op.
+    assert await wes.reset_all_elo() is False
+
+    # После сброса: новый матч → старт со 100, статистика чистая.
+    period = _week()
+    await wes.apply_match_result(GUILD, "rst_3", [1], [2])
+    assert await _elo_of(GUILD, period, 1) == 120
+    assert await _elo_of(GUILD, period, 2) == 80
+    st = await wes.user_match_stats(GUILD, period, 1)
+    assert st == {"wins": 1, "losses": 0, "matches": 1}
+    det = (await wes.details_map(GUILD, period, [1]))[1]
+    assert det["last_delta"] == 20 and det["last_result"] == "win"
