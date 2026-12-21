@@ -30,7 +30,7 @@ _FLUSH_SECONDS = 60
 # Автообновление карточек рейтингов: свежие данные + сброс на 1-ю
 # страницу (publish_panel пересобирает view с page=0).
 _RATINGS_REFRESH_SECONDS = 600
-_RATINGS_SLOTS = ("ratings_voice", "ratings_msgs")
+_RATINGS_SLOTS = ("ratings_voice", "ratings_msgs", "ratings_elo")
 
 # Иконки Files Card — кастомные эмодзи гильдии; бот дозаливает
 # недостающие при старте, чтобы не делать это вручную.
