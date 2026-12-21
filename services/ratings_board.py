@@ -20,6 +20,8 @@ from typing import Any
 import discord
 
 from services import panel_binding_guard
+from services.elo_delta_format import (
+    elo_delta_arrow, elo_delta_digits, format_elo_delta)
 from utils.design import social_style
 
 logger = logging.getLogger(__name__)
@@ -350,23 +352,21 @@ async def render_card(
             name = names.get(uid)
             who = f"**{name}**" if name else f"<@{uid}>"
             if kind == "elo":
-                # Строка ELO: слева «ник — N ELO», справа в скобках
-                # последнее изменение — отдельный Section с
-                # accessory-кнопкой, Discord сам прижимает её
-                # к правому краю (без пробелов-имитации).
+                # Строка ELO: слева «ник — N ELO» + цветные цифры
+                # дельты, справа стрелка направления — Section
+                # accessory-кнопкой (один emoji-слот), Discord сам
+                # прижимает её к правому краю.
                 det = elo_details.get(uid) or {}
-                delta = det.get("last_delta")
-                arrow = ("🟢" if (det.get("last_result") == "win"
-                                  or (delta or 0) > 0) else "🔴")
-                sign = "+" if (delta or 0) >= 0 else "−"
+                delta = det.get("last_delta") or 0
                 badge = discord.ui.Button(
-                    label=f"{arrow} {sign}{abs(delta or 0)}",
+                    emoji=elo_delta_arrow(delta),
                     style=discord.ButtonStyle.secondary,
                     disabled=True)
                 row_sections.append(discord.ui.Section(
                     discord.ui.TextDisplay(content=(
                         f"`{rank}.` {who}{crown} · "
-                        f"**{_VALUE_FMT[kind](score)}**")),
+                        f"**{_VALUE_FMT[kind](score)}** · "
+                        f"{elo_delta_digits(delta)}")),
                     accessory=badge))
             else:
                 lines.append(
@@ -520,11 +520,9 @@ async def _on_page(
                 res = det.get("last_result")
                 res_s = "Победа" if res == "win" else "Поражение"
                 d = det.get("last_delta") or 0
-                arrow = "🟢" if (res == "win" or d > 0) else "🔴"
-                sign = "+" if d >= 0 else "−"
                 lines.append(
-                    f"Последний матч: {res_s} · {arrow} "
-                    f"{sign}{abs(d)} ELO")
+                    f"Последний матч: {res_s} · "
+                    f"{format_elo_delta(d)} ELO")
             else:
                 lines.append("Нет матчей")
             await interaction.response.send_message(

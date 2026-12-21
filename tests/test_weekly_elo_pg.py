@@ -338,17 +338,18 @@ def _card_text(view) -> str:
 
 
 async def test_elo_card_row_format_and_no_cfg():
-    """Строка ELO: 🟢/🔴 + дельта · total ELO; кнопки как у
-    voice/msgs, но без ⚙."""
+    """Строка ELO: цветные цифры дельты в тексте + стрелка
+    accessory; кнопки как у voice/msgs, но без ⚙."""
     await wes.apply_match_result(GUILD, "card_1", [1], [2])
     view = await ratings_board.render_card("elo", _FakeGuild(), 0)
     text = _card_text(view)
     assert "ELO" in text
-    # Изменение без скобок, правый край через Section accessory.
-    assert "🟢 +20" in text
-    assert "🔴 −20" in text or "🔴 -20" in text
-    # Строка рейтинга: слева ник + ELO, без inline-дельты.
-    assert "· **20 ELO**" in text
+    # FACEIT-формат: без «+»/«−» у дельты, дельта — отдельный
+    # сегмент «· N» после рейтинга (рейтинг сам может быть < 0).
+    assert "🟢" not in text and "🔴" not in text
+    assert "· +" not in text and "· −" not in text and "· -" not in text
+    assert "· **20 ELO** · 20" in text   # победитель: +20
+    assert "· **-20 ELO** · 20" in text  # проигравший: рейтинг −20, дельта 20
     # custom_id кнопок — те же шаблоны, ⚙ для elo нет.
     cids = []
     for item in view.children:
@@ -360,6 +361,35 @@ async def test_elo_card_row_format_and_no_cfg():
     assert any(":me" in c for c in cids)
     assert any(":i" in c for c in cids)
     assert not any(":cfg" in c for c in cids)
+
+
+async def test_elo_card_delta_custom_emoji(monkeypatch):
+    """С настроенными Discord emoji ID: цифры дельты — custom
+    emoji в тексте строки, стрелка — в accessory-кнопке."""
+    from services import elo_delta_format as edf
+    ids = {name: 2000 + i
+           for i, name in enumerate(edf.ELO_EMOJI_FILES)}
+    monkeypatch.setattr(edf, "ELO_EMOJI_IDS", ids)
+    await wes.apply_match_result(GUILD, "card_emoji", [1], [2])
+    view = await ratings_board.render_card("elo", _FakeGuild(), 0)
+    text = _card_text(view)
+    # +20 → зелёные цифры 2 и 0 в тексте строки.
+    assert (f"<:elo_g2:{ids['elo_g2']}>"
+            f"<:elo_g0:{ids['elo_g0']}>") in text
+    # Стрелки — emoji accessory-кнопок (не попадают в text-labels).
+    arrows = []
+
+    def walk(items):
+        for it in items:
+            acc = getattr(it, "accessory", None)
+            if acc is not None:
+                arrows.append(getattr(acc, "emoji", None))
+            walk(getattr(it, "children", []) or [])
+
+    walk(getattr(view, "children", []) or [])
+    names = {str(a) for a in arrows if a is not None}
+    assert any("elo_up" in s for s in names)
+    assert any("elo_down" in s for s in names)
 
 
 async def test_elo_card_empty_state():
