@@ -579,3 +579,27 @@ async def test_pending_attempts_cap_unblocks_rotation(
             """SELECT period_start, elo FROM weekly_elo
                WHERE guild_id=$1 AND user_id=3""", GUILD)
     assert r["period_start"] == prev
+
+
+async def test_same_match_id_concurrent_single_credit():
+    """Два параллельных вызова apply с ОДНИМ match_id (два процесса/
+    реплики) — ELO начисляется ровно один раз."""
+    period = _week()
+    r1, r2 = await asyncio.gather(
+        wes.apply_match_result(GUILD, "dup_conc", [1], [2]),
+        wes.apply_match_result(GUILD, "dup_conc", [1], [2]),
+    )
+    assert sorted([r1["applied"], r2["applied"]]) == [False, True]
+    # Ровно одна строка события и одно начисление.
+    pool = await sdb.get_pool()
+    async with pool.acquire() as conn:
+        n = await conn.fetchval(
+            "SELECT COUNT(*) FROM elo_match_events WHERE match_id=$1",
+            "dup_conc")
+        elo1 = await conn.fetchval(
+            """SELECT elo FROM weekly_elo
+               WHERE guild_id=$1 AND period_start=$2 AND user_id=1""",
+            GUILD, period)
+    assert n == 1
+    # Первая неделя, среднее = (0+0)/2 = 0 → diff=0 → win +20.
+    assert elo1 == 20
