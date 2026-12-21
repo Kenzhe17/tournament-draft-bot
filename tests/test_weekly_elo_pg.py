@@ -384,9 +384,11 @@ def _card_text(view) -> str:
     return "\n".join(out)
 
 
-async def test_elo_card_row_format_and_no_cfg():
+async def test_elo_card_row_format_and_no_cfg(monkeypatch):
     """Строка ELO: «ник · N ELO · стрелка+цифры» одним
     TextDisplay; кнопки как у voice/msgs, но без ⚙."""
+    from services import elo_delta_format as edf
+    monkeypatch.setattr(edf, "ELO_EMOJI_IDS", {})  # fallback-режим
     await wes.apply_match_result(GUILD, "card_1", [1], [2])
     view = await ratings_board.render_card("elo", _FakeGuild(), 0)
     text = _card_text(view)

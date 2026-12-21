@@ -10,6 +10,12 @@ import pytest
 from services import elo_delta_format as f
 
 
+@pytest.fixture(autouse=True)
+def _no_ids(monkeypatch):
+    """По умолчанию тесты — fallback-режим (как при пустых ID)."""
+    monkeypatch.setattr(f, "ELO_EMOJI_IDS", {})
+
+
 @pytest.fixture
 def with_ids(monkeypatch):
     """Все 22 emoji «загружены»: выдать каждому тестовый ID."""
