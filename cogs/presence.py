@@ -663,16 +663,6 @@ class PresenceCog(commands.Cog):
         # Snowflake id ↑ = новее; deterministic «newest».
         return [found[k] for k in sorted(found, reverse=True)]
 
-    async def _pin_card(self, channel, msg):
-        """Закрепить карточку — recovery не зависит от глубины
-        истории канала. Best-effort: нет прав/ошибка → только лог."""
-        try:
-            await msg.pin(reason='status card')
-        except Exception as exc:
-            logger.info('status card pin failed channel=%s msg=%s '
-                        'err=%r', getattr(channel, 'id', '?'),
-                        getattr(msg, 'id', '?'), exc)
-
     async def _edit_card_message(self, msg, fresh_view):
         """Edit карточки. Возвращает:
         'ok' — отредактировано; 'gone' — NotFound (можно публиковать);
@@ -752,7 +742,6 @@ class PresenceCog(commands.Cog):
                                   'message_id': newest.id})
                 await self._register_card_view(
                     self.bot, fresh_view, newest.id)
-                await self._pin_card(channel, newest)
                 logger.info('status card restored from history '
                             'channel=%s msg=%s', cid, newest.id)
                 return
@@ -766,7 +755,6 @@ class PresenceCog(commands.Cog):
         self._save_state({'channel_id': cid, 'message_id': msg.id})
         await self._register_card_view(
             self.bot, StatusCardView(catalog, emap), msg.id)
-        await self._pin_card(channel, msg)
         logger.info('status card published channel=%s msg=%s',
                     cid, msg.id)
 

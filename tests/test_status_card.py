@@ -314,7 +314,7 @@ async def test_restore_from_pins_beyond_history(env):
 
     assert len(env.channel.sent) == 0
     assert len(deep_card.edits) == 1
-    assert len(deep_card.pins) == 1  # adopt → re-pin
+    assert len(deep_card.pins) == 0  # auto-pin отключён
     import json
     state = json.loads(
         (env.tmp / 'status_card.json').read_text())
@@ -350,11 +350,13 @@ async def test_scan_failure_skips_publish(env):
     assert len(env.channel.sent) == 0
 
 
-async def test_publish_pins_new_card(env):
+async def test_publish_does_not_pin(env):
+    """Auto-pin отключён по решению: карточка не закрепляется,
+    pins-scan работает только для вручную закреплённых."""
     await env.cog._status_card_once(CHANNEL_ID)
 
     assert len(env.channel.sent) == 1
-    assert len(env.channel.sent[0].pins) == 1
+    assert len(env.channel.sent[0].pins) == 0
 
 
 async def test_lock_path_fs_error_skips_tick(env, tmp_path):
