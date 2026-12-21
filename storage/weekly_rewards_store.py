@@ -26,7 +26,7 @@ from storage.db import get_pool
 
 logger = logging.getLogger(__name__)
 
-KINDS = ("voice", "msgs")
+KINDS = ("voice", "msgs", "elo")
 VOICE_CATEGORY_ID = 1265301011996872788
 
 _DDL_LOCK_KEY = 0x5757454B5257  # "WREKR"
@@ -113,6 +113,22 @@ async def _top_n(
     kind: str, guild_id: int, start: date, end: date, n: int
 ) -> list[tuple[int, int]]:
     """TOP-N за [start, end) — та же агрегация, что у рейтинга."""
+    if kind == "elo":
+        # ELO недели хранится по period_start, а не по дням —
+        # TOP-3 берём из таблицы weekly_elo за предыдущий период.
+        from storage import weekly_elo_store
+        await weekly_elo_store._ensure()
+        pool = await get_pool()
+        async with pool.acquire() as conn:
+            rows = await conn.fetch(
+                """SELECT user_id, elo AS total FROM weekly_elo
+                   WHERE guild_id=$1 AND period_start=$2
+                     AND elo <> 0
+                   ORDER BY elo DESC, user_id ASC
+                   LIMIT $3""",
+                guild_id, start, n)
+        return [(int(r["user_id"]), int(r["total"])) for r in rows]
+
     if kind != "voice":
         # Гарантируем существование таблицы до acquire — _ensure
         # сам берёт соединение из пула.
@@ -168,6 +184,18 @@ async def ensure_period(guild_id: int, kind: str, bot=None) -> list[dict[str, An
         return rows
 
     prev_start = period - timedelta(days=7)
+    if kind == "elo":
+        # Граница недель: сначала догоняем очередь ELO — матчи,
+        # подтверждённые в прошлой неделе, но не начисленные из-за
+        # сбоя, должны попасть в рейтинг ДО фиксации TOP-3.
+        # Если очередь не пуста — неполный TOP-3 не фиксируем.
+        from storage import weekly_elo_store
+        await weekly_elo_store.process_pending_elo(guild_id, bot=bot)
+        if await weekly_elo_store.has_pending_before(guild_id, period):
+            logger.info(
+                "weekly elo: pending events from previous periods "
+                "guild=%s — TOP-3 rotation deferred", guild_id)
+            return []
     top = await _top_n(kind, guild_id, prev_start, period, 3)
     await _log_left_guild_winners(guild_id, top, bot)
     # Каналы старых обладателей собираем ДО удаления строк периода —
@@ -206,6 +234,64 @@ async def ensure_period(guild_id: int, kind: str, bot=None) -> list[dict[str, An
     # повторит всё, что не удалось).
     await process_pending_cleanups(guild_id, bot=bot)
     return await _fetch_period(guild_id, kind, period)
+
+
+async def resync_elo_winners(guild_id: int) -> bool:
+    """Пересчитать снимок TOP-3 ELO после позднего события.
+
+    Pending-событие могло достичь MAX_PENDING_ATTEMPTS, ротация
+    зафиксировала TOP-3 без него, а позже событие применилось к
+    прошлой неделе и изменило weekly_elo. Снимок weekly_rewards
+    (period_start = текущая неделя, данные — TOP-3 предыдущей)
+    становится несогласованным — пересчитываем его.
+
+    Безопасно только для kind='elo': его строки weekly_rewards —
+    история/отображение (каналов и ролей нет). Для voice/msgs
+    замена снимка потребовала бы отзыва уже выданных наград.
+
+    Возвращает True, если снимок изменился. Если ротация ещё не
+    зафиксирована (строк нет) — False: ensure_period при первом
+    обращении посчитает TOP-3 уже с учётом применённого события.
+    """
+    from services.ratings_board import week_start_almaty
+
+    await _ensure()
+    period = week_start_almaty()
+    prev_start = period - timedelta(days=7)
+    pool = await get_pool()
+    async with pool.acquire() as conn:
+        existing = await conn.fetch(
+            """SELECT rank, user_id FROM weekly_rewards
+               WHERE guild_id=$1 AND kind='elo' AND period_start=$2
+               ORDER BY rank""",
+            guild_id, period)
+    if not existing:
+        return False
+    top = await _top_n("elo", guild_id, prev_start, period, 3)
+    new_rows = [(i + 1, int(uid)) for i, (uid, _s) in enumerate(top)]
+    old_rows = [(int(r["rank"]), int(r["user_id"]))
+                for r in existing]
+    if new_rows == old_rows:
+        return False
+    async with pool.acquire() as conn:
+        async with conn.transaction():
+            await conn.execute(
+                """DELETE FROM weekly_rewards
+                   WHERE guild_id=$1 AND kind='elo'
+                     AND period_start=$2""",
+                guild_id, period)
+            for rank, uid in new_rows:
+                await conn.execute(
+                    """INSERT INTO weekly_rewards
+                         (guild_id, kind, period_start, rank, user_id)
+                       VALUES ($1,'elo',$2,$3,$4)
+                       ON CONFLICT (guild_id, kind, period_start, rank)
+                       DO NOTHING""",
+                    guild_id, period, rank, uid)
+    logger.info(
+        "weekly elo winners resynced guild=%s %s -> %s",
+        guild_id, old_rows, new_rows)
+    return True
 
 
 async def _log_left_guild_winners(

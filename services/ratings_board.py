@@ -20,40 +20,59 @@ from typing import Any
 import discord
 
 from services import panel_binding_guard
+from services.elo_delta_format import format_elo_delta
 from utils.design import social_style
 
 logger = logging.getLogger(__name__)
 
 PAGE_SIZE = 10
+# Все строки рейтинга — текстовые линии в одном TextDisplay,
+# CV2 LayoutView ограничен 40 компонентами и страница из
+# PAGE_SIZE строк им не угрожает.
 
-KINDS = ("voice", "msgs")
+KINDS = ("voice", "msgs", "elo")
 SLOT_BY_KIND = {k: f"ratings_{k}" for k in KINDS}
 TITLE_BY_KIND = {
     "voice": "голосовые",
     "msgs": "сообщения",
+    "elo": "ELO",
 }
 # Кастомный эмодзи сообщений (утверждённый набор 002_*).
 _MSGS_EMOJI = "<:002_aheart:1582518881442988194>"
-_HEADING_ICON = {"voice": "🪽", "msgs": _MSGS_EMOJI}
-_FOOTER_NAME = {"voice": "голосовые", "msgs": "сообщения"}
+_HEADING_ICON = {"voice": "🪽", "msgs": _MSGS_EMOJI, "elo": "⚔️"}
+_FOOTER_NAME = {"voice": "голосовые", "msgs": "сообщения",
+                "elo": "ELO"}
 # Кастомная монохромная корона для первого места (эмодзи гильдии).
 _CROWN = "<:black_crown:1562782580984782848>"
 
 
 def _info_text(kind: str) -> str:
     from services.weekly_rewards import INFO_MSGS, INFO_VOICE
-    return INFO_VOICE if kind == "voice" else INFO_MSGS
+    if kind == "voice":
+        return INFO_VOICE
+    if kind == "elo":
+        return (
+            "**Рейтинг ELO**\n\n"
+            "Очки начисляются за результаты матчей турниров.\n\n"
+            "- Победа и поражение влияют на ELO всех участников "
+            "стороны.\n"
+            "- Размер изменения зависит от рейтинга относительно "
+            "среднего по неделе.\n"
+            "- Рейтинг сбрасывается каждую неделю, победители "
+            "фиксируются в истории.")
+    return INFO_MSGS
 _THUMB_EMOJI = {"voice": "voice", "msgs": "chat"}
 _VALUE_FMT = {
     "voice": lambda v: _fmt_hours(v),
     "msgs": lambda v: f"{v:,} msg.".replace(",", " "),
+    "elo": lambda v: f"{v} ELO",
 }
 
 # «Моё место»: страница пользователя в рейтинге.
 _ME_PAGE = -2
 # ⚙ управление voice-наградой (только kind=voice).
 _CFG_PAGE = -3
-_RT_RE = r"rz3:rt:(?P<kind>voice|msgs):(?P<page>\d+|i|me|cfg)"
+_RT_RE = r"rz3:rt:(?P<kind>voice|msgs|elo):(?P<page>\d+|i|me|cfg)"
 
 
 def _almaty_tz():
@@ -121,6 +140,13 @@ async def _rows(kind: str, guild_id: int, start: date,
         from storage.message_activity_store import message_activity_store
         return await message_activity_store.weekly_leaderboard(
             guild_id, start, limit=limit, offset=offset)
+
+    if kind == "elo":
+        from storage import weekly_elo_store
+        page_rows, total = await weekly_elo_store.leaderboard(
+            guild_id, start, limit=limit, offset=offset)
+        return ([(int(r["user_id"]), int(r["elo"]))
+                 for r in page_rows], total)
 
     raise ValueError(f"unknown rating kind: {kind}")
 
@@ -229,6 +255,13 @@ async def _rank_of(
         from storage.message_activity_store import message_activity_store
         return await message_activity_store.weekly_rank(
             guild_id, start, user_id)
+    elif kind == "elo":
+        from storage import weekly_elo_store
+        row = await weekly_elo_store.weekly_rank(
+            guild_id, start, user_id)
+        if row is None:
+            return None
+        return int(row["rank"]), int(row["elo"])
     else:
         return None
     if row is None:
@@ -248,6 +281,19 @@ def _thumb_url(guild: discord.Guild | None, kind: str) -> str | None:
     return f"https://cdn.discordapp.com/emojis/{emoji.id}.png"
 
 
+def _elo_stats_line(stats: dict) -> str:
+    """Строка недельной статистики матчей для «Моё место» ELO.
+
+    matches = wins + losses (уже посчитано в store); win rate —
+    один знак после запятой, без деления на ноль.
+    """
+    matches = int(stats.get("matches") or 0)
+    wins = int(stats.get("wins") or 0)
+    rate = (wins / matches * 100) if matches else 0.0
+    return (f"Матчи: **{matches}** · Победы: **{wins}** · "
+            f"Win rate: **{rate:.1f}%**")
+
+
 def _next_reset_ts() -> int:
     """Epoch следующего сброса рейтинга — понедельник 00:00 Asia/Almaty."""
     start = week_start_almaty()
@@ -264,9 +310,10 @@ async def render_card(
     if kind not in KINDS:
         raise ValueError(f"unknown rating kind: {kind}")
     start = week_start_almaty()
+    page_size = PAGE_SIZE
     rows, total = await _rows(
-        kind, guild.id, start, PAGE_SIZE, page * PAGE_SIZE)
-    pages = max(1, (total + PAGE_SIZE - 1) // PAGE_SIZE)
+        kind, guild.id, start, page_size, page * page_size)
+    pages = max(1, (total + page_size - 1) // page_size)
     page = max(0, min(page, pages - 1))
 
     head = (
@@ -290,6 +337,16 @@ async def render_card(
     reward_names = await _display_names(
         guild, [int(r["user_id"]) for r in reward_rows])
     names = await _display_names(guild, [uid for uid, _ in rows])
+    # ELO: последние изменения (стрелка + цветные цифры) для
+    # строк рейтинга.
+    elo_details: dict[int, dict] = {}
+    if kind == "elo" and rows:
+        try:
+            from storage import weekly_elo_store
+            elo_details = await weekly_elo_store.details_map(
+                guild.id, start, [uid for uid, _ in rows])
+        except Exception:  # noqa: BLE001
+            logger.exception("elo details failed guild=%s", guild.id)
     reward_line = ""
     if reward_rows:
         reward_line = "♛ " + " · ".join(
@@ -300,13 +357,24 @@ async def render_card(
     if rows:
         lines = []
         for rank, (uid, score) in enumerate(
-                rows, start=page * PAGE_SIZE + 1):
+                rows, start=page * page_size + 1):
             crown = f" {_CROWN}" if rank == 1 else ""
             name = names.get(uid)
             who = f"**{name}**" if name else f"<@{uid}>"
-            lines.append(
-                f"`{rank}.` {who}{crown} — "
-                f"**{_VALUE_FMT[kind](score)}**")
+            if kind == "elo":
+                # Строка ELO: «ник · N ELO · стрелка+цифры дельты»
+                # одним TextDisplay — custom emoji markup рендерится
+                # в markdown, порядок «стрелка → цифры» сохраняется.
+                det = elo_details.get(uid) or {}
+                delta = det.get("last_delta") or 0
+                lines.append(
+                    f"`{rank}.` {who}{crown} · "
+                    f"**{_VALUE_FMT[kind](score)}** · "
+                    f"{format_elo_delta(delta)}")
+            else:
+                lines.append(
+                    f"`{rank}.` {who}{crown} — "
+                    f"**{_VALUE_FMT[kind](score)}**")
         body = head + "\n\n" + reward_line + "\n".join(lines)
     else:
         body = head + "\n\n" + reward_line + "за эту неделю пока нет записей"
@@ -315,12 +383,16 @@ async def render_card(
 
     # Утверждённая иллюстрация из дизайн-превью (assets/panels).
     # attachment:// резолвится из файлов, приложенных при publish_panel.
-    art = {"voice": "ratings_voice.jpg", "msgs": "ratings_msgs.png"}[kind]
+    art = {"voice": "ratings_voice.jpg",
+           "msgs": "ratings_msgs.png",
+           "elo": "ratings_elo.png"}.get(kind)
     art_path = (
         __import__("pathlib").Path(__file__).resolve().parent.parent
         / "assets" / "panels" / art
+        if art else None
     )
-    thumb = (f"attachment://{art}" if art_path.exists()
+    thumb = (f"attachment://{art}"
+             if art_path is not None and art_path.exists()
              else _thumb_url(guild, kind))
     head_component = (
         discord.ui.Section(
@@ -433,6 +505,40 @@ async def _on_page(
                 allowed_mentions=discord.AllowedMentions.none())
             return
         rank, score = rank_info
+        if kind == "elo":
+            # «Моё место» ELO: позиция, рейтинг, последний матч
+            # и недельная статистика матчей (из elo_match_events —
+            # только матчи, реально начислившие ELO).
+            from storage import weekly_elo_store
+            try:
+                det = await weekly_elo_store.weekly_rank(
+                    guild.id, week_start_almaty(), interaction.user.id)
+            except Exception:  # noqa: BLE001
+                det = None
+            lines = [f"Ваше место: **#{rank}**",
+                     f"Текущий рейтинг: **{score} ELO**"]
+            if det and det.get("last_match_id"):
+                res = det.get("last_result")
+                res_s = "Победа" if res == "win" else "Поражение"
+                d = det.get("last_delta") or 0
+                lines.append(
+                    f"Последний матч: {res_s} · "
+                    f"{format_elo_delta(d)} ELO")
+            else:
+                lines.append("Нет матчей")
+            try:
+                stats = await weekly_elo_store.user_match_stats(
+                    guild.id, week_start_almaty(), interaction.user.id)
+            except Exception:  # noqa: BLE001
+                logger.exception("elo match stats failed kind=%s",
+                                 kind)
+                stats = None
+            if stats is not None:
+                lines.append(_elo_stats_line(stats))
+            await interaction.response.send_message(
+                "\n".join(lines), ephemeral=True,
+                allowed_mentions=discord.AllowedMentions.none())
+            return
         # «Моё место» — ephemeral с позицией нажавшего, карточка
         # и её страница не переключаются.
         await interaction.response.send_message(
