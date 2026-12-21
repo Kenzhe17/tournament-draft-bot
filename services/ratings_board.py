@@ -39,7 +39,11 @@ TITLE_BY_KIND = {
 }
 # Кастомный эмодзи сообщений (утверждённый набор 002_*).
 _MSGS_EMOJI = "<:002_aheart:1582518881442988194>"
-_HEADING_ICON = {"voice": "🪽", "msgs": _MSGS_EMOJI, "elo": "⚔️"}
+# Заголовок ELO — утверждённый кастомный эмодзи 002_mwhite
+# (тот же ID, что в Status Card / welcome card).
+_ELO_HEADING_EMOJI = "<:002_mwhite:1582518913646723133>"
+_HEADING_ICON = {"voice": "🪽", "msgs": _MSGS_EMOJI,
+                 "elo": _ELO_HEADING_EMOJI}
 _FOOTER_NAME = {"voice": "голосовые", "msgs": "сообщения",
                 "elo": "ELO"}
 # Кастомная монохромная корона для первого места (эмодзи гильдии).
