@@ -62,6 +62,15 @@ class OrgSlotState:
         self.guild_id = 0
         self.message_id = 0
         self.channel_id = 0
+        # Авто-освобождение: "role_id:user_id" -> epoch первой
+        # зафиксированной минуты без активного турнира (инфо).
+        # Реальный отсчёт — idle_observed (секунды, накопленные
+        # тиками): простой бота НЕ идёт в зачёт 10 минут.
+        self.idle_since: dict[str, float] = {}
+        self.idle_observed: dict[str, float] = {}
+        # Epoch последнего тика проверки — для оценки gap
+        # между тиками (рестарт/простой).
+        self.idle_last_tick: float = 0.0
 
     def to_dict(self) -> dict:
         return {
@@ -69,6 +78,9 @@ class OrgSlotState:
             "guild_id": self.guild_id,
             "message_id": self.message_id,
             "channel_id": self.channel_id,
+            "idle_since": self.idle_since,
+            "idle_observed": self.idle_observed,
+            "idle_last_tick": self.idle_last_tick,
         }
 
     @classmethod
@@ -78,6 +90,15 @@ class OrgSlotState:
         state.guild_id = data.get("guild_id", 0)
         state.message_id = data.get("message_id", 0)
         state.channel_id = data.get("channel_id", 0)
+        state.idle_since = {
+            str(k): float(v)
+            for k, v in (data.get("idle_since") or {}).items()
+        }
+        state.idle_observed = {
+            str(k): float(v)
+            for k, v in (data.get("idle_observed") or {}).items()
+        }
+        state.idle_last_tick = float(data.get("idle_last_tick") or 0.0)
         return state
 
     def get_holders(self, role_id: int) -> list[int]:
@@ -127,6 +148,19 @@ def save_state(state: OrgSlotState) -> None:
             json.dump(state.to_dict(), f, indent=2)
     except Exception:
         pass
+
+
+def clear_idle_marks(state: OrgSlotState, role_id: int,
+                     user_id: int) -> None:
+    """Сбросить накопленное время авто-освобождения держателя.
+
+    Вызывается при любом ручном изменении держателей роли
+    (взять/сдать/админский сброс), чтобы повторное назначение
+    начинало отсчёт 10 минут заново, а не продолжало старый.
+    """
+    key = f"{role_id}:{user_id}"
+    state.idle_since.pop(key, None)
+    state.idle_observed.pop(key, None)
 
 
 def _sep(*, large: bool = False) -> discord.ui.Separator:
@@ -281,6 +315,7 @@ async def _handle_role_button(
                 if confirmed:
                     while state.remove_holder(role_id, target_uid):
                         pass
+                    clear_idle_marks(state, role_id, target_uid)
                     _audit_targets.append(target_uid)
                 else:
                     failed_releases.append(target_uid)
@@ -336,6 +371,7 @@ async def _handle_role_button(
                         return
                 while state.remove_holder(role_id, uid):
                     pass
+                clear_idle_marks(state, role_id, uid)
                 state.guild_id = guild.id
                 state.channel_id = interaction.channel_id
                 state.message_id = interaction.message.id
@@ -383,6 +419,7 @@ async def _handle_role_button(
                             pass
                     while state.remove_holder(other_id, uid):
                         pass
+                    clear_idle_marks(state, other_id, uid)
                 try:
                     await member.add_roles(discord_role)
                 except discord.Forbidden:
@@ -401,6 +438,7 @@ async def _handle_role_button(
                         "Роль уже занята.", ephemeral=True
                     )
                     return
+                clear_idle_marks(state, role_id, uid)
                 state.guild_id = guild.id
                 state.channel_id = interaction.channel_id
                 state.message_id = interaction.message.id

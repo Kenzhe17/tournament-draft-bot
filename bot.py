@@ -197,6 +197,12 @@ class TournamentBot(commands.Bot):
             self.loop.create_task(self.shop_refund_sweeper_loop())
         except Exception as e:
             logger.error(f"Failed to create shop sweeper task: {e}", exc_info=True)
+        # Авто-освобождение ORG-ролей: нет активного турнира
+        # в привязанном канале 10 минут → роль снимается.
+        try:
+            self.loop.create_task(self.org_idle_release_loop())
+        except Exception as e:
+            logger.error(f"Failed to create org idle loop: {e}", exc_info=True)
         
         # Initialize shop items
         try:
@@ -1057,6 +1063,29 @@ class TournamentBot(commands.Bot):
                 await recover_sell_pending(self)
             except Exception as e:
                 logger.error(f"Error in shop refund sweeper: {e}", exc_info=True)
+
+    async def org_idle_release_loop(self) -> None:
+        """ORG-роли: авто-снятие при отсутствии активного турнира.
+
+        Тик 60с; отсчёт 10 минут хранится в org_slot.json
+        (idle_since) и переживает рестарт. Одна проверка обходит
+        все привязки ORG_ROLE_MAP — отдельных таймеров нет.
+        """
+        import asyncio
+
+        while not self.is_closed():
+            try:
+                await asyncio.sleep(60)
+                if not self.is_ready():
+                    continue
+                from services.org_idle_release import check_org_idle
+                await check_org_idle(self)
+            except asyncio.CancelledError:
+                raise
+            except Exception as e:
+                logger.error(
+                    f"Error in org idle release loop: {e}",
+                    exc_info=True)
 
     async def birthday_loop(self) -> None:
         """Поздравлять с днём рождения в 00:00 по времени Астаны (UTC+5)."""
