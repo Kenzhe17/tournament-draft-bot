@@ -35,6 +35,39 @@ async def lifespan(app: FastAPI):
 
 app = FastAPI(title="r!z3 Presence", lifespan=lifespan, docs_url=None, redoc_url=None)
 
+# Security-заголовки для всех ответов (HTML, JSON, статика, ошибки).
+# CSP рассчитан на текущные страницы: same-origin статика, inline <style>
+# в OAuth-callback, data:/same-origin изображения, без сторонних скриптов.
+_CSP = (
+    "default-src 'self'; "
+    "script-src 'self'; "
+    "style-src 'self' 'unsafe-inline'; "
+    "img-src 'self' data:; "
+    "connect-src 'self'; "
+    "font-src 'self'; "
+    "object-src 'none'; "
+    "base-uri 'self'; "
+    "form-action 'self'; "
+    "frame-ancestors 'none'"
+)
+SECURITY_HEADERS = {
+    "Strict-Transport-Security": "max-age=31536000; includeSubDomains",
+    "Content-Security-Policy": _CSP,
+    "X-Content-Type-Options": "nosniff",
+    "X-Frame-Options": "DENY",
+    "Referrer-Policy": "strict-origin-when-cross-origin",
+}
+
+
+async def security_headers_middleware(request, call_next):
+    response = await call_next(request)
+    for name, value in SECURITY_HEADERS.items():
+        response.headers.setdefault(name, value)
+    return response
+
+
+app.middleware("http")(security_headers_middleware)
+
 app.include_router(auth.router)
 app.include_router(internal.router)
 
