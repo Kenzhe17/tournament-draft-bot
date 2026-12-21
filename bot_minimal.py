@@ -60,6 +60,11 @@ class MinimalBot(CoreBot):
                 await init_minimal_db()
                 player_stats_store.enable_db()
                 logger.info("Database initialized (minimal mode)")
+                # Разовый сброс Weekly ELO (V3): идемпотентная
+                # миграция, применяется один раз на старте.
+                from storage.weekly_elo_store import reset_all_elo
+                if await reset_all_elo():
+                    logger.warning("Weekly ELO reset applied")
             except Exception as e:
                 logger.error("Failed to initialize database: %s", e)
 

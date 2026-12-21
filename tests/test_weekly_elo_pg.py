@@ -53,7 +53,8 @@ async def _reset():
     pool = await sdb.get_pool()
     async with pool.acquire() as conn:
         for t in ("weekly_elo", "elo_match_events",
-                  "elo_pending_events", "weekly_rewards"):
+                  "elo_pending_events", "weekly_rewards",
+                  "db_migrations"):
             await conn.execute(f"DROP TABLE IF EXISTS {t}")
     wes._ready = False
     wrs._ready = False
@@ -903,3 +904,58 @@ async def test_elo_card_heading_custom_emoji(monkeypatch):
     assert "⚔" not in text
     vv = await ratings_board.render_card("voice", _FakeGuild(), 0)
     assert "⚔" not in _card_text(vv)
+
+
+async def test_reset_all_elo_idempotent_and_scoped():
+    """Миграция V3: полный сброс Weekly ELO — все elo-таблицы
+    пусты, TOP-3 kind='elo' удалён, voice-награда и чужие
+    guild'ы не тронуты; повторный запуск — no-op; после сброса
+    игроки снова стартуют со 100 ELO."""
+    prev = _week() - timedelta(days=7)
+    # Текущий и прошлый периоды + pending-событие.
+    await wes.apply_match_result(GUILD, "rst_1", [1], [2])
+    await wes.apply_match_result(GUILD2, "rst_g2", [7], [8])
+    await _seed_elo(GUILD, prev, [(9, 555)])
+    await wes.enqueue_pending(GUILD, "rst_p", [1], [2])
+    await wrs._ensure()
+    pool = await sdb.get_pool()
+    async with pool.acquire() as conn:
+        await conn.execute(
+            """INSERT INTO weekly_rewards
+                 (guild_id, kind, period_start, rank, user_id)
+               VALUES ($1,'elo',$2,1,1),($1,'voice',$2,1,9),
+                      ($3,'elo',$2,1,7)""",
+            GUILD, _week(), GUILD2)
+
+    assert await wes.reset_all_elo() is True
+    async with pool.acquire() as conn:
+        for t in ("weekly_elo", "elo_match_events",
+                  "elo_pending_events"):
+            n = await conn.fetchval(f"SELECT COUNT(*) FROM {t}")
+            assert n == 0, t
+        kinds = await conn.fetch(
+            """SELECT guild_id, kind FROM weekly_rewards
+               ORDER BY guild_id, kind""")
+        # Остались только voice-награды обоих guild'ов.
+        assert [(r["guild_id"], r["kind"]) for r in kinds] == [
+            (GUILD, "voice"), (GUILD2, "voice")] or \
+            [(r["guild_id"], r["kind"]) for r in kinds] == [
+            (GUILD, "voice")]
+        # GUILD2 voice-строки не было — только elo, она удалена.
+        assert all(r["kind"] != "elo" for r in kinds)
+        assert await conn.fetchval(
+            """SELECT COUNT(*) FROM db_migrations
+               WHERE migration_name='reset_weekly_elo_v3_2026'""") == 1
+
+    # Повторный запуск — no-op.
+    assert await wes.reset_all_elo() is False
+
+    # После сброса: новый матч → старт со 100, статистика чистая.
+    period = _week()
+    await wes.apply_match_result(GUILD, "rst_3", [1], [2])
+    assert await _elo_of(GUILD, period, 1) == 120
+    assert await _elo_of(GUILD, period, 2) == 80
+    st = await wes.user_match_stats(GUILD, period, 1)
+    assert st == {"wins": 1, "losses": 0, "matches": 1}
+    det = (await wes.details_map(GUILD, period, [1]))[1]
+    assert det["last_delta"] == 20 and det["last_result"] == "win"
