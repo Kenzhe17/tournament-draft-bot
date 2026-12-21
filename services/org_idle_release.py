@@ -240,15 +240,17 @@ async def _release_holder(
     if not confirmed:
         return False
 
+    # dedup_key: crash между remove_roles и save_state → следующий
+    # тик повторит освобождение — аудит не дублируется. idle_since
+    # epoch уникален для каждого периода «занятости» — читаем его
+    # ДО _clear_idle, иначе ключ всегда заканчивается на :0 и
+    # легитимный аудит повторного периода будет дедуплицирован.
+    _idle_key_now = _idle_key(role_id, user_id)
+    _idle_epoch = int(state.idle_since.get(_idle_key_now, 0) or 0)
+
     while state.remove_holder(role_id, user_id):
         pass
     _clear_idle(state, role_id, user_id)
-
-    # dedup_key: crash между remove_roles и save_state → следующий
-    # тик повторит освобождение — аудит не дублируется. idle_since
-    # epoch уникален для каждого периода «занятости».
-    _idle_epoch = int(
-        state.idle_since.get(_idle_key(role_id, user_id), 0))
     try:
         from services import tournament_audit_service as audit_svc
         await audit_svc.record(
