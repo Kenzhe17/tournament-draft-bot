@@ -3136,20 +3136,15 @@ def get_rank_emoji(level: int) -> str:
 async def send_tournament_notification(tournament, guild, action: str) -> None:
     """Send tournament notification to notification channel."""
     try:
-        from services.discord_cfg import channel_id as _dcid, role_ids as _drid
+        from services.discord_cfg import channel_id as _dcid
         _gid = getattr(tournament, "guild_id", None) or (
             guild.id if guild else 0)
         _nch = _dcid(_gid, "discord.notification_channel_id",
                      NOTIFICATION_CHANNEL_ID)
-        _nroles = [_dcid(_gid, "discord.notification_role_id", 0)]
         channel = guild.get_channel(_nch)
         if not channel:
             logger.warning(f"Notification channel {_nch} not found")
             return
-
-        _nrid = _nroles[0] if _nroles else 0
-        role = guild.get_role(_nrid)
-        role_mention = role.mention if role else ""
 
         # Control Center template override: tournament.announcement
         # (guild → global). Fallback — стандартный embed.
@@ -3171,7 +3166,7 @@ async def send_tournament_notification(tournament, guild, action: str) -> None:
         if custom_view is not None:
             await channel.send(view=custom_view,
                                allowed_mentions=discord.AllowedMentions(
-                                   roles=True))
+                                   roles=False))
         else:
             embed = discord.Embed(
                 title="Турнир Создан",
@@ -3181,7 +3176,7 @@ async def send_tournament_notification(tournament, guild, action: str) -> None:
                 ),
                 color=discord.Color.blue()
             )
-            await channel.send( view=compose(embed, text=role_mention), allowed_mentions=discord.AllowedMentions(roles=True))
+            await channel.send(view=compose(embed), allowed_mentions=discord.AllowedMentions(roles=False))
         logger.info(f"Tournament notification sent: {action} in guild {guild.id}")
     except Exception as e:
         logger.error(f"Failed to send tournament notification: {e}")
