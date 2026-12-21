@@ -544,3 +544,67 @@ async def test_panel_refresh_failure_keeps_release(env,
     assert member.removed == [ROLE_ID]
     state = orv.load_state()
     assert UID not in state.get_holders(ROLE_ID)
+
+
+async def test_dedup_key_differs_across_idle_periods(env):
+    """Два разных периода автоосвобождения одной пары role+user
+    дают РАЗНЫЕ dedup_key: epoch idle_since уникален на каждый
+    период «занятости», ключ не вырождается в «...:0».
+    Повторная обработка ОДНОГО периода сохраняет ключ — это
+    покрыто test_crash_between_discord_and_save_self_heals."""
+    guild, member, ch, msg = _make_world()
+    key = f"{ROLE_ID}:{UID}"
+    bot = FakeBot(guild)
+
+    # Период 1: освобождение, idle_since = T0 - 700.
+    _make_state(holders={ROLE_ID: [UID]},
+                observed={key: oir.IDLE_TIMEOUT_SECONDS},
+                idle={key: T0 - 700})
+    await oir.check_org_idle(bot, now=T0)
+
+    # Период 2: роль взята заново, новый отсчёт с другим epoch.
+    member.roles.append(FakeRole(ROLE_ID))
+    _make_state(holders={ROLE_ID: [UID]},
+                observed={key: oir.IDLE_TIMEOUT_SECONDS},
+                idle={key: T0 + 700})
+    await oir.check_org_idle(bot, now=T0 + TICK)
+
+    keys = [c.get("dedup_key") for c in env["audit_calls"]]
+    assert len(keys) == 2
+    assert keys[0] != keys[1]
+    assert not keys[0].endswith(":0")
+    assert not keys[1].endswith(":0")
+    assert str(int(T0 - 700)) in keys[0]
+    assert str(int(T0 + 700)) in keys[1]
+
+
+async def test_dedup_key_epoch_unique_per_busy_period(env):
+    """dedup_key содержит epoch idle_since, снятый ДО очистки:
+    два разных периода «занятости» одного пользователя дают
+    РАЗНЫЕ dedup_key — легитимный повторный аудит не теряется.
+    Период 1 проходит через реальные тики накопления."""
+    guild, member, ch, msg = _make_world()
+    bot = FakeBot(guild)
+
+    # Период 1: занят с T0, освобождён на ~T0+660.
+    _make_state(holders={ROLE_ID: [UID]})
+    await _ticks(bot, T0, 11)
+    k1 = env["audit_calls"][-1].get("dedup_key")
+    assert k1 is not None and not k1.endswith(":0")
+
+    # Пользователь снова берёт роль (state + Discord-роль),
+    # метки нового периода — с другим idle_since epoch.
+    member.roles = [FakeRole(ROLE_ID)]
+    state = orv.OrgSlotState()
+    state.guild_id = GUILD_ID
+    state.role_holders = {ROLE_ID: [UID]}
+    state.idle_since = {f"{ROLE_ID}:{UID}": T0 + 5000}
+    state.idle_observed = {f"{ROLE_ID}:{UID}":
+                           oir.IDLE_TIMEOUT_SECONDS}
+    state.idle_last_tick = T0 + 5000 - TICK
+    orv.save_state(state)
+
+    await _ticks(bot, T0 + 5000, 2)
+    k2 = env["audit_calls"][-1].get("dedup_key")
+    assert k2 is not None and not k2.endswith(":0")
+    assert k1 != k2
