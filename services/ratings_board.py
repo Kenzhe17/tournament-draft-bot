@@ -281,6 +281,19 @@ def _thumb_url(guild: discord.Guild | None, kind: str) -> str | None:
     return f"https://cdn.discordapp.com/emojis/{emoji.id}.png"
 
 
+def _elo_stats_line(stats: dict) -> str:
+    """Строка недельной статистики матчей для «Моё место» ELO.
+
+    matches = wins + losses (уже посчитано в store); win rate —
+    один знак после запятой, без деления на ноль.
+    """
+    matches = int(stats.get("matches") or 0)
+    wins = int(stats.get("wins") or 0)
+    rate = (wins / matches * 100) if matches else 0.0
+    return (f"Матчи: **{matches}** · Победы: **{wins}** · "
+            f"Win rate: **{rate:.1f}%**")
+
+
 def _next_reset_ts() -> int:
     """Epoch следующего сброса рейтинга — понедельник 00:00 Asia/Almaty."""
     start = week_start_almaty()
@@ -492,9 +505,11 @@ async def _on_page(
             return
         rank, score = rank_info
         if kind == "elo":
-            # «Моё место» ELO: позиция, рейтинг и последний матч.
+            # «Моё место» ELO: позиция, рейтинг, последний матч
+            # и недельная статистика матчей (из elo_match_events —
+            # только матчи, реально начислившие ELO).
+            from storage import weekly_elo_store
             try:
-                from storage import weekly_elo_store
                 det = await weekly_elo_store.weekly_rank(
                     guild.id, week_start_almaty(), interaction.user.id)
             except Exception:  # noqa: BLE001
@@ -510,6 +525,15 @@ async def _on_page(
                     f"{format_elo_delta(d)} ELO")
             else:
                 lines.append("Нет матчей")
+            try:
+                stats = await weekly_elo_store.user_match_stats(
+                    guild.id, week_start_almaty(), interaction.user.id)
+            except Exception:  # noqa: BLE001
+                logger.exception("elo match stats failed kind=%s",
+                                 kind)
+                stats = None
+            if stats is not None:
+                lines.append(_elo_stats_line(stats))
             await interaction.response.send_message(
                 "\n".join(lines), ephemeral=True,
                 allowed_mentions=discord.AllowedMentions.none())

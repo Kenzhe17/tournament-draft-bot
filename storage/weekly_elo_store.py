@@ -247,6 +247,35 @@ async def weekly_rank(
     return dict(row) if row else None
 
 
+async def user_match_stats(
+    guild_id: int, start: date, user_id: int
+) -> dict[str, int]:
+    """Счётчики матчей игрока за неделю: победы/поражения.
+
+    Источник — elo_match_events: только матчи, реально
+    начислившие ELO в этом периоде (включая обработанные из
+    очереди повторов — у них period_start исходной недели).
+    matches = wins + losses; внутри одного события игрок не
+    может быть одновременно в winner_ids и loser_ids.
+    """
+    await _ensure()
+    pool = await get_pool()
+    async with pool.acquire() as conn:
+        row = await conn.fetchrow(
+            """SELECT
+                 COUNT(*) FILTER (
+                   WHERE winner_ids @> $3::jsonb) AS wins,
+                 COUNT(*) FILTER (
+                   WHERE loser_ids @> $3::jsonb) AS losses
+               FROM elo_match_events
+               WHERE guild_id=$1 AND period_start=$2""",
+            guild_id, start, json.dumps([int(user_id)]))
+    wins = int(row["wins"] or 0)
+    losses = int(row["losses"] or 0)
+    return {"wins": wins, "losses": losses,
+            "matches": wins + losses}
+
+
 async def details_map(
     guild_id: int, period_start: date, user_ids: list[int]
 ) -> dict[int, dict[str, Any]]:

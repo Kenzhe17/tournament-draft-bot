@@ -257,6 +257,53 @@ async def test_players_without_matches_not_listed():
     assert await wes.weekly_rank(GUILD, period, 99) is None
 
 
+# ------------------------------------------------- статистика матчей
+
+
+async def test_user_match_stats_empty():
+    """Игрок без матчей недели: нули, без деления на ноль."""
+    await wes.apply_match_result(GUILD, "st_0", [1], [2])
+    stats = await wes.user_match_stats(GUILD, _week(), 99)
+    assert stats == {"wins": 0, "losses": 0, "matches": 0}
+
+
+async def test_user_match_stats_mixed_results():
+    """Победы и поражения считаются по elo_match_events —
+    только по матчам, реально начислившим ELO."""
+    await wes.apply_match_result(GUILD, "st_1", [1, 3], [2])
+    await wes.apply_match_result(GUILD, "st_2", [2], [1])
+    s1 = await wes.user_match_stats(GUILD, _week(), 1)
+    assert s1 == {"wins": 1, "losses": 1, "matches": 2}
+    # Соратник по команде st_1 — тоже победа.
+    s3 = await wes.user_match_stats(GUILD, _week(), 3)
+    assert s3 == {"wins": 1, "losses": 0, "matches": 1}
+    # st_2: user2 — победитель, user1 — проигравший.
+    s2 = await wes.user_match_stats(GUILD, _week(), 2)
+    assert s2 == {"wins": 1, "losses": 1, "matches": 2}
+
+
+async def test_user_match_stats_only_wins_only_losses():
+    await wes.apply_match_result(GUILD, "st_w1", [1], [2])
+    await wes.apply_match_result(GUILD, "st_w2", [1, 4], [3])
+    await wes.apply_match_result(GUILD, "st_l1", [5], [2])
+    assert await wes.user_match_stats(GUILD, _week(), 1) == {
+        "wins": 2, "losses": 0, "matches": 2}
+    assert await wes.user_match_stats(GUILD, _week(), 2) == {
+        "wins": 0, "losses": 2, "matches": 2}
+
+
+async def test_user_match_stats_week_boundary():
+    """Матчи прошлой недели не попадают в статистику текущей —
+    недельный сброс обнуляет счётчики."""
+    prev = _week() - timedelta(days=7)
+    await wes.apply_match_result(
+        GUILD, "st_prev", [1], [2], period_start=prev)
+    assert await wes.user_match_stats(GUILD, _week(), 1) == {
+        "wins": 0, "losses": 0, "matches": 0}
+    assert await wes.user_match_stats(GUILD, prev, 1) == {
+        "wins": 1, "losses": 0, "matches": 1}
+
+
 # ------------------------------------------------------ недельная ротация
 
 
