@@ -36,8 +36,9 @@ STATUS_CARD_EMOJI = '<:002_mwhite:1582518913646723133>'
 # структуры StatusCardView при поиске в истории канала.
 CARD_SELECT_CUSTOM_ID = 'st:card:select'
 # Сколько сообщений истории канала сканируем при восстановлении
-# карточки после потери state-файла.
-CARD_HISTORY_SCAN_LIMIT = 100
+# карточки после потери state-файла. Глубокая история добирается
+# через pins(): закреплённая карточка находится на любой глубине.
+CARD_HISTORY_SCAN_LIMIT = 500
 # Lock-файл живого процесса публикации старше этого — stale
 # (упал контейнер). Rolling deploy Railway держит старый и новый
 # инстансы core одновременно — без lock оба могут отправить
@@ -529,10 +530,21 @@ class PresenceCog(commands.Cog):
             acquired = True
         except FileExistsError:
             try:
-                stale = (time.time() - path.stat().st_mtime
+                st = path.stat()
+                stale = (time.time() - st.st_mtime
                          > CARD_LOCK_STALE_SECONDS)
             except OSError:
                 stale = False
+            if stale:
+                # TOCTOU-guard: между первым stat и rename
+                # конкурент мог снять stale-lock и создать СВЕЖИЙ.
+                # Повторный stat по st_mtime_ns — если файл сменился,
+                # rename'ить нельзя: сдвинем чужой живой lock.
+                try:
+                    if path.stat().st_mtime_ns != st.st_mtime_ns:
+                        stale = False
+                except OSError:
+                    stale = False
             if stale:
                 # Атомарный rename: выигрывает ровно один процесс,
                 # остальные получают FileNotFoundError.
@@ -557,8 +569,11 @@ class PresenceCog(commands.Cog):
                         acquired = True
                     except OSError:
                         pass
-        except OSError:
-            pass
+        except OSError as exc:
+            # FS недоступна/нет прав — НЕ публикуем без защиты:
+            # тик пропускается, повтор на следующем интервале.
+            logger.warning('status card publish lock unavailable '
+                           'path=%s err=%r -> tick skipped', path, exc)
         try:
             yield acquired
         finally:
@@ -606,26 +621,57 @@ class PresenceCog(commands.Cog):
                                                CARD_SELECT_CUSTOM_ID))
 
     async def _find_status_cards(self, channel):
-        """Все Status Card в канале (новые → старые).
+        """Все Status Card в канале, новые → старые.
 
-        None — скан не удался (неопределённость): вызывающий код
-        НЕ должен создавать новую карточку в этом тике.
+        Источники: channel.pins() (карточка находится на любой
+        глубине истории) + channel.history (глубина
+        CARD_HISTORY_SCAN_LIMIT). Дедуп по message id.
+
+        None — история не прочитана (неопределённость):
+        вызывающий код НЕ должен создавать новую карточку.
         """
-        found = []
+        found = {}
+        # Pins — без них карточка старше лимита истории потерялась
+        # бы при утрате state-файла → дубль. Сбой pins не фатален:
+        # история всё ещё даёт покрытие.
+        try:
+            async for msg in channel.pins():
+                try:
+                    if self._is_status_card_message(msg):
+                        found[msg.id] = msg
+                except Exception:
+                    continue
+        except Exception as exc:
+            logger.warning('status card pins scan failed '
+                           'channel=%s err=%r',
+                           getattr(channel, 'id', '?'), exc)
         try:
             async for msg in channel.history(
                     limit=CARD_HISTORY_SCAN_LIMIT):
                 try:
-                    if self._is_status_card_message(msg):
-                        found.append(msg)
+                    if msg.id not in found \
+                            and self._is_status_card_message(msg):
+                        found[msg.id] = msg
                 except Exception:
                     continue
         except Exception as exc:
             logger.warning(
                 'status card history scan failed channel=%s err=%r',
                 getattr(channel, 'id', '?'), exc)
-            return None
-        return found
+            if not found:
+                return None
+        # Snowflake id ↑ = новее; deterministic «newest».
+        return [found[k] for k in sorted(found, reverse=True)]
+
+    async def _pin_card(self, channel, msg):
+        """Закрепить карточку — recovery не зависит от глубины
+        истории канала. Best-effort: нет прав/ошибка → только лог."""
+        try:
+            await msg.pin(reason='status card')
+        except Exception as exc:
+            logger.info('status card pin failed channel=%s msg=%s '
+                        'err=%r', getattr(channel, 'id', '?'),
+                        getattr(msg, 'id', '?'), exc)
 
     async def _edit_card_message(self, msg, fresh_view):
         """Edit карточки. Возвращает:
@@ -706,6 +752,7 @@ class PresenceCog(commands.Cog):
                                   'message_id': newest.id})
                 await self._register_card_view(
                     self.bot, fresh_view, newest.id)
+                await self._pin_card(channel, newest)
                 logger.info('status card restored from history '
                             'channel=%s msg=%s', cid, newest.id)
                 return
@@ -719,6 +766,7 @@ class PresenceCog(commands.Cog):
         self._save_state({'channel_id': cid, 'message_id': msg.id})
         await self._register_card_view(
             self.bot, StatusCardView(catalog, emap), msg.id)
+        await self._pin_card(channel, msg)
         logger.info('status card published channel=%s msg=%s',
                     cid, msg.id)
 

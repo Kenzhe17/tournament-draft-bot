@@ -53,23 +53,29 @@ class FakeMessage:
         self.components = components if components is not None else []
         self.edit_error = edit_error
         self.edits = []
+        self.pins = []
 
     async def edit(self, **kwargs):
         self.edits.append(kwargs)
         if self.edit_error is not None:
             raise self.edit_error
 
+    async def pin(self, **kwargs):
+        self.pins.append(kwargs)
+
 
 class FakeChannel:
-    def __init__(self, history=None):
+    def __init__(self, history=None, pins=None):
         self.id = CHANNEL_ID
         self.guild = SimpleNamespace(emojis=[])
         self._history = list(history or [])
+        self._pins = list(pins or [])
         self._by_id = {m.id: m for m in self._history}
         self.sent = []
         self._next_id = 900000
         self.fetch_error = None
         self.send_error = None
+        self.history_error = None
 
     def add_message(self, msg):
         self._history.insert(0, msg)
@@ -93,7 +99,13 @@ class FakeChannel:
         return msg
 
     async def history(self, limit=100):
+        if self.history_error is not None:
+            raise self.history_error
         for m in self._history[:limit]:
+            yield m
+
+    async def pins(self):
+        for m in self._pins:
             yield m
 
 
@@ -289,3 +301,91 @@ async def test_parallel_instances_single_card(env, tmp_path):
     await cog2._status_card_once(CHANNEL_ID)
     assert len(channel.sent) == 0
     assert len(card.edits) == 1
+
+
+async def test_restore_from_pins_beyond_history(env):
+    """Карточка старше лимита истории, но закреплена —
+    pins() находит её, дубль не создаётся."""
+    deep_card = FakeMessage(555, components=_card_components())
+    env.channel._pins.append(deep_card)
+    # В history карточки нет (за пределами глубины скана).
+
+    await env.cog._status_card_once(CHANNEL_ID)
+
+    assert len(env.channel.sent) == 0
+    assert len(deep_card.edits) == 1
+    assert len(deep_card.pins) == 1  # adopt → re-pin
+    import json
+    state = json.loads(
+        (env.tmp / 'status_card.json').read_text())
+    assert state['message_id'] == 555
+
+
+async def test_history_and_pins_dedup(env):
+    """Одна и та же карточка в pins и history — не считается
+    двумя; adopt один раз."""
+    card = FakeMessage(666, components=_card_components())
+    env.channel._pins.append(card)
+    env.channel.add_message(card)
+
+    await env.cog._status_card_once(CHANNEL_ID)
+
+    assert len(env.channel.sent) == 0
+    assert len(card.edits) == 1
+
+
+async def test_scan_failure_skips_publish(env):
+    """И pins, и history упали — неопределённость: НОВАЯ
+    карточка не отправляется."""
+    env.channel.history_error = RuntimeError('boom')
+
+    async def bad_pins():
+        raise RuntimeError('pins boom')
+        yield  # pragma: no cover
+
+    env.channel.pins = bad_pins
+
+    await env.cog._status_card_once(CHANNEL_ID)
+
+    assert len(env.channel.sent) == 0
+
+
+async def test_publish_pins_new_card(env):
+    await env.cog._status_card_once(CHANNEL_ID)
+
+    assert len(env.channel.sent) == 1
+    assert len(env.channel.sent[0].pins) == 1
+
+
+async def test_lock_path_fs_error_skips_tick(env, tmp_path):
+    """Lock-путь недоступен (это каталог) → тик пропускается,
+    карточка не отправляется без защиты."""
+    (tmp_path / 'status_card_publish.lock').mkdir()
+    _seed_state(env.tmp, 111)
+    card = FakeMessage(111, components=_card_components())
+    env.channel.add_message(card)
+
+    await env.cog._status_card_once(CHANNEL_ID)
+
+    assert len(env.channel.sent) == 0
+    assert len(card.edits) == 0
+
+
+async def test_stale_lock_is_broken_and_tick_runs(env, tmp_path):
+    """Lock старше STALE-порога (упавший процесс) — снимается
+    atomic-rename'ом, тик выполняется."""
+    import os, time
+    lock_path = tmp_path / 'status_card_publish.lock'
+    fd = os.open(str(lock_path),
+                 os.O_CREAT | os.O_EXCL | os.O_WRONLY)
+    os.close(fd)
+    old = time.time() - presence.CARD_LOCK_STALE_SECONDS - 60
+    os.utime(lock_path, (old, old))
+    _seed_state(env.tmp, 111)
+    card = FakeMessage(111, components=_card_components())
+    env.channel.add_message(card)
+
+    await env.cog._status_card_once(CHANNEL_ID)
+
+    assert len(card.edits) == 1
+    assert not lock_path.exists()  # lock освобождён в finally
