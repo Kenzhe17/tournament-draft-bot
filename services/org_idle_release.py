@@ -240,6 +240,11 @@ async def _release_holder(
     if not confirmed:
         return False
 
+    # idle_since epoch фиксируем ДО очистки меток и удаления
+    # держателя — он входит в dedup_key аудита. Без метки
+    # (аномалия состояния) — fallback на текущее время, чтобы
+    # не схлопывать все периоды в постоянный ключ «...:0».
+    _idle_epoch = state.idle_since.get(_idle_key(role_id, user_id))
     while state.remove_holder(role_id, user_id):
         pass
     _clear_idle(state, role_id, user_id)
@@ -247,8 +252,10 @@ async def _release_holder(
     # dedup_key: crash между remove_roles и save_state → следующий
     # тик повторит освобождение — аудит не дублируется. idle_since
     # epoch уникален для каждого периода «занятости».
-    _idle_epoch = int(
-        state.idle_since.get(_idle_key(role_id, user_id), 0))
+    _idle_epoch_value = (
+        int(_idle_epoch) if _idle_epoch is not None
+        else int(time.time())
+    )
     try:
         from services import tournament_audit_service as audit_svc
         await audit_svc.record(
@@ -260,7 +267,8 @@ async def _release_holder(
             source="organizer",
             after={"role": role_name, "reason": "idle_timeout"},
             dedup_key=(
-                f"orgidle:{guild.id}:{role_id}:{user_id}:{_idle_epoch}"),
+                f"orgidle:{guild.id}:{role_id}:{user_id}:"
+                f"{_idle_epoch_value}"),
         )
     except Exception:  # noqa: BLE001
         pass
