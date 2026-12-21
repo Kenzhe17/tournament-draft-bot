@@ -5,6 +5,7 @@ on:
     branches:
       - main
       - feat/riz3-minimal
+      - release/riz3-minimum-rollback
   push:
     branches:
       - feat/riz3-minimal
