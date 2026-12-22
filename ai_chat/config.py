@@ -51,6 +51,7 @@ class AIChatConfig:
     reasoning_effort: str = ""
     reasoning_format: str = ""
     error_replies: bool = True
+    memory_messages: int = 10
 
     @classmethod
     def from_env(cls) -> "AIChatConfig":
@@ -79,4 +80,5 @@ class AIChatConfig:
             reasoning_effort=os.getenv("AI_REASONING_EFFORT", "").strip(),
             reasoning_format=os.getenv("AI_REASONING_FORMAT", "").strip(),
             error_replies=_bool("AI_ERROR_REPLIES", True),
+            memory_messages=min(_int("AI_MEMORY_MESSAGES", 10), 50),
         )

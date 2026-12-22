@@ -524,6 +524,93 @@ def test_provider_payload_and_factory():
 
 
 @pytest.mark.asyncio
+async def test_memory_includes_previous_exchange_for_same_user():
+    provider = FakeProvider("Запомнил")
+    handler, _, bot_user = make_handler(provider=provider)
+    author = FakeAuthor(456)
+    first = FakeMessage(
+        content=f"<@{bot_user.id}> меня зовут Аня",
+        author=author,
+        mentions=[bot_user],
+    )
+    second = FakeMessage(
+        content=f"<@{bot_user.id}> как меня зовут?",
+        author=author,
+        mentions=[bot_user],
+    )
+
+    assert await handler.handle_message(first) is True
+    assert await handler.handle_message(second) is True
+
+    prompt = provider.calls[1]["user"]
+    assert "Recent conversation" in prompt
+    assert "меня зовут Аня" in prompt
+    assert "Запомнил" in prompt
+    assert "как меня зовут?" in prompt
+
+
+@pytest.mark.asyncio
+async def test_memory_is_scoped_per_user():
+    provider = FakeProvider("ок")
+    handler, _, bot_user = make_handler(provider=provider)
+    first = FakeMessage(
+        content=f"<@{bot_user.id}> секрет Ани",
+        author=FakeAuthor(456),
+        mentions=[bot_user],
+    )
+    second = FakeMessage(
+        content=f"<@{bot_user.id}> привет",
+        author=FakeAuthor(789),
+        mentions=[bot_user],
+    )
+
+    assert await handler.handle_message(first) is True
+    assert await handler.handle_message(second) is True
+
+    prompt = provider.calls[1]["user"]
+    assert "секрет Ани" not in prompt
+    assert "Recent conversation" not in prompt
+
+
+@pytest.mark.asyncio
+async def test_memory_disabled_by_zero_config():
+    config = make_config(memory_messages=0)
+    provider = FakeProvider("ок")
+    handler, _, bot_user = make_handler(provider=provider, config=config)
+    author = FakeAuthor(456)
+
+    for i in range(2):
+        message = FakeMessage(
+            content=f"<@{bot_user.id}> msg{i}",
+            author=author,
+            mentions=[bot_user],
+        )
+        assert await handler.handle_message(message) is True
+
+    assert "Recent conversation" not in provider.calls[1]["user"]
+
+
+@pytest.mark.asyncio
+async def test_memory_respects_configured_limit():
+    config = make_config(memory_messages=2)
+    provider = FakeProvider("ок-ответ")
+    handler, _, bot_user = make_handler(provider=provider, config=config)
+    author = FakeAuthor(456)
+
+    for i in range(3):
+        message = FakeMessage(
+            content=f"<@{bot_user.id}> msg{i}",
+            author=author,
+            mentions=[bot_user],
+        )
+        assert await handler.handle_message(message) is True
+
+    prompt = provider.calls[2]["user"]
+    assert "msg1" in prompt
+    assert "msg0" not in prompt
+
+
+@pytest.mark.asyncio
 async def test_provider_error_redacts_api_key():
     config = make_config(api_key="super-secret")
     provider = OpenAICompatibleProvider(config, "https://example.test/v1/chat/completions")
