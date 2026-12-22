@@ -2,7 +2,10 @@
 
 from __future__ import annotations
 
+import base64
+import hashlib
 import logging
+import re
 from contextlib import asynccontextmanager
 from pathlib import Path
 
@@ -21,6 +24,7 @@ logging.basicConfig(
 logger = logging.getLogger(__name__)
 
 WEB_DIR = Path(__file__).resolve().parent.parent / "web"
+EDITOR_DIR = WEB_DIR / "editor"
 
 
 @asynccontextmanager
@@ -57,6 +61,28 @@ SECURITY_HEADERS = {
     "X-Frame-Options": "DENY",
     "Referrer-Policy": "strict-origin-when-cross-origin",
 }
+
+_INLINE_SCRIPT_RE = re.compile(
+    r"<script\b([^>]*)>(.*?)</script>", re.IGNORECASE | re.DOTALL
+)
+
+
+def _editor_csp() -> str:
+    """CSP для SPA-оболочки редактора.
+
+    TanStack Start prerender оставляет несколько inline <script> (scroll
+    restoration и гидратационный bootstrap). Разрешаем их точными sha256-
+    хэшами вместо 'unsafe-inline': script-src остаётся 'self' + hashes.
+    """
+    html = (EDITOR_DIR / "index.html").read_text(encoding="utf-8")
+    hashes: list[str] = []
+    for attrs, body in _INLINE_SCRIPT_RE.findall(html):
+        if re.search(r"\bsrc\s*=", attrs, re.IGNORECASE):
+            continue
+        digest = hashlib.sha256(body.encode("utf-8")).digest()
+        hashes.append(" 'sha256-" + base64.b64encode(digest).decode("ascii") + "'")
+    script_src = "script-src 'self'" + "".join(hashes)
+    return _CSP.replace("script-src 'self';", script_src + ";")
 
 
 async def security_headers_middleware(request, call_next):
@@ -97,6 +123,27 @@ async def _kill_switch() -> bool:
 async def privacy() -> FileResponse:
     return FileResponse(WEB_DIR / "privacy.html")
 
+
+# Редактор Rich Presence: SPA shell + hashed assets под /editor.
+@app.get("/editor", include_in_schema=False)
+@app.get("/editor/", include_in_schema=False)
+async def editor_index() -> FileResponse:
+    return FileResponse(
+        EDITOR_DIR / "index.html",
+        headers={"Content-Security-Policy": _editor_csp()},
+    )
+
+
+@app.get("/editor/favicon.svg", include_in_schema=False)
+async def editor_favicon() -> FileResponse:
+    return FileResponse(EDITOR_DIR / "favicon.svg")
+
+
+app.mount(
+    "/editor/assets",
+    StaticFiles(directory=EDITOR_DIR / "assets"),
+    name="editor-assets",
+)
 
 # Статика: assets + SPA (index.html для всех остальных путей)
 app.mount("/assets", StaticFiles(directory=WEB_DIR / "assets"), name="assets")
