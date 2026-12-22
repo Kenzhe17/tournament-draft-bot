@@ -10,6 +10,7 @@ import ai_chat.handler as handler_mod
 from ai_chat.config import AIChatConfig
 from ai_chat.handler import AIChatHandler
 from ai_chat.personality import (
+    SYSTEM_PROMPT,
     build_user_content,
     clean_response,
     detect_language,
@@ -637,3 +638,76 @@ async def test_provider_error_redacts_api_key():
 
     assert "super-secret" not in str(error)
     assert "***" in str(error)
+
+
+# --- Personality prompt rules (тЗ: характер и качество ответов) ---------
+
+
+def test_prompt_keeps_core_personality():
+    lowered = SYSTEM_PROMPT.lower()
+    for marker in (
+        "friendly", "playful", "cheeky", "banter", "sarcasm",
+        "discord participant", "detect the language",
+    ):
+        assert marker in lowered
+
+
+@pytest.mark.parametrize(
+    "marker",
+    [
+        # 2. Короткие ответы, ответ перед шуткой
+        "answer first, joke second",
+        "one sentence",
+        "do not repeat the user's question",
+        # 8. Эмодзи 0-1
+        "0-1 emoji",
+        # 3. Никаких выдуманных фактов
+        "never invent facts",
+        "do not invent names",
+        "statistics",
+        "say so honestly",
+        "mark it clearly as a guess",
+        # 4. Контекст: "ты" ≠ другой участник, без сага
+        "do not confuse being addressed",
+        "one-off joke",
+        # 5. Юмор ситуативный
+        "do not force humor",
+        "bugs, npcs, code or servers",
+        # 6. Ситуации
+        "romance",
+        "cannot",
+        "questions about yourself",
+        # 7. Грамотность
+        "one clean language",
+        "nonsense",
+    ],
+)
+def test_prompt_contains_rule(marker):
+    assert marker.lower() in SYSTEM_PROMPT.lower()
+
+
+def test_prompt_answers_first_for_questions():
+    # Прямой ответ должен предшествовать шутке — ключевая правка.
+    style = SYSTEM_PROMPT.split("Style:")[1].split("Conversation:")[0]
+    assert "Answer first, joke second" in style
+
+
+def test_clean_response_strips_think_and_limits_length():
+    out = clean_response(
+        "<think>hidden</think> " + "очень длинный " * 200,
+        max_chars=100,
+    )
+    assert "hidden" not in out
+    assert len(out) <= 100
+    assert out.endswith("…")
+
+
+def test_clean_response_keeps_single_emoji_untouched():
+    out = clean_response("Понял, давай нежнее 😄", max_chars=300)
+    assert out == "Понял, давай нежнее 😄"
+
+
+def test_detect_language_for_typo_and_short_messages():
+    assert detect_language("превет каг дила") == "ru"
+    assert detect_language("works?") == "en"
+    assert detect_language("сәлем не=is ping") in {"kk", "ru"}
