@@ -393,6 +393,36 @@ async def test_third_party_memory_rejected(store):
 
 
 @pytest.mark.asyncio
+async def test_third_party_memory_rejected_kk(store):
+    """Казахские факты о ДРУГИХ участниках не сохраняются."""
+    engine = MemoryEngine(store, provider=None)
+    await engine._store_extraction(G, U1, {
+        "facts": [
+            "басқа пайдаланушы кофе сүйеді",
+            "өзге қатысушы админ",
+            "басқа біреу келді",
+            "мен шай сүйемін",
+        ],
+        "events": [{"type": "x",
+                    "summary": "басқа қатысушы маған көмектесті",
+                    "significance": 1}],
+    })
+    items = await store.list_memories(G, U1)
+    contents = [i.content for i in items]
+    # Ни один казахский third-party факт не должен сохраниться.
+    assert not any(
+        "басқа пайдаланушы" in c
+        or "өзге қатысушы" in c
+        or "басқа біреу" in c
+        for c in contents
+    )
+    eps = await store.list_episodes(G, U1)
+    assert all("басқа қатысушы" in e.summary is False for e in eps)
+    # Собственные факты на KK при этом сохраняются.
+    assert any("шай" in c for c in contents)
+
+
+@pytest.mark.asyncio
 async def test_min_cooldown_after_reply_blocks_next_outreach(env):
     """После ответа юзера — user_idle cooldown даже если backoff прошёл."""
     proactive, memory, provider, bot, channel, store = env

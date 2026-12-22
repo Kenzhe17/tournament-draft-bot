@@ -790,7 +790,12 @@ _THIRD_PARTY_RE = re.compile(
     r"другой\s+(пользователь|участник|member|user)|"
     r"другие\s+(пользователи|участники)|"
     r"other\s+(user|member|person)|another\s+(user|member)|"
-    r"someone\s+else|third\s+party",
+    r"someone\s+else|third\s+party|"
+    # Kazakh: «басқа/өзге пайдаланушы|қатысушы|адам|мүше»,
+    # «басқа біреу», «басқалар»
+    r"басқа\s+(пайдаланушы|қатысушы|адам|мүше)|"
+    r"өзге\s+(пайдаланушы|қатысушы|адам|мүше)|"
+    r"басқа\s+біреу|басқалар\b",
     re.IGNORECASE,
 )
 
