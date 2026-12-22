@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { LogIn } from "lucide-react";
+import { LogIn, LogOut, ShieldAlert } from "lucide-react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import {
@@ -13,14 +13,19 @@ import {
 import { Input } from "@/components/ui/input";
 import { buildExport, toDiscordActivity } from "../activity";
 import { copyText } from "../clipboard";
-import { getCurrentUser, getDiscordLoginUrl, publishPresence } from "../presence-api";
+import {
+  getDiscordLoginUrl,
+  getEditorSession,
+  logout,
+  publishPresence,
+  type EditorSession,
+} from "../presence-api";
 import { buildShareUrl, readTemplateFromHash } from "../share";
 import { loadDraft, loadPresets, saveDraft, savePresets, type PresetStore } from "../storage";
 import {
   MAX_PRESETS,
   defaultConfig,
   defaultSettings,
-  type DiscordUser,
   type EditorSettings,
   type PresenceConfig,
   type Preset,
@@ -62,8 +67,7 @@ export function EditorApp() {
   const [tool, setTool] = useState<Tool | null>(null);
   const [nameDialog, setNameDialog] = useState<NameDialog>(null);
   const [presetName, setPresetName] = useState("");
-  const [loginOpen, setLoginOpen] = useState(false);
-  const [user, setUser] = useState<DiscordUser | null>(null);
+  const [session, setSession] = useState<EditorSession | null>(null);
   const hydrated = useRef(false);
   const storeRef = useRef(store);
   storeRef.current = store;
@@ -141,18 +145,70 @@ export function EditorApp() {
     return false;
   };
 
-  // The profile preview shows the banner, avatar and names of the signed-in Discord user.
+  // Discord OAuth возвращает на /editor?auth=... — показываем результат один раз.
   useEffect(() => {
+    const params = new URLSearchParams(window.location.search);
+    const auth = params.get("auth");
+    if (!auth) return;
+    window.history.replaceState(null, "", window.location.pathname);
+    if (auth === "ok") toast.success("Discord подключён");
+    else if (auth === "denied") toast.message("Вход через Discord отменён");
+    else if (auth === "state")
+      toast.error("Ссылка входа устарела — попробуйте ещё раз");
+    else toast.error("Не удалось войти через Discord — попробуйте ещё раз");
+  }, []);
+
+  const refreshSession = useCallback(() => {
     let cancelled = false;
-    void getCurrentUser().then((u) => {
-      if (!cancelled) setUser(u);
+    void getEditorSession().then((s) => {
+      if (!cancelled) setSession(s);
     });
     return () => {
       cancelled = true;
     };
   }, []);
 
+  useEffect(() => refreshSession(), [refreshSession]);
+
+  const user = session?.status === "ready" ? session.user : null;
+  // Редактирование — только активному бустеру (backend проверяет при каждом
+  // защищённом действии; здесь дублируем для UX). Анонимы тоже не редактируют.
+  const canEdit = session?.status === "ready" && session.canEdit;
+  const locked = !canEdit;
+
+  const lockMessage = (): string => {
+    if (session?.status === "error") {
+      return "Не удалось связаться с сервисом Райз. Проверьте соединение.";
+    }
+    switch (session?.reason) {
+      case "not_member":
+        return "Вы не состоите на сервере r!z3 — редактирование доступно только участникам сервера.";
+      case "no_boost":
+        return "Редактирование доступно только активным бустерам сервера r!z3.";
+      case "check_failed":
+        return "Не удалось проверить доступ к редактированию. Попробуйте позже.";
+      default:
+        return "Войдите через Discord — редактирование доступно только активным бустерам сервера r!z3.";
+    }
+  };
+
+  const doLogout = async () => {
+    await logout();
+    setSession({
+      status: "anonymous",
+      user: null,
+      canEdit: false,
+      reason: "unauthenticated",
+      membership: null,
+    });
+    toast.message("Вы вышли из аккаунта");
+  };
+
   const save = async () => {
+    if (locked) {
+      toast.error(lockMessage());
+      return;
+    }
     if (!guard()) return;
     const now = Date.now();
     setAnchor(now);
@@ -272,9 +328,7 @@ export function EditorApp() {
   };
 
   const login = () => {
-    const url = getDiscordLoginUrl();
-    if (url) window.location.href = url;
-    else setLoginOpen(true);
+    window.location.href = getDiscordLoginUrl();
   };
 
   const textTab: TextTab = tool === "fonts" ? "fonts" : "combos";
@@ -290,18 +344,38 @@ export function EditorApp() {
             r!z3 <span className="font-semibold text-primary italic">presence</span>
           </p>
         </div>
-        <Button className="shrink-0 font-semibold" onClick={user ? undefined : login}>
+        <div className="flex shrink-0 items-center gap-2">
           {user ? (
-            <span className="max-w-40 truncate">{user.displayName}</span>
-          ) : (
             <>
+              <Button
+                variant="outline"
+                size="icon"
+                aria-label="Выйти"
+                title="Выйти"
+                onClick={() => void doLogout()}
+              >
+                <LogOut />
+              </Button>
+              <Button variant="secondary" className="font-semibold">
+                <span className="max-w-40 truncate">{user.displayName}</span>
+              </Button>
+            </>
+          ) : (
+            <Button className="shrink-0 font-semibold" onClick={login}>
               <LogIn />
               <span className="hidden sm:inline">Войти через Discord</span>
               <span className="sm:hidden">Войти</span>
-            </>
+            </Button>
           )}
-        </Button>
+        </div>
       </header>
+
+      {session !== null && locked ? (
+        <div className="mt-4 flex items-center gap-3 rounded-xl border bg-card px-4 py-3">
+          <ShieldAlert className="size-4 shrink-0 text-primary" />
+          <p className="text-sm text-muted-foreground">{lockMessage()}</p>
+        </div>
+      ) : null}
 
       <div className="mt-4 flex items-center justify-between gap-3 border-b pb-3">
         <h1 className="text-sm font-semibold">Редактор Rich Presence</h1>
@@ -333,7 +407,10 @@ export function EditorApp() {
         <p className="mt-10 text-center text-sm text-muted-foreground">Загружаем редактор…</p>
       ) : (
         <main className="mt-4 grid items-start gap-4 lg:grid-cols-[minmax(0,1fr)_minmax(0,440px)]">
-          <div className="min-w-0 space-y-4">
+          <fieldset
+            disabled={locked}
+            className="m-0 min-w-0 space-y-4 border-0 p-0"
+          >
             <ActivityDetailsCard
               config={config}
               errors={errors}
@@ -358,10 +435,11 @@ export function EditorApp() {
                 copyJson,
               }}
             />
-          </div>
+          </fieldset>
           <div className="min-w-0 space-y-4 lg:sticky lg:top-4">
             <ProfilePreview config={config} anchor={anchor} user={user} />
-            <PresetsCard
+            <fieldset disabled={locked} className="m-0 border-0 p-0">
+              <PresetsCard
               presets={store.presets}
               activeId={store.activeId}
               onCreate={openCreate}
@@ -372,7 +450,8 @@ export function EditorApp() {
                 setNameDialog({ mode: "rename", id });
               }}
               onDelete={deletePreset}
-            />
+              />
+            </fieldset>
           </div>
         </main>
       )}
@@ -439,21 +518,6 @@ export function EditorApp() {
         </DialogContent>
       </Dialog>
 
-      <Dialog open={loginOpen} onOpenChange={setLoginOpen}>
-        <DialogContent className="max-w-md">
-          <DialogHeader>
-            <DialogTitle>Вход через Discord пока не подключён</DialogTitle>
-            <DialogDescription>
-              Сейчас редактор работает как прототип: карточка и пресеты хранятся только в этом
-              браузере, а статус в Discord не меняется. Вход и отправка статуса появятся после
-              подключения редактора к сервису Райз.
-            </DialogDescription>
-          </DialogHeader>
-          <DialogFooter>
-            <Button onClick={() => setLoginOpen(false)}>Понятно</Button>
-          </DialogFooter>
-        </DialogContent>
-      </Dialog>
     </div>
   );
 }
