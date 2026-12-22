@@ -662,11 +662,8 @@ def test_prompt_keeps_core_personality():
         # 8. Эмодзи 0-1
         "0-1 emoji",
         # 3. Никаких выдуманных фактов
-        "never invent facts",
-        "do not invent names",
-        "statistics",
-        "say so honestly",
-        "mark it clearly as a guess",
+        "do not invent precise statistics",
+        "not invention",
         # 4. Контекст: "ты" ≠ другой участник, без сага
         "do not confuse being addressed",
         "one-off joke",

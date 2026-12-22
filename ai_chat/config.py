@@ -38,7 +38,7 @@ class AIChatConfig:
     api_key: str = ""
     model: str = "qwen/qwen3.8-27b"
     base_url: str = ""
-    max_response_chars: int = 300
+    max_response_chars: int = 500
     max_request_chars: int = 1000
     user_cooldown: float = 5.0
     server_cooldown: float = 3.0
@@ -65,7 +65,7 @@ class AIChatConfig:
             model=os.getenv("AI_MODEL", "qwen/qwen3.8-27b").strip(),
             base_url=os.getenv("AI_BASE_URL", "").strip(),
             max_response_chars=min(
-                _int("AI_MAX_RESPONSE_CHARS", 300, 1), 1900
+                _int("AI_MAX_RESPONSE_CHARS", 500, 1), 1900
             ),
             max_request_chars=min(
                 _int("AI_MAX_REQUEST_CHARS", 1000, 1), 4000
