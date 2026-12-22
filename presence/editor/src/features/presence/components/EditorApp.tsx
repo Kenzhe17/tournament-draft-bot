@@ -21,19 +21,22 @@ import {
   AlertDialogHeader,
   AlertDialogTitle,
 } from "@/components/ui/alert-dialog";
-import { buildExport, toDiscordActivity } from "../activity";
+import { buildExport } from "../activity";
 import { copyText } from "../clipboard";
 import {
   createPreset,
   deletePreset,
   getDiscordLoginUrl,
   getEditorSession,
+  getPresenceState,
   getPreset,
   listPresets,
   logout,
   publishPresence,
+  stopPresence,
   updatePreset,
   type EditorSession,
+  type PresenceStatus,
 } from "../presence-api";
 import { buildShareUrl, readTemplateFromHash } from "../share";
 import { loadDraft, saveDraft } from "../storage";
@@ -80,6 +83,8 @@ export function EditorApp() {
   const [nameDialog, setNameDialog] = useState<NameDialog>(null);
   const [presetName, setPresetName] = useState("");
   const [confirmUpdate, setConfirmUpdate] = useState<Preset | null>(null);
+  const [presence, setPresence] = useState<PresenceStatus | null>(null);
+  const [presenceBusy, setPresenceBusy] = useState(false);
   const [session, setSession] = useState<EditorSession | null>(null);
   const hydrated = useRef(false);
 
@@ -220,6 +225,9 @@ export function EditorApp() {
         toast.error(r.message);
       }
     });
+    void getPresenceState().then((s) => {
+      if (!cancelled) setPresence(s);
+    });
     return () => {
       cancelled = true;
     };
@@ -259,24 +267,61 @@ export function EditorApp() {
       return;
     }
     if (!guard()) return;
-    const now = Date.now();
-    setAnchor(now);
-    if (!saveDraft(state)) {
-      toast.error("Не удалось сохранить: хранилище браузера переполнено");
-      return;
+    if (presenceBusy) return;
+    setPresenceBusy(true);
+    try {
+      const now = Date.now();
+      setAnchor(now);
+      if (!saveDraft(state)) {
+        toast.error("Не удалось сохранить: хранилище браузера переполнено");
+        return;
+      }
+      const result = await publishPresence(config, settings);
+      if (result.ok) {
+        setPresence((p) => ({
+          state: result.state,
+          version: p?.version ?? 0,
+          publishedVersion: p?.publishedVersion ?? null,
+          lastError: null,
+          sessionAt: p?.sessionAt ?? null,
+          updatedAt: new Date().toISOString(),
+          boostStatus: p?.boostStatus ?? null,
+        }));
+        toast.success(
+          result.state === "active"
+            ? "Статус обновлён в Discord"
+            : "Статус применён — Discord ещё не подтвердил",
+        );
+        void getPresenceState().then(setPresence);
+      } else {
+        toast.error(result.message, {
+          description:
+            result.reason === "reauthorization_required"
+              ? "Выйдите и войдите через Discord заново."
+              : undefined,
+        });
+        if (result.reason === "unauthorized") refreshSession();
+      }
+    } finally {
+      setPresenceBusy(false);
     }
-    const result = await publishPresence({ activity: toDiscordActivity(config, now), settings });
-    if (result.ok) {
-      toast.success("Статус отправлен в сервис Райз");
-    } else if (result.reason === "not_connected") {
-      toast.warning("Сохранено в этом браузере", {
-        description:
-          "Статус в Discord не обновлён: сервис Райз ещё не подключён к редактору.",
-      });
-    } else {
-      toast.error("Сохранено в этом браузере, но статус в Discord не обновлён", {
-        description: result.message,
-      });
+  };
+
+  const stopCustomPresence = async () => {
+    if (locked || presenceBusy) return;
+    setPresenceBusy(true);
+    try {
+      const result = await stopPresence();
+      if (result.ok) {
+        setPresence((p) => (p ? { ...p, state: result.state } : p));
+        toast.message("Статус остановлен");
+        void getPresenceState().then(setPresence);
+      } else {
+        toast.error(result.message);
+        if (result.reason === "unauthorized") refreshSession();
+      }
+    } finally {
+      setPresenceBusy(false);
     }
   };
 
@@ -517,10 +562,13 @@ export function EditorApp() {
               errors={errors}
               canUndo={canUndo}
               canRedo={canRedo}
+              presenceState={presence?.state ?? null}
+              presenceBusy={presenceBusy}
               patch={patch}
               patchSettings={patchSettings}
               actions={{
                 save: () => void save(),
+                stop: () => void stopCustomPresence(),
                 undo,
                 redo,
                 clear,

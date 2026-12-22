@@ -3,7 +3,6 @@
 // Same-origin: the editor is served by the presence service itself under
 // /editor, so API calls go to /api/editor/* relative to the mount prefix.
 // OAuth tokens never reach the browser — only the HttpOnly session cookie.
-import type { DiscordActivity } from "./activity";
 import { normalizeConfig, normalizeSettings } from "./normalize";
 import type {
   DiscordUser,
@@ -12,9 +11,138 @@ import type {
   PresenceConfig,
 } from "./types";
 
+export type PresenceStateName =
+  | "idle"
+  | "publishing"
+  | "active"
+  | "failed"
+  | "boost_lost";
+
+export interface PresenceStatus {
+  state: PresenceStateName;
+  version: number;
+  publishedVersion: number | null;
+  lastError: string | null;
+  sessionAt: string | null;
+  updatedAt: string | null;
+  boostStatus: string | null;
+}
+
+export type PublishFailReason =
+  | "unauthorized"
+  | "no_boost"
+  | "reauthorization_required"
+  | "invalid_config"
+  | "empty_name"
+  | "name_too_long"
+  | "payload_too_large"
+  | "discord_unavailable"
+  | "db_error"
+  | "rate_limited"
+  | "network"
+  | "failed";
+
 export type PublishResult =
-  | { ok: true }
-  | { ok: false; reason: "not_connected" | "unauthorized" | "failed"; message: string };
+  | { ok: true; state: PresenceStateName }
+  | { ok: false; reason: PublishFailReason; message: string };
+
+const PUBLISH_MESSAGES: Record<PublishFailReason, string> = {
+  unauthorized: "Сессия истекла — войдите через Discord заново",
+  no_boost: "Публикация доступна только активным бустерам сервера r!z3",
+  reauthorization_required:
+    "Нужно повторно войти через Discord — обновились права доступа",
+  invalid_config: "Discord отклонил активность — проверьте поля карточки",
+  empty_name: "Укажите название активности",
+  name_too_long: "Название не длиннее 128 символов",
+  payload_too_large: "Конфигурация слишком большая",
+  discord_unavailable: "Discord сейчас недоступен — попробуйте позже",
+  db_error: "Ошибка сервера — попробуйте позже",
+  rate_limited: "Слишком много запросов — подождите минуту",
+  network: "Нет соединения с сервисом Райз",
+  failed: "Не удалось обновить статус",
+};
+
+function publishFailReason(detail: unknown): PublishFailReason {
+  return typeof detail === "string" && detail in PUBLISH_MESSAGES
+    ? (detail as PublishFailReason)
+    : "failed";
+}
+
+function parsePresenceStatus(data: unknown): PresenceStatus | null {
+  if (!isRec(data) || typeof data["state"] !== "string") return null;
+  const states: PresenceStateName[] = [
+    "idle",
+    "publishing",
+    "active",
+    "failed",
+    "boost_lost",
+  ];
+  const state = states.find((s) => s === data["state"]) ?? "idle";
+  return {
+    state,
+    version: typeof data["version"] === "number" ? data["version"] : 0,
+    publishedVersion:
+      typeof data["published_version"] === "number" ? data["published_version"] : null,
+    lastError: typeof data["last_error"] === "string" ? data["last_error"] : null,
+    sessionAt: typeof data["session_at"] === "string" ? data["session_at"] : null,
+    updatedAt: typeof data["updated_at"] === "string" ? data["updated_at"] : null,
+    boostStatus: typeof data["boost_status"] === "string" ? data["boost_status"] : null,
+  };
+}
+
+/** Текущее состояние Custom Presence. null — нет сессии/ошибка. */
+export async function getPresenceState(): Promise<PresenceStatus | null> {
+  try {
+    const res = await fetch(`${apiBase()}/presence`, { credentials: "include" });
+    if (!res.ok) return null;
+    return parsePresenceStatus(await res.json());
+  } catch {
+    return null;
+  }
+}
+
+/** Применить конфигурацию и опубликовать Rich Presence в Discord. */
+export async function publishPresence(
+  config: PresenceConfig,
+  settings: EditorSettings,
+): Promise<PublishResult> {
+  try {
+    const res = await fetch(`${apiBase()}/presence`, {
+      method: "PUT",
+      credentials: "include",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ config, settings }),
+    });
+    const data: unknown = await res.json().catch(() => null);
+    if (res.ok) {
+      const parsed = parsePresenceStatus(data);
+      return { ok: true, state: parsed?.state ?? "active" };
+    }
+    const reason = publishFailReason(isRec(data) ? data["detail"] : null);
+    return { ok: false, reason, message: PUBLISH_MESSAGES[reason] };
+  } catch {
+    return { ok: false, reason: "network", message: PUBLISH_MESSAGES.network };
+  }
+}
+
+/** Остановить Custom Presence (headless-сессия удаляется, конфиг остаётся). */
+export async function stopPresence(): Promise<PublishResult> {
+  try {
+    const res = await fetch(`${apiBase()}/presence`, {
+      method: "DELETE",
+      credentials: "include",
+    });
+    const data: unknown = await res.json().catch(() => null);
+    if (res.ok) {
+      const parsed = parsePresenceStatus(data);
+      return { ok: true, state: parsed?.state ?? "idle" };
+    }
+    const reason = publishFailReason(isRec(data) ? data["detail"] : null);
+    return { ok: false, reason, message: PUBLISH_MESSAGES[reason] };
+  } catch {
+    return { ok: false, reason: "network", message: PUBLISH_MESSAGES.network };
+  }
+}
 
 export type AccessReason =
   | "ok"
@@ -127,18 +255,6 @@ export async function checkAccess(): Promise<{
   } catch {
     return null;
   }
-}
-
-export async function publishPresence(_payload: {
-  activity: DiscordActivity;
-  settings: EditorSettings;
-}): Promise<PublishResult> {
-  // Публикация кастомных статусов — следующий этап (Presence lifecycle).
-  return {
-    ok: false,
-    reason: "not_connected",
-    message: "Публикация кастомных статусов ещё не подключена",
-  };
 }
 
 export type MemberPresetsResult =

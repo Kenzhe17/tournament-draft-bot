@@ -7,6 +7,7 @@ import {
   Redo2,
   Save,
   Share2,
+  Square,
   Undo2,
   Upload,
   X,
@@ -185,6 +186,8 @@ export function ImagesButtonsCard({
   errors,
   canUndo,
   canRedo,
+  presenceState = null,
+  presenceBusy = false,
   patch,
   patchSettings,
   actions,
@@ -194,10 +197,13 @@ export function ImagesButtonsCard({
   errors: Errors;
   canUndo: boolean;
   canRedo: boolean;
+  presenceState?: string | null;
+  presenceBusy?: boolean;
   patch: (p: Partial<PresenceConfig>, key?: string) => void;
   patchSettings: (p: Partial<EditorSettings>, key?: string) => void;
   actions: {
     save: () => void;
+    stop: () => void;
     undo: () => void;
     redo: () => void;
     clear: () => void;
@@ -276,13 +282,24 @@ export function ImagesButtonsCard({
       </div>
 
       <div className="mt-5 border-t pt-5">
-        <Button className="h-12 w-full text-[15px] font-semibold" onClick={actions.save}>
+        <Button
+          className="h-12 w-full text-[15px] font-semibold"
+          onClick={actions.save}
+          disabled={presenceBusy}
+        >
           <Save />
           Сохранить и обновить статус
         </Button>
         <p className="mt-2 text-center text-xs text-muted-foreground">
-          Сохраняет карточку в этом браузере. Отправка статуса в Discord заработает после
-          подключения сервиса Райз.
+          {presenceState === "active"
+            ? "Статус активен в Discord."
+            : presenceState === "publishing"
+              ? "Публикуем статус…"
+              : presenceState === "failed"
+                ? "Последняя публикация не удалась — нажмите ещё раз."
+                : presenceState === "boost_lost"
+                  ? "Публикация приостановлена: нет активного буста."
+                  : "Сохраняет карточку и публикует её в Discord."}
         </p>
         <div className="mt-4 grid grid-cols-2 gap-2 sm:grid-cols-3">
           <Button variant="outline" className="bg-surface" onClick={actions.undo} disabled={!canUndo}>
@@ -309,6 +326,17 @@ export function ImagesButtonsCard({
             <Copy />
             Копировать JSON
           </Button>
+          {presenceState === "active" || presenceState === "failed" ? (
+            <Button
+              variant="outline"
+              className="border-destructive/40 text-destructive hover:bg-destructive/10 hover:text-destructive"
+              onClick={actions.stop}
+              disabled={presenceBusy}
+            >
+              <Square />
+              Остановить статус
+            </Button>
+          ) : null}
         </div>
       </div>
     </Panel>
