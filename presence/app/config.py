@@ -27,6 +27,11 @@ class Settings:
     heartbeat_seconds: int
     kill_switch: bool
     port: int
+    image_dir: str
+    image_s3_bucket: str
+    image_s3_prefix: str
+    image_s3_endpoint: str
+    image_public_base: str
 
 
 def load() -> Settings:
@@ -50,6 +55,18 @@ def load() -> Settings:
         heartbeat_seconds=int(_env("PRESENCE_HEARTBEAT_SECONDS", "840") or 840),
         kill_switch=_env("PRESENCE_KILL_SWITCH", "").lower() in {"1", "true", "yes"},
         port=int(_env("PORT", "8080") or 8080),
+        # Хранилище пользовательских изображений Editor.
+        # По умолчанию — локальный каталог (dev/тесты). Для prod без
+        # персистентного volume задать PRESENCE_IMAGE_S3_BUCKET
+        # (S3-compatible: Railway Buckets, Cloudflare R2, AWS S3).
+        image_dir=_env("PRESENCE_IMAGE_DIR")
+        or (_env("DATA_DIR") or "data") + "/images",
+        image_s3_bucket=_env("PRESENCE_IMAGE_S3_BUCKET"),
+        image_s3_prefix=_env("PRESENCE_IMAGE_S3_PREFIX", "editor-images").strip("/"),
+        image_s3_endpoint=_env("PRESENCE_IMAGE_S3_ENDPOINT"),
+        # Публичный base URL файлов. По умолчанию — собственный
+        # /api/images endpoint сервиса (PRESENCE_PUBLIC_URL + base_path).
+        image_public_base=_env("PRESENCE_IMAGE_PUBLIC_BASE").rstrip("/"),
     )
 
 

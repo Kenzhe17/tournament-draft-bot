@@ -1,0 +1,480 @@
+"""Editor Images: upload/list/delete + публичная отдача на pgserver.
+
+Покрывает: PNG/JPEG/WebP, лимит 5MB, SVG/MIME-spoof/битые файлы,
+pixel-limit (decompression bomb), boost-gate, изоляция пользователей,
+защита от удаления чужого/используемого изображения, сохранность
+файлов после потери буста, интеграция URL в Large/Small Image,
+restart persistence, отсутствие внутренних путей в API.
+Discord не вызывается — сессия и boost замоканы.
+"""
+
+from __future__ import annotations
+
+import dataclasses
+import io
+import os
+import sys
+from pathlib import Path
+
+import httpx
+import pytest
+import pytest_asyncio
+from PIL import Image
+
+os.environ.setdefault(
+    "TOKEN_ENCRYPTION_KEY",
+    "MDEyMzQ1Njc4OWFiY2RlZjAxMjM0NTY3ODlhYmNkZWY=",
+)
+os.environ.setdefault("DATABASE_URL", "postgresql://unused:unused@localhost/unused")
+os.environ.setdefault("PRESENCE_INTERNAL_TOKEN", "test-internal-token")
+os.environ.setdefault("PRESENCE_PUBLIC_URL", "https://presence.example.test")
+os.environ.setdefault("RIZ3_SERVER_INVITE_URL", "https://discord.gg/test")
+
+pgserver = pytest.importorskip("pgserver")
+asyncpg = pytest.importorskip("asyncpg")
+
+ROOT = Path(__file__).resolve().parent.parent
+sys.path.insert(0, str(ROOT))
+
+from presence.app import crypto, db as pdb  # noqa: E402
+from presence.app import editor, editor_images, image_store  # noqa: E402
+from presence.app import editor_publisher as ep  # noqa: E402
+from presence.app.config import SETTINGS as CFG  # noqa: E402
+import presence.app.config as pconfig  # noqa: E402
+from presence.app.main import app  # noqa: E402
+
+pytestmark = pytest.mark.asyncio
+
+DID = "888888888888888881"
+DID2 = "888888888888888882"
+COOKIE = f"sess-{DID}"
+COOKIE2 = f"sess-{DID2}"
+
+
+# ---------------------------------------------------------------- helpers
+
+
+def _img_bytes(fmt: str, size: tuple[int, int] = (64, 64), **kw) -> bytes:
+    buf = io.BytesIO()
+    Image.new("RGB", size, (200, 30, 30)).save(buf, format=fmt, **kw)
+    return buf.getvalue()
+
+
+def _png(size: tuple[int, int] = (64, 64)) -> bytes:
+    return _img_bytes("PNG", size)
+
+
+def _jpeg() -> bytes:
+    return _img_bytes("JPEG")
+
+
+def _webp() -> bytes:
+    return _img_bytes("WEBP")
+
+
+def _client() -> httpx.AsyncClient:
+    return httpx.AsyncClient(
+        transport=httpx.ASGITransport(app=app),
+        base_url="https://testserver",
+        follow_redirects=False,
+    )
+
+
+def _cookies(did: str) -> dict[str, str]:
+    return {editor.SESSION_COOKIE: f"sess-{did}"}
+
+
+@pytest.fixture(scope="module")
+def pg_uri(tmp_path_factory):
+    pgdata = tmp_path_factory.mktemp("pgdata_editor_images")
+    srv = pgserver.get_server(str(pgdata))
+    return srv.get_uri()
+
+
+@pytest.fixture()
+def patched(pg_uri, tmp_path, monkeypatch):
+    """pg + локальный image store в tmp_path + https public_url."""
+    mp = pytest.MonkeyPatch()
+    new = dataclasses.replace(
+        CFG,
+        database_url=pg_uri,
+        token_encryption_key=os.environ["TOKEN_ENCRYPTION_KEY"],
+        internal_token="test-internal-token",
+        public_url="https://presence.example.test",
+        invite_url="https://discord.gg/test",
+        image_dir=str(tmp_path / "imgs"),
+        image_s3_bucket="",
+        image_public_base="",
+    )
+    for mod in (pdb, pconfig, image_store, ep):
+        mp.setattr(mod, "SETTINGS", new)
+    image_store.reset_store()
+    yield new
+    image_store.reset_store()
+    mp.undo()
+
+
+@pytest_asyncio.fixture()
+async def pg(patched):
+    await pdb.init()
+    yield pdb
+    await pdb.close()
+
+
+@pytest_asyncio.fixture(autouse=True)
+async def clean(pg):
+    editor.rate_limiter._hits.clear()  # rate-limit не должен течь между тестами
+    for t in (
+        "users", "link_sessions", "events", "kv", "oauth_states",
+        "editor_auth", "editor_presence", "editor_sessions",
+        "editor_presets", "editor_images", "install_ops",
+    ):
+        await pdb.execute(f"DELETE FROM presence.{t}")
+    yield
+
+
+@pytest.fixture()
+def access(monkeypatch):
+    """session + boost management: access.can_edit управляется тестом.
+
+    Токены sess-<did> → discord_id (оба пользователя всегда валидны);
+    can_edit — общий флаг (boost loss моделируется для текущего DID).
+    """
+    state = {"can_edit": True}
+
+    async def get_session(token):
+        if token == COOKIE:
+            return DID
+        if token == COOKIE2:
+            return DID2
+        return None
+
+    async def evaluate_access(discord_id):
+        return editor.AccessInfo(
+            "member", True, state["can_edit"],
+            "ok" if state["can_edit"] else "no_boost",
+        )
+
+    monkeypatch.setattr(editor, "get_session", get_session)
+    monkeypatch.setattr(editor, "evaluate_access", evaluate_access)
+    return state
+
+
+async def _seed_auth(did: str = DID) -> None:
+    await pdb.execute(
+        """INSERT INTO presence.editor_auth
+             (discord_id, username, access_token, refresh_token,
+              token_expires_at, scope)
+           VALUES ($1, 'ed', $2, $3, now() + interval '1 day', $4)""",
+        did,
+        crypto.encrypt("at-" + did),
+        crypto.encrypt("rt-" + did),
+        "identify guilds sdk.social_layer_presence",
+    )
+
+
+async def _upload(client, data: bytes, name="x.png", mime="image/png",
+                  cookie=COOKIE):
+    return await client.post(
+        "/api/editor/images",
+        cookies={editor.SESSION_COOKIE: cookie},
+        files={"file": (name, data, mime)},
+    )
+
+
+async def _mk_preset_with_url(did: str, url: str) -> None:
+    await pdb.execute(
+        """INSERT INTO presence.editor_presets (discord_id, name, config)
+           VALUES ($1, 'p', $2::jsonb)""",
+        did,
+        '{"config": {"name": "X", "largeImage": {"url": "%s", "upload": null}},'
+        ' "settings": {"hideWhenOffline": false}}' % url,
+    )
+
+
+# ------------------------------------------------------------- uploads
+
+
+async def test_upload_png(pg, access, patched):
+    await _seed_auth()
+    async with _client() as c:
+        r = await _upload(c, _png(), "a.png", "image/png")
+    assert r.status_code == 201, r.text
+    body = r.json()
+    assert body["url"].startswith("https://presence.example.test/api/images/")
+    assert body["format"] == "png"
+    assert body["width"] == 64 and body["size"] > 0
+    # URL не содержит внутренних путей.
+    assert "storage" not in body["url"] and "/data/" not in body["url"]
+
+
+async def test_upload_jpeg(pg, access, patched):
+    await _seed_auth()
+    async with _client() as c:
+        r = await _upload(c, _jpeg(), "a.jpg", "image/jpeg")
+    assert r.status_code == 201
+    assert r.json()["format"] == "jpeg"
+    assert r.json()["url"].endswith(".jpg")
+
+
+async def test_upload_webp(pg, access, patched):
+    await _seed_auth()
+    async with _client() as c:
+        r = await _upload(c, _webp(), "a.webp", "image/webp")
+    assert r.status_code == 201
+    assert r.json()["format"] == "webp"
+
+
+async def test_upload_too_large(pg, access, patched):
+    await _seed_auth()
+    big = _png() + b"\x00" * (5 * 1024 * 1024 + 1)
+    async with _client() as c:
+        r = await _upload(c, big)
+    assert r.status_code == 413
+    assert r.json()["detail"] == "file_too_large"
+
+
+async def test_upload_svg_rejected(pg, access, patched):
+    await _seed_auth()
+    svg = b'<svg xmlns="http://www.w3.org/2000/svg"><script>alert(1)</script></svg>'
+    async with _client() as c:
+        r = await _upload(c, svg, "x.svg", "image/svg+xml")
+    assert r.status_code == 422
+    assert r.json()["detail"] in ("unsupported_format", "invalid_image")
+
+
+async def test_upload_spoofed_mime_rejected(pg, access, patched):
+    """HTML/EXE под видом image/png — реальное содержимое решает."""
+    await _seed_auth()
+    async with _client() as c:
+        r1 = await _upload(c, b"<html><body>hi</body></html>", "x.png")
+        r2 = await _upload(c, b"MZ" + b"\x00" * 100, "x.png")
+        r3 = await _upload(c, _png(), "x.exe", "application/octet-stream")
+    assert r1.status_code == 422
+    assert r2.status_code == 422
+    # Валидный PNG принимается независимо от имени/заявленного MIME —
+    # контент переопределяет метаданные.
+    assert r3.status_code == 201
+
+
+async def test_upload_corrupt_image_rejected(pg, access, patched):
+    await _seed_auth()
+    broken = _png()[:40]  # обрезанный PNG
+    async with _client() as c:
+        r = await _upload(c, broken)
+    assert r.status_code == 422
+    assert r.json()["detail"] == "invalid_image"
+
+
+async def test_upload_pixel_bomb_rejected(pg, access, patched):
+    """5000x5000 PNG (25 MP > 16.7 MP лимита) — decompression bomb."""
+    await _seed_auth()
+    bomb = _png((5000, 5000))
+    async with _client() as c:
+        r = await _upload(c, bomb)
+    assert r.status_code == 413
+    assert r.json()["detail"] == "image_too_large"
+
+
+async def test_upload_requires_boost(pg, access, patched):
+    await _seed_auth()
+    access["can_edit"] = False
+    async with _client() as c:
+        r = await _upload(c, _png())
+    assert r.status_code == 403
+
+
+async def test_upload_no_session(pg, patched):
+    await _seed_auth()
+    async with _client() as c:
+        r = await c.post(
+            "/api/editor/images",
+            files={"file": ("x.png", _png(), "image/png")},
+        )
+    assert r.status_code == 401
+
+
+# ------------------------------------------------------- list / delete
+
+
+async def test_list_only_own_images(pg, access, patched):
+    await _seed_auth(DID)
+    await _seed_auth(DID2)
+    async with _client() as c:
+        r1 = await _upload(c, _png(), cookie=COOKIE)
+        r2 = await _upload(c, _png(), cookie=COOKIE2)
+        lst1 = await c.get("/api/editor/images", cookies=_cookies(DID))
+        lst2 = await c.get("/api/editor/images", cookies=_cookies(DID2))
+    assert r1.status_code == 201 and r2.status_code == 201
+    assert len(lst1.json()["images"]) == 1
+    assert len(lst2.json()["images"]) == 1
+    assert lst1.json()["images"][0]["id"] != lst2.json()["images"][0]["id"]
+
+
+async def test_cannot_delete_foreign_image(pg, access, patched):
+    await _seed_auth(DID)
+    await _seed_auth(DID2)
+    async with _client() as c:
+        up = await _upload(c, _png())
+        img_id = up.json()["id"]
+        r = await c.delete(
+            f"/api/editor/images/{img_id}", cookies=_cookies(DID2)
+        )
+        lst = await c.get("/api/editor/images", cookies=_cookies(DID))
+    assert r.status_code == 404
+    assert len(lst.json()["images"]) == 1  # чужой файл не тронут
+
+
+async def test_repeat_delete_is_404(pg, access, patched):
+    await _seed_auth()
+    async with _client() as c:
+        up = await _upload(c, _png())
+        img_id = up.json()["id"]
+        r1 = await c.delete(f"/api/editor/images/{img_id}", cookies=_cookies(DID))
+        r2 = await c.delete(f"/api/editor/images/{img_id}", cookies=_cookies(DID))
+    assert r1.status_code == 200
+    assert r2.status_code == 404
+
+
+async def test_files_survive_boost_loss(pg, access, patched):
+    """Потеря буста не удаляет файлы: список (session) и публичная
+    отдача продолжают работать; upload/delete блокируются."""
+    await _seed_auth()
+    async with _client() as c:
+        up = await _upload(c, _png())
+        url = up.json()["url"]
+        access["can_edit"] = False
+        lst = await c.get("/api/editor/images", cookies=_cookies(DID))
+        pub = await c.get(url.replace("https://presence.example.test", ""))
+        up2 = await _upload(c, _jpeg(), cookie=COOKIE)
+    assert len(lst.json()["images"]) == 1
+    assert pub.status_code == 200 and pub.content[:4] == b"\x89PNG"
+    assert pub.headers["content-type"] == "image/png"
+    assert up2.status_code == 403
+
+
+async def test_delete_blocked_when_used_in_preset(pg, access, patched):
+    await _seed_auth()
+    async with _client() as c:
+        up = await _upload(c, _png())
+        body = up.json()
+        await _mk_preset_with_url(DID, body["url"])
+        r = await c.delete(
+            f"/api/editor/images/{body['id']}", cookies=_cookies(DID)
+        )
+    assert r.status_code == 409
+    assert r.json()["detail"] == "image_in_use"
+
+
+async def test_delete_blocked_when_used_in_active_presence(pg, access, patched):
+    await _seed_auth()
+    async with _client() as c:
+        up = await _upload(c, _png())
+        body = up.json()
+        await pdb.execute(
+            """INSERT INTO presence.editor_presence
+                 (discord_id, config, state, version)
+               VALUES ($1, $2::jsonb, 'active', 1)""",
+            DID,
+            '{"config": {"name": "G", "largeImage": {"url": "%s"}},'
+            ' "settings": {}}' % body["url"],
+        )
+        r = await c.delete(
+            f"/api/editor/images/{body['id']}", cookies=_cookies(DID)
+        )
+    assert r.status_code == 409
+
+
+async def test_delete_allowed_after_removing_reference(pg, access, patched):
+    await _seed_auth()
+    async with _client() as c:
+        up = await _upload(c, _png())
+        body = up.json()
+        await _mk_preset_with_url(DID, body["url"])
+        await pdb.execute("DELETE FROM presence.editor_presets")
+        r = await c.delete(
+            f"/api/editor/images/{body['id']}", cookies=_cookies(DID)
+        )
+    assert r.status_code == 200
+
+
+# ------------------------------------------------- integration / misc
+
+
+def _cfg(url_large: str, url_small: str = "") -> dict:
+    return {
+        "activityType": "playing",
+        "platform": "desktop",
+        "timer": {"mode": "off", "elapsedSeconds": 0, "durationSeconds": 0,
+                  "endAt": ""},
+        "name": "Game",
+        "details": "",
+        "state": "",
+        "partyCurrent": None,
+        "partyMax": None,
+        "statusDisplay": "name",
+        "largeImage": {"url": url_large, "upload": None},
+        "largeText": "Big",
+        "smallImage": {"url": url_small, "upload": None},
+        "smallText": "Small",
+        "buttons": [{"label": ""}, {"label": ""}],
+    }
+
+
+async def test_url_integrates_large_image(pg, access, patched):
+    """URL из API попадает в large_image activity asset (https only)."""
+    await _seed_auth()
+    async with _client() as c:
+        up = await _upload(c, _png())
+        url = up.json()["url"]
+    act = ep.build_custom_activity(
+        _cfg(url), DID, "https://discord.gg/x", 0.0
+    )
+    assert act["assets"]["large_image"] == url
+    assert act["assets"]["large_text"] == "Big"
+
+
+async def test_url_integrates_small_image(pg, access, patched):
+    await _seed_auth()
+    async with _client() as c:
+        up = await _upload(c, _png())
+        url = up.json()["url"]
+    act = ep.build_custom_activity(
+        _cfg("", url), DID, None, 0.0
+    )
+    assert act["assets"]["small_image"] == url
+
+
+async def test_images_persist_across_restart(pg, access, patched):
+    """После 'перезапуска' (re-init pool) метаданные и файл на месте."""
+    await _seed_auth()
+    async with _client() as c:
+        up = await _upload(c, _png())
+        url = up.json()["url"]
+    await pdb.close()
+    await pdb.init()
+    async with _client() as c:
+        lst = await c.get("/api/editor/images", cookies=_cookies(DID))
+        pub = await c.get(url.replace("https://presence.example.test", ""))
+    assert len(lst.json()["images"]) == 1
+    assert pub.status_code == 200
+
+
+async def test_no_internal_paths_exposed(pg, access, patched):
+    """API не раскрывает storage_key/внутренние пути; traversal → 404."""
+    await _seed_auth()
+    async with _client() as c:
+        up = await _upload(c, _png())
+        body = up.json()
+        lst = await c.get("/api/editor/images", cookies=_cookies(DID))
+        for bad in (
+            "/api/images/..%2F..%2Fetc%2Fpasswd",
+            "/api/images/....//....//etc/passwd",
+            "/api/images/nonexistentkey123.png",
+            "/api/images/" + body["url"].split("/")[-2],  # uuid, не key
+        ):
+            r = await c.get(bad)
+            assert r.status_code == 404, bad
+        item = lst.json()["images"][0]
+        assert "storage_key" not in item
+        assert str(patched.image_dir) not in str(item)

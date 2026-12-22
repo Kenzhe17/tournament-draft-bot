@@ -1,4 +1,4 @@
-import { useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import {
   BookmarkPlus,
   Copy,
@@ -8,6 +8,7 @@ import {
   Save,
   Share2,
   Square,
+  Trash2,
   Undo2,
   Upload,
   X,
@@ -23,10 +24,24 @@ import {
   type PresenceConfig,
 } from "../types";
 import type { Errors } from "../validation";
+import {
+  deleteImage,
+  IMAGE_MESSAGES,
+  listImages,
+  uploadImage,
+  type EditorImage,
+} from "../presence-api";
 import { Field, Panel } from "./Field";
 import { ImageFitDialog } from "./ImageFitDialog";
 
-const MAX_FILE_BYTES = 8 * 1024 * 1024;
+const MAX_FILE_BYTES = 5 * 1024 * 1024;
+const ACCEPTED_TYPES = ["image/png", "image/jpeg", "image/webp"];
+
+/** dataURL → Blob для multipart upload. */
+async function dataUrlToBlob(dataUrl: string): Promise<Blob> {
+  const res = await fetch(dataUrl);
+  return res.blob();
+}
 
 function ImageRow({
   id,
@@ -38,6 +53,7 @@ function ImageRow({
   textError,
   onImage,
   onText,
+  onUpload,
 }: {
   id: string;
   label: string;
@@ -48,18 +64,26 @@ function ImageRow({
   textError: string | undefined;
   onImage: (ref: ImageRef, key?: string) => void;
   onText: (text: string) => void;
+  /** Загрузить подготовленный dataURL на сервер; вернуть hosted URL
+   *  или null при ошибке (прогресс 0..1 через onProgress). */
+  onUpload: (
+    dataUrl: string,
+    fileName: string,
+    onProgress: (fraction: number) => void,
+  ) => Promise<string | null>;
 }) {
   const fileRef = useRef<HTMLInputElement>(null);
   const [pending, setPending] = useState<{ src: string; name: string } | null>(null);
+  const [uploadPct, setUploadPct] = useState<number | null>(null);
 
   const pick = (file: File | undefined) => {
     if (!file) return;
-    if (!file.type.startsWith("image/")) {
-      toast.error("Выберите файл картинки");
+    if (file.type && !ACCEPTED_TYPES.includes(file.type)) {
+      toast.error("Поддерживаются только PNG, JPEG и WebP");
       return;
     }
     if (file.size > MAX_FILE_BYTES) {
-      toast.error("Файл больше 8 МБ");
+      toast.error("Файл больше 5 МБ");
       return;
     }
     const reader = new FileReader();
@@ -108,7 +132,7 @@ function ImageRow({
           <input
             ref={fileRef}
             type="file"
-            accept="image/*"
+            accept="image/png,image/jpeg,image/webp"
             className="hidden"
             aria-label={`Файл: ${label}`}
             onChange={(e) => {
@@ -121,9 +145,10 @@ function ImageRow({
             variant="outline"
             className="h-10 shrink-0 bg-surface font-semibold"
             onClick={() => fileRef.current?.click()}
+            disabled={uploadPct !== null}
           >
             <Upload />
-            Загрузить
+            {uploadPct !== null ? `Загрузка ${Math.round(uploadPct * 100)}%` : "Загрузить"}
           </Button>
         </div>
       </Field>
@@ -141,8 +166,13 @@ function ImageRow({
         source={pending?.src ?? null}
         onCancel={() => setPending(null)}
         onConfirm={(dataUrl) => {
-          onImage({ url: image.url, upload: { dataUrl, fileName: pending?.name ?? "image" } });
+          const name = pending?.name ?? "image";
           setPending(null);
+          setUploadPct(0);
+          void onUpload(dataUrl, name, setUploadPct).then((url) => {
+            setUploadPct(null);
+            if (url) onImage({ url, upload: null });
+          });
         }}
       />
     </div>
@@ -218,6 +248,59 @@ export function ImagesButtonsCard({
   };
   const labelErrors = [errors.button0Label, errors.button1Label];
 
+  // Загруженные на сервер изображения: список, выбор, удаление.
+  const [images, setImages] = useState<EditorImage[]>([]);
+  const [imagesBusy, setImagesBusy] = useState(false);
+
+  const refreshImages = () => {
+    setImagesBusy(true);
+    void listImages()
+      .then(setImages)
+      .finally(() => setImagesBusy(false));
+  };
+  useEffect(() => {
+    refreshImages();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
+  const handleUpload = async (
+    dataUrl: string,
+    fileName: string,
+    onProgress: (fraction: number) => void,
+  ): Promise<string | null> => {
+    try {
+      const blob = await dataUrlToBlob(dataUrl);
+      const res = await uploadImage(blob, fileName || "image", onProgress);
+      if (!res.ok) {
+        toast.error(res.message);
+        return null;
+      }
+      toast.success("Изображение загружено");
+      refreshImages();
+      return res.image.url;
+    } catch {
+      toast.error(IMAGE_MESSAGES.network);
+      return null;
+    }
+  };
+
+  const handleDeleteImage = async (img: EditorImage) => {
+    const reason = await deleteImage(img.id);
+    if (reason) {
+      toast.error(IMAGE_MESSAGES[reason]);
+      return;
+    }
+    // Убрать мёртвые ссылки из текущей (ещё не сохранённой) конфигурации.
+    if (config.largeImage.url === img.url) {
+      patch({ largeImage: { url: "", upload: null } }, "large-image-url");
+    }
+    if (config.smallImage.url === img.url) {
+      patch({ smallImage: { url: "", upload: null } }, "small-image-url");
+    }
+    setImages((xs) => xs.filter((x) => x.id !== img.id));
+    toast.success("Изображение удалено");
+  };
+
   return (
     <Panel>
       <h2 className="text-base font-semibold">Картинки и кнопки</h2>
@@ -237,6 +320,7 @@ export function ImagesButtonsCard({
           textError={errors.largeText}
           onImage={(ref, key) => patch({ largeImage: ref }, key)}
           onText={(t) => patch({ largeText: t }, "large-text")}
+          onUpload={handleUpload}
         />
         <ImageRow
           id="small-image"
@@ -248,7 +332,72 @@ export function ImagesButtonsCard({
           textError={errors.smallText}
           onImage={(ref, key) => patch({ smallImage: ref }, key)}
           onText={(t) => patch({ smallText: t }, "small-text")}
+          onUpload={handleUpload}
         />
+
+        {images.length > 0 ? (
+          <div className="rounded-lg border bg-surface/50 px-4 py-3">
+            <p className="text-sm font-semibold">Загруженные изображения</p>
+            <p className="mt-0.5 text-xs text-muted-foreground">
+              Подставьте сохранённый файл в статус кнопками «Большая» / «Маленькая».
+            </p>
+            <div className="mt-3 grid grid-cols-2 gap-2 sm:grid-cols-3">
+              {images.map((img) => (
+                <div key={img.id} className="rounded-lg border bg-surface p-2">
+                  <img
+                    src={img.url}
+                    alt={img.fileName}
+                    loading="lazy"
+                    className="h-16 w-full rounded-md object-cover"
+                  />
+                  <p
+                    className="mt-1 truncate text-[11px] text-muted-foreground"
+                    title={img.fileName}
+                  >
+                    {img.fileName}
+                  </p>
+                  <div className="mt-1.5 flex gap-1">
+                    <Button
+                      type="button"
+                      variant="outline"
+                      size="sm"
+                      className="h-7 flex-1 px-1 text-[11px]"
+                      onClick={() => {
+                        patch({ largeImage: { url: img.url, upload: null } }, "large-image-url");
+                        toast.success("Подставлено в большую картинку");
+                      }}
+                    >
+                      Большая
+                    </Button>
+                    <Button
+                      type="button"
+                      variant="outline"
+                      size="sm"
+                      className="h-7 flex-1 px-1 text-[11px]"
+                      onClick={() => {
+                        patch({ smallImage: { url: img.url, upload: null } }, "small-image-url");
+                        toast.success("Подставлено в маленький значок");
+                      }}
+                    >
+                      Маленькая
+                    </Button>
+                    <Button
+                      type="button"
+                      variant="outline"
+                      size="sm"
+                      className="h-7 px-2 text-destructive hover:bg-destructive/10 hover:text-destructive"
+                      disabled={imagesBusy}
+                      aria-label={`Удалить ${img.fileName}`}
+                      onClick={() => void handleDeleteImage(img)}
+                    >
+                      <Trash2 className="size-3.5" />
+                    </Button>
+                  </div>
+                </div>
+              ))}
+            </div>
+          </div>
+        ) : null}
 
         <div className="grid gap-4 sm:grid-cols-2">
           {([0, 1] as const).map((i) => (

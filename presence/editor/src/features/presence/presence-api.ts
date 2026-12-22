@@ -146,6 +146,140 @@ export async function stopPresence(): Promise<PublishResult> {
   }
 }
 
+// ------------------------------------------------------------- images
+
+export interface EditorImage {
+  id: string;
+  url: string;
+  fileName: string;
+  mimeType: string;
+  size: number;
+  width: number;
+  height: number;
+  createdAt: string | null;
+}
+
+export type ImageFailReason =
+  | "file_too_large"
+  | "image_too_large"
+  | "unsupported_format"
+  | "invalid_image"
+  | "too_many_images"
+  | "image_in_use"
+  | "unauthorized"
+  | "no_boost"
+  | "reauthorization_required"
+  | "rate_limited"
+  | "network"
+  | "failed";
+
+export const IMAGE_MESSAGES: Record<ImageFailReason, string> = {
+  file_too_large: "Файл больше 5 МБ",
+  image_too_large: "Изображение слишком большое (максимум 4096×4096)",
+  unsupported_format: "Поддерживаются только PNG, JPEG и WebP",
+  invalid_image: "Файл повреждён или не является изображением",
+  too_many_images: "Достигнут лимит изображений — удалите ненужные",
+  image_in_use: "Изображение используется в статусе или пресете",
+  unauthorized: "Сессия истекла — войдите через Discord заново",
+  no_boost: "Загрузка доступна только активным бустерам сервера r!z3",
+  reauthorization_required: "Нужно повторно войти через Discord",
+  rate_limited: "Слишком много запросов — подождите минуту",
+  network: "Нет соединения с сервисом Райз",
+  failed: "Не удалось обработать изображение",
+};
+
+export type ImageUploadResult =
+  | { ok: true; image: EditorImage }
+  | { ok: false; reason: ImageFailReason; message: string };
+
+function imageFailReason(detail: unknown): ImageFailReason {
+  return typeof detail === "string" && detail in IMAGE_MESSAGES
+    ? (detail as ImageFailReason)
+    : "failed";
+}
+
+function parseEditorImage(data: unknown): EditorImage | null {
+  if (!isRec(data) || typeof data["id"] !== "string") return null;
+  return {
+    id: data["id"],
+    url: typeof data["url"] === "string" ? data["url"] : "",
+    fileName: typeof data["file_name"] === "string" ? data["file_name"] : "",
+    mimeType: typeof data["mime_type"] === "string" ? data["mime_type"] : "",
+    size: typeof data["size"] === "number" ? data["size"] : 0,
+    width: typeof data["width"] === "number" ? data["width"] : 0,
+    height: typeof data["height"] === "number" ? data["height"] : 0,
+    createdAt: typeof data["created_at"] === "string" ? data["created_at"] : null,
+  };
+}
+
+/** Загрузить изображение (multipart). onProgress — 0..1 по байтам. */
+export function uploadImage(
+  blob: Blob,
+  fileName: string,
+  onProgress?: (fraction: number) => void,
+): Promise<ImageUploadResult> {
+  return new Promise((resolve) => {
+    const xhr = new XMLHttpRequest();
+    xhr.open("POST", `${apiBase()}/images`);
+    xhr.withCredentials = true;
+    xhr.upload.onprogress = (e) => {
+      if (e.lengthComputable && onProgress) onProgress(e.loaded / e.total);
+    };
+    xhr.onload = () => {
+      let data: unknown = null;
+      try {
+        data = JSON.parse(xhr.responseText);
+      } catch {
+        // не-JSON ответ
+      }
+      if (xhr.status >= 200 && xhr.status < 300) {
+        const image = parseEditorImage(data);
+        if (image) {
+          resolve({ ok: true, image });
+          return;
+        }
+      }
+      const reason = imageFailReason(isRec(data) ? data["detail"] : null);
+      resolve({ ok: false, reason, message: IMAGE_MESSAGES[reason] });
+    };
+    xhr.onerror = () =>
+      resolve({ ok: false, reason: "network", message: IMAGE_MESSAGES.network });
+    const form = new FormData();
+    form.append("file", blob, fileName);
+    xhr.send(form);
+  });
+}
+
+/** Список собственных изображений пользователя. */
+export async function listImages(): Promise<EditorImage[]> {
+  try {
+    const res = await fetch(`${apiBase()}/images`, { credentials: "include" });
+    if (!res.ok) return [];
+    const data: unknown = await res.json();
+    if (!isRec(data) || !Array.isArray(data["images"])) return [];
+    return data["images"]
+      .map(parseEditorImage)
+      .filter((i): i is EditorImage => i !== null);
+  } catch {
+    return [];
+  }
+}
+
+/** Удалить собственное изображение. false — ошибка/используется. */
+export async function deleteImage(id: string): Promise<ImageFailReason | null> {
+  try {
+    const res = await fetch(`${apiBase()}/images/${encodeURIComponent(id)}`, {
+      method: "DELETE",
+      credentials: "include",
+    });
+    if (res.ok) return null;
+    const data: unknown = await res.json().catch(() => null);
+    return imageFailReason(isRec(data) ? data["detail"] : null);
+  } catch {
+    return "network";
+  }
+}
+
 export type AccessReason =
   | "ok"
   | "not_member"

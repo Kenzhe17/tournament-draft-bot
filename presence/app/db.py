@@ -251,6 +251,27 @@ ALTER TABLE presence.editor_presence
     ADD CONSTRAINT editor_presence_state_check
     CHECK (state IN ('idle','publishing','active','failed',
                      'boost_lost','paused_offline'));
+
+-- Пользовательские изображения Editor (Large/Small Image).
+-- storage_key — плоское случайное имя в image_store (не путь);
+-- url — публичный URL, который Discord использует в activity assets.
+-- FK на editor_auth: при удалении editor-аккаунта файлы-метаданные
+-- уходят каскадом (сами blob'ы чистятся best-effort при delete).
+CREATE TABLE IF NOT EXISTS presence.editor_images (
+    id           uuid PRIMARY KEY DEFAULT gen_random_uuid(),
+    discord_id   text NOT NULL
+        REFERENCES presence.editor_auth (discord_id) ON DELETE CASCADE,
+    storage_key  text NOT NULL UNIQUE,
+    url          text NOT NULL,
+    file_name    text NOT NULL,
+    mime_type    text NOT NULL,
+    size_bytes   bigint NOT NULL,
+    width        integer NOT NULL,
+    height       integer NOT NULL,
+    created_at   timestamptz NOT NULL DEFAULT now()
+);
+CREATE INDEX IF NOT EXISTS presence_editor_images_user_idx
+    ON presence.editor_images (discord_id, created_at DESC);
 """
 
 

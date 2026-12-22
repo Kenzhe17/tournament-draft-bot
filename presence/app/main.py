@@ -15,7 +15,7 @@ from fastapi.staticfiles import StaticFiles
 
 from . import db, discord_api, worker
 from .config import SETTINGS
-from .routers import auth, editor, internal
+from .routers import auth, editor, images, internal
 
 logging.basicConfig(
     level=logging.INFO,
@@ -96,6 +96,7 @@ app.middleware("http")(security_headers_middleware)
 
 app.include_router(auth.router)
 app.include_router(editor.router)
+app.include_router(images.router)
 app.include_router(internal.router)
 
 
