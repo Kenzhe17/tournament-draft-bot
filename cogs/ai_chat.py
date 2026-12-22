@@ -6,9 +6,9 @@ import logging
 
 from discord.ext import commands
 
+from ai_chat.chain import build_provider_chain
 from ai_chat.config import AIChatConfig
 from ai_chat.handler import AIChatHandler
-from ai_chat.provider import get_provider
 from ai_chat.rate_limiter import AIRateLimiter
 
 logger = logging.getLogger(__name__)
@@ -18,7 +18,7 @@ class AIChatCog(commands.Cog):
     def __init__(self, bot: commands.Bot) -> None:
         self.bot = bot
         self.config = AIChatConfig.from_env()
-        self.provider = get_provider(self.config)
+        self.provider = build_provider_chain(self.config)
         self.limiter = AIRateLimiter(
             user_cooldown=self.config.user_cooldown,
             server_cooldown=self.config.server_cooldown,
@@ -38,11 +38,19 @@ class AIChatCog(commands.Cog):
                 self.config.provider,
             )
         else:
-            logger.info(
-                "AI Chat enabled provider=%s model=%s",
-                self.config.provider,
-                self.config.model,
-            )
+            slots = getattr(self.provider, "slots", None)
+            if slots is not None:
+                logger.info(
+                    "AI Chat enabled chain slots=%d daily_limit=%s",
+                    len(slots),
+                    self.config.global_daily_limit or "inf",
+                )
+            else:
+                logger.info(
+                    "AI Chat enabled provider=%s model=%s",
+                    self.config.provider,
+                    self.config.model,
+                )
 
     @commands.Cog.listener()
     async def on_message(self, message) -> None:

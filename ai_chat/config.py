@@ -52,6 +52,9 @@ class AIChatConfig:
     reasoning_format: str = ""
     error_replies: bool = True
     memory_messages: int = 10
+    provider_chain: str = ""
+    global_daily_limit: int = 1000
+    quota_file: str = ""
 
     @classmethod
     def from_env(cls) -> "AIChatConfig":
@@ -81,4 +84,7 @@ class AIChatConfig:
             reasoning_format=os.getenv("AI_REASONING_FORMAT", "").strip(),
             error_replies=_bool("AI_ERROR_REPLIES", True),
             memory_messages=min(_int("AI_MEMORY_MESSAGES", 10), 50),
+            provider_chain=os.getenv("AI_PROVIDER_CHAIN", "").strip(),
+            global_daily_limit=_int("AI_GLOBAL_DAILY_LIMIT", 1000),
+            quota_file=os.getenv("AI_QUOTA_FILE", "").strip(),
         )

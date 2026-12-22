@@ -38,6 +38,17 @@ Variables, в репозиторий не коммитить. Без ключа 
 Краткосрочная память диалога — `AI_MEMORY_MESSAGES` (по умолчанию 10,
 хранится в памяти процесса и сбрасывается при рестарте).
 
+Multi-provider chain (опционально, бюджет $0): `AI_PROVIDER_CHAIN`
+(напр. `gemini,groq,openrouter,nvidia,cloudflare`) + ключи
+`AI_<NAME>_API_KEY` — автоматический failover между бесплатными
+провайдерами. Глобальный потолок успешных ответов —
+`AI_GLOBAL_DAILY_LIMIT` (default 1000, UTC-сутки). Счётчики
+квот хранятся в `ai_quota.json` внутри `DATA_DIR` (volume
+`/app/data`) и переживают редеплои. Провайдер без ключа
+отключается автоматически; у OpenRouter разрешены только
+`:free`-модели (платные отсекаются кодом). См.
+`docs/AI_FREE_MULTI_PROVIDER_PLAN.md`.
+
 ## Railway setup
 
 1. New Project → PostgreSQL plugin → скопировать `DATABASE_URL`.

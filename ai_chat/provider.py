@@ -18,9 +18,18 @@ class AIProviderError(Exception):
 
     retryable = False
 
-    def __init__(self, message: str, *, status: int | None = None):
+    def __init__(
+        self,
+        message: str,
+        *,
+        status: int | None = None,
+        retry_after: float | None = None,
+        daily: bool = False,
+    ):
         super().__init__(message)
         self.status = status
+        self.retry_after = retry_after
+        self.daily = daily
 
 
 class AIUnavailableError(AIProviderError):
@@ -37,6 +46,10 @@ class AIAuthError(AIProviderError):
 
 class AIResponseError(AIProviderError):
     pass
+
+
+class AIDailyLimitError(AIProviderError):
+    """Глобальный дневной лимит успешных ответов исчерпан."""
 
 
 class AIProvider(ABC):
@@ -57,6 +70,7 @@ class OpenAICompatibleProvider(AIProvider):
         self.config = config
         self.endpoint = endpoint
         self._session: aiohttp.ClientSession | None = None
+        self.last_usage: dict | None = None
 
     async def _get_session(self) -> aiohttp.ClientSession:
         if self._session is None or self._session.closed:
@@ -120,6 +134,8 @@ class OpenAICompatibleProvider(AIProvider):
         raise AIUnavailableError("provider request failed")
 
     def _parse(self, data: dict) -> str:
+        usage = data.get("usage")
+        self.last_usage = usage if isinstance(usage, dict) else None
         try:
             content = data["choices"][0]["message"]["content"]
         except (KeyError, IndexError, TypeError) as exc:
@@ -143,8 +159,13 @@ class OpenAICompatibleProvider(AIProvider):
         safe_body = body.replace(self.config.api_key, "***")[:200]
 
         if status == 429:
+            retry_after = _parse_retry_after(response)
+            daily = "day" in body.lower() or "daily" in body.lower()
             return AIRateLimitError(
-                f"provider rate limit (429): {safe_body}", status=status
+                f"provider rate limit (429): {safe_body}",
+                status=status,
+                retry_after=retry_after,
+                daily=daily,
             )
         if status in (401, 403):
             return AIAuthError(
@@ -166,6 +187,16 @@ class OpenAICompatibleProvider(AIProvider):
         if self._session is not None and not self._session.closed:
             await self._session.close()
         self._session = None
+
+
+def _parse_retry_after(response: aiohttp.ClientResponse) -> float | None:
+    raw = response.headers.get("Retry-After")
+    if not raw:
+        return None
+    try:
+        return max(0.0, float(raw))
+    except (TypeError, ValueError):
+        return None
 
 
 def _endpoint(base_url: str, fallback: str) -> str:
