@@ -111,8 +111,14 @@ def _win_delta(diff: float) -> int:
     return round(20 * _clamp(1 - diff / 200, 0.5, 1.5))
 
 
+# V4: поражение смягчено на 40% — LOSS_MULTIPLIER=0.60.
+# При diff=0: победа +20, поражение −12.
+LOSS_MULTIPLIER = 0.60
+
+
 def _loss_delta(diff: float) -> int:
-    return -round(20 * _clamp(1 + diff / 200, 0.5, 1.5))
+    return -round(
+        20 * _clamp(1 + diff / 200, 0.5, 1.5) * LOSS_MULTIPLIER)
 
 
 def _actual_delta(old_elo: int, calculated: int) -> tuple[int, int]:

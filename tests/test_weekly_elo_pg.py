@@ -99,26 +99,49 @@ async def _elo_of(guild: int, period: date, uid: int) -> int | None:
 
 
 def test_formula_average_level():
-    # Ровно средний рейтинг: ±20.
+    # V4: ровно средний рейтинг — победа +20, поражение −12
+    # (LOSS_MULTIPLIER=0.60).
     assert wes._win_delta(0) == 20
-    assert wes._loss_delta(0) == -20
+    assert wes._loss_delta(0) == -12
 
 
 def test_formula_positions_table():
     """Таблица из ТЗ: ниже среднего — больше за победу,
-    выше — меньше; симметрично для поражения."""
+    выше — меньше; поражение дополнительно ×0.60 (V4)."""
     # На 100 ниже среднего.
     assert wes._win_delta(-100) == 30
-    assert wes._loss_delta(-100) == -10
+    assert wes._loss_delta(-100) == -6
     # На 50 ниже.
     assert wes._win_delta(-50) == 25
-    assert wes._loss_delta(-50) == -15
+    assert wes._loss_delta(-50) == -9
     # На 50 выше.
     assert wes._win_delta(50) == 15
-    assert wes._loss_delta(50) == -25
+    assert wes._loss_delta(50) == -15
     # На 100 выше.
     assert wes._win_delta(100) == 10
-    assert wes._loss_delta(100) == -30
+    assert wes._loss_delta(100) == -18
+
+
+def test_loss_delta_v4_multiplier_rounding_bounds():
+    """V4: поражение ×LOSS_MULTIPLIER=0.60 — округление и
+    границы clamp. Диапазон расчётной потери: −6…−18."""
+    assert wes.LOSS_MULTIPLIER == 0.60
+    # diff=0 → 20×1×0.60=12 → −12.
+    assert wes._loss_delta(0) == -12
+    # Округление .5/.96/.04.
+    assert wes._loss_delta(16) == -13    # 12.96 → 13
+    assert wes._loss_delta(-16) == -11   # 11.04 → 11
+    # Границы clamp: diff=±100 и выход за них.
+    assert wes._loss_delta(100) == -18   # 20×1.5×0.6=18
+    assert wes._loss_delta(300) == -18
+    assert wes._loss_delta(-100) == -6   # 20×0.5×0.6=6
+    assert wes._loss_delta(-300) == -6
+    # Весь диапазон diff — потеря всегда в [−18, −6].
+    for d in range(-500, 501, 7):
+        assert -18 <= wes._loss_delta(d) <= -6
+    # Потолок MAX_ELO_DELTA=20 всё ещё выше макс. потери (−18) —
+    # clamp ±20 для поражений фактически не достигается.
+    assert wes.MAX_ELO_DELTA == 20
 
 
 def test_actual_delta_bounds_and_floor():
@@ -150,18 +173,18 @@ async def test_apply_match_result_clamps_calculated_delta():
     assert res["deltas"][7] == 20  # C: расчёт +30 → факт +20
     # Новый игрок: elo = DEFAULT_ELO(100) + 20 = 120.
     assert await _elo_of(GUILD, period, 7) == 120
-    # D: diff=−100 → loss −10 → new=90, факт −10.
-    assert res["deltas"][8] == -10
-    assert await _elo_of(GUILD, period, 8) == 90
+    # D: diff=−100 → loss −6 (V4 ×0.60) → new=94, факт −6.
+    assert res["deltas"][8] == -6
+    assert await _elo_of(GUILD, period, 8) == 94
 
 
 async def test_apply_match_result_floor_partial_delta():
-    """10 ELO и расчётное −15 → new=0, фактическая дельта −10;
+    """10 ELO и расчётное −12 → new=0, фактическая дельта −10;
     last_delta в БД — фактическая, не расчётная."""
     period = _week()
-    # A=10 (проигравший), B=110 (победитель): avg=60.
-    # A diff=−50 → loss −15 → new=max(0,10−15)=0 → факт −10.
-    await _seed_elo(GUILD, period, [(1, 10), (2, 110)])
+    # A=10 (проигравший), B=10 (победитель): avg=10, diff=0.
+    # A → loss −12 → new=max(0,10−12)=0 → факт −10.
+    await _seed_elo(GUILD, period, [(1, 10), (2, 10)])
     res = await wes.apply_match_result(GUILD, "floor_1", [2], [1])
     assert res["deltas"][1] == -10
     assert await _elo_of(GUILD, period, 1) == 0
@@ -176,15 +199,15 @@ async def test_apply_match_result_floor_partial_delta():
 
 async def test_first_match_average_gives_20():
     """Первый матч недели: все elo=DEFAULT_ELO=100, среднее=100
-    → дельты ±20 от базы: победитель 120, проигравшие 80."""
+    → победа +20, поражение −12 (V4): 120 / 88."""
     res = await wes.apply_match_result(
         GUILD, "t1_q0", [1], [2, 3])
     assert res["applied"] is True
-    assert res["deltas"] == {1: 20, 2: -20, 3: -20}
+    assert res["deltas"] == {1: 20, 2: -12, 3: -12}
     period = _week()
     assert await _elo_of(GUILD, period, 1) == 120
-    assert await _elo_of(GUILD, period, 2) == 80
-    assert await _elo_of(GUILD, period, 3) == 80
+    assert await _elo_of(GUILD, period, 2) == 88
+    assert await _elo_of(GUILD, period, 3) == 88
 
 
 async def test_below_average_wins_more_loses_less():
@@ -197,12 +220,12 @@ async def test_below_average_wins_more_loses_less():
         GUILD, "t2_f0", [1, 3], [2, 4])
     assert res["applied"] is True
     # avg=150. A/C diff=−50 → win +25→clamp +20 → 120/120;
-    # B diff=+150 → loss −30→clamp −20 → 280;
-    # D diff=−50 → loss −15 → 85.
+    # B diff=+150 → loss −18 (V4) → 282;
+    # D diff=−50 → loss −9 → 91.
     assert await _elo_of(GUILD, period, 1) == 120
-    assert await _elo_of(GUILD, period, 2) == 280
+    assert await _elo_of(GUILD, period, 2) == 282
     assert await _elo_of(GUILD, period, 3) == 120
-    assert await _elo_of(GUILD, period, 4) == 85
+    assert await _elo_of(GUILD, period, 4) == 91
 
 
 async def test_all_participants_both_sides():
@@ -215,8 +238,8 @@ async def test_all_participants_both_sides():
         # 100 + 20.
         assert await _elo_of(GUILD, period, uid) == 120
     for uid in (20, 21):
-        # 100 − 20.
-        assert await _elo_of(GUILD, period, uid) == 80
+        # 100 − 12 (V4).
+        assert await _elo_of(GUILD, period, uid) == 88
     assert set(res["deltas"]) == {10, 11, 12, 20, 21}
 
 
@@ -281,12 +304,12 @@ async def test_last_change_separate_from_total():
                FROM weekly_elo
                WHERE guild_id=$1 AND period_start=$2 AND user_id=1""",
             GUILD, period)
-    # lc_1: оба новых → 100±20 → p1=120, p2=80.
-    # lc_2: avg=(120+80)/2=100; p2 diff=−20 → win +22→clamp +20
-    # → elo=100; p1 diff=+20 → loss −22→clamp −20 → elo=100.
-    # Итого у p1 elo=100, last=−20/loss.
-    assert r1["elo"] == 100
-    assert r1["last_delta"] == -20
+    # lc_1: оба новых → 120 / 88 (V4: −12).
+    # lc_2: avg=(120+88)/2=104; p2 diff=−16 → win +22→clamp +20
+    # → elo=108; p1 diff=+16 → loss −13 → elo=107.
+    # Итого у p1 elo=107, last=−13/loss.
+    assert r1["elo"] == 107
+    assert r1["last_delta"] == -13
     assert r1["last_result"] == "loss"
     assert r1["last_match_id"] == "lc_2"
 
@@ -301,10 +324,10 @@ async def test_leaderboard_and_rank():
     rows, total = await wes.leaderboard(GUILD, period, limit=10)
     assert total == 3
     assert [r["user_id"] for r in rows] == [1, 3, 2]
-    # lb_1: p1=120, p2=80. lb_2: elos={120,80,100} avg=100;
-    # p3 diff=0 → +20 → 120; p2 diff=−20 → loss −18 → 62.
+    # lb_1: p1=120, p2=88 (V4). lb_2: elos={120,88,100} avg≈102.7;
+    # p3 diff≈−2.7 → +20 → 120; p2 diff≈−14.7 → loss −11 → 77.
     rank = await wes.weekly_rank(GUILD, period, 2)
-    assert rank["rank"] == 3 and rank["elo"] == 62
+    assert rank["rank"] == 3 and rank["elo"] == 77
     assert rank["last_result"] == "loss"
 
 
@@ -458,9 +481,9 @@ async def test_elo_card_row_format_and_no_cfg(monkeypatch):
     # и без отдельной subtext-строки (-# только в футере).
     assert "🔼" not in text and "🔽" not in text and "➖" not in text
     assert "-# +20" not in text and "-# −20" not in text
-    # Победитель: 100+20=120 ELO, дельта +20; проигравший: 80, −20.
+    # Победитель: 100+20=120 ELO, дельта +20; проигравший: 88, −12.
     assert "`1.`" in text and "**120 ELO** · +20" in text
-    assert "**80 ELO** · −20" in text
+    assert "**88 ELO** · −12" in text
     # custom_id кнопок — те же шаблоны, ⚙ для elo нет.
     cids = []
     for item in view.children:
@@ -487,8 +510,8 @@ async def test_elo_card_delta_custom_emoji(monkeypatch):
     # Победитель: дельта +20 → одно эмодзи elo_plus_20 в строке.
     assert (f"**120 ELO** · <:elo_plus_20:{ids['elo_plus_20']}>"
             in text)
-    # Проигравший: дельта −20 → elo_minus_20.
-    assert (f"**80 ELO** · <:elo_minus_20:{ids['elo_minus_20']}>"
+    # Проигравший: дельта −12 → elo_minus_12.
+    assert (f"**88 ELO** · <:elo_minus_12:{ids['elo_minus_12']}>"
             in text)
     # Без старой схемы «стрелка + цифры».
     assert "elo_up" not in text and "elo_g" not in text
@@ -843,16 +866,16 @@ async def test_late_pending_resyncs_frozen_top3():
 
     # weekly_elo прошлой недели обновлён: elos={300,290,100}
     # avg=230; uid3 diff=−130 → расчёт +30 → clamp +20 → elo=120;
-    # uid1 diff=+70 → расчёт −27 → clamp −20 → elo=280.
+    # uid1 diff=+70 → V4 loss −16 → elo=284.
     async with pool.acquire() as conn:
-        for uid, elo in ((3, 120), (1, 280)):
+        for uid, elo in ((3, 120), (1, 284)):
             r = await conn.fetchrow(
                 """SELECT elo FROM weekly_elo
                    WHERE guild_id=$1 AND period_start=$2
                      AND user_id=$3""",
                 GUILD, prev, uid)
             assert r["elo"] == elo
-        # Снимок пересчитан: 2:290 > 1:270 > 3:30 — новый TOP-3.
+        # Снимок пересчитан: 2:290 > 1:284 > 3:120 — новый TOP-3.
         rows = await conn.fetch(
             """SELECT rank, user_id FROM weekly_rewards
                WHERE guild_id=$1 AND kind='elo' AND period_start=$2
@@ -887,8 +910,8 @@ async def test_resync_noop_when_rotation_not_done():
     # ensure_period теперь считает TOP-3 с уже применённым матчем.
     holders = await wrs.ensure_period(GUILD, "elo")
     # prev: elos={300,100,100} avg≈167; uid2 diff≈−67 → win +27
-    # →clamp +20 → elo=120; uid3 → loss −13 → elo=87.
-    # TOP-3 по убыванию elo: 300, 120, 87 — все не нулевые.
+    # →clamp +20 → elo=120; uid3 → V4 loss −8 → elo=92.
+    # TOP-3 по убыванию elo: 300, 120, 92 — все не нулевые.
     assert [(h["rank"], h["user_id"]) for h in holders] == [
         (1, 1), (2, 2), (3, 3)]
 
@@ -980,7 +1003,7 @@ async def test_reset_all_elo_idempotent_and_scoped():
     period = _week()
     await wes.apply_match_result(GUILD, "rst_3", [1], [2])
     assert await _elo_of(GUILD, period, 1) == 120
-    assert await _elo_of(GUILD, period, 2) == 80
+    assert await _elo_of(GUILD, period, 2) == 88  # V4: −12
     st = await wes.user_match_stats(GUILD, period, 1)
     assert st == {"wins": 1, "losses": 0, "matches": 1}
     det = (await wes.details_map(GUILD, period, [1]))[1]
