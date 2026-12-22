@@ -16,12 +16,13 @@ Flow:
 from __future__ import annotations
 
 import logging
+import uuid
 from datetime import UTC, datetime
 
 from fastapi import APIRouter, Request
 from fastapi.responses import JSONResponse, RedirectResponse, Response
 
-from .. import crypto, db, discord_api, editor
+from .. import crypto, db, discord_api, editor, editor_presets
 from ..config import SETTINGS, base_path
 
 logger = logging.getLogger(__name__)
@@ -58,6 +59,43 @@ async def _require_session(request: Request) -> str | JSONResponse:
     if discord_id is None:
         return JSONResponse({"detail": "unauthorized"}, status_code=401)
     return discord_id
+
+
+async def _require_boost(request: Request) -> str | JSONResponse:
+    """Сессия + свежая проверка активного буста. Возвращает discord_id
+    или JSONResponse с 401/403. Используется для всех изменяющих
+    действий и загрузки пресета."""
+    discord_id = await _require_session(request)
+    if isinstance(discord_id, JSONResponse):
+        return discord_id
+    access = await editor.evaluate_access(discord_id)
+    if not access.can_edit:
+        return JSONResponse(
+            {"detail": access.reason or "no_boost"}, status_code=403
+        )
+    return discord_id
+
+
+def _preset_error(exc: editor_presets.PresetError) -> JSONResponse:
+    return JSONResponse({"detail": exc.detail}, status_code=exc.status_code)
+
+
+async def _json_body(request: Request) -> dict | JSONResponse:
+    try:
+        body = await request.json()
+    except Exception:  # noqa: BLE001
+        return JSONResponse({"detail": "invalid_json"}, status_code=422)
+    if not isinstance(body, dict):
+        return JSONResponse({"detail": "invalid_json"}, status_code=422)
+    return body
+
+
+def _valid_preset_id(preset_id: str) -> bool:
+    try:
+        uuid.UUID(preset_id)
+        return True
+    except (ValueError, AttributeError):
+        return False
 
 
 # -------------------------------------------------------------------- OAuth
@@ -255,3 +293,172 @@ async def auth_avatar(request: Request) -> Response:
         media_type=ctype,
         headers={"Cache-Control": "private, max-age=3600"},
     )
+
+
+# ------------------------------------------------------------------ presets
+#
+# Чтение (список/карточка/пресеты участников) — любому авторизованному
+# пользователю: при потере буста данные не блокируются. Запись и
+# загрузка конфига — только активному бустеру (проверка на каждый
+# запрос, кэша нет).
+
+
+@router.get("/presets")
+async def presets_list(request: Request) -> JSONResponse:
+    if await _rate_limited(request, "presets-read", 60):
+        return JSONResponse({"detail": "rate_limited"}, status_code=429)
+    discord_id = await _require_session(request)
+    if isinstance(discord_id, JSONResponse):
+        return discord_id
+    try:
+        items = await editor_presets.list_presets(discord_id)
+        count = await editor_presets.count_presets(discord_id)
+    except Exception:  # noqa: BLE001
+        logger.exception("editor presets list failed")
+        return JSONResponse({"detail": "db_error"}, status_code=503)
+    return JSONResponse(
+        {
+            "presets": items,
+            "count": count,
+            "max": editor_presets.MAX_PRESETS_PER_USER,
+        }
+    )
+
+
+@router.post("/presets")
+async def presets_create(request: Request) -> JSONResponse:
+    if await _rate_limited(request, "presets-write", 30):
+        return JSONResponse({"detail": "rate_limited"}, status_code=429)
+    discord_id = await _require_boost(request)
+    if isinstance(discord_id, JSONResponse):
+        return discord_id
+    body = await _json_body(request)
+    if isinstance(body, JSONResponse):
+        return body
+
+    try:
+        name = editor_presets.validate_name(body.get("name"))
+        payload = editor_presets.validate_payload(
+            {"config": body.get("config"), "settings": body.get("settings")}
+        )
+    except editor_presets.PresetError as exc:
+        return _preset_error(exc)
+
+    try:
+        item = await editor_presets.create_preset(discord_id, name, payload)
+    except editor_presets.PresetError as exc:
+        return _preset_error(exc)
+    except Exception:  # noqa: BLE001
+        logger.exception("editor preset create failed")
+        return JSONResponse({"detail": "db_error"}, status_code=503)
+    return JSONResponse(item, status_code=201)
+
+
+@router.get("/presets/{preset_id}")
+async def presets_get(request: Request, preset_id: str) -> JSONResponse:
+    if await _rate_limited(request, "presets-read", 60):
+        return JSONResponse({"detail": "rate_limited"}, status_code=429)
+    discord_id = await _require_session(request)
+    if isinstance(discord_id, JSONResponse):
+        return discord_id
+    if not _valid_preset_id(preset_id):
+        return JSONResponse({"detail": "not_found"}, status_code=404)
+    try:
+        item = await editor_presets.get_preset(discord_id, preset_id)
+    except Exception:  # noqa: BLE001
+        logger.exception("editor preset get failed")
+        return JSONResponse({"detail": "db_error"}, status_code=503)
+    if item is None:
+        return JSONResponse({"detail": "not_found"}, status_code=404)
+    return JSONResponse(item)
+
+
+@router.put("/presets/{preset_id}")
+async def presets_update(request: Request, preset_id: str) -> JSONResponse:
+    if await _rate_limited(request, "presets-write", 30):
+        return JSONResponse({"detail": "rate_limited"}, status_code=429)
+    discord_id = await _require_boost(request)
+    if isinstance(discord_id, JSONResponse):
+        return discord_id
+    if not _valid_preset_id(preset_id):
+        return JSONResponse({"detail": "not_found"}, status_code=404)
+    body = await _json_body(request)
+    if isinstance(body, JSONResponse):
+        return body
+
+    has_name = "name" in body
+    has_config = "config" in body or "settings" in body
+    if not has_name and not has_config:
+        return JSONResponse({"detail": "nothing_to_update"}, status_code=422)
+
+    name: str | None = None
+    payload: dict | None = None
+    try:
+        if has_name:
+            name = editor_presets.validate_name(body.get("name"))
+        if has_config:
+            # config/settings заменяются целиком; отсутствующая часть
+            # сохраняет прежнее значение из записи.
+            existing = await editor_presets.get_preset_payload(
+                discord_id, preset_id
+            )
+            if existing is None:
+                return JSONResponse({"detail": "not_found"}, status_code=404)
+            payload = editor_presets.validate_payload(
+                {
+                    "config": body["config"]
+                    if "config" in body
+                    else existing.get("config"),
+                    "settings": body["settings"]
+                    if "settings" in body
+                    else existing.get("settings"),
+                }
+            )
+    except editor_presets.PresetError as exc:
+        return _preset_error(exc)
+
+    try:
+        item = await editor_presets.update_preset(
+            discord_id, preset_id, name=name, payload=payload
+        )
+    except Exception:  # noqa: BLE001
+        logger.exception("editor preset update failed")
+        return JSONResponse({"detail": "db_error"}, status_code=503)
+    if item is None:
+        return JSONResponse({"detail": "not_found"}, status_code=404)
+    return JSONResponse(item)
+
+
+@router.delete("/presets/{preset_id}")
+async def presets_delete(request: Request, preset_id: str) -> JSONResponse:
+    if await _rate_limited(request, "presets-write", 30):
+        return JSONResponse({"detail": "rate_limited"}, status_code=429)
+    discord_id = await _require_boost(request)
+    if isinstance(discord_id, JSONResponse):
+        return discord_id
+    if not _valid_preset_id(preset_id):
+        return JSONResponse({"detail": "not_found"}, status_code=404)
+    try:
+        deleted = await editor_presets.delete_preset(discord_id, preset_id)
+    except Exception:  # noqa: BLE001
+        logger.exception("editor preset delete failed")
+        return JSONResponse({"detail": "db_error"}, status_code=503)
+    if not deleted:
+        return JSONResponse({"detail": "not_found"}, status_code=404)
+    return JSONResponse({"ok": True})
+
+
+@router.get("/member-presets")
+async def member_presets(request: Request) -> JSONResponse:
+    """Пресеты всех editor-пользователей — диалог «Пресеты участников»."""
+    if await _rate_limited(request, "member-presets", 30):
+        return JSONResponse({"detail": "rate_limited"}, status_code=429)
+    discord_id = await _require_session(request)
+    if isinstance(discord_id, JSONResponse):
+        return discord_id
+    try:
+        items = await editor_presets.list_member_presets()
+    except Exception:  # noqa: BLE001
+        logger.exception("member presets list failed")
+        return JSONResponse({"detail": "db_error"}, status_code=503)
+    return JSONResponse({"presets": items})

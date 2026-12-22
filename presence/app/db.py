@@ -194,6 +194,24 @@ CREATE TABLE IF NOT EXISTS presence.editor_sessions (
 );
 CREATE INDEX IF NOT EXISTS presence_editor_sessions_user_idx
     ON presence.editor_sessions (discord_id);
+
+-- Пресеты Editor: до 20 на пользователя (лимит enforced в editor_presets
+-- под advisory lock). config jsonb хранит {"config": PresenceConfig,
+-- "settings": EditorSettings}. FK на editor_auth: при удалении
+-- editor-аккаунта пресеты уходят каскадом — это данные редактора.
+CREATE TABLE IF NOT EXISTS presence.editor_presets (
+    id          uuid PRIMARY KEY DEFAULT gen_random_uuid(),
+    discord_id  text NOT NULL
+        REFERENCES presence.editor_auth (discord_id) ON DELETE CASCADE,
+    name        text NOT NULL,
+    config      jsonb NOT NULL,
+    created_at  timestamptz NOT NULL DEFAULT now(),
+    updated_at  timestamptz NOT NULL DEFAULT now()
+);
+CREATE INDEX IF NOT EXISTS presence_editor_presets_user_idx
+    ON presence.editor_presets (discord_id);
+CREATE INDEX IF NOT EXISTS presence_editor_presets_user_updated_idx
+    ON presence.editor_presets (discord_id, updated_at DESC);
 """
 
 

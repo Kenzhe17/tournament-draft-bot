@@ -1,0 +1,427 @@
+"""Editor presets API: HTTP-уровень с моками БД/доступа + юнит-валидация.
+
+PG-слой (SQL, лимит под advisory lock, изоляция) покрывается
+test_presence_editor_presets_pg.py на настоящем PostgreSQL.
+"""
+
+from __future__ import annotations
+
+import os
+import sys
+from pathlib import Path
+
+import httpx
+import pytest
+
+os.environ.setdefault(
+    "TOKEN_ENCRYPTION_KEY",
+    "MDEyMzQ1Njc4OWFiY2RlZjAxMjM0NTY3ODlhYmNkZWY=",
+)
+os.environ.setdefault("DATABASE_URL", "postgresql://unused:unused@localhost/unused")
+os.environ.setdefault("PRESENCE_INTERNAL_TOKEN", "test-internal-token")
+os.environ.setdefault("PRESENCE_PUBLIC_URL", "https://presence.example.test")
+os.environ.setdefault("DISCORD_BOT_TOKEN", "test-bot-token")
+
+ROOT = Path(__file__).resolve().parent.parent
+sys.path.insert(0, str(ROOT))
+
+from presence.app import editor, editor_presets  # noqa: E402
+from presence.app.main import app  # noqa: E402
+
+pytestmark = pytest.mark.asyncio
+
+DID = "111111111111111111"
+PID = "123e4567-e89b-42d3-a456-426614174000"
+
+VALID_CONFIG = {
+    "activityType": "playing",
+    "platform": "desktop",
+    "timer": {"mode": "count_up", "elapsedSeconds": 0, "durationSeconds": 0, "endAt": ""},
+    "name": "Игра",
+    "details": "Детали",
+    "state": "",
+    "partyCurrent": None,
+    "partyMax": None,
+    "statusDisplay": "name",
+    "largeImage": {"url": "", "upload": None},
+    "largeText": "",
+    "smallImage": {"url": "", "upload": None},
+    "smallText": "",
+    "buttons": [{"label": ""}, {"label": ""}],
+}
+
+
+def _item(**kw):
+    base = {
+        "id": PID,
+        "name": "Тест",
+        "config": VALID_CONFIG,
+        "created_at": "2025-01-01T00:00:00+00:00",
+        "updated_at": "2025-01-02T00:00:00+00:00",
+    }
+    base.update(kw)
+    return base
+
+
+class FakePresets:
+    """In-memory подмена editor_presets + session/access."""
+
+    def __init__(self, monkeypatch: pytest.MonkeyPatch):
+        self.rows: dict[str, dict] = {}
+        self.access = editor.AccessInfo("member", True, True, "ok")
+        self.sessions = {"sess-ok": DID}
+
+        async def get_session(token):
+            return self.sessions.get(token) if token else None
+
+        async def evaluate_access(discord_id):
+            return self.access
+
+        async def list_presets(discord_id):
+            return [
+                _item(id=k, name=r["name"], config=r["config"])
+                for k, r in self.rows.items()
+                if r.get("_owner") == discord_id
+            ]
+
+        async def count_presets(discord_id):
+            return sum(
+                1 for r in self.rows.values() if r.get("_owner") == discord_id
+            )
+
+        async def get_preset(discord_id, preset_id):
+            r = self.rows.get(preset_id)
+            if not r or r.get("_owner") != discord_id:
+                return None
+            return _item(id=preset_id, name=r["name"], config=r["config"])
+
+        async def get_preset_payload(discord_id, preset_id):
+            r = self.rows.get(preset_id)
+            if not r or r.get("_owner") != discord_id:
+                return None
+            return {"config": r["config"], "settings": r.get("settings")}
+
+        async def create_preset(discord_id, name, payload):
+            if sum(1 for r in self.rows.values() if r.get("_owner") == discord_id) >= 20:
+                raise editor_presets.PresetError(409, "limit_reached")
+            pid = f"pid-{len(self.rows) + 1}"
+            self.rows[pid] = {
+                "_owner": discord_id,
+                "name": name,
+                "config": payload["config"],
+                "settings": payload.get("settings"),
+            }
+            return _item(id=pid, name=name)
+
+        async def update_preset(discord_id, preset_id, *, name=None, payload=None):
+            r = self.rows.get(preset_id)
+            if not r or r.get("_owner") != discord_id:
+                return None
+            if name is not None:
+                r["name"] = name
+            if payload is not None:
+                r["config"] = payload["config"]
+                r["settings"] = payload.get("settings")
+            return _item(id=preset_id, name=r["name"])
+
+        async def delete_preset(discord_id, preset_id):
+            r = self.rows.get(preset_id)
+            if not r or r.get("_owner") != discord_id:
+                return False
+            del self.rows[preset_id]
+            return True
+
+        async def list_member_presets():
+            return [_item(id=k, author="Test User") for k in self.rows]
+
+        monkeypatch.setattr(editor, "get_session", get_session)
+        monkeypatch.setattr(editor, "evaluate_access", evaluate_access)
+        monkeypatch.setattr(editor_presets, "list_presets", list_presets)
+        monkeypatch.setattr(editor_presets, "count_presets", count_presets)
+        monkeypatch.setattr(editor_presets, "get_preset", get_preset)
+        monkeypatch.setattr(
+            editor_presets, "get_preset_payload", get_preset_payload
+        )
+        monkeypatch.setattr(editor_presets, "create_preset", create_preset)
+        monkeypatch.setattr(editor_presets, "update_preset", update_preset)
+        monkeypatch.setattr(editor_presets, "delete_preset", delete_preset)
+        monkeypatch.setattr(
+            editor_presets, "list_member_presets", list_member_presets
+        )
+
+
+@pytest.fixture()
+def fake(monkeypatch):
+    return FakePresets(monkeypatch)
+
+
+def client() -> httpx.AsyncClient:
+    return httpx.AsyncClient(
+        transport=httpx.ASGITransport(app=app),
+        base_url="http://testserver",
+        follow_redirects=False,
+    )
+
+
+def auth(c: httpx.AsyncClient) -> None:
+    c.cookies.set("rz3_editor", "sess-ok")
+
+
+BODY = {"name": "Мой пресет", "config": VALID_CONFIG, "settings": {"hideWhenOffline": True}}
+
+
+# ------------------------------------------------------------------ чтение
+
+
+async def test_presets_list_requires_session(fake):
+    async with client() as c:
+        resp = await c.get("/api/editor/presets")
+    assert resp.status_code == 401
+
+
+async def test_presets_list_ok_without_boost(fake):
+    """Просмотр списка не требует буста — данные не блокируются."""
+    fake.access = editor.AccessInfo("member", False, False, "no_boost")
+    fake.rows["pid-1"] = {"_owner": DID, "name": "A", "config": VALID_CONFIG}
+    async with client() as c:
+        auth(c)
+        resp = await c.get("/api/editor/presets")
+    assert resp.status_code == 200
+    body = resp.json()
+    assert body["count"] == 1
+    assert body["max"] == 20
+    assert body["presets"][0]["name"] == "A"
+
+
+async def test_preset_get_and_404(fake):
+    fake.rows[PID] = {"_owner": DID, "name": "A", "config": VALID_CONFIG}
+    async with client() as c:
+        auth(c)
+        ok = await c.get(f"/api/editor/presets/{PID}")
+        missing = await c.get("/api/editor/presets/123e4567-e89b-42d3-a456-426614174999")
+        bad = await c.get("/api/editor/presets/not-a-uuid")
+    assert ok.status_code == 200
+    assert ok.json()["config"]["name"] == "Игра"
+    assert missing.status_code == 404
+    assert bad.status_code == 404
+
+
+async def test_member_presets_requires_session(fake):
+    async with client() as c:
+        resp = await c.get("/api/editor/member-presets")
+    assert resp.status_code == 401
+
+
+async def test_member_presets_lists_all(fake):
+    fake.rows["pid-1"] = {"_owner": DID, "name": "A", "config": VALID_CONFIG}
+    async with client() as c:
+        auth(c)
+        resp = await c.get("/api/editor/member-presets")
+    assert resp.status_code == 200
+    assert resp.json()["presets"][0]["author"] == "Test User"
+
+
+# ------------------------------------------------------------------ запись
+
+
+async def test_create_preset_success(fake):
+    async with client() as c:
+        auth(c)
+        resp = await c.post("/api/editor/presets", json=BODY)
+    assert resp.status_code == 201
+    assert resp.json()["name"] == "Мой пресет"
+
+
+async def test_create_requires_boost(fake):
+    fake.access = editor.AccessInfo("member", False, False, "no_boost")
+    async with client() as c:
+        auth(c)
+        resp = await c.post("/api/editor/presets", json=BODY)
+    assert resp.status_code == 403
+    assert resp.json()["detail"] == "no_boost"
+
+
+async def test_create_requires_session(fake):
+    async with client() as c:
+        resp = await c.post("/api/editor/presets", json=BODY)
+    assert resp.status_code == 401
+
+
+async def test_create_lost_boost_after_login(fake):
+    """Буст пропал — запись закрывается, чтение остаётся."""
+    fake.rows["pid-1"] = {"_owner": DID, "name": "A", "config": VALID_CONFIG}
+    fake.access = editor.AccessInfo("none", False, False, "not_member")
+    async with client() as c:
+        auth(c)
+        assert (await c.get("/api/editor/presets")).status_code == 200
+        assert (await c.post("/api/editor/presets", json=BODY)).status_code == 403
+        assert (await c.delete(f"/api/editor/presets/pid-1")).status_code == 403
+
+
+async def test_create_limit_reached(fake):
+    for i in range(20):
+        fake.rows[f"pid-{i}"] = {"_owner": DID, "name": f"P{i}", "config": VALID_CONFIG}
+    async with client() as c:
+        auth(c)
+        resp = await c.post("/api/editor/presets", json=BODY)
+    assert resp.status_code == 409
+    assert resp.json()["detail"] == "limit_reached"
+
+
+async def test_create_validation_errors(fake):
+    async with client() as c:
+        auth(c)
+        empty = await c.post("/api/editor/presets", json={"name": "  ", "config": VALID_CONFIG})
+        long_name = await c.post(
+            "/api/editor/presets", json={"name": "x" * 61, "config": VALID_CONFIG}
+        )
+        bad_config = await c.post(
+            "/api/editor/presets", json={"name": "ok", "config": {"activityType": "hack"}}
+        )
+        no_config = await c.post("/api/editor/presets", json={"name": "ok"})
+    assert empty.status_code == 422 and empty.json()["detail"] == "empty_name"
+    assert long_name.status_code == 422 and long_name.json()["detail"] == "name_too_long"
+    assert bad_config.status_code == 422 and bad_config.json()["detail"] == "invalid_config"
+    assert no_config.status_code == 422
+
+
+async def test_create_rejects_secret_keys_and_http_url(fake):
+    bad1 = dict(VALID_CONFIG, access_token="x")
+    bad2 = dict(
+        VALID_CONFIG,
+        largeImage={"url": "http://evil.example/x.png", "upload": None},
+    )
+    async with client() as c:
+        auth(c)
+        r1 = await c.post("/api/editor/presets", json={"name": "a", "config": bad1})
+        r2 = await c.post("/api/editor/presets", json={"name": "a", "config": bad2})
+    assert r1.status_code == 422
+    assert r2.status_code == 422
+
+
+async def test_create_payload_too_large(fake):
+    huge = dict(VALID_CONFIG, details="x" * 200_000)
+    async with client() as c:
+        auth(c)
+        resp = await c.post("/api/editor/presets", json={"name": "a", "config": huge})
+    assert resp.status_code in (413, 422)
+
+
+async def test_update_rename_only(fake):
+    fake.rows[PID] = {"_owner": DID, "name": "Old", "config": VALID_CONFIG}
+    async with client() as c:
+        auth(c)
+        resp = await c.put(f"/api/editor/presets/{PID}", json={"name": "New"})
+    assert resp.status_code == 200
+    assert resp.json()["name"] == "New"
+
+
+async def test_update_config_and_settings(fake):
+    fake.rows[PID] = {"_owner": DID, "name": "Old", "config": VALID_CONFIG}
+    new_cfg = dict(VALID_CONFIG, name="Обновлённая игра")
+    async with client() as c:
+        auth(c)
+        resp = await c.put(
+            f"/api/editor/presets/{PID}",
+            json={"config": new_cfg, "settings": {"hideWhenOffline": True}},
+        )
+    assert resp.status_code == 200
+    assert fake.rows[PID]["config"]["name"] == "Обновлённая игра"
+    assert fake.rows[PID]["settings"] == {"hideWhenOffline": True}
+
+
+async def test_update_partial_settings_keeps_config(fake):
+    fake.rows[PID] = {
+        "_owner": DID,
+        "name": "Old",
+        "config": VALID_CONFIG,
+        "settings": {"hideWhenOffline": False},
+    }
+    async with client() as c:
+        auth(c)
+        resp = await c.put(
+            f"/api/editor/presets/{PID}", json={"settings": {"hideWhenOffline": True}}
+        )
+    assert resp.status_code == 200
+    assert fake.rows[PID]["config"] == VALID_CONFIG
+    assert fake.rows[PID]["settings"]["hideWhenOffline"] is True
+
+
+async def test_update_empty_body_422(fake):
+    fake.rows[PID] = {"_owner": DID, "name": "Old", "config": VALID_CONFIG}
+    async with client() as c:
+        auth(c)
+        resp = await c.put(f"/api/editor/presets/{PID}", json={})
+    assert resp.status_code == 422
+    assert resp.json()["detail"] == "nothing_to_update"
+
+
+async def test_update_other_users_preset_404(fake):
+    fake.rows[PID] = {"_owner": "999", "name": "Чужой", "config": VALID_CONFIG}
+    async with client() as c:
+        auth(c)
+        put = await c.put(f"/api/editor/presets/{PID}", json={"name": "Mine"})
+        delete = await c.delete(f"/api/editor/presets/{PID}")
+        get = await c.get(f"/api/editor/presets/{PID}")
+    assert put.status_code == 404
+    assert delete.status_code == 404
+    assert get.status_code == 404
+    assert fake.rows[PID]["name"] == "Чужой"
+
+
+async def test_delete_preset(fake):
+    fake.rows[PID] = {"_owner": DID, "name": "A", "config": VALID_CONFIG}
+    async with client() as c:
+        auth(c)
+        resp = await c.delete(f"/api/editor/presets/{PID}")
+        again = await c.delete(f"/api/editor/presets/{PID}")
+    assert resp.status_code == 200
+    assert again.status_code == 404
+    assert PID not in fake.rows
+
+
+async def test_update_requires_boost(fake):
+    fake.rows[PID] = {"_owner": DID, "name": "Old", "config": VALID_CONFIG}
+    fake.access = editor.AccessInfo("member", False, False, "no_boost")
+    async with client() as c:
+        auth(c)
+        resp = await c.put(f"/api/editor/presets/{PID}", json={"name": "New"})
+    assert resp.status_code == 403
+
+
+# ------------------------------------------------------- validate_payload юниты
+
+
+async def test_validate_payload_keeps_unknown_fields():
+    cfg = dict(VALID_CONFIG, futureField={"nested": [1, 2, 3]})
+    out = editor_presets.validate_payload({"config": cfg, "settings": {"hideWhenOffline": True}})
+    assert out["config"]["futureField"] == {"nested": [1, 2, 3]}
+    assert out["settings"] == {"hideWhenOffline": True}
+
+
+async def test_validate_payload_rejects_deep_nesting():
+    node = {}
+    cur = node
+    for _ in range(12):
+        cur["x"] = {}
+        cur = cur["x"]
+    with pytest.raises(editor_presets.PresetError):
+        editor_presets.validate_payload({"config": dict(VALID_CONFIG, deep=node)})
+
+
+async def test_validate_payload_rejects_non_https_image_url():
+    cfg = dict(
+        VALID_CONFIG, largeImage={"url": "javascript:alert(1)", "upload": None}
+    )
+    with pytest.raises(editor_presets.PresetError):
+        editor_presets.validate_payload({"config": cfg})
+
+
+async def test_validate_name_bounds():
+    assert editor_presets.validate_name("  Игра  ") == "Игра"
+    with pytest.raises(editor_presets.PresetError):
+        editor_presets.validate_name("")
+    with pytest.raises(editor_presets.PresetError):
+        editor_presets.validate_name("x" * 61)
+    with pytest.raises(editor_presets.PresetError):
+        editor_presets.validate_name(123)
