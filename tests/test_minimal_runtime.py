@@ -128,6 +128,7 @@ GRAPH_SEEDS = [
     "cogs/voice_control.py",
     "cogs/presence.py",
     "cogs/d8_panels.py",
+    "cogs/ai_chat.py",
     "cogs/banner.py",
     "cogs/ktoya.py",
 ]
@@ -327,6 +328,7 @@ class TestMinimalRuntimeImports:
         allowed = {
             "cogs.riz3", "cogs.vac", "cogs.voice_control",
             "cogs.presence", "cogs.d8_panels", "cogs.ktoya",
+            "cogs.ai_chat",
         }
         assert set(exts) <= allowed, f"unexpected cogs: {set(exts) - allowed}"
         for bad in ("economy", "shop", "casino", "quiz", "bet",
@@ -433,7 +435,8 @@ class TestImportGraph:
         for rel in ("bot_minimal.py", "bot_core.py", "cogs/riz3.py",
                     "cogs/vac.py", "cogs/voice_control.py",
                     "cogs/presence.py", "cogs/d8_panels.py",
-                    "cogs/banner.py", "cogs/ktoya.py"):
+                    "cogs/ai_chat.py", "cogs/banner.py",
+                    "cogs/ktoya.py"):
             if rel == "cogs/vac.py":
                 # _eject_from_mm: MM-импорты за guard'ом
                 # `get_cog("MMCog") is None → return` — в minimal

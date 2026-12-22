@@ -30,6 +30,12 @@ Presence-сервис (`presence/`) деплоится отдельно. Его
 | `ADMIN_USER_IDS` | csv id админов (опц.) |
 | `BOT_OWNER_ID` | id владельца (deleteall, org reset) |
 
+Опционально — AI Chat (`cogs.ai_chat`, выключен по умолчанию):
+`AI_ENABLED=1`, `AI_PROVIDER=groq`, `AI_API_KEY=<secret>`,
+`AI_MODEL=qwen/qwen3.8-27b` (или другая free-модель из консоли Groq),
+лимиты/таймауты — `AI_*` в `.env.example`. API-ключ только в Railway
+Variables, в репозиторий не коммитить. Без ключа бот работает как раньше.
+
 ## Railway setup
 
 1. New Project → PostgreSQL plugin → скопировать `DATABASE_URL`.

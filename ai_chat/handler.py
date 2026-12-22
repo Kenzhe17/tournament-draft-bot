@@ -1,0 +1,316 @@
+"""Обработка Discord-сообщений для r!z3 AI."""
+
+from __future__ import annotations
+
+import logging
+import random
+import re
+
+import discord
+
+from config import guild_allowed
+
+from .config import AIChatConfig
+from .personality import (
+    SYSTEM_PROMPT,
+    build_user_content,
+    clean_response,
+    detect_language,
+)
+from .provider import (
+    AIProvider,
+    AIProviderError,
+    AIResponseError,
+    AIUnavailableError,
+)
+from .rate_limiter import AcquireStatus, AIRateLimiter
+
+logger = logging.getLogger(__name__)
+
+_MEMBER_PICK_RE = re.compile(
+    r"(кто|кого|участник|участника|случайн|подозрительн|подозрева|"
+    r"выбери|назови|тролл|who|whom|anyone|someone|random|suspicious|"
+    r"pick|choose|member|participant|roast|suspect|"
+    r"\bkim\b|\bкім\b|таңда|таңдау|күмәнді)",
+    re.IGNORECASE,
+)
+
+_FALLBACKS = {
+    "ru": "Секунду, я сейчас немного притормозил.",
+    "kk": "Бір секунд, қазір аздап баяулап жатырмын.",
+    "en": "Give me a sec, I'm a bit lagging right now.",
+}
+
+
+class AIChatHandler:
+    """Активация по mention/reply, подготовка промпта и отправка ответа."""
+
+    def __init__(
+        self,
+        bot: discord.Client,
+        config: AIChatConfig,
+        provider: AIProvider | None,
+        limiter: AIRateLimiter,
+    ) -> None:
+        self.bot = bot
+        self.config = config
+        self.provider = provider
+        self.limiter = limiter
+        self._mention_patterns: dict[int, re.Pattern[str]] = {}
+        self._last_candidate: dict[int, int] = {}
+
+    @property
+    def is_active(self) -> bool:
+        return bool(
+            self.config.enabled and self.provider is not None
+        )
+
+    def _bot_id(self) -> int | None:
+        user = getattr(self.bot, "user", None)
+        return getattr(user, "id", None)
+
+    def _mention_pattern(self, bot_id: int) -> re.Pattern[str]:
+        pattern = self._mention_patterns.get(bot_id)
+        if pattern is None:
+            pattern = re.compile(rf"<@!?{re.escape(str(bot_id))}>")
+            self._mention_patterns[bot_id] = pattern
+        return pattern
+
+    def _is_candidate_message(self, message: discord.Message) -> bool:
+        if not self.is_active:
+            return False
+        if message.guild is None or message.author.bot or message.webhook_id:
+            return False
+        if not guild_allowed(message.guild.id):
+            return False
+        allowed_types = {discord.MessageType.default}
+        reply_type = getattr(discord.MessageType, "reply", None)
+        if reply_type is not None:
+            allowed_types.add(reply_type)
+        return getattr(message, "type", discord.MessageType.default) in allowed_types
+
+    def _is_mention(self, message: discord.Message, bot_id: int) -> bool:
+        mentions = getattr(message, "mentions", []) or []
+        bot_user = getattr(self.bot, "user", None)
+        if bot_user is not None and bot_user in mentions:
+            return True
+        return bool(
+            self._mention_pattern(bot_id).search(message.content or "")
+        )
+
+    @staticmethod
+    def _as_message(obj: object) -> object | None:
+        if obj is None:
+            return None
+        if all(hasattr(obj, attr) for attr in ("id", "author", "content")):
+            return obj
+        return None
+
+    async def _fetch_reference(
+        self, message: discord.Message, reference: discord.MessageReference
+    ) -> object | None:
+        channel = getattr(message, "channel", None)
+        message_id = getattr(reference, "message_id", None)
+        if channel is None or message_id is None:
+            return None
+        try:
+            fetched = await channel.fetch_message(message_id)
+        except (discord.HTTPException, discord.NotFound):
+            return None
+        except Exception:
+            logger.debug("AI reply reference fetch failed", exc_info=True)
+            return None
+        return self._as_message(fetched)
+
+    async def _referenced_ai_message(
+        self, message: discord.Message
+    ) -> object | None:
+        reference = getattr(message, "reference", None)
+        bot_id = self._bot_id()
+        if reference is None or bot_id is None:
+            return None
+        message_id = getattr(reference, "message_id", None)
+        if message_id is None:
+            return None
+
+        referenced = self._as_message(getattr(reference, "resolved", None))
+        if referenced is None:
+            referenced = self._as_message(getattr(reference, "cached_message", None))
+        if referenced is None:
+            referenced = await self._fetch_reference(message, reference)
+        if referenced is None:
+            return None
+
+        author = getattr(referenced, "author", None)
+        if getattr(author, "id", None) == bot_id and getattr(
+            author, "bot", False
+        ):
+            return referenced
+        return None
+
+    def _extract_text(self, content: str, bot_id: int) -> str:
+        text = self._mention_pattern(bot_id).sub(" ", content or "")
+        return re.sub(r"\s+", " ", text).strip()
+
+    @staticmethod
+    def _reply_context(referenced: object | None) -> str | None:
+        if referenced is None:
+            return None
+        content = (getattr(referenced, "content", "") or "").strip()
+        if not content:
+            return "(previous AI message had no text)"
+        return content[:700]
+
+    def _might_pick_member(self, text: str) -> bool:
+        return bool(_MEMBER_PICK_RE.search(text or ""))
+
+    def _pick_random_member_id(
+        self, guild: discord.Guild, requester_id: int
+    ) -> int | None:
+        bot_id = self._bot_id()
+        members = [
+            member
+            for member in (getattr(guild, "members", []) or [])
+            if not getattr(member, "bot", False)
+            and getattr(member, "id", None) not in {requester_id, bot_id}
+        ]
+        if not members:
+            return None
+        rng = random.SystemRandom()
+        choice = rng.choice(members)
+        last = self._last_candidate.get(guild.id)
+        if len(members) > 1 and getattr(choice, "id", None) == last:
+            others = [m for m in members if getattr(m, "id", None) != last]
+            choice = rng.choice(others)
+        member_id = getattr(choice, "id", None)
+        if member_id is not None:
+            self._last_candidate[guild.id] = member_id
+        return member_id
+
+    def _allowed_user_ids(
+        self,
+        message: discord.Message,
+        candidate_id: int | None,
+    ) -> set[int]:
+        ids = {
+            getattr(member, "id", None)
+            for member in (getattr(message, "mentions", []) or [])
+        }
+        ids.discard(None)
+        if candidate_id is not None:
+            ids.add(candidate_id)
+        return {int(user_id) for user_id in ids}
+
+    def _neutral_text(self, source: str) -> str:
+        lang = detect_language(source)
+        return _FALLBACKS.get(lang, _FALLBACKS["ru"])
+
+    async def _send_text(
+        self,
+        message: discord.Message,
+        text: str,
+        *,
+        allowed_mentions: discord.AllowedMentions | None = None,
+    ) -> None:
+        try:
+            await message.reply(
+                text,
+                mention_author=False,
+                allowed_mentions=allowed_mentions
+                or discord.AllowedMentions.none(),
+            )
+        except (discord.HTTPException, discord.Forbidden) as exc:
+            logger.warning("AI Discord reply failed: %s", exc)
+        except Exception:
+            logger.exception("AI Discord reply failed unexpectedly")
+
+    async def _send_error_reply(
+        self, message: discord.Message, source_text: str
+    ) -> None:
+        if not self.config.error_replies:
+            return
+        await self._send_text(message, self._neutral_text(source_text))
+
+    def _should_send_provider_error(self, exc: AIProviderError) -> bool:
+        # Rate limit/auth/bad request — конфигурационные или квотные
+        # проблемы: молчим, чтобы не спамить чат. Временные сбои —
+        # одна нейтральная реплика.
+        return isinstance(exc, (AIUnavailableError, AIResponseError))
+
+    async def handle_message(self, message: discord.Message) -> bool:
+        """Обработать сообщение. True — сообщение было обращением к ИИ."""
+        if not self._is_candidate_message(message):
+            return False
+        bot_id = self._bot_id()
+        if bot_id is None:
+            return False
+
+        mentioned = self._is_mention(message, bot_id)
+        referenced_ai = await self._referenced_ai_message(message)
+        if not mentioned and referenced_ai is None:
+            return False
+
+        text = self._extract_text(message.content or "", bot_id)
+        if len(text) > self.config.max_request_chars:
+            text = text[: self.config.max_request_chars].rstrip()
+
+        if referenced_ai is not None:
+            prompt_key = f"reply:{getattr(referenced_ai, 'id', 0)}:{text}"
+        else:
+            prompt_key = text or "mention"
+
+        status = self.limiter.try_acquire(
+            guild_id=message.guild.id,
+            user_id=message.author.id,
+            prompt=prompt_key,
+        )
+        if status is not AcquireStatus.OK:
+            logger.debug("AI request rejected: %s", status.value)
+            return True
+
+        candidate_id = None
+        if text and self._might_pick_member(text):
+            candidate_id = self._pick_random_member_id(
+                message.guild, message.author.id
+            )
+        random_member = f"<@{candidate_id}>" if candidate_id else None
+        user_content = build_user_content(
+            text=text,
+            reply_context=self._reply_context(referenced_ai),
+            random_member=random_member,
+        )
+
+        try:
+            raw_response = await self.provider.generate(  # type: ignore[union-attr]
+                system=SYSTEM_PROMPT,
+                user=user_content,
+                max_tokens=self.config.max_completion_tokens,
+            )
+        except AIProviderError as exc:
+            logger.warning("AI provider error: %s", exc)
+            if self._should_send_provider_error(exc):
+                await self._send_error_reply(message, text)
+            return True
+        finally:
+            self.limiter.release()
+
+        allowed_ids = self._allowed_user_ids(message, candidate_id)
+        response = clean_response(
+            raw_response,
+            max_chars=self.config.max_response_chars,
+            allowed_user_ids=allowed_ids,
+            bot_user_id=bot_id,
+        )
+        if not response:
+            response = self._neutral_text(text)
+        await self._send_text(
+            message,
+            response,
+            allowed_mentions=discord.AllowedMentions(
+                everyone=False,
+                users=sorted(allowed_ids),
+                roles=False,
+                replied_user=False,
+            ),
+        )
+        return True
