@@ -226,7 +226,8 @@ CREATE TABLE IF NOT EXISTS presence.editor_presence (
     config            jsonb NOT NULL,
     activity          jsonb,
     state             text NOT NULL DEFAULT 'idle'
-        CHECK (state IN ('idle','publishing','active','failed','boost_lost')),
+        CHECK (state IN ('idle','publishing','active','failed',
+                         'boost_lost','paused_offline')),
     session_token     text,
     session_at        timestamptz,
     timer_started_at  timestamptz,
@@ -241,6 +242,15 @@ CREATE TABLE IF NOT EXISTS presence.editor_presence (
     created_at        timestamptz NOT NULL DEFAULT now(),
     updated_at        timestamptz NOT NULL DEFAULT now()
 );
+-- CHECK constraint расширяем миграцией: 'paused_offline' — пауза
+-- по offline-событию presence-state (отличается от 'idle' = явный
+-- Stop и 'boost_lost' = потеря буста). Идемпотентно: drop+add.
+ALTER TABLE presence.editor_presence
+    DROP CONSTRAINT IF EXISTS editor_presence_state_check;
+ALTER TABLE presence.editor_presence
+    ADD CONSTRAINT editor_presence_state_check
+    CHECK (state IN ('idle','publishing','active','failed',
+                     'boost_lost','paused_offline'));
 """
 
 

@@ -103,7 +103,8 @@ async def _tick() -> None:
             r["discord_id"]
             for r in await db.fetch_all(
                 """SELECT discord_id FROM presence.editor_presence
-                   WHERE state IN ('active', 'publishing')"""
+                   WHERE state = ANY($1::text[])""",
+                list(editor_publisher.CUSTOM_SUPPRESS_STATES),
             )
         }
     except Exception:  # noqa: BLE001
@@ -125,6 +126,7 @@ async def _tick() -> None:
                                AND next_retry_at < now())))
                   OR (state = 'failed'
                       AND (next_retry_at IS NULL OR next_retry_at < now()))
+                  OR state = 'paused_offline'
                   OR (state = 'publishing'
                       AND updated_at < now() - interval '10 minutes')
                ORDER BY session_at NULLS FIRST
@@ -180,7 +182,7 @@ async def _tick() -> None:
                             "WHERE discord_id = $1",
                             discord_id,
                         )
-                        if custom_state in ("active", "publishing"):
+                        if custom_state in editor_publisher.CUSTOM_SUPPRESS_STATES:
                             return
                         fresh = await conn.fetchrow(
                             "SELECT * FROM presence.users WHERE discord_id = $1",

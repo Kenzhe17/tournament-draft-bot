@@ -32,7 +32,9 @@ logger = logging.getLogger(__name__)
 PUBLISH_SCOPE = "sdk.social_layer_presence"
 TOKEN_REFRESH_MARGIN = 300
 
-STATES = ("idle", "publishing", "active", "failed", "boost_lost")
+STATES = (
+    "idle", "publishing", "active", "failed", "boost_lost", "paused_offline",
+)
 
 # Worker heartbeat: Discord headless-session живёт ~20 минут.
 HEARTBEAT_INTERVAL_SECONDS = 14 * 60
@@ -47,8 +49,11 @@ BOOST_RECHECK_RETRY_SECONDS = 5 * 60
 # Custom Presence подавляет template lifecycle, пока он «владеет»
 # присутствием. 'failed' НЕ подавляет: шаблон возобновляется, а
 # custom продолжает retry по backoff — последний успешный publish
-# побеждает. 'boost_lost'/'idle' — template работает как обычно.
-CUSTOM_SUPPRESS_STATES = ("active", "publishing")
+# побеждает. 'paused_offline' подавляет: на online-переходе custom
+# имеет приоритет и восстанавливается через resume-путь, шаблон
+# не должен занять его место. 'boost_lost'/'idle' — template
+# работает как обычно.
+CUSTOM_SUPPRESS_STATES = ("active", "publishing", "paused_offline")
 
 _ACTIVITY_TYPES = {"playing": 0, "streaming": 1, "listening": 2, "watching": 3, "competing": 5}
 _PLATFORMS = {"desktop", "ios", "android", "xbox", "ps5", "ps4"}
@@ -307,9 +312,9 @@ async def get_state(discord_id: str) -> dict[str, Any]:
 
 async def custom_presence_suppresses(discord_id: str) -> bool:
     """True, если Custom Presence подавляет template lifecycle
-    (state active/publishing). Используется publish/toggle/online
-    путями перед публикацией шаблона."""
-    state = await db.fetchval(
+    (active/publishing/paused_offline). Используется publish/toggle/
+    online путями перед публикацией шаблона."""
+    state = await db.fetch_val(
         "SELECT state FROM presence.editor_presence WHERE discord_id = $1",
         discord_id,
     )
@@ -348,7 +353,8 @@ def _heartbeat_due(row: dict[str, Any], now: float) -> bool:
     if state == "failed":
         # next_retry_at всегда выставлен при ошибке; NULL — репаблишим сразу.
         return retry is None or retry_due
-    # 'publishing' сюда попадает только протухший (проверяется снаружи).
+    # 'paused_offline' и протухший 'publishing' — всегда due
+    # (publishing дополнительно фильтруется по updated_at снаружи).
     return True
 
 
@@ -367,18 +373,29 @@ async def _delete_headless(discord_id: str, session_enc: str | None) -> None:
         logger.warning("editor session delete failed for %s", discord_id)
 
 
-async def _boost_gate(conn: Any, discord_id: str, row: dict[str, Any]) -> bool:
-    """Периодическая проверка буста для активного custom presence.
+async def _boost_gate(
+    conn: Any, discord_id: str, row: dict[str, Any], *, force_eval: bool = False
+) -> str:
+    """Периодическая проверка буста для custom presence.
 
-    Возвращает True, если presence был остановлен из-за потери буста
-    (state='boost_lost'). Временные ошибки Discord member API не
-    считаются потерей буста: повторная проверка через ~5 минут,
-    heartbeat продолжается.
+    Возвращает:
+      "fresh"        — проверка была недавно, eval не выполнялся;
+      "ok"           — буст подтверждён;
+      "check_failed" — временная ошибка Discord member API (не потеря);
+      "lost"         — буст подтверждённо потерян: сессия удалена,
+                       state='boost_lost'.
+
+    force_eval обходит троттлинг (resume из paused_offline без
+    свежего 'active'-статуса буста).
     """
     last = row.get("last_boost_check_at")
     now = time.time()
-    if last is not None and now - _ts(last) < BOOST_RECHECK_SECONDS:
-        return False
+    if (
+        not force_eval
+        and last is not None
+        and now - _ts(last) < BOOST_RECHECK_SECONDS
+    ):
+        return "fresh"
 
     from . import editor  # локальный импорт: editor не зависит от publisher
 
@@ -392,7 +409,7 @@ async def _boost_gate(conn: Any, discord_id: str, row: dict[str, Any]) -> bool:
             discord_id,
             BOOST_RECHECK_RETRY_SECONDS,
         )
-        return False
+        return "check_failed"
     if info.can_edit:
         await conn.execute(
             """UPDATE presence.editor_presence
@@ -401,7 +418,7 @@ async def _boost_gate(conn: Any, discord_id: str, row: dict[str, Any]) -> bool:
                WHERE discord_id = $1""",
             discord_id,
         )
-        return False
+        return "ok"
 
     # Подтверждённая потеря буста (no_boost / not_member): под общим
     # lock удаляем сессию и паркуем custom presence. Template lifecycle
@@ -416,7 +433,7 @@ async def _boost_gate(conn: Any, discord_id: str, row: dict[str, Any]) -> bool:
         discord_id,
     )
     logger.info("editor presence boost_lost for %s", discord_id)
-    return True
+    return "lost"
 
 
 # ---------------------------------------------------------------- publish
@@ -699,10 +716,13 @@ async def pause_for_offline(discord_id: str) -> dict[str, Any]:
     """Оффлайн-пауза custom presence (вызывается из presence-state).
 
     Зеркалит template lifecycle: headless-сессия удаляется, активность
-    пропадает; конфиг сохраняется. state → 'idle': при возвращении
-    онлайн template возобновляется, custom требует повторного Apply —
-    как и после потери буста, без неявного восстановления.
-    Идемпотентно: не-active состояния не трогаем.
+    пропадает; config/config_hash/timer_started_at сохраняются.
+    state → 'paused_offline' — отлично от 'idle' (явный Stop) и
+    'boost_lost' (потеря буста): при online custom возобновляется
+    автоматически через resume-путь, без повторного Apply.
+    Переходят 'active' и 'failed' (у failed тоже может быть живая
+    сессия/ожидающий retry); 'publishing'/'boost_lost'/'idle' не трогаем.
+    Идемпотентно.
     """
     lock_key = f"presence-publish:{discord_id}"
     pool = db.pool()
@@ -712,14 +732,14 @@ async def pause_for_offline(discord_id: str) -> dict[str, Any]:
         )
         try:
             row = await _row(conn, discord_id)
-            if row is None or row["state"] != "active":
+            if row is None or row["state"] not in ("active", "failed"):
                 return state_payload(row)
             await _delete_headless(discord_id, row.get("session_token"))
             await conn.execute(
                 """UPDATE presence.editor_presence
-                   SET state = 'idle', session_token = NULL, session_at = NULL,
-                       last_error = 'offline_paused', next_retry_at = NULL,
-                       updated_at = now()
+                   SET state = 'paused_offline', session_token = NULL,
+                       session_at = NULL, last_error = 'offline_paused',
+                       next_retry_at = NULL, updated_at = now()
                    WHERE discord_id = $1""",
                 discord_id,
             )
@@ -730,16 +750,43 @@ async def pause_for_offline(discord_id: str) -> dict[str, Any]:
             )
 
 
-async def heartbeat_presence(
-    discord_id: str, invite_url: str | None
-) -> dict[str, Any] | None:
-    """Worker heartbeat для custom presence.
+async def _online_status(conn: Any, discord_id: str) -> bool | None:
+    """Online-статус пользователя по presence.users.paused_at.
 
-    Вызывается из worker._tick для строк, отобранных due-запросом.
-    Под общим advisory lock: перепроверяет due, делает boost re-check
-    (не чаще раза в час), при потере буста паркует в 'boost_lost',
-    иначе репаблишит через _publish_locked с сохранением version
-    guard и timer_started_at.
+    True — онлайн (paused_at NULL), False — на оффлайн-паузе,
+    None — нет template-пользователя (editor-only): онлайн-статус
+    сервису неизвестен, решения принимает presence-state событие.
+    """
+    row = await conn.fetchrow(
+        "SELECT paused_at FROM presence.users WHERE discord_id = $1",
+        discord_id,
+    )
+    if row is None:
+        return None
+    return row["paused_at"] is None
+
+
+async def heartbeat_presence(
+    discord_id: str,
+    invite_url: str | None,
+    *,
+    force_online: bool = False,
+) -> dict[str, Any] | None:
+    """Worker heartbeat / resume для custom presence.
+
+    Вызывается из worker._tick для due-строк и из presence-state
+    online-события (force_online=True — событие само является
+    сигналом онлайна, в т.ч. для editor-only пользователей).
+
+    Под общим advisory lock: перепроверяет due и online-статус,
+    делает boost re-check (не чаще раза в час), при потере буста
+    паркует в 'boost_lost', иначе репаблишит через _publish_locked
+    с сохранением version guard и timer_started_at.
+
+    'paused_offline' возобновляется только при подтверждённом онлайне
+    (paused_at IS NULL у template-пользователя или force_online) и
+    подтверждённом бусте: check_failed оставляет паузу, потеря буста
+    переводит в 'boost_lost' (автовосстановления нет).
     """
     lock_key = f"presence-publish:{discord_id}"
     pool = db.pool()
@@ -758,12 +805,37 @@ async def heartbeat_presence(
                 upd_ts = _ts(row.get("updated_at"))
                 if upd_ts and time.time() - upd_ts < STALE_PUBLISHING_SECONDS:
                     return state_payload(row)
-            elif state not in ("active", "failed"):
+            elif state not in ("active", "failed", "paused_offline"):
                 return state_payload(row)
             if not _heartbeat_due(row, time.time()):
                 return state_payload(row)
 
-            if await _boost_gate(conn, discord_id, row):
+            is_resume = state == "paused_offline"
+            if not force_online:
+                online = await _online_status(conn, discord_id)
+                if is_resume:
+                    # Возобновляем только при подтверждённом онлайне:
+                    # у editor-only пользователей worker не знает
+                    # статуса — их resume делает online-событие.
+                    if online is not True:
+                        return state_payload(row)
+                elif online is False:
+                    # Оффлайн: не создаём сессию даже для due-строк
+                    # (страховка поверх presence-state pause).
+                    return state_payload(row)
+
+            gate = await _boost_gate(
+                conn, discord_id, row,
+                force_eval=is_resume and row.get("boost_status") != "active",
+            )
+            if gate == "lost":
+                return state_payload(await _row(conn, discord_id))
+            if is_resume and (
+                gate == "check_failed"
+                or (gate == "fresh" and row.get("boost_status") != "active")
+            ):
+                # check_failed — не потеря буста: пауза сохраняется,
+                # повторная проверка позже (троттлинг/force_eval).
                 return state_payload(await _row(conn, discord_id))
 
             auth = await _editor_auth(discord_id)

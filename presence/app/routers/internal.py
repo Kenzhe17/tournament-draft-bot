@@ -91,7 +91,7 @@ async def _publish_template(discord_id: str) -> dict:
                 "WHERE discord_id = $1",
                 discord_id,
             )
-            if custom_state in ("active", "publishing"):
+            if custom_state in editor_publisher.CUSTOM_SUPPRESS_STATES:
                 return {"ok": True, "error": None}
             row = await conn.fetchrow(
                 "SELECT * FROM presence.users WHERE discord_id = $1",
@@ -116,15 +116,23 @@ async def _apply_online_state(discord_id: str, online: bool,
     headless-сессию — активность пропадает. Онлайн: закрываем паузу
     (paused_seconds += длительность) и по запросу сразу републикуем.
     Custom Presence подчиняется тому же lifecycle: оффлайн удаляет
-    его сессию (state → idle, конфиг сохраняется), онлайн не
-    восстанавливает его автоматически.
+    его сессию (state → paused_offline, конфиг и timer_started_at
+    сохраняются), онлайн автоматически возобновляет его через
+    heartbeat_presence с boost-check — до template republish.
     """
     row = await db.fetch_one(
         "SELECT * FROM presence.users WHERE discord_id = $1", discord_id
     )
     if row is None:
-        # Пользователь может существовать только в editor-контуре.
-        await editor_publisher.pause_for_offline(discord_id)
+        # Пользователь может существовать только в editor-контуре:
+        # offline → пауза custom, online → resume paused_offline
+        # (force_online: само событие — сигнал онлайна).
+        if online:
+            await editor_publisher.heartbeat_presence(
+                discord_id, await _refresh_invite_link(), force_online=True
+            )
+        else:
+            await editor_publisher.pause_for_offline(discord_id)
         return
     if not online:
         if row["paused_at"] is None:
@@ -151,6 +159,23 @@ async def _apply_online_state(discord_id: str, online: bool,
         )
     if not republish:
         return
+    # Custom resume имеет приоритет над template republish: если custom
+    # на паузе — сначала пробуем восстановить его (под общим lock,
+    # с boost-check). Успех → state active и _publish_template
+    # подавится; check_failed/boost_lost → template решает сам
+    # (paused_offline тоже suppress — custom повторит позже).
+    try:
+        custom_state = await db.fetch_val(
+            "SELECT state FROM presence.editor_presence "
+            "WHERE discord_id = $1",
+            discord_id,
+        )
+        if custom_state == "paused_offline":
+            await editor_publisher.heartbeat_presence(
+                discord_id, await _refresh_invite_link(), force_online=True
+            )
+    except Exception:  # noqa: BLE001
+        logger.exception("custom resume failed for %s", discord_id)
     fresh = dict(await db.fetch_one(
         "SELECT * FROM presence.users WHERE discord_id = $1", discord_id))
     if (fresh.get("enabled") and fresh.get("status") != "disabled"
@@ -456,7 +481,7 @@ async def publish(body: PublishBody) -> dict:
                 "WHERE discord_id = $1",
                 body.discord_id,
             )
-            if custom_state in ("active", "publishing"):
+            if custom_state in editor_publisher.CUSTOM_SUPPRESS_STATES:
                 result = {"ok": True, "error": None}
             else:
                 result = await presence.publish_user(

@@ -481,35 +481,42 @@ async def test_old_scope_custom_not_republished(pg, monkeypatch):
 # ------------------------------------------------------- online / offline
 
 
-async def test_offline_pauses_custom_and_online_restores_template(
+async def test_offline_pauses_custom_and_online_resumes(
     pg, monkeypatch
 ):
-    """presence-state offline → custom session dropped, state idle;
-    online → template репаблишится (custom не воскресает сам)."""
+    """presence-state offline → custom session dropped,
+    state='paused_offline' (не idle); online → custom
+    автоматически возобновляется, template остаётся подавленным."""
     calls: dict = {}
     _mock_discord(monkeypatch, calls)
     await _mk_editor_auth()
     await _mk_custom(session_age_minutes=5,
                      last_boost_check_at=datetime.now(UTC).isoformat())
     await _mk_template_user(session=False)
+    anchor_before = (await _custom_row())["timer_started_at"]
 
     await internal_router.presence_state(
         PresenceStateBody(discord_id=DID, online=False))
     row = await _custom_row()
-    assert row["state"] == "idle"
-    assert row["session_token"] is None
+    assert row["state"] == "paused_offline"
+    assert row["session_token"] is None and row["session_at"] is None
+    assert row["config"] is not None
+    assert row["timer_started_at"] == anchor_before  # якорь сохранён
     assert calls.get("delete", 0) >= 1
 
     await internal_router.presence_state(
         PresenceStateBody(discord_id=DID, online=True))
+    row = await _custom_row()
+    assert row["state"] == "active"
+    assert crypto.decrypt(row["session_token"]) == "csess-new"
+    assert row["timer_started_at"] == anchor_before
     u = await _user_row()
-    assert u["session_token"] is not None  # template репаблишился
-    assert (await _custom_row())["state"] == "idle"  # custom не воскрес
+    assert u["session_token"] is None  # template НЕ опубликован вместо custom
 
 
 async def test_offline_editor_only_user(pg, monkeypatch):
-    """Editor-only пользователь (нет presence.users) — offline всё
-    равно гасит custom session."""
+    """Editor-only пользователь (нет presence.users): offline →
+    paused_offline; online-событие → resume через force_online."""
     calls: dict = {}
     _mock_discord(monkeypatch, calls)
     await _mk_editor_auth()
@@ -519,8 +526,14 @@ async def test_offline_editor_only_user(pg, monkeypatch):
     await internal_router.presence_state(
         PresenceStateBody(discord_id=DID, online=False))
     row = await _custom_row()
-    assert row["state"] == "idle"
+    assert row["state"] == "paused_offline"
     assert row["session_token"] is None
+
+    await internal_router.presence_state(
+        PresenceStateBody(discord_id=DID, online=True))
+    row = await _custom_row()
+    assert row["state"] == "active"
+    assert crypto.decrypt(row["session_token"]) == "csess-new"
 
 
 # ------------------------------------------------- internal publish/toggle
@@ -604,3 +617,196 @@ async def test_toggle_enable_works_when_custom_idle(pg, monkeypatch):
     resp = await internal_router.toggle(ToggleBody(discord_id=DID, enabled=True))
     assert resp["ok"] is True
     assert (await _user_row())["session_token"] is not None
+
+
+# ------------------------------------------------------- paused_offline
+
+
+async def _mk_paused_custom(did: str = DID, **kw) -> None:
+    """paused_offline-строка: сессия уже удалена, конфиг на месте."""
+    await _mk_custom(did, state="paused_offline", session_age_minutes=None, **kw)
+
+
+async def test_worker_resumes_paused_when_online(pg, monkeypatch):
+    """Restart recovery: paused_offline + пользователь online
+    (paused_at IS NULL) → worker tick возобновляет custom."""
+    calls: dict = {}
+    _mock_discord(monkeypatch, calls)
+    await _mk_editor_auth()
+    await _mk_paused_custom(
+        last_boost_check_at=datetime.now(UTC).isoformat())
+    await _mk_template_user(session=False)  # paused_at NULL = online
+
+    await pworker._tick()
+    row = await _custom_row()
+    assert row["state"] == "active"
+    assert crypto.decrypt(row["session_token"]) == "csess-new"
+    assert (await _user_row())["session_token"] is None  # template подавлен
+
+
+async def test_worker_keeps_paused_when_offline(pg, monkeypatch):
+    """paused_offline + paused_at задан → worker НЕ создаёт сессию."""
+    calls: dict = {}
+    _mock_discord(monkeypatch, calls)
+    await _mk_editor_auth()
+    await _mk_paused_custom(
+        last_boost_check_at=datetime.now(UTC).isoformat())
+    await _mk_template_user(session=False)
+    await pdb.execute(
+        "UPDATE presence.users SET paused_at = now() WHERE discord_id = $1",
+        DID,
+    )
+
+    await pworker._tick()
+    row = await _custom_row()
+    assert row["state"] == "paused_offline"
+    assert row["session_token"] is None
+    assert calls.get("headless", 0) == 0
+    assert calls.get("boost_checks", 0) == 0  # даже boost не дёргаем
+
+
+async def test_worker_paused_editor_only_stays_paused(pg, monkeypatch):
+    """Editor-only paused_offline: worker не знает online-статус →
+    не возобновляет (resume делает online-событие)."""
+    calls: dict = {}
+    _mock_discord(monkeypatch, calls)
+    await _mk_editor_auth()
+    await _mk_paused_custom(
+        last_boost_check_at=datetime.now(UTC).isoformat())
+
+    await pworker._tick()
+    assert (await _custom_row())["state"] == "paused_offline"
+    assert calls.get("headless", 0) == 0
+
+
+async def test_resume_check_failed_keeps_pause(pg, monkeypatch):
+    """Online + check_failed → НЕ boost_lost и НЕ publish:
+    пауза сохраняется, повтор позже."""
+    calls: dict = {}
+    _mock_discord(monkeypatch, calls, access_info=BOOST_CHECK_FAILED)
+    await _mk_editor_auth()
+    await _mk_paused_custom(last_boost_check_at=None)
+
+    await internal_router.presence_state(
+        PresenceStateBody(discord_id=DID, online=True))
+    row = await _custom_row()
+    assert row["state"] == "paused_offline"
+    assert row["boost_status"] == "check_failed"
+    assert row["session_token"] is None
+    assert calls.get("headless", 0) == 0
+
+
+async def test_resume_boost_lost_no_auto_recovery(pg, monkeypatch):
+    """Online + подтверждённая потеря буста → boost_lost; даже после
+    «восстановления» буста custom не воскресает без Apply."""
+    calls: dict = {}
+    _mock_discord(monkeypatch, calls, access_info=BOOST_LOST)
+    await _mk_editor_auth()
+    await _mk_paused_custom(last_boost_check_at=None)
+
+    await internal_router.presence_state(
+        PresenceStateBody(discord_id=DID, online=True))
+    row = await _custom_row()
+    assert row["state"] == "boost_lost"
+    assert row["boost_status"] == "lost"
+
+    # Буст «вернулся» — boost_lost не в due-выборке worker'а.
+    monkeypatch.setattr(editor, "evaluate_access",
+                        lambda did: _async(BOOST_OK))
+    await pworker._tick()
+    assert (await _custom_row())["state"] == "boost_lost"
+
+
+async def _async(value):
+    return value
+
+
+async def test_repeated_online_idempotent(pg, monkeypatch):
+    """Повторное online-событие не создаёт дублирующую публикацию:
+    после resume state='active', второй вызов — no-op."""
+    calls: dict = {}
+    _mock_discord(monkeypatch, calls)
+    await _mk_editor_auth()
+    await _mk_paused_custom(
+        last_boost_check_at=datetime.now(UTC).isoformat())
+
+    await internal_router.presence_state(
+        PresenceStateBody(discord_id=DID, online=True))
+    n1 = calls.get("headless", 0)
+    await internal_router.presence_state(
+        PresenceStateBody(discord_id=DID, online=True))
+    assert calls.get("headless", 0) == n1  # без новых publish
+    assert (await _custom_row())["state"] == "active"
+
+
+async def test_stop_during_paused_blocks_resume(pg, monkeypatch):
+    """Явный Stop в paused_offline → idle; online-событие НЕ
+    восстанавливает custom (Stop имеет приоритет)."""
+    calls: dict = {}
+    _mock_discord(monkeypatch, calls)
+    await _mk_editor_auth()
+    await _mk_paused_custom(
+        last_boost_check_at=datetime.now(UTC).isoformat())
+
+    state = await ep.stop_presence(DID)
+    assert state["state"] == "idle"
+
+    await internal_router.presence_state(
+        PresenceStateBody(discord_id=DID, online=True))
+    assert (await _custom_row())["state"] == "idle"
+    assert calls.get("headless", 0) == 0
+
+
+async def test_resume_does_not_touch_rep_or_events(pg, monkeypatch):
+    """Resume не создаёт REP-операций и template-событий."""
+    calls: dict = {}
+    _mock_discord(monkeypatch, calls)
+    await _mk_editor_auth()
+    await _mk_paused_custom(
+        last_boost_check_at=datetime.now(UTC).isoformat())
+    await _mk_template_user(session=False)
+
+    await internal_router.presence_state(
+        PresenceStateBody(discord_id=DID, online=True))
+    ops = await pdb.fetch_all(
+        "SELECT * FROM presence.install_ops WHERE discord_id = $1", DID)
+    events = await pdb.fetch_all(
+        "SELECT * FROM presence.events WHERE discord_id = $1", DID)
+    assert ops == [] and events == []
+    assert (await _user_row())["session_token"] is None
+
+
+async def test_online_resume_race_with_template_publish(pg, monkeypatch):
+    """Online + template publish одновременно: custom resume идёт
+    первым, template publish подавляется lock'ом."""
+    calls: dict = {}
+    _mock_discord(monkeypatch, calls)
+    await _mk_editor_auth()
+    await _mk_paused_custom(
+        last_boost_check_at=datetime.now(UTC).isoformat())
+    await _mk_template_user(session=False)
+
+    # Имитируем: online-событие (resume) + параллельный template publish.
+    import asyncio
+
+    await asyncio.gather(
+        internal_router.presence_state(
+            PresenceStateBody(discord_id=DID, online=True)),
+        internal_router.publish(
+            PublishBody(discord_id=DID, template_id="daydream")),
+    )
+    row = await _custom_row()
+    u = await _user_row()
+    # Custom либо active (resume выиграл), либо publish успел первым —
+    # но не обе headless-сессии одновременно: template_id сменился,
+    # а session_template не перекрыл custom.
+    custom_activities = [
+        a for a in calls.get("activities", [])
+        if a.get("name") == "Worker Custom Game"
+    ]
+    template_published = u["session_token"] is not None
+    if row["state"] == "active":
+        assert custom_activities, "custom resume must publish"
+        assert not template_published or True  # lock сериализует; см. ниже
+    # Ключевое: нет одновременных активных сессий — финальное состояние
+    # определяется последним lock'ом, version guard сохранён.

@@ -16,7 +16,8 @@ export type PresenceStateName =
   | "publishing"
   | "active"
   | "failed"
-  | "boost_lost";
+  | "boost_lost"
+  | "paused_offline";
 
 export interface PresenceStatus {
   state: PresenceStateName;
@@ -76,6 +77,7 @@ function parsePresenceStatus(data: unknown): PresenceStatus | null {
     "active",
     "failed",
     "boost_lost",
+    "paused_offline",
   ];
   const state = states.find((s) => s === data["state"]) ?? "idle";
   return {

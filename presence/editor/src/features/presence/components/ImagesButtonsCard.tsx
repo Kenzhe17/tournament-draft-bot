@@ -299,7 +299,9 @@ export function ImagesButtonsCard({
                 ? "Последняя публикация не удалась — нажмите ещё раз."
                 : presenceState === "boost_lost"
                   ? "Публикация приостановлена: нет активного буста."
-                  : "Сохраняет карточку и публикует её в Discord."}
+                  : presenceState === "paused_offline"
+                    ? "Статус на паузе — вы офлайн. Возобновится автоматически."
+                    : "Сохраняет карточку и публикует её в Discord."}
         </p>
         <div className="mt-4 grid grid-cols-2 gap-2 sm:grid-cols-3">
           <Button variant="outline" className="bg-surface" onClick={actions.undo} disabled={!canUndo}>
@@ -326,7 +328,9 @@ export function ImagesButtonsCard({
             <Copy />
             Копировать JSON
           </Button>
-          {presenceState === "active" || presenceState === "failed" ? (
+          {presenceState === "active" ||
+          presenceState === "failed" ||
+          presenceState === "paused_offline" ? (
             <Button
               variant="outline"
               className="border-destructive/40 text-destructive hover:bg-destructive/10 hover:text-destructive"
