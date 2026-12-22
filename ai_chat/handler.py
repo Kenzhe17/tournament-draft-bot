@@ -5,6 +5,7 @@ from __future__ import annotations
 import logging
 import random
 import re
+from collections import deque
 
 import discord
 
@@ -43,6 +44,9 @@ _FALLBACKS = {
 
 _ANY_USER_MENTION_RE = re.compile(r"<@!?(\d+)>")
 
+_MAX_MEMORY_USERS = 2000
+_MEMORY_ENTRY_CHARS = 500
+
 
 class AIChatHandler:
     """Активация по mention/reply, подготовка промпта и отправка ответа."""
@@ -60,6 +64,9 @@ class AIChatHandler:
         self.limiter = limiter
         self._mention_patterns: dict[int, re.Pattern[str]] = {}
         self._last_candidate: dict[int, int] = {}
+        self._memory: dict[
+            tuple[int, int], deque[tuple[str, str]]
+        ] = {}
 
     @property
     def is_active(self) -> bool:
@@ -155,6 +162,27 @@ class AIChatHandler:
             return referenced
         return None
 
+    def _memory_for(
+        self, key: tuple[int, int]
+    ) -> deque[tuple[str, str]] | None:
+        if self.config.memory_messages <= 0:
+            return None
+        memory = self._memory.get(key)
+        if memory is None:
+            if len(self._memory) >= _MAX_MEMORY_USERS:
+                self._memory.pop(next(iter(self._memory)))
+            memory = deque(maxlen=self.config.memory_messages)
+            self._memory[key] = memory
+        return memory
+
+    def _remember(
+        self, key: tuple[int, int], role: str, content: str
+    ) -> None:
+        memory = self._memory_for(key)
+        if memory is None or not content:
+            return
+        memory.append((role, content[:_MEMORY_ENTRY_CHARS]))
+
     def _extract_text(self, content: str, bot_id: int) -> str:
         text = self._mention_pattern(bot_id).sub(" ", content or "")
         return re.sub(r"\s+", " ", text).strip()
@@ -235,10 +263,12 @@ class AIChatHandler:
 
     async def _send_error_reply(
         self, message: discord.Message, source_text: str
-    ) -> None:
+    ) -> str | None:
         if not self.config.error_replies:
-            return
-        await self._send_text(message, self._neutral_text(source_text))
+            return None
+        text = self._neutral_text(source_text)
+        await self._send_text(message, text)
+        return text
 
     def _should_send_provider_error(self, exc: AIProviderError) -> bool:
         # Rate limit/auth/bad request — конфигурационные или квотные
@@ -277,6 +307,11 @@ class AIChatHandler:
             logger.debug("AI request rejected: %s", status.value)
             return True
 
+        memory_key = (message.guild.id, message.author.id)
+        memory = self._memory_for(memory_key)
+        memory_entries = list(memory) if memory is not None else None
+        self._remember(memory_key, "user", text or "[ping]")
+
         candidate_id = None
         if text and self._might_pick_member(text):
             candidate_id = self._pick_random_member_id(
@@ -288,6 +323,7 @@ class AIChatHandler:
             text=text,
             reply_context=reply_context,
             random_member=random_member,
+            memory=memory_entries,
         )
 
         try:
@@ -299,7 +335,11 @@ class AIChatHandler:
         except AIProviderError as exc:
             logger.warning("AI provider error: %s", exc)
             if self._should_send_provider_error(exc):
-                await self._send_error_reply(message, text or reply_context or "")
+                sent = await self._send_error_reply(
+                    message, text or reply_context or ""
+                )
+                if sent:
+                    self._remember(memory_key, "assistant", sent)
             return True
         finally:
             self.limiter.release()
@@ -313,6 +353,7 @@ class AIChatHandler:
         )
         if not response:
             response = self._neutral_text(text or reply_context or "")
+        self._remember(memory_key, "assistant", response)
         await self._send_text(
             message,
             response,

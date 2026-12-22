@@ -59,7 +59,8 @@ Safety:
 - If a request is unsafe, refuse briefly in the user's language and offer a harmless alternative when possible.
 
 Context:
-- You do not have permanent chat history.
+- You have short-term memory of your recent exchanges with this user, provided as "Recent conversation with this user (oldest first)".
+- Use it to stay consistent and remember what you discussed; it only covers this user's messages, not other people's.
 - If the system provides "Reply context", it is your previous Discord message that the user replied to; use it only as minimal context.
 - If the system provides "Optional random member", use that mention only when the user asks for a random participant/suspect/roast target; otherwise ignore it."""
 
@@ -69,9 +70,16 @@ def build_user_content(
     text: str,
     reply_context: str | None = None,
     random_member: str | None = None,
+    memory: list[tuple[str, str]] | None = None,
 ) -> str:
-    """Собрать user-message для провайдера без истории чата."""
+    """Собрать user-message для провайдера с опциональной памятью."""
     parts: list[str] = []
+    if memory:
+        lines = ["Recent conversation with this user (oldest first):"]
+        for role, content in memory:
+            speaker = "User" if role == "user" else "You (r!z3 AI)"
+            lines.append(f"{speaker}: {content}")
+        parts.append("\n".join(lines))
     if reply_context:
         parts.append(
             "Reply context — your previous Discord message that the user replied to:\n"
