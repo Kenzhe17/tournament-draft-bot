@@ -193,8 +193,8 @@ async def test_typo_message_reaches_provider():
     assert "превет каг дила" in provider.calls[0]["user"]
 
 
-def test_default_max_response_chars_allows_explanations():
-    assert AIChatConfig().max_response_chars == 500
+def test_default_max_response_chars_is_300():
+    assert AIChatConfig().max_response_chars == 300
 
 
 def test_max_response_chars_env_override(monkeypatch):
@@ -203,7 +203,7 @@ def test_max_response_chars_env_override(monkeypatch):
     monkeypatch.setenv("AI_MAX_RESPONSE_CHARS", "9999")
     assert AIChatConfig.from_env().max_response_chars == 1900
     monkeypatch.setenv("AI_MAX_RESPONSE_CHARS", "not-a-number")
-    assert AIChatConfig.from_env().max_response_chars == 500
+    assert AIChatConfig.from_env().max_response_chars == 300
 
 
 def test_clean_response_truncation_boundaries():
@@ -223,13 +223,34 @@ def test_clean_response_truncation_boundaries():
     assert len(out2) <= 500
 
 
-def test_prompt_has_no_conflicting_char_limit():
-    # Промпт задаёт краткость предложениями, а не символами —
-    # программная обрезка max_response_chars остаётся единым
-    # жёстким потолком и не конфликтует с инструкциями.
+def test_clean_response_truncation_at_300():
+    from ai_chat.personality import clean_response
+
+    exact = "а" * 300
+    assert clean_response(exact, max_chars=300) == exact
+    out = clean_response("б" * 400, max_chars=300)
+    assert len(out) <= 300
+    assert out.endswith("…")
+
+
+def test_prompt_defines_tiered_brevity():
+    # Ярусы длины из ТЗ: ~100 по умолчанию, ~200 при списках,
+    # ~300 только при необходимости; без потери смысла.
     prompt = SYSTEM_PROMPT.lower()
-    assert "characters" not in prompt
+    assert "100 characters" in prompt
+    assert "200 characters" in prompt
+    assert "300 characters" in prompt
+    assert "brevity is the default" in prompt
+    assert "do not sacrifice correctness" in prompt
+    assert "never pad" in prompt
+
+
+def test_prompt_has_no_conflicting_char_limit():
+    # Промпт и программный потолок согласованы: 300 — максимум
+    # и в промпте, и в AI_MAX_RESPONSE_CHARS.
+    prompt = SYSTEM_PROMPT.lower()
     assert "under 300" not in prompt
+    assert "500 characters" not in prompt
 
 
 @pytest.fixture(autouse=True)
