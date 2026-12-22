@@ -23,6 +23,7 @@ from .provider import (
     AIProviderError,
     AIResponseError,
     AIUnavailableError,
+    AIDailyLimitError,
 )
 from .rate_limiter import AcquireStatus, AIRateLimiter
 
@@ -40,6 +41,12 @@ _FALLBACKS = {
     "ru": "Секунду, я сейчас немного притормозил.",
     "kk": "Бір секунд, қазір аздап баяулап жатырмын.",
     "en": "Give me a sec, I'm a bit lagging right now.",
+}
+
+_DAILY_LIMIT_MSGS = {
+    "ru": "У меня на сегодня лимит ответов закончился — загляну после сброса.",
+    "kk": "Бүгінгі жауап лимитім бітті — тазартудан кейін келемін.",
+    "en": "I've hit my daily reply limit — I'll be back after the reset.",
 }
 
 _ANY_USER_MENTION_RE = re.compile(r"<@!?(\d+)>")
@@ -242,6 +249,10 @@ class AIChatHandler:
         lang = detect_language(source)
         return _FALLBACKS.get(lang, _FALLBACKS["ru"])
 
+    def _daily_limit_text(self, source: str) -> str:
+        lang = detect_language(source)
+        return _DAILY_LIMIT_MSGS.get(lang, _DAILY_LIMIT_MSGS["ru"])
+
     async def _send_text(
         self,
         message: discord.Message,
@@ -334,6 +345,12 @@ class AIChatHandler:
             )
         except AIProviderError as exc:
             logger.warning("AI provider error: %s", exc)
+            if isinstance(exc, AIDailyLimitError):
+                await self._send_text(
+                    message,
+                    self._daily_limit_text(text or reply_context or ""),
+                )
+                return True
             if self._should_send_provider_error(exc):
                 sent = await self._send_error_reply(
                     message, text or reply_context or ""
