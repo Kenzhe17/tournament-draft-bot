@@ -1,8 +1,8 @@
 """Публикация карточек «КОМНАТА ОТКРЫТА» — services/room_publisher.
 
 Покрывает: CV2-карточка в канале данных (команды, 8 mentions,
-пароль, кнопка ID), уведомление в общий чат (без ID/пароля,
-ссылки), однократность уведомления, редактирование карточки
+пароль, кнопка ID), отсутствие уведомления в общий чат,
+редактирование карточки
 при обновлении, pending-recovery после «рестарта», изоляция
 параллельных матчей.
 """
@@ -142,7 +142,6 @@ def channels(monkeypatch):
     data_ch = _FakeChannel(1561683314480255057)
     notify_ch = _FakeChannel(1200125075156910181)
     monkeypatch.setattr(rp, "ROOM_DATA_CHANNEL_ID", data_ch.id)
-    monkeypatch.setattr(rp, "ROOM_OPEN_NOTIFY_CHANNEL_ID", notify_ch.id)
     return {data_ch.id: data_ch, notify_ch.id: notify_ch}
 
 
@@ -156,7 +155,7 @@ def _bot(channels):
 
 
 @pytest.mark.asyncio
-async def test_publish_creates_card_and_notification(
+async def test_publish_creates_card_no_notification(
         room_store_tmp, channels):
     t = _tournament()
     m = iter_tournament_matches(t)[0]
@@ -166,11 +165,11 @@ async def test_publish_creates_card_and_notification(
 
     out = await rp.publish_room(_bot(channels), t, m, room)
 
-    assert out["card"] and out["notified"]
+    assert out["card"] and not out["notified"]
     data_ch = channels[1561683314480255057]
     notify_ch = channels[1200125075156910181]
     assert len(data_ch.sent) == 1
-    assert len(notify_ch.sent) == 1
+    assert len(notify_ch.sent) == 0              # уведомление отключено
 
     card_text = _view_text(data_ch.sent[0].view)
     assert "КОМНАТА ОТКРЫТА" in card_text
@@ -181,22 +180,9 @@ async def test_publish_creates_card_and_notification(
     assert any(c.startswith("rcard:id:")
                for c in _custom_ids(data_ch.sent[0].view))
 
-    note_text = _view_text(notify_ch.sent[0].view)
-    assert "КОМНАТА ОТКРЫТА" in note_text
-    assert "Team0 vs Team1" in note_text
-    assert "555" not in note_text and "pw1" not in note_text
-    # Строка «Данные комнаты: <#…>» убрана (7b74d97) —
-    # остаётся только jump-ссылка «Карточка:».
-    assert "Данные комнаты" not in note_text
-    assert f"/{data_ch.id}/{data_ch.sent[0].id}" in note_text  # jump-ссылка
-    for uid in (100, 101, 102, 103, 110, 111, 112, 113):
-        assert f"<@{uid}>" in note_text
-
     active = room_store_tmp.get_active_room(1, 2, m["key"])
     assert active["data_message_id"] == data_ch.sent[0].id
-    assert active["notification_message_id"] == notify_ch.sent[0].id
     assert not active.get("card_pending")
-    assert not active.get("notify_required")
 
 
 @pytest.mark.asyncio
@@ -224,7 +210,7 @@ async def test_update_edits_card_no_second_notification(
     card_msg = data_ch.sent[0]
     assert len(card_msg.edits) == 1             # отредактирована
     assert "pw2" in _view_text(card_msg.view)
-    assert len(channels[1200125075156910181].sent) == 1  # 1 уведомление
+    assert len(channels[1200125075156910181].sent) == 0  # без уведомлений
 
 
 @pytest.mark.asyncio
@@ -251,7 +237,7 @@ async def test_failed_publish_sets_pending_and_retries(
     out2 = await rp.publish_room(
         _bot(channels), t, m,
         room_store_tmp.get_active_room(1, 2, m["key"]))
-    assert out2["card"] and out2["notified"]
+    assert out2["card"] and not out2["notified"]
     assert not room_store_tmp.get_active_room(
         1, 2, m["key"]).get("card_pending")
 
