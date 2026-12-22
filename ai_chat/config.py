@@ -55,6 +55,17 @@ class AIChatConfig:
     provider_chain: str = ""
     global_daily_limit: int = 1000
     quota_file: str = ""
+    memory_enabled: bool = True
+    memory_file: str = ""
+    memory_extract_every: int = 8
+    proactive_enabled: bool = True
+    proactive_interval: float = 900.0
+    proactive_chance: float = 0.25
+    proactive_tz: str = "Asia/Almaty"
+    proactive_quiet_start: int = 23
+    proactive_quiet_end: int = 9
+    proactive_idle_min: float = 7200.0
+    proactive_user_idle: float = 86400.0
 
     @classmethod
     def from_env(cls) -> "AIChatConfig":
@@ -87,4 +98,19 @@ class AIChatConfig:
             provider_chain=os.getenv("AI_PROVIDER_CHAIN", "").strip(),
             global_daily_limit=_int("AI_GLOBAL_DAILY_LIMIT", 1000),
             quota_file=os.getenv("AI_QUOTA_FILE", "").strip(),
+            memory_enabled=_bool("AI_MEMORY_ENABLED", True),
+            memory_file=os.getenv("AI_MEMORY_FILE", "").strip(),
+            memory_extract_every=max(
+                1, _int("AI_MEMORY_EXTRACT_EVERY", 8, 1)
+            ),
+            proactive_enabled=_bool("AI_PROACTIVE_ENABLED", True),
+            proactive_interval=_float("AI_PROACTIVE_INTERVAL", 900.0),
+            proactive_chance=_float("AI_PROACTIVE_CHANCE", 0.25),
+            proactive_tz=os.getenv(
+                "AI_PROACTIVE_TZ", "Asia/Almaty"
+            ).strip() or "Asia/Almaty",
+            proactive_quiet_start=_int("AI_PROACTIVE_QUIET_START", 23),
+            proactive_quiet_end=_int("AI_PROACTIVE_QUIET_END", 9),
+            proactive_idle_min=_float("AI_PROACTIVE_IDLE_MIN", 7200.0),
+            proactive_user_idle=_float("AI_PROACTIVE_USER_IDLE", 86400.0),
         )
