@@ -75,6 +75,19 @@ CREATE TABLE IF NOT EXISTS ai_mem_episodes (
 );
 CREATE INDEX IF NOT EXISTS idx_ai_mem_episodes_user
     ON ai_mem_episodes (guild_id, user_id, occurred_at DESC);
+CREATE TABLE IF NOT EXISTS ai_mem_outreach (
+    guild_id BIGINT NOT NULL,
+    user_id BIGINT NOT NULL,
+    last_channel_id BIGINT,
+    last_attempt_ts DOUBLE PRECISION,
+    attempts INTEGER NOT NULL DEFAULT 0,
+    ignored INTEGER NOT NULL DEFAULT 0,
+    pending_msg_id BIGINT,
+    pending_since DOUBLE PRECISION,
+    do_not_contact BOOLEAN NOT NULL DEFAULT FALSE,
+    updated_at TIMESTAMPTZ NOT NULL DEFAULT now(),
+    PRIMARY KEY (guild_id, user_id)
+);
 CREATE TABLE IF NOT EXISTS ai_mem_relations (
     guild_id BIGINT NOT NULL,
     user_id BIGINT NOT NULL,
@@ -223,6 +236,7 @@ class AIMemoryStore:
             "items": {},
             "episodes": {},
             "relations": {},
+            "outreach": {},
             "next_item_id": 1,
             "next_episode_id": 1,
         }
@@ -271,7 +285,7 @@ class AIMemoryStore:
                 data.get("version"), _SCHEMA_VERSION,
             )
             return
-        for key in ("users", "items", "episodes", "relations"):
+        for key in ("users", "items", "episodes", "relations", "outreach"):
             if isinstance(data.get(key), dict):
                 self._data[key] = data[key]
         self._data["next_item_id"] = int(data.get("next_item_id", 1))
@@ -696,11 +710,17 @@ class AIMemoryStore:
                 "AND user_id = $2",
                 guild_id, user_id,
             )
+            await self._pg_exec(
+                "DELETE FROM ai_mem_outreach WHERE guild_id = $1 "
+                "AND user_id = $2",
+                guild_id, user_id,
+            )
             return counts
         async with self._lock:
             key = self._ukey(guild_id, user_id)
             self._data["users"].pop(key, None)
             self._data["relations"].pop(key, None)
+            self._data["outreach"].pop(key, None)
             for coll in ("items", "episodes"):
                 for k, raw in list(self._data[coll].items()):
                     if (
@@ -713,6 +733,185 @@ class AIMemoryStore:
                             del self._data[coll][k]
             self._persist_json()
         return counts
+
+    # ------------------------------------------------------------------
+    # Outreach (инициативные обращения)
+    # ------------------------------------------------------------------
+
+    @staticmethod
+    def _empty_outreach(guild_id: int, user_id: int) -> dict[str, Any]:
+        return {
+            "guild_id": guild_id,
+            "user_id": user_id,
+            "last_channel_id": 0,
+            "last_attempt_ts": 0.0,
+            "attempts": 0,
+            "ignored": 0,
+            "pending_msg_id": 0,
+            "pending_since": 0.0,
+            "do_not_contact": False,
+            "updated_at": 0.0,
+        }
+
+    async def get_outreach(
+        self, guild_id: int, user_id: int
+    ) -> dict[str, Any]:
+        if self._use_db:
+            row = await self._pg_fetchrow(
+                "SELECT * FROM ai_mem_outreach WHERE guild_id=$1 "
+                "AND user_id=$2",
+                guild_id, user_id,
+            )
+            if row is None:
+                return self._empty_outreach(guild_id, user_id)
+            return {
+                "guild_id": guild_id,
+                "user_id": user_id,
+                "last_channel_id": int(row["last_channel_id"] or 0),
+                "last_attempt_ts": float(row["last_attempt_ts"] or 0),
+                "attempts": int(row["attempts"] or 0),
+                "ignored": int(row["ignored"] or 0),
+                "pending_msg_id": int(row["pending_msg_id"] or 0),
+                "pending_since": float(row["pending_since"] or 0),
+                "do_not_contact": bool(row["do_not_contact"]),
+                "updated_at": _parse_ts(row["updated_at"]),
+            }
+        async with self._lock:
+            raw = self._data["outreach"].get(self._ukey(guild_id, user_id))
+            if raw is None:
+                return self._empty_outreach(guild_id, user_id)
+            return dict(raw)
+
+    async def touch_outreach_channel(
+        self, guild_id: int, user_id: int, channel_id: int
+    ) -> None:
+        """Запомнить канал последнего взаимодействия с ИИ."""
+        if not channel_id:
+            return
+        if self._use_db:
+            await self._pg_exec(
+                """
+                INSERT INTO ai_mem_outreach
+                    (guild_id, user_id, last_channel_id, updated_at)
+                VALUES ($1,$2,$3,now())
+                ON CONFLICT (guild_id, user_id) DO UPDATE SET
+                    last_channel_id=$3, updated_at=now()
+                """,
+                guild_id, user_id, int(channel_id),
+            )
+            return
+        async with self._lock:
+            key = self._ukey(guild_id, user_id)
+            raw = self._data["outreach"].setdefault(
+                key, self._empty_outreach(guild_id, user_id))
+            raw["last_channel_id"] = int(channel_id)
+            raw["updated_at"] = _now()
+            self._persist_json()
+
+    async def record_outreach_attempt(
+        self,
+        guild_id: int,
+        user_id: int,
+        *,
+        channel_id: int,
+        message_id: int,
+    ) -> None:
+        """Зафиксировать отправку инициативного сообщения."""
+        now = _now()
+        if self._use_db:
+            await self._pg_exec(
+                """
+                INSERT INTO ai_mem_outreach
+                    (guild_id, user_id, last_channel_id, last_attempt_ts,
+                     attempts, pending_msg_id, pending_since, updated_at)
+                VALUES ($1,$2,$3,$4,1,$5,$4,now())
+                ON CONFLICT (guild_id, user_id) DO UPDATE SET
+                    last_channel_id=$3, last_attempt_ts=$4,
+                    attempts=ai_mem_outreach.attempts+1,
+                    pending_msg_id=$5, pending_since=$4, updated_at=now()
+                """,
+                guild_id, user_id, int(channel_id), now, int(message_id),
+            )
+            return
+        async with self._lock:
+            key = self._ukey(guild_id, user_id)
+            raw = self._data["outreach"].setdefault(
+                key, self._empty_outreach(guild_id, user_id))
+            raw["last_channel_id"] = int(channel_id)
+            raw["last_attempt_ts"] = now
+            raw["attempts"] = int(raw.get("attempts", 0)) + 1
+            raw["pending_msg_id"] = int(message_id)
+            raw["pending_since"] = now
+            raw["updated_at"] = now
+            self._persist_json()
+
+    async def note_user_activity(
+        self, guild_id: int, user_id: int
+    ) -> None:
+        """Пользователь написал боту: ответ на outreach или просто активность.
+
+        Если висит pending-обращение — считаем его отвеченным
+        (ignored сбрасывается). Если pending истёк — ignored+1.
+        """
+        if self._use_db:
+            row = await self._pg_fetchrow(
+                "SELECT pending_msg_id, pending_since, ignored "
+                "FROM ai_mem_outreach WHERE guild_id=$1 AND user_id=$2",
+                guild_id, user_id,
+            )
+            if row is None:
+                return
+            pending_since = float(row["pending_since"] or 0)
+            ignored = int(row["ignored"] or 0)
+            now = _now()
+            if pending_since > 0:
+                ignored = 0 if now - pending_since <= 172800.0 else ignored + 1
+            await self._pg_exec(
+                "UPDATE ai_mem_outreach SET ignored=$3, "
+                "pending_msg_id=NULL, pending_since=NULL, updated_at=now() "
+                "WHERE guild_id=$1 AND user_id=$2",
+                guild_id, user_id, ignored,
+            )
+            return
+        async with self._lock:
+            key = self._ukey(guild_id, user_id)
+            raw = self._data["outreach"].get(key)
+            if raw is None:
+                return
+            now = _now()
+            pending_since = float(raw.get("pending_since") or 0)
+            if pending_since > 0:
+                if now - pending_since <= 172800.0:
+                    raw["ignored"] = 0
+                else:
+                    raw["ignored"] = int(raw.get("ignored", 0)) + 1
+                raw["pending_msg_id"] = 0
+                raw["pending_since"] = 0.0
+            raw["updated_at"] = now
+            self._persist_json()
+
+    async def set_do_not_contact(
+        self, guild_id: int, user_id: int, value: bool
+    ) -> None:
+        if self._use_db:
+            await self._pg_exec(
+                """
+                INSERT INTO ai_mem_outreach
+                    (guild_id, user_id, do_not_contact, updated_at)
+                VALUES ($1,$2,$3,now())
+                ON CONFLICT (guild_id, user_id) DO UPDATE SET
+                    do_not_contact=$3, updated_at=now()
+                """,
+                guild_id, user_id, bool(value),
+            )
+            return
+        async with self._lock:
+            key = self._ukey(guild_id, user_id)
+            raw = self._data["outreach"].setdefault(
+                key, self._empty_outreach(guild_id, user_id))
+            raw["do_not_contact"] = bool(value)
+            raw["updated_at"] = _now()
+            self._persist_json()
 
     # ------------------------------------------------------------------
     # JSON helpers

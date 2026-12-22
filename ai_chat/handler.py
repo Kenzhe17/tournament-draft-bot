@@ -31,6 +31,7 @@ from typing import TYPE_CHECKING
 
 if TYPE_CHECKING:
     from .memory_engine import MemoryEngine
+    from .proactive import ProactiveEngine
 
 logger = logging.getLogger(__name__)
 
@@ -70,12 +71,14 @@ class AIChatHandler:
         provider: AIProvider | None,
         limiter: AIRateLimiter,
         memory_engine: "MemoryEngine | None" = None,
+        proactive: "ProactiveEngine | None" = None,
     ) -> None:
         self.bot = bot
         self.config = config
         self.provider = provider
         self.limiter = limiter
         self.memory = memory_engine
+        self.proactive = proactive
         self._mention_patterns: dict[int, re.Pattern[str]] = {}
         self._last_candidate: dict[int, int] = {}
         self._memory: dict[
@@ -331,6 +334,36 @@ class AIChatHandler:
                 await self._send_text(message, privacy_reply)
                 return True
 
+        # «Не пиши мне первым» / «пиши мне первым» — настройка
+        # инициативных обращений, без LLM.
+        if self.proactive is not None:
+            try:
+                from .proactive import (
+                    no_contact_reply, resume_reply,
+                    ProactiveEngine as _PE,
+                )
+                if _PE.wants_no_contact(text):
+                    await self.proactive.set_do_not_contact(
+                        message.guild.id, message.author.id, True
+                    )
+                    lang = detect_language(text or "")
+                    await self._send_text(
+                        message, no_contact_reply(lang)
+                    )
+                    return True
+                if _PE.resume_contact(text):
+                    await self.proactive.set_do_not_contact(
+                        message.guild.id, message.author.id, False
+                    )
+                    lang = detect_language(text or "")
+                    await self._send_text(
+                        message, resume_reply(lang)
+                    )
+                    return True
+            except Exception:
+                logger.debug("proactive contact pref failed",
+                             exc_info=True)
+
         if referenced_ai is not None:
             prompt_key = f"reply:{getattr(referenced_ai, 'id', 0)}:{text}"
         else:
@@ -369,6 +402,16 @@ class AIChatHandler:
                 )
             except Exception:
                 logger.debug("AI memory context failed", exc_info=True)
+            if self.proactive is not None:
+                try:
+                    await self.proactive.note_exchange(
+                        message.guild.id,
+                        message.author.id,
+                        int(getattr(message.channel, "id", 0) or 0),
+                    )
+                except Exception:
+                    logger.debug("proactive note_exchange failed",
+                                 exc_info=True)
 
         candidate_id = None
         if text and self._might_pick_member(text):
@@ -443,6 +486,11 @@ class AIChatHandler:
             except Exception:
                 logger.debug("AI memory extraction schedule failed",
                              exc_info=True)
+        if self.proactive is not None:
+            try:
+                self.proactive.note_ai_reply()
+            except Exception:
+                pass
         await self._send_text(
             message,
             response,
