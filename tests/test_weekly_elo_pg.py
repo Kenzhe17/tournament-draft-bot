@@ -164,18 +164,19 @@ def test_actual_delta_bounds_and_floor():
 
 
 async def test_apply_match_result_clamps_calculated_delta():
-    """Сырой расчёт +30 (diff ≤ −100) → фактическая дельта +20."""
+    """V4.1: сырой расчёт +30 → фактическая дельта +20.
+    Среднее — только по лобби матча; посторонний игрок
+    с высоким ELO на расчёт не влияет."""
     period = _week()
-    # B=400 высокая, матч C(новый) vs D(новый):
-    # elos={400,100,100} avg=200; C diff=−100 → win +30 → clamp +20.
-    await _seed_elo(GUILD, period, [(9, 400)])
+    # Лобби: C=100 (победитель), D=400 (проигравший) → avg=250.
+    # C diff=−150 → win +30 → clamp +20; D diff=+150 → loss −18.
+    # Посторонний B=400 вне матча — в среднем не участвует.
+    await _seed_elo(GUILD, period, [(7, 100), (8, 400), (9, 400)])
     res = await wes.apply_match_result(GUILD, "clamp_1", [7], [8])
     assert res["deltas"][7] == 20  # C: расчёт +30 → факт +20
-    # Новый игрок: elo = DEFAULT_ELO(100) + 20 = 120.
     assert await _elo_of(GUILD, period, 7) == 120
-    # D: diff=−100 → loss −6 (V4 ×0.60) → new=94, факт −6.
-    assert res["deltas"][8] == -6
-    assert await _elo_of(GUILD, period, 8) == 94
+    assert res["deltas"][8] == -18
+    assert await _elo_of(GUILD, period, 8) == 382
 
 
 async def test_apply_match_result_floor_partial_delta():
@@ -241,6 +242,57 @@ async def test_all_participants_both_sides():
         # 100 − 12 (V4).
         assert await _elo_of(GUILD, period, uid) == 88
     assert set(res["deltas"]) == {10, 11, 12, 20, 21}
+
+
+async def test_lobby_average_ignores_non_participants():
+    """V4.1: среднее — только по участникам матча (лобби).
+    Посторонние игроки недели с любым ELO не влияют на дельты;
+    база фиксируется до начисления (avg=100 → +20/−12)."""
+    period = _week()
+    # Лобби {1:100, 2:100} → avg=100. Посторонние 3=500, 4=0 —
+    # при старом «среднее недели» avg был бы 175 и дельты иными.
+    await _seed_elo(GUILD, period,
+                    [(1, 100), (2, 100), (3, 500), (4, 0)])
+    res = await wes.apply_match_result(GUILD, "lobby_1", [1], [2])
+    assert res["deltas"] == {1: 20, 2: -12}
+    # Посторонние не получили строк результата этого матча.
+    assert await _elo_of(GUILD, period, 3) == 500
+    assert await _elo_of(GUILD, period, 4) == 0
+
+
+async def test_lobby_average_same_lobby_same_base():
+    """Одинаковый состав лобби (те же ELO) → одинаковые дельты,
+    независимо от guild/match_id."""
+    period = _week()
+    await _seed_elo(GUILD, period, [(1, 100), (2, 300)])
+    await _seed_elo(GUILD2, period, [(11, 100), (12, 300)])
+    ra = await wes.apply_match_result(GUILD, "lobby_a", [1], [2])
+    rb = await wes.apply_match_result(GUILD2, "lobby_b", [11], [12])
+    # Ключи — user_id, поэтому сравниваем значения дельт.
+    assert sorted(ra["deltas"].values()) == \
+        sorted(rb["deltas"].values())
+    # avg=200: diff=−100 → win +30→clamp +20;
+    # diff=+100 → loss −18.
+    assert ra["deltas"] == {1: 20, 2: -18}
+    assert rb["deltas"] == {11: 20, 12: -18}
+
+
+async def test_lobby_average_dedup_and_overlap():
+    """Дубли ID и пересечение winners/losers: участники
+    дедуплицируются, avg считается по уникальному лобби."""
+    period = _week()
+    await _seed_elo(GUILD, period, [(1, 100), (2, 300)])
+    # [1,1,2] победители, [2,1] losers → winners={1,2},
+    # losers=∅ (оба уже победители). Лобби {1,2}, avg=200.
+    res = await wes.apply_match_result(
+        GUILD, "lobby_dup", [1, 1, 2], [2, 1])
+    assert res["applied"] is True
+    assert set(res["deltas"]) == {1, 2}
+    # Оба — победители при avg=200: diff=−100 → +20;
+    # diff=+100 → win +10.
+    assert res["deltas"] == {1: 20, 2: 10}
+    assert await _elo_of(GUILD, period, 1) == 120
+    assert await _elo_of(GUILD, period, 2) == 310
 
 
 # ------------------------------------------------------ идемпотентность
@@ -324,10 +376,11 @@ async def test_leaderboard_and_rank():
     rows, total = await wes.leaderboard(GUILD, period, limit=10)
     assert total == 3
     assert [r["user_id"] for r in rows] == [1, 3, 2]
-    # lb_1: p1=120, p2=88 (V4). lb_2: elos={120,88,100} avg≈102.7;
-    # p3 diff≈−2.7 → +20 → 120; p2 diff≈−14.7 → loss −11 → 77.
+    # lb_1: p1=120, p2=88 (V4). lb_2: лобби {2:88, 3:100}
+    # avg=94 (V4.1 — только участники); p3 diff=+6 → +19 → 119;
+    # p2 diff=−6 → loss −12 → 76.
     rank = await wes.weekly_rank(GUILD, period, 2)
-    assert rank["rank"] == 3 and rank["elo"] == 77
+    assert rank["rank"] == 3 and rank["elo"] == 76
     assert rank["last_result"] == "loss"
 
 
@@ -736,8 +789,8 @@ async def test_rotation_waits_for_pending_previous_week(
         r = await conn.fetchrow(
             """SELECT period_start, elo FROM weekly_elo
                WHERE guild_id=$1 AND user_id=3""", GUILD)
-    # prev: elos={300,200,100,100} avg=175; uid3 diff=−75 →
-    # win +28→clamp +20 → elo=120 (100+20).
+    # prev: лобби {3:100, 4:100} avg=100 (V4.1); uid3 diff=0 →
+    # win +20 → elo=120.
     assert r["period_start"] == prev and r["elo"] == 120
 
 
@@ -864,11 +917,11 @@ async def test_late_pending_resyncs_frozen_top3():
     done = await wes.process_pending_elo(GUILD, bot=None)
     assert done == 1
 
-    # weekly_elo прошлой недели обновлён: elos={300,290,100}
-    # avg=230; uid3 diff=−130 → расчёт +30 → clamp +20 → elo=120;
-    # uid1 diff=+70 → V4 loss −16 → elo=284.
+    # Лобби {1:300, 3:100} avg=200 (V4.1 — игрок 2 не в матче);
+    # uid3 diff=−100 → расчёт +30 → clamp +20 → elo=120;
+    # uid1 diff=+100 → V4 loss −18 → elo=282.
     async with pool.acquire() as conn:
-        for uid, elo in ((3, 120), (1, 284)):
+        for uid, elo in ((3, 120), (1, 282)):
             r = await conn.fetchrow(
                 """SELECT elo FROM weekly_elo
                    WHERE guild_id=$1 AND period_start=$2
@@ -909,9 +962,9 @@ async def test_resync_noop_when_rotation_not_done():
     # Строк weekly_rewards ещё нет — resync вернул False, но и
     # ensure_period теперь считает TOP-3 с уже применённым матчем.
     holders = await wrs.ensure_period(GUILD, "elo")
-    # prev: elos={300,100,100} avg≈167; uid2 diff≈−67 → win +27
-    # →clamp +20 → elo=120; uid3 → V4 loss −8 → elo=92.
-    # TOP-3 по убыванию elo: 300, 120, 92 — все не нулевые.
+    # prev: лобби {2:100, 3:100} avg=100 (V4.1 — игрок 1 вне
+    # матча); uid2 diff=0 → win +20 → elo=120; uid3 → loss −12
+    # → elo=88. TOP-3: 300, 120, 88 — порядок сохранён.
     assert [(h["rank"], h["user_id"]) for h in holders] == [
         (1, 1), (2, 2), (3, 3)]
 
