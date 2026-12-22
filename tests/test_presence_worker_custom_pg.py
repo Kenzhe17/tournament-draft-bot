@@ -70,8 +70,13 @@ PAYLOAD = {
         "smallText": "",
         "buttons": [{"label": "Play"}, {"label": ""}],
     },
-    "settings": {"hideWhenOffline": False},
+    "settings": {"hideWhenOffline": True},
 }
+
+# Тот же payload, но Hide when Offline выключен: статус должен
+# оставаться опубликованным, пока пользователь офлайн.
+NO_HIDE_PAYLOAD = json.loads(json.dumps(PAYLOAD))
+NO_HIDE_PAYLOAD["settings"]["hideWhenOffline"] = False
 
 BOOST_OK = editor.AccessInfo("member", True, True, "ok")
 BOOST_LOST = editor.AccessInfo("member", False, False, "no_boost")
@@ -810,3 +815,184 @@ async def test_online_resume_race_with_template_publish(pg, monkeypatch):
         assert not template_published or True  # lock сериализует; см. ниже
     # Ключевое: нет одновременных активных сессий — финальное состояние
     # определяется последним lock'ом, version guard сохранён.
+
+
+# ------------------------------------------------- hide when offline
+
+
+async def test_offline_hide_off_keeps_session(pg, monkeypatch):
+    """hideWhenOffline=false: offline НЕ удаляет headless-сессию,
+    state остаётся active, конфиг/таймер не трогаются."""
+    calls: dict = {}
+    _mock_discord(monkeypatch, calls)
+    await _mk_editor_auth()
+    await _mk_custom(
+        session_age_minutes=5,
+        last_boost_check_at=datetime.now(UTC).isoformat(),
+        config=NO_HIDE_PAYLOAD,
+    )
+    await _mk_template_user(session=False)
+    anchor = (await _custom_row())["timer_started_at"]
+
+    await internal_router.presence_state(
+        PresenceStateBody(discord_id=DID, online=False))
+    row = await _custom_row()
+    assert row["state"] == "active"
+    assert crypto.decrypt(row["session_token"]) == "csess-" + DID
+    assert row["session_at"] is not None
+    assert row["timer_started_at"] == anchor
+    assert calls.get("delete", 0) == 0  # сессия не удалялась
+    # template-пользователь всё равно ушёл на паузу (свой lifecycle).
+    assert (await _user_row())["paused_at"] is not None
+
+
+async def test_offline_hide_off_worker_keeps_publishing(pg, monkeypatch):
+    """Worker tick при offline + hide=false: heartbeat продолжает
+    репаблишить — сессия не должна истечь."""
+    calls: dict = {}
+    _mock_discord(monkeypatch, calls)
+    await _mk_editor_auth()
+    await _mk_custom(
+        session_age_minutes=20,
+        last_boost_check_at=datetime.now(UTC).isoformat(),
+        config=NO_HIDE_PAYLOAD,
+    )
+    await _mk_template_user(session=False)
+    await pdb.execute(
+        "UPDATE presence.users SET paused_at = now() WHERE discord_id = $1",
+        DID,
+    )
+
+    await pworker._tick()
+    row = await _custom_row()
+    assert row["state"] == "active"
+    assert crypto.decrypt(row["session_token"]) == "csess-new"
+    assert calls.get("headless") == 1
+
+
+async def test_offline_hide_off_repeated_events_idempotent(pg, monkeypatch):
+    """Повторные offline-события не создают дублей и не меняют state."""
+    calls: dict = {}
+    _mock_discord(monkeypatch, calls)
+    await _mk_editor_auth()
+    await _mk_custom(
+        session_age_minutes=5,
+        last_boost_check_at=datetime.now(UTC).isoformat(),
+        config=NO_HIDE_PAYLOAD,
+    )
+
+    for _ in range(3):
+        await internal_router.presence_state(
+            PresenceStateBody(discord_id=DID, online=False))
+    row = await _custom_row()
+    assert row["state"] == "active"
+    assert calls.get("delete", 0) == 0
+    assert calls.get("headless", 0) == 0
+
+
+async def test_offline_hide_off_online_no_extra_publish(pg, monkeypatch):
+    """hide=false: online после offline — сессия уже жива, новых
+    публикаций нет (online-гейт не нужен)."""
+    calls: dict = {}
+    _mock_discord(monkeypatch, calls)
+    await _mk_editor_auth()
+    await _mk_custom(
+        session_age_minutes=5,
+        last_boost_check_at=datetime.now(UTC).isoformat(),
+        config=NO_HIDE_PAYLOAD,
+    )
+    await _mk_template_user(session=False)
+
+    await internal_router.presence_state(
+        PresenceStateBody(discord_id=DID, online=False))
+    await internal_router.presence_state(
+        PresenceStateBody(discord_id=DID, online=True))
+    row = await _custom_row()
+    assert row["state"] == "active"
+    # custom не репаблишился (сессия свежая), template — да (resume users).
+    acts = calls.get("activities", [])
+    custom_acts = [a for a in acts if a.get("name") == "Worker Custom Game"]
+    assert len(custom_acts) == 0
+
+
+async def test_hide_off_does_not_weaken_boost_gate(pg, monkeypatch):
+    """hide=false не обходит boost-check: подтверждённая потеря буста
+    оффлайн по-прежнему паркует в boost_lost."""
+    calls: dict = {}
+    _mock_discord(monkeypatch, calls, access_info=BOOST_LOST)
+    await _mk_editor_auth()
+    await _mk_custom(
+        session_age_minutes=20,
+        last_boost_check_at=None,
+        config=NO_HIDE_PAYLOAD,
+    )
+    await _mk_template_user(session=False)
+    await pdb.execute(
+        "UPDATE presence.users SET paused_at = now() WHERE discord_id = $1",
+        DID,
+    )
+
+    await pworker._tick()
+    row = await _custom_row()
+    assert row["state"] == "boost_lost"
+    assert row["boost_status"] == "lost"
+
+
+async def test_hide_off_stop_still_wins(pg, monkeypatch):
+    """Явный Stop при hide=false → idle; online не воскрешает."""
+    calls: dict = {}
+    _mock_discord(monkeypatch, calls)
+    await _mk_editor_auth()
+    await _mk_custom(
+        session_age_minutes=5,
+        last_boost_check_at=datetime.now(UTC).isoformat(),
+        config=NO_HIDE_PAYLOAD,
+    )
+
+    await ep.stop_presence(DID)
+    assert (await _custom_row())["state"] == "idle"
+    await internal_router.presence_state(
+        PresenceStateBody(discord_id=DID, online=True))
+    assert (await _custom_row())["state"] == "idle"
+
+
+async def test_hide_off_paused_row_resumes_offline(pg, monkeypatch):
+    """paused_offline + конфиг с hide=false: worker возобновляет даже
+    пока пользователь офлайн — настройка требует видимый статус."""
+    calls: dict = {}
+    _mock_discord(monkeypatch, calls)
+    await _mk_editor_auth()
+    await _mk_custom(
+        state="paused_offline",
+        session_age_minutes=None,
+        last_boost_check_at=datetime.now(UTC).isoformat(),
+        config=NO_HIDE_PAYLOAD,
+    )
+    await _mk_template_user(session=False)
+    await pdb.execute(
+        "UPDATE presence.users SET paused_at = now() WHERE discord_id = $1",
+        DID,
+    )
+
+    await pworker._tick()
+    row = await _custom_row()
+    assert row["state"] == "active"
+    assert calls.get("headless") == 1
+
+
+async def test_hide_on_legacy_missing_settings_pauses(pg, monkeypatch):
+    """Конфиг без settings (legacy) → старое поведение: offline паркует."""
+    calls: dict = {}
+    _mock_discord(monkeypatch, calls)
+    await _mk_editor_auth()
+    legacy = json.loads(json.dumps(PAYLOAD))
+    del legacy["settings"]
+    await _mk_custom(
+        session_age_minutes=5,
+        last_boost_check_at=datetime.now(UTC).isoformat(),
+        config=legacy,
+    )
+
+    await internal_router.presence_state(
+        PresenceStateBody(discord_id=DID, online=False))
+    assert (await _custom_row())["state"] == "paused_offline"

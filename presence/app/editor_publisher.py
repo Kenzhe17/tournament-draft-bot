@@ -712,6 +712,22 @@ async def stop_presence(discord_id: str) -> dict[str, Any]:
             )
 
 
+def _hide_when_offline(row: dict[str, Any]) -> bool:
+    """Настройка Hide when Offline из сохранённого payload.settings.
+
+    True (или settings отсутствует — legacy-записи до появления
+    настройки) → offline удаляет headless-сессию (paused_offline).
+    Явный false → сессия продолжает жить и heartbeat'иться оффлайн:
+    Discord Headless Sessions API не имеет флага скрытия, единственный
+    реальный рычаг — удалить/сохранить сессию.
+    """
+    cfg = _parse_stored_config(row.get("config"))
+    settings = cfg.get("settings")
+    if not isinstance(settings, dict):
+        return True
+    return settings.get("hideWhenOffline") is not False
+
+
 async def pause_for_offline(discord_id: str) -> dict[str, Any]:
     """Оффлайн-пауза custom presence (вызывается из presence-state).
 
@@ -722,6 +738,8 @@ async def pause_for_offline(discord_id: str) -> dict[str, Any]:
     автоматически через resume-путь, без повторного Apply.
     Переходят 'active' и 'failed' (у failed тоже может быть живая
     сессия/ожидающий retry); 'publishing'/'boost_lost'/'idle' не трогаем.
+    При выключенной настройке Hide when Offline сессия сохраняется —
+    статус остаётся опубликованным, пока пользователь офлайн.
     Идемпотентно.
     """
     lock_key = f"presence-publish:{discord_id}"
@@ -733,6 +751,8 @@ async def pause_for_offline(discord_id: str) -> dict[str, Any]:
         try:
             row = await _row(conn, discord_id)
             if row is None or row["state"] not in ("active", "failed"):
+                return state_payload(row)
+            if not _hide_when_offline(row):
                 return state_payload(row)
             await _delete_headless(discord_id, row.get("session_token"))
             await conn.execute(
@@ -811,7 +831,8 @@ async def heartbeat_presence(
                 return state_payload(row)
 
             is_resume = state == "paused_offline"
-            if not force_online:
+            hide = _hide_when_offline(row)
+            if not force_online and hide:
                 online = await _online_status(conn, discord_id)
                 if is_resume:
                     # Возобновляем только при подтверждённом онлайне:
@@ -820,9 +841,11 @@ async def heartbeat_presence(
                     if online is not True:
                         return state_payload(row)
                 elif online is False:
-                    # Оффлайн: не создаём сессию даже для due-строк
-                    # (страховка поверх presence-state pause).
+                    # Оффлайн + Hide when Offline: не создаём сессию
+                    # даже для due-строк (страховка поверх pause).
                     return state_payload(row)
+            # hide=False: online-гейт отключён — heartbeat и resume
+            # работают и пока пользователь офлайн (сессия живёт).
 
             gate = await _boost_gate(
                 conn, discord_id, row,
