@@ -583,6 +583,172 @@ async def test_local_now_is_tz_aware():
     assert eas._local_now("Invalid/Zone").tzinfo is not None
 
 
+async def test_switch_idempotent_after_successful_switch(pg, monkeypatch):
+    """Повторный тик после переключения не репаблишит тот же пресет."""
+    calls: dict = {}
+    _mock_discord(monkeypatch, calls)
+    await _mk_editor_auth()
+    pa = await _mk_preset(DID, "Day")
+    pb = await _mk_preset(DID, "Night")
+    await _apply(DID, "Day")
+    await eas.save_settings(DID, {
+        "enabled": True, "timezone": "UTC",
+        "rules": [{"preset_id": pb, "start": "00:00", "end": "23:59",
+                   "days": [0, 1, 2, 3, 4, 5, 6]}],
+    })
+    _freeze_now(monkeypatch, datetime(2026, 12, 21, 12, 0))
+
+    await eas.maybe_switch(DID, None)
+    assert calls["headless"] == 2  # Day + Night
+    calls["headless"] = 0
+    await eas.maybe_switch(DID, None)
+    assert calls.get("headless", 0) == 0
+    st = await eas.get_settings(DID)
+    assert st["active_preset_id"] == pb
+
+
+@pytest.mark.parametrize("target", ["idle", "paused_offline", "boost_lost", "failed"])
+async def test_switch_aborts_when_state_changes_after_selection(
+    pg, monkeypatch, target
+):
+    """Stop/pause/boost_lost/failed между выбором и lock не воскрешаются."""
+    calls: dict = {}
+    _mock_discord(monkeypatch, calls)
+    await _mk_editor_auth()
+    pa = await _mk_preset(DID, "Day")
+    pb = await _mk_preset(DID, "Night")
+    await _apply(DID, "Day")
+    await eas.save_settings(DID, {
+        "enabled": True, "timezone": "UTC",
+        "rules": [{"preset_id": pb, "start": "00:00", "end": "23:59",
+                   "days": [0, 1, 2, 3, 4, 5, 6]}],
+    })
+    _freeze_now(monkeypatch, datetime(2026, 12, 21, 12, 0))
+    calls["headless"] = 0
+
+    base_access = editor.evaluate_access
+
+    async def access_then_change_state(discord_id):
+        await pdb.execute(
+            "UPDATE presence.editor_presence SET state = $2 "
+            "WHERE discord_id = $1",
+            discord_id,
+            target,
+        )
+        return await base_access(discord_id)
+
+    monkeypatch.setattr(editor, "evaluate_access", access_then_change_state)
+    await eas.maybe_switch(DID, None)
+
+    assert calls.get("headless", 0) == 0
+    row = await _presence()
+    assert row["state"] == target
+    assert _conf_name(row) == "Day"
+
+
+async def test_switch_aborts_when_settings_change_after_selection(pg, monkeypatch):
+    """Ручной Apply/Stop до lock меняет updated_at → auto-switch отменяется."""
+    calls: dict = {}
+    _mock_discord(monkeypatch, calls)
+    await _mk_editor_auth()
+    pa = await _mk_preset(DID, "Day")
+    pb = await _mk_preset(DID, "Night")
+    await _apply(DID, "Day")
+    await eas.save_settings(DID, {
+        "enabled": True, "timezone": "UTC",
+        "rules": [{"preset_id": pb, "start": "00:00", "end": "23:59",
+                   "days": [0, 1, 2, 3, 4, 5, 6]}],
+    })
+    _freeze_now(monkeypatch, datetime(2026, 12, 21, 12, 0))
+    calls["headless"] = 0
+
+    base_access = editor.evaluate_access
+
+    async def access_then_manual(discord_id):
+        await eas.note_manual_action(discord_id)
+        return await base_access(discord_id)
+
+    monkeypatch.setattr(editor, "evaluate_access", access_then_manual)
+    await eas.maybe_switch(DID, None)
+
+    assert calls.get("headless", 0) == 0
+    row = await _presence()
+    assert _conf_name(row) == "Day"
+    st = await eas.get_settings(DID)
+    assert st["active_preset_id"] is None
+
+
+async def test_switch_aborts_when_preset_deleted_after_selection(pg, monkeypatch):
+    """Удаление пресета между выбором payload и lock не публикует копию."""
+    calls: dict = {}
+    _mock_discord(monkeypatch, calls)
+    await _mk_editor_auth()
+    await _mk_preset(DID, "Day")
+    pb = await _mk_preset(DID, "Night")
+    await _apply(DID, "Day")
+    await eas.save_settings(DID, {
+        "enabled": True, "timezone": "UTC",
+        "rules": [{"preset_id": pb, "start": "00:00", "end": "23:59",
+                   "days": [0, 1, 2, 3, 4, 5, 6]}],
+    })
+    _freeze_now(monkeypatch, datetime(2026, 12, 21, 12, 0))
+    calls["headless"] = 0
+
+    base_access = editor.evaluate_access
+
+    async def access_then_delete(discord_id):
+        await pdb.execute(
+            "DELETE FROM presence.editor_presets WHERE id = $1::uuid", pb)
+        return await base_access(discord_id)
+
+    monkeypatch.setattr(editor, "evaluate_access", access_then_delete)
+    await eas.maybe_switch(DID, None)
+
+    assert calls.get("headless", 0) == 0
+    row = await _presence()
+    assert _conf_name(row) == "Day"
+    st = await eas.get_settings(DID)
+    assert st["active_preset_id"] is None
+
+
+async def test_detach_preset_normalizes_uuid_case(pg):
+    await _mk_editor_auth()
+    pa = await _mk_preset(DID, "Day")
+    await eas.save_settings(DID, {
+        "enabled": True, "timezone": "UTC",
+        "rules": [{"preset_id": pa, "start": "00:00", "end": "23:59",
+                   "days": [0, 1, 2, 3, 4, 5, 6]}],
+        "fallback_preset_id": pa,
+    })
+    await pdb.execute(
+        "DELETE FROM presence.editor_presets WHERE id = $1::uuid", pa)
+    await eas.detach_preset(DID, pa.upper())
+    st = await eas.get_settings(DID)
+    assert st["rules"] == []
+    assert st["fallback_preset_id"] is None
+
+
+async def test_manual_override_only_marks_enabled_settings(pg):
+    await _mk_editor_auth()
+    # Без строки autoswitch ручное действие не создаёт мусор.
+    await eas.note_manual_action(DID)
+    count = await pdb.fetch_val(
+        "SELECT count(*) FROM presence.editor_autoswitch WHERE discord_id = $1",
+        DID,
+    )
+    assert int(count) == 0
+
+    await eas.save_settings(DID, {"enabled": False})
+    await eas.note_manual_action(DID)
+    st = await eas.get_settings(DID)
+    assert st["manual_override"] is False
+
+    await eas.save_settings(DID, {"enabled": True})
+    await eas.note_manual_action(DID)
+    st = await eas.get_settings(DID)
+    assert st["manual_override"] is True
+
+
 async def test_owner_isolation(pg, monkeypatch):
     """Настройки и выбор пресетов строго per-user."""
     calls: dict = {}

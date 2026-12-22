@@ -492,6 +492,9 @@ async def presence_apply(request: Request) -> JSONResponse:
         )
     except editor_presets.PresetError as exc:
         return _preset_error(exc)
+    # Ручной Apply приостанавливает Auto-switch ДО publish: updated_at
+    # меняется сразу, и уже выбранный maybe_switch отменяется guard'ом.
+    await editor_autoswitch.note_manual_action(discord_id)
     try:
         invite_url = await _refresh_invite_link()
         state = await editor_publisher.apply_presence(discord_id, payload, invite_url)
@@ -500,9 +503,6 @@ async def presence_apply(request: Request) -> JSONResponse:
     except Exception:  # noqa: BLE001
         logger.exception("editor presence apply failed")
         return JSONResponse({"detail": "db_error"}, status_code=503)
-    # Ручной Apply приостанавливает Auto-switch до пересохранения
-    # настроек — автоматизация не перезаписывает действия пользователя.
-    await editor_autoswitch.note_manual_action(discord_id)
     return JSONResponse(state)
 
 
@@ -528,10 +528,12 @@ async def presence_stop(request: Request) -> JSONResponse:
     discord_id = await _require_boost(request)
     if isinstance(discord_id, JSONResponse):
         return discord_id
+    # Как и Apply: Stop помечается до операции, чтобы Auto-switch не
+    # успел переопубликовать статус между DELETE и manual_override.
+    await editor_autoswitch.note_manual_action(discord_id)
     try:
         state = await editor_publisher.stop_presence(discord_id)
     except Exception:  # noqa: BLE001
         logger.exception("editor presence stop failed")
         return JSONResponse({"detail": "db_error"}, status_code=503)
-    await editor_autoswitch.note_manual_action(discord_id)
     return JSONResponse(state)

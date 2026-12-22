@@ -596,15 +596,19 @@ async def apply_presence(
     invite_url: str | None,
     *,
     expected_hash: str | None = None,
+    expected_autoswitch_updated_at: datetime | None = None,
+    preset_id: str | None = None,
 ) -> dict[str, Any]:
     """Применить конфигурацию: проверить scope, сохранить, опубликовать.
 
     Вызывается под _require_boost в роутере; scope проверяется здесь —
     publish не должен зависеть от того, какой endpoint позвал.
 
-    expected_hash (auto-switch): под lock сверяем config_hash текущей
-    строки — если пользователь успел применить другую конфигурацию,
-    возвращаем её состояние без публикации (ручное действие важнее).
+    expected_hash (auto-switch): под lock сверяем state='active',
+    config_hash и — если переданы — существование preset_id и
+    updated_at строки editor_autoswitch. Если пользователь успел
+    Apply/Stop/сменить настройки или удалить пресет, возвращаем
+    текущее состояние без публикации (ручное действие важнее).
     """
     auth = await _editor_auth(discord_id)
     if auth is None:
@@ -621,13 +625,39 @@ async def apply_presence(
         )
         try:
             existing = await _row(conn, discord_id)
-            if (
-                expected_hash is not None
-                and (existing is None or existing.get("config_hash") != expected_hash)
-            ):
-                # Auto-switch: конфигурация изменилась с момента выбора
-                # (ручной Apply/Stop) — не перезаписываем.
-                return state_payload(existing)
+            if expected_hash is not None:
+                # Auto-switch публикует только поверх подтверждённого
+                # 'active': idle (Stop), paused_offline, boost_lost,
+                # failed и publishing не воскрешаем.
+                if (
+                    existing is None
+                    or existing.get("state") != "active"
+                    or existing.get("config_hash") != expected_hash
+                ):
+                    return state_payload(existing)
+                if preset_id is not None:
+                    preset_exists = await conn.fetchval(
+                        """SELECT 1 FROM presence.editor_presets
+                           WHERE id = $1::uuid AND discord_id = $2""",
+                        preset_id,
+                        discord_id,
+                    )
+                    if not preset_exists:
+                        return state_payload(existing)
+                if expected_autoswitch_updated_at is not None:
+                    auto = await conn.fetchrow(
+                        """SELECT enabled, manual_override, updated_at
+                           FROM presence.editor_autoswitch
+                           WHERE discord_id = $1""",
+                        discord_id,
+                    )
+                    if (
+                        auto is None
+                        or not auto["enabled"]
+                        or auto["manual_override"]
+                        or auto["updated_at"] != expected_autoswitch_updated_at
+                    ):
+                        return state_payload(existing)
             now = time.time()
             if (
                 existing is not None

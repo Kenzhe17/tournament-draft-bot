@@ -165,7 +165,7 @@ export function AutoSwitchCard({
       {settings.manual_override ? (
         <p className="mt-3 rounded-lg border border-amber-500/40 bg-amber-500/10 px-3 py-2 text-xs text-amber-200">
           Автопереключение приостановлено: вы вручную сохранили или остановили статус.
-          Нажмите «Сохранить настройки», чтобы возобновить.
+          Сохраните настройки ниже, чтобы возобновить.
         </p>
       ) : null}
 
@@ -340,29 +340,36 @@ export function AutoSwitchCard({
             </Select>
           </Field>
 
-          {error ? (
-            <p role="alert" className="text-xs text-destructive">
-              {error}
-            </p>
-          ) : null}
-
-          <div className="flex items-center gap-2">
-            <Button
-              className="font-semibold"
-              disabled={busy || !dirty}
-              onClick={save}
-            >
-              <TimerReset />
-              Сохранить настройки
-            </Button>
-            {settings.active_preset_id ? (
-              <span className="text-xs text-muted-foreground">
-                Сейчас применён: {presetName(settings.active_preset_id)}
-              </span>
-            ) : null}
-          </div>
         </div>
+      ) : (
+        <p className="mt-3 text-xs text-muted-foreground">
+          Автопереключение выключено — Discord-статус не будет меняться по расписанию.
+        </p>
+      )}
+
+      {error ? (
+        <p role="alert" className="mt-3 text-xs text-destructive">
+          {error}
+        </p>
       ) : null}
+
+      <div className="mt-4 flex flex-wrap items-center gap-2">
+        <Button
+          className="font-semibold"
+          disabled={busy || (!dirty && !settings.manual_override)}
+          onClick={save}
+        >
+          <TimerReset />
+          {settings.manual_override && !dirty
+            ? "Возобновить автопереключение"
+            : "Сохранить настройки"}
+        </Button>
+        {settings.active_preset_id ? (
+          <span className="text-xs text-muted-foreground">
+            Сейчас применён: {presetName(settings.active_preset_id)}
+          </span>
+        ) : null}
+      </div>
     </Panel>
   );
 }

@@ -13,8 +13,8 @@
   apply_presence). Публикация идёт через editor_publisher —
   отдельного publisher/worker нет, REP не расходуется.
 - Ручные действия (PUT/DELETE /api/editor/presence) выставляют
-  manual_override — автоматизация не перезаписывает пользователя,
-  пока он сам не сохранит настройки Auto-switch заново.
+  manual_override ДО publish/stop — автоматизация не перезаписывает
+  пользователя, пока он сам не сохранит настройки Auto-switch заново.
 """
 
 from __future__ import annotations
@@ -247,15 +247,18 @@ async def save_settings(discord_id: str, raw: Any) -> dict[str, Any]:
 
 
 async def note_manual_action(discord_id: str) -> None:
-    """Ручной Apply/Stop: поставить manual_override, чтобы
-    автоматизация не перезаписывала действие пользователя."""
+    """Ручной Apply/Stop: приостановить включённую автоматизацию.
+
+    Обновляем только существующую включённую строку: пользователи без
+    Auto-switch не должны получать служебную запись. Вызов идёт ДО
+    publish/stop — updated_at меняется, и уже выбранный maybe_switch
+    отменяется guard'ом внутри apply_presence.
+    """
     try:
         await db.execute(
-            """INSERT INTO presence.editor_autoswitch
-                 (discord_id, manual_override, updated_at)
-               VALUES ($1, true, now())
-               ON CONFLICT (discord_id) DO UPDATE SET
-                 manual_override = true, updated_at = now()""",
+            """UPDATE presence.editor_autoswitch
+               SET manual_override = true, updated_at = now()
+               WHERE discord_id = $1 AND enabled = true""",
             discord_id,
         )
     except Exception:  # noqa: BLE001
@@ -266,6 +269,10 @@ async def detach_preset(discord_id: str, preset_id: str) -> None:
     """Удалённый пресет не должен оставаться ссылкой в правилах:
     чистим rules, fallback и active_preset_id."""
     try:
+        canonical_id = str(uuid.UUID(preset_id))
+    except (ValueError, AttributeError, TypeError):
+        return
+    try:
         row = await db.fetch_one(
             "SELECT rules FROM presence.editor_autoswitch WHERE discord_id = $1",
             discord_id,
@@ -274,7 +281,7 @@ async def detach_preset(discord_id: str, preset_id: str) -> None:
             return
         rules = [
             r for r in _decode_rules(row["rules"])
-            if isinstance(r, dict) and str(r.get("preset_id")) != preset_id
+            if isinstance(r, dict) and str(r.get("preset_id")) != canonical_id
         ]
         await db.execute(
             """UPDATE presence.editor_autoswitch
@@ -289,7 +296,7 @@ async def detach_preset(discord_id: str, preset_id: str) -> None:
                WHERE discord_id = $1""",
             discord_id,
             json.dumps(rules, ensure_ascii=False),
-            preset_id,
+            canonical_id,
         )
     except Exception:  # noqa: BLE001
         logger.warning("autoswitch detach_preset failed")
@@ -394,9 +401,9 @@ async def maybe_switch(discord_id: str, invite_url: str | None) -> None:
     if payload is None:
         return  # пресет удалён между выборкой и чтением
 
-    expected_hash = editor_publisher._config_hash(payload)
+    chosen_hash = editor_publisher._config_hash(payload)
     if (
-        pres["config_hash"] == expected_hash
+        pres["config_hash"] == chosen_hash
         and pres["published_version"] is not None
         and int(pres["published_version"]) == int(pres["version"])
     ):
@@ -407,19 +414,36 @@ async def maybe_switch(discord_id: str, invite_url: str | None) -> None:
     if not access.can_edit:
         return
 
+    # current_hash=None не должен превращаться в manual apply без guard:
+    # пустая строка гарантированно не совпадёт с config_hash в БД.
+    current_hash = pres["config_hash"] or ""
     state = await editor_publisher.apply_presence(
         discord_id, payload, invite_url,
-        expected_hash=pres["config_hash"],
+        expected_hash=current_hash,
+        expected_autoswitch_updated_at=row["updated_at"],
+        preset_id=chosen,
     )
-    if state.get("state") in ("active", "publishing"):
-        await db.execute(
-            """UPDATE presence.editor_autoswitch
-               SET active_preset_id = $2::uuid, updated_at = now()
-               WHERE discord_id = $1""",
-            discord_id,
-            chosen,
-        )
-        logger.info("autoswitch applied preset %s for %s", chosen, discord_id)
+    if state.get("state") not in ("active", "publishing"):
+        return
+    # apply_presence может вернуть текущее состояние при abort guard'а
+    # (Stop/ручной Apply/удаление пресета): active_preset_id обновляем
+    # только если в presence действительно записан выбранный config.
+    fresh = await db.fetch_one(
+        "SELECT config_hash FROM presence.editor_presence WHERE discord_id = $1",
+        discord_id,
+    )
+    if fresh is None or fresh["config_hash"] != chosen_hash:
+        return
+    await db.execute(
+        """UPDATE presence.editor_autoswitch
+           SET active_preset_id = $2::uuid, updated_at = now()
+           WHERE discord_id = $1
+             AND enabled = true
+             AND manual_override = false""",
+        discord_id,
+        chosen,
+    )
+    logger.info("autoswitch applied preset %s for %s", chosen, discord_id)
 
 
 async def due_discord_ids(limit: int = 200) -> list[str]:
