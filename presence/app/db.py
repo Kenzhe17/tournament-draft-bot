@@ -157,6 +157,43 @@ ALTER TABLE presence.users
     ADD COLUMN IF NOT EXISTS paused_seconds bigint NOT NULL DEFAULT 0;
 ALTER TABLE presence.users
     ADD COLUMN IF NOT EXISTS paused_at timestamptz;
+
+-- Editor OAuth (Authorization Code + PKCE, scopes identify+guilds).
+-- Одноразовые state: pending -> used атомарным UPDATE, TTL 10 минут.
+CREATE TABLE IF NOT EXISTS presence.editor_oauth_states (
+    state          text PRIMARY KEY,
+    code_verifier  text NOT NULL,
+    expires_at     timestamptz NOT NULL,
+    used           boolean NOT NULL DEFAULT false,
+    created_at     timestamptz NOT NULL DEFAULT now()
+);
+
+-- OAuth-токены Editor (identify+guilds) — НЕ presence.users: там лежат
+-- токены со scope sdk.social_layer_presence для публикации, смешивать
+-- нельзя (editor-токен не имеет права headless-session).
+CREATE TABLE IF NOT EXISTS presence.editor_auth (
+    discord_id        text PRIMARY KEY,
+    username          text NOT NULL DEFAULT '',
+    global_name       text,
+    avatar            text,
+    access_token      text NOT NULL,
+    refresh_token     text,
+    token_expires_at  timestamptz,
+    scope             text NOT NULL DEFAULT '',
+    created_at        timestamptz NOT NULL DEFAULT now(),
+    updated_at        timestamptz NOT NULL DEFAULT now()
+);
+
+-- Серверные сессии Editor: cookie хранит сырой токен, в БД — sha256.
+CREATE TABLE IF NOT EXISTS presence.editor_sessions (
+    token_hash  text PRIMARY KEY,
+    discord_id  text NOT NULL,
+    created_at  timestamptz NOT NULL DEFAULT now(),
+    expires_at  timestamptz NOT NULL,
+    revoked_at  timestamptz
+);
+CREATE INDEX IF NOT EXISTS presence_editor_sessions_user_idx
+    ON presence.editor_sessions (discord_id);
 """
 
 

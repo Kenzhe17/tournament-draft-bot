@@ -19,6 +19,8 @@ logger = logging.getLogger(__name__)
 
 API = "https://discord.com/api/v10"
 OAUTH_SCOPE = "openid sdk.social_layer_presence"
+# Editor: профиль + список гильдий пользователя (для boost check).
+EDITOR_OAUTH_SCOPE = "identify guilds"
 
 _client: httpx.AsyncClient | None = None
 
@@ -51,11 +53,21 @@ def pkce_pair() -> tuple[str, str]:
 
 
 def authorize_url(state: str, code_challenge: str, redirect_uri: str) -> str:
+    return _authorize_url(state, code_challenge, redirect_uri, OAUTH_SCOPE)
+
+
+def editor_authorize_url(state: str, code_challenge: str, redirect_uri: str) -> str:
+    return _authorize_url(state, code_challenge, redirect_uri, EDITOR_OAUTH_SCOPE)
+
+
+def _authorize_url(
+    state: str, code_challenge: str, redirect_uri: str, scope: str
+) -> str:
     params = {
         "client_id": SETTINGS.discord_client_id,
         "response_type": "code",
         "redirect_uri": redirect_uri,
-        "scope": OAUTH_SCOPE,
+        "scope": scope,
         "state": state,
         "code_challenge": code_challenge,
         "code_challenge_method": "S256",
@@ -85,6 +97,17 @@ class DiscordAuthError(Exception):
         super().__init__(f"{error}: {description}")
         self.error = error
         self.description = description
+
+
+class DiscordAPIError(Exception):
+    """Сбой Discord API (не OAuth): сеть, 5xx, неожиданный статус.
+
+    Используется там, где «неизвестно» не должно превращаться в доступ.
+    """
+
+    def __init__(self, detail: str):
+        super().__init__(detail)
+        self.detail = detail
 
 
 async def _token_request(data: dict[str, str]) -> TokenSet:
@@ -277,6 +300,32 @@ async def headless_delete(access_token: str, session_token: str) -> bool:
         return resp.status_code in (200, 204)
     except httpx.HTTPError:
         return False
+
+
+async def get_guild_member(guild_id: str, discord_id: str) -> dict[str, Any] | None:
+    """Member-объект пользователя на гильдии (bot token).
+
+    None — пользователя нет на сервере (404). Любая другая проблема
+    (сеть, 401/403/5xx, нет bot token) — DiscordAPIError: вызывающий код
+    обязан трактовать это как «доступ неизвестен», а не разрешать.
+    """
+    if not SETTINGS.bot_token:
+        raise DiscordAPIError("bot_token_not_configured")
+    client = await http()
+    try:
+        resp = await client.get(
+            f"{API}/guilds/{guild_id}/members/{discord_id}",
+            headers={"Authorization": f"Bot {SETTINGS.bot_token}"},
+        )
+    except httpx.HTTPError as exc:
+        raise DiscordAPIError(f"network: {exc}") from exc
+    if resp.status_code == 200:
+        return resp.json()
+    if resp.status_code == 404:
+        return None
+    if resp.status_code == 429:
+        raise DiscordAPIError("rate_limited")
+    raise DiscordAPIError(f"http_{resp.status_code}")
 
 
 # ------------------------------------------------------------------ invites

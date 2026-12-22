@@ -15,7 +15,7 @@ from fastapi.staticfiles import StaticFiles
 
 from . import db, discord_api, worker
 from .config import SETTINGS
-from .routers import auth, internal
+from .routers import auth, editor, internal
 
 logging.basicConfig(
     level=logging.INFO,
@@ -95,6 +95,7 @@ async def security_headers_middleware(request, call_next):
 app.middleware("http")(security_headers_middleware)
 
 app.include_router(auth.router)
+app.include_router(editor.router)
 app.include_router(internal.router)
 
 
