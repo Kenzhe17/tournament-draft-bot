@@ -6,7 +6,7 @@ import asyncio
 import logging
 import time
 
-from . import catalog, db, discord_api, presence
+from . import catalog, db, discord_api, editor_publisher, presence
 from .config import SETTINGS
 
 logger = logging.getLogger(__name__)
@@ -93,10 +93,55 @@ async def _tick() -> None:
              AND (next_retry_at IS NULL OR next_retry_at < now())
              AND (status <> 'error' OR next_retry_at < now())"""
     )
+    # Custom Presence (editor): активные строки подавляют template
+    # lifecycle для того же discord_id — шаблон сохраняется в
+    # users.template_id, но не публикуется, пока custom "владеет"
+    # присутствием. 'failed' custom шаблон НЕ подавляет: публикация
+    # шаблона и retry custom идут независимо, последний успех побеждает.
+    try:
+        custom_active = {
+            r["discord_id"]
+            for r in await db.fetch_all(
+                """SELECT discord_id FROM presence.editor_presence
+                   WHERE state IN ('active', 'publishing')"""
+            )
+        }
+    except Exception:  # noqa: BLE001
+        logger.exception("editor_presence suppress query failed")
+        custom_active = set()
+    if custom_active:
+        rows = [r for r in rows if r["discord_id"] not in custom_active]
+
+    # Custom heartbeat: due-строки editor_presence. heartbeat_presence
+    # сам берёт advisory lock, перепроверяет due, делает boost re-check
+    # и репаблишит через editor_publisher.
+    try:
+        custom_rows = await db.fetch_all(
+            """SELECT discord_id FROM presence.editor_presence
+               WHERE (state = 'active'
+                      AND (session_at IS NULL
+                           OR session_at < now() - interval '14 minutes'
+                           OR (next_retry_at IS NOT NULL
+                               AND next_retry_at < now())))
+                  OR (state = 'failed'
+                      AND (next_retry_at IS NULL OR next_retry_at < now()))
+                  OR (state = 'publishing'
+                      AND updated_at < now() - interval '10 minutes')
+               ORDER BY session_at NULLS FIRST
+               LIMIT 200"""
+        )
+    except Exception:  # noqa: BLE001
+        logger.exception("editor_presence due query failed")
+        custom_rows = []
+
     seen = {r["discord_id"] for r in rows}
     now_ts = time.time()
     for r in progress_rows:
-        if r["discord_id"] in seen or r["session_at"] is None:
+        if (
+            r["discord_id"] in seen
+            or r["discord_id"] in custom_active
+            or r["session_at"] is None
+        ):
             continue
         tpl = catalog.get(r.get("template_id"))
         if tpl.timer != "progress" or not tpl.timer_duration_secs:
@@ -116,14 +161,71 @@ async def _tick() -> None:
     async def _one(row) -> None:
         async with sem:
             try:
-                await presence.publish_user(
-                    dict(row), SETTINGS.public_url, record=False,
-                    invite_url=await _refresh_invite_link(),
-                )
+                # Template publish под общим advisory lock —
+                # сериализуется с custom apply/stop/heartbeat и
+                # internal publish. Под замком перепроверяем suppress
+                # и свежесть строки: custom мог быть применён или
+                # пользователь ушёл на паузу после выборки.
+                discord_id = row["discord_id"]
+                lock_key = f"presence-publish:{discord_id}"
+                pool = db.pool()
+                async with pool.acquire() as conn:
+                    await conn.execute(
+                        "SELECT pg_advisory_lock(hashtext($1)::bigint)",
+                        lock_key,
+                    )
+                    try:
+                        custom_state = await conn.fetchval(
+                            "SELECT state FROM presence.editor_presence "
+                            "WHERE discord_id = $1",
+                            discord_id,
+                        )
+                        if custom_state in ("active", "publishing"):
+                            return
+                        fresh = await conn.fetchrow(
+                            "SELECT * FROM presence.users WHERE discord_id = $1",
+                            discord_id,
+                        )
+                        if (
+                            fresh is None
+                            or not fresh["enabled"]
+                            or fresh["status"] == "disabled"
+                            or fresh["paused_at"] is not None
+                        ):
+                            return
+                        await presence.publish_user(
+                            dict(fresh), SETTINGS.public_url, record=False,
+                            invite_url=await _refresh_invite_link(),
+                        )
+                    finally:
+                        await conn.execute(
+                            "SELECT pg_advisory_unlock(hashtext($1)::bigint)",
+                            lock_key,
+                        )
             except Exception:  # noqa: BLE001
                 logger.exception("publish failed for %s", row["discord_id"])
 
-    await asyncio.gather(*(_one(r) for r in rows))
+    try:
+        custom_invite = await _refresh_invite_link() if custom_rows else None
+    except Exception:  # noqa: BLE001
+        logger.exception("invite refresh for custom presence failed")
+        custom_invite = None
+
+    async def _custom_one(row) -> None:
+        async with sem:
+            try:
+                await editor_publisher.heartbeat_presence(
+                    row["discord_id"], custom_invite
+                )
+            except Exception:  # noqa: BLE001
+                logger.exception(
+                    "custom presence heartbeat failed for %s", row["discord_id"]
+                )
+
+    await asyncio.gather(
+        *(_one(r) for r in rows),
+        *(_custom_one(r) for r in custom_rows),
+    )
 
 
 async def _loop() -> None:

@@ -1,0 +1,606 @@
+"""Worker integration Custom Presence на настоящем PostgreSQL (pgserver).
+
+Покрывает: heartbeat editor_presence в общем _tick, приоритет custom
+над шаблоном, boost re-check (троттлинг/потеря/check_failed),
+offline-паузу, kill-switch, восстановление шаблона после stop,
+подавление template publish в internal endpoints. Discord замокан.
+"""
+
+from __future__ import annotations
+
+import json
+import os
+import sys
+import time
+from datetime import UTC, datetime
+from pathlib import Path
+
+import pytest
+import pytest_asyncio
+
+os.environ.setdefault(
+    "TOKEN_ENCRYPTION_KEY",
+    "MDEyMzQ1Njc4OWFiY2RlZjAxMjM0NTY3ODlhYmNkZWY=",
+)
+os.environ.setdefault("DATABASE_URL", "postgresql://unused:unused@localhost/unused")
+os.environ.setdefault("PRESENCE_INTERNAL_TOKEN", "test-internal-token")
+os.environ.setdefault("PRESENCE_PUBLIC_URL", "http://test.local/status")
+os.environ.setdefault("RIZ3_SERVER_INVITE_URL", "https://discord.gg/test")
+
+pgserver = pytest.importorskip("pgserver")
+asyncpg = pytest.importorskip("asyncpg")
+
+ROOT = Path(__file__).resolve().parent.parent
+sys.path.insert(0, str(ROOT))
+
+from presence.app import crypto, db as pdb  # noqa: E402
+from presence.app import discord_api, editor  # noqa: E402
+from presence.app import editor_publisher as ep  # noqa: E402
+from presence.app import presence as pmod  # noqa: E402
+from presence.app import worker as pworker  # noqa: E402
+from presence.app.config import SETTINGS as CFG  # noqa: E402
+import presence.app.config as pconfig  # noqa: E402
+from presence.app.routers import internal as internal_router  # noqa: E402
+from presence.app.routers.internal import (  # noqa: E402
+    PresenceStateBody,
+    PublishBody,
+    ToggleBody,
+)
+
+pytestmark = pytest.mark.asyncio
+
+DID = "999999999999999991"
+DID2 = "999999999999999992"
+SCOPE_FULL = "identify guilds sdk.social_layer_presence"
+
+PAYLOAD = {
+    "config": {
+        "activityType": "playing",
+        "platform": "desktop",
+        "timer": {"mode": "count_up", "elapsedSeconds": 0, "durationSeconds": 0, "endAt": ""},
+        "name": "Worker Custom Game",
+        "details": "",
+        "state": "",
+        "partyCurrent": None,
+        "partyMax": None,
+        "statusDisplay": "name",
+        "largeImage": {"url": "", "upload": None},
+        "largeText": "",
+        "smallImage": {"url": "", "upload": None},
+        "smallText": "",
+        "buttons": [{"label": "Play"}, {"label": ""}],
+    },
+    "settings": {"hideWhenOffline": False},
+}
+
+BOOST_OK = editor.AccessInfo("member", True, True, "ok")
+BOOST_LOST = editor.AccessInfo("member", False, False, "no_boost")
+BOOST_CHECK_FAILED = editor.AccessInfo("unknown", None, False, "check_failed")
+
+
+@pytest.fixture(scope="module")
+def pg_uri(tmp_path_factory):
+    pgdata = tmp_path_factory.mktemp("pgdata_worker_custom")
+    srv = pgserver.get_server(str(pgdata))
+    return srv.get_uri()
+
+
+@pytest.fixture(scope="module")
+def patched_settings(pg_uri):
+    import dataclasses
+
+    mp = pytest.MonkeyPatch()
+    new = dataclasses.replace(
+        CFG,
+        database_url=pg_uri,
+        token_encryption_key=os.environ["TOKEN_ENCRYPTION_KEY"],
+        internal_token="test-internal-token",
+        public_url="http://test.local/status",
+        invite_url="https://discord.gg/test",
+    )
+    for mod in (pdb, pconfig, discord_api, crypto, internal_router, pworker, ep):
+        mp.setattr(mod, "SETTINGS", new)
+    yield new
+    mp.undo()
+
+
+@pytest_asyncio.fixture()
+async def pg(patched_settings):
+    await pdb.init()
+    yield pdb
+    await pdb.close()
+
+
+@pytest_asyncio.fixture(autouse=True)
+async def clean(pg):
+    for t in (
+        "users", "link_sessions", "events", "kv", "oauth_states",
+        "editor_auth", "editor_presence", "editor_sessions", "editor_presets",
+        "install_ops",
+    ):
+        await pdb.execute(f"DELETE FROM presence.{t}")
+    yield
+
+
+# ------------------------------------------------------------------ seeds
+
+
+async def _mk_editor_auth(did: str = DID, scope: str = SCOPE_FULL) -> None:
+    await pdb.execute(
+        """INSERT INTO presence.editor_auth
+             (discord_id, username, access_token, refresh_token,
+              token_expires_at, scope)
+           VALUES ($1, 'ed', $2, $3, now() + interval '1 day', $4)""",
+        did,
+        crypto.encrypt("at-" + did),
+        crypto.encrypt("rt-" + did),
+        scope,
+    )
+
+
+async def _mk_custom(
+    did: str = DID,
+    *,
+    state: str = "active",
+    session_age_minutes: float = 20,
+    next_retry_at: str | None = None,
+    fail_count: int = 0,
+    last_boost_check_at: str | None = None,
+    config: dict | None = None,
+) -> None:
+    if isinstance(next_retry_at, str):
+        next_retry_at = datetime.fromisoformat(next_retry_at)
+    if isinstance(last_boost_check_at, str):
+        last_boost_check_at = datetime.fromisoformat(last_boost_check_at)
+    await pdb.execute(
+        """INSERT INTO presence.editor_presence
+             (discord_id, config, state, session_token, session_at,
+              timer_started_at, version, published_version, config_hash,
+              fail_count, next_retry_at, last_boost_check_at,
+              boost_status, updated_at)
+           VALUES ($1, $2::jsonb, $3, $4,
+                   CASE WHEN $5::float IS NULL THEN NULL
+                        ELSE now() - make_interval(secs => $5 * 60) END,
+                   now() - interval '1 hour', 1, 1, 'hash',
+                   $6, $7::timestamptz, $8::timestamptz, 'active', now())""",
+        did,
+        json.dumps(config or PAYLOAD),
+        state,
+        crypto.encrypt("csess-" + did) if session_age_minutes is not None else None,
+        session_age_minutes,
+        fail_count,
+        next_retry_at,
+        last_boost_check_at,
+    )
+
+
+async def _mk_template_user(did: str = DID, *, session: bool = False) -> None:
+    await pdb.execute(
+        """INSERT INTO presence.users
+             (discord_id, username, access_token, refresh_token,
+              token_expires_at, scope, template_id, enabled, status,
+              session_token, session_at, last_installed_template_id)
+           VALUES ($1, 'u', $2, $3, now() + interval '1 day', 'scope',
+                   'only_you', true, 'active', $4,
+                   CASE WHEN $4::text IS NULL THEN NULL
+                        ELSE now() - interval '20 minutes' END,
+                   'only_you')""",
+        did,
+        crypto.encrypt("at-" + did),
+        crypto.encrypt("rt-" + did),
+        crypto.encrypt("tsess-" + did) if session else None,
+    )
+
+
+async def _custom_row(did: str = DID):
+    return dict(await pdb.fetch_one(
+        "SELECT * FROM presence.editor_presence WHERE discord_id = $1", did))
+
+
+async def _user_row(did: str = DID):
+    return dict(await pdb.fetch_one(
+        "SELECT * FROM presence.users WHERE discord_id = $1", did))
+
+
+# ------------------------------------------------------------------ mocks
+
+
+def _mock_discord(monkeypatch, calls: dict, access_info=BOOST_OK):
+    async def fake_headless(access, activity, session_token):
+        calls["headless"] = calls.get("headless", 0) + 1
+        calls.setdefault("activities", []).append(activity)
+        calls.setdefault("sessions", []).append(session_token)
+        return discord_api.HeadlessResult(
+            ok=True, session_token="csess-new", status=200)
+
+    async def fake_delete(access, session_token):
+        calls["delete"] = calls.get("delete", 0) + 1
+        calls.setdefault("deleted", []).append(session_token)
+        return True
+
+    async def fake_vanity(guild_id):
+        return None
+
+    async def fake_access(discord_id):
+        calls["boost_checks"] = calls.get("boost_checks", 0) + 1
+        return access_info
+
+    monkeypatch.setattr(discord_api, "headless_session", fake_headless)
+    monkeypatch.setattr(discord_api, "headless_delete", fake_delete)
+    monkeypatch.setattr(discord_api, "guild_vanity", fake_vanity)
+    monkeypatch.setattr(editor, "evaluate_access", fake_access)
+
+
+# ------------------------------------------------------------------ tests
+
+
+async def test_tick_heartbeats_custom_and_suppresses_template(pg, monkeypatch):
+    """Active custom due → heartbeat обновляет session; template
+    для того же пользователя НЕ публикуется."""
+    calls: dict = {}
+    _mock_discord(monkeypatch, calls)
+    await _mk_editor_auth()
+    await _mk_custom(session_age_minutes=20, last_boost_check_at=None)
+    await _mk_template_user(session=False)
+
+    await pworker._tick()
+
+    row = await _custom_row()
+    assert row["state"] == "active"
+    assert row["session_at"] is not None
+    assert time.time() - row["session_at"].timestamp() < 60
+    assert crypto.decrypt(row["session_token"]) == "csess-new"
+    assert row["boost_status"] == "active"
+    assert row["last_boost_check_at"] is not None
+    u = await _user_row()
+    assert u["session_token"] is None and u["session_at"] is None
+    assert calls.get("headless") == 1
+    act = calls["activities"][0]
+    assert act["name"] == "Worker Custom Game"
+    assert act["application_id"] == ep.SETTINGS.discord_client_id
+
+
+async def test_tick_skips_fresh_custom_session(pg, monkeypatch):
+    """Свежая custom-сессия не репаблишится, но template всё равно
+    подавлен (state active)."""
+    calls: dict = {}
+    _mock_discord(monkeypatch, calls)
+    await _mk_editor_auth()
+    await _mk_custom(session_age_minutes=2, last_boost_check_at=None)
+    await _mk_template_user(session=False)
+
+    await pworker._tick()
+    assert calls.get("headless", 0) == 0
+    u = await _user_row()
+    assert u["session_token"] is None  # template подавлен
+
+
+async def test_tick_failed_custom_retries(pg, monkeypatch):
+    calls: dict = {}
+    _mock_discord(monkeypatch, calls)
+    await _mk_editor_auth()
+    await _mk_custom(
+        state="failed", session_age_minutes=None, fail_count=2,
+        next_retry_at="2000-01-01T00:00:00+00:00",
+    )
+
+    await pworker._tick()
+    row = await _custom_row()
+    assert row["state"] == "active"
+    assert row["published_version"] == row["version"]
+
+
+async def test_tick_future_retry_not_due(pg, monkeypatch):
+    calls: dict = {}
+    _mock_discord(monkeypatch, calls)
+    await _mk_editor_auth()
+    await _mk_custom(
+        state="failed", session_age_minutes=None, fail_count=2,
+        next_retry_at="2999-01-01T00:00:00+00:00",
+    )
+    await pworker._tick()
+    assert calls.get("headless", 0) == 0
+    assert (await _custom_row())["state"] == "failed"
+
+
+async def test_tick_boost_loss_parks_custom_then_template_resumes(
+    pg, monkeypatch
+):
+    """Потеря буста → boost_lost + drop session; следующим тиком
+    template lifecycle возобновляется."""
+    calls: dict = {}
+    _mock_discord(monkeypatch, calls, access_info=BOOST_LOST)
+    await _mk_editor_auth()
+    await _mk_custom(session_age_minutes=20, last_boost_check_at=None)
+    await _mk_template_user(session=False)
+
+    await pworker._tick()
+    row = await _custom_row()
+    assert row["state"] == "boost_lost"
+    assert row["boost_status"] == "lost"
+    assert row["session_token"] is None and row["session_at"] is None
+    assert row["config"] is not None  # конфиг сохранён
+    assert calls.get("delete", 0) >= 1
+    # template в этот тик ещё подавлялся (custom был active на выборке)
+    assert (await _user_row())["session_token"] is None
+
+    await pworker._tick()
+    u = await _user_row()
+    assert u["session_token"] is not None  # template опубликовался
+    assert u["session_at"] is not None
+
+
+async def test_tick_boost_check_throttled(pg, monkeypatch):
+    """Свежая last_boost_check_at → member API не дёргается."""
+    calls: dict = {}
+    _mock_discord(monkeypatch, calls)
+    await _mk_editor_auth()
+    await _mk_custom(
+        session_age_minutes=20,
+        last_boost_check_at=datetime.now(UTC).isoformat(),
+    )
+    await pworker._tick()
+    assert calls.get("boost_checks", 0) == 0
+    assert calls.get("headless") == 1  # heartbeat всё равно прошёл
+
+
+async def test_tick_member_api_error_keeps_custom(pg, monkeypatch):
+    """check_failed — не потеря буста: publish продолжается,
+    boost_status фиксирует transient."""
+    calls: dict = {}
+    _mock_discord(monkeypatch, calls, access_info=BOOST_CHECK_FAILED)
+    await _mk_editor_auth()
+    await _mk_custom(session_age_minutes=20, last_boost_check_at=None)
+
+    await pworker._tick()
+    row = await _custom_row()
+    assert row["state"] == "active"
+    assert row["boost_status"] == "check_failed"
+    assert calls.get("headless") == 1
+
+
+async def test_tick_kill_switch_blocks_everything(pg, monkeypatch):
+    calls: dict = {}
+    _mock_discord(monkeypatch, calls)
+    await _mk_editor_auth()
+    await _mk_custom(session_age_minutes=20, last_boost_check_at=None)
+    await _mk_template_user(session=False)
+    await pdb.kv_set("kill_switch", True)
+    try:
+        await pworker._tick()
+    finally:
+        await pdb.kv_set("kill_switch", False)
+    assert calls.get("headless", 0) == 0
+    assert calls.get("boost_checks", 0) == 0
+
+
+async def test_tick_timer_anchor_preserved(pg, monkeypatch):
+    """Heartbeat не сбрасывает timer_started_at: count_up start
+    одинаков между републикациями."""
+    calls: dict = {}
+    _mock_discord(monkeypatch, calls)
+    await _mk_editor_auth()
+    await _mk_custom(
+        session_age_minutes=20,
+        last_boost_check_at=datetime.now(UTC).isoformat(),
+    )
+
+    await pworker._tick()
+    anchor = (await _custom_row())["timer_started_at"]
+    expected_start = str(int(anchor.timestamp() * 1000))
+    assert calls["activities"][-1]["timestamps"]["start"] == expected_start
+
+    # Следующий heartbeat: снова протухшая сессия.
+    await pdb.execute(
+        "UPDATE presence.editor_presence SET session_at = now() - interval '20 minutes' "
+        "WHERE discord_id = $1",
+        DID,
+    )
+    await pworker._tick()
+    assert calls["activities"][-1]["timestamps"]["start"] == expected_start
+    assert (await _custom_row())["timer_started_at"] == anchor
+
+
+async def test_tick_stale_publishing_recovers(pg, monkeypatch):
+    """Протухший 'publishing' (крэш apply) репаблишится worker'ом."""
+    calls: dict = {}
+    _mock_discord(monkeypatch, calls)
+    await _mk_editor_auth()
+    await _mk_custom(state="publishing", session_age_minutes=None)
+    await pdb.execute(
+        "UPDATE presence.editor_presence SET updated_at = now() - interval '15 minutes' "
+        "WHERE discord_id = $1",
+        DID,
+    )
+    await pworker._tick()
+    row = await _custom_row()
+    assert row["state"] == "active"
+    assert calls.get("headless") == 1
+
+
+async def test_tick_fresh_publishing_not_touched(pg, monkeypatch):
+    calls: dict = {}
+    _mock_discord(monkeypatch, calls)
+    await _mk_editor_auth()
+    await _mk_custom(state="publishing", session_age_minutes=None)
+    await pworker._tick()
+    assert calls.get("headless", 0) == 0
+    assert (await _custom_row())["state"] == "publishing"
+
+
+async def test_idle_custom_template_unaffected(pg, monkeypatch):
+    """state='idle' (после stop) не подавляет и не хартбит —
+    template публикуется как обычно."""
+    calls: dict = {}
+    _mock_discord(monkeypatch, calls)
+    await _mk_editor_auth()
+    await _mk_custom(state="idle", session_age_minutes=None)
+    await _mk_template_user(session=False)
+
+    await pworker._tick()
+    assert (await _custom_row())["state"] == "idle"
+    u = await _user_row()
+    assert u["session_token"] is not None
+    # headless вызван только для template (custom не должен).
+    assert calls.get("headless") == 1
+    assert calls["activities"][0]["name"] != "Worker Custom Game"
+
+
+async def test_two_custom_users_independent(pg, monkeypatch):
+    calls: dict = {}
+    _mock_discord(monkeypatch, calls)
+    await _mk_editor_auth(DID)
+    await _mk_editor_auth(DID2)
+    await _mk_custom(DID, session_age_minutes=20,
+                     last_boost_check_at=datetime.now(UTC).isoformat())
+    await _mk_custom(DID2, session_age_minutes=20,
+                     last_boost_check_at=datetime.now(UTC).isoformat())
+
+    await pworker._tick()
+    assert (await _custom_row(DID))["state"] == "active"
+    assert (await _custom_row(DID2))["state"] == "active"
+    assert calls.get("headless") == 2
+
+
+async def test_old_scope_custom_not_republished(pg, monkeypatch):
+    """Heartbeat не публикует через токен без publish-scope:
+    паркуется в failed + reauthorization_required на сутки."""
+    calls: dict = {}
+    _mock_discord(monkeypatch, calls)
+    await _mk_editor_auth(scope="identify guilds")
+    await _mk_custom(session_age_minutes=20,
+                     last_boost_check_at=datetime.now(UTC).isoformat())
+
+    await pworker._tick()
+    row = await _custom_row()
+    assert row["state"] == "failed"
+    assert row["last_error"] == "reauthorization_required"
+    assert calls.get("headless", 0) == 0
+
+
+# ------------------------------------------------------- online / offline
+
+
+async def test_offline_pauses_custom_and_online_restores_template(
+    pg, monkeypatch
+):
+    """presence-state offline → custom session dropped, state idle;
+    online → template репаблишится (custom не воскресает сам)."""
+    calls: dict = {}
+    _mock_discord(monkeypatch, calls)
+    await _mk_editor_auth()
+    await _mk_custom(session_age_minutes=5,
+                     last_boost_check_at=datetime.now(UTC).isoformat())
+    await _mk_template_user(session=False)
+
+    await internal_router.presence_state(
+        PresenceStateBody(discord_id=DID, online=False))
+    row = await _custom_row()
+    assert row["state"] == "idle"
+    assert row["session_token"] is None
+    assert calls.get("delete", 0) >= 1
+
+    await internal_router.presence_state(
+        PresenceStateBody(discord_id=DID, online=True))
+    u = await _user_row()
+    assert u["session_token"] is not None  # template репаблишился
+    assert (await _custom_row())["state"] == "idle"  # custom не воскрес
+
+
+async def test_offline_editor_only_user(pg, monkeypatch):
+    """Editor-only пользователь (нет presence.users) — offline всё
+    равно гасит custom session."""
+    calls: dict = {}
+    _mock_discord(monkeypatch, calls)
+    await _mk_editor_auth()
+    await _mk_custom(session_age_minutes=5,
+                     last_boost_check_at=datetime.now(UTC).isoformat())
+
+    await internal_router.presence_state(
+        PresenceStateBody(discord_id=DID, online=False))
+    row = await _custom_row()
+    assert row["state"] == "idle"
+    assert row["session_token"] is None
+
+
+# ------------------------------------------------- internal publish/toggle
+
+
+async def test_internal_publish_suppressed_by_active_custom(pg, monkeypatch):
+    """Выбор шаблона во время active custom: template_id сохраняется,
+    но headless-публикация шаблона подавлена."""
+    calls: dict = {}
+    _mock_discord(monkeypatch, calls)
+    await _mk_editor_auth()
+    await _mk_custom(session_age_minutes=5,
+                     last_boost_check_at=datetime.now(UTC).isoformat())
+    await _mk_template_user(session=False)
+
+    resp = await internal_router.publish(
+        PublishBody(discord_id=DID, template_id="daydream"))
+    assert resp["ok"] is True
+    u = await _user_row()
+    assert u["template_id"] == "daydream"  # выбор сохранён
+    assert u["session_token"] is None      # но не опубликован
+    assert calls.get("headless", 0) == 0
+
+
+async def test_internal_publish_works_when_custom_idle(pg, monkeypatch):
+    calls: dict = {}
+    _mock_discord(monkeypatch, calls)
+    await _mk_editor_auth()
+    await _mk_custom(state="idle", session_age_minutes=None)
+    await _mk_template_user(session=False)
+
+    resp = await internal_router.publish(
+        PublishBody(discord_id=DID, template_id="daydream"))
+    assert resp["ok"] is True
+    u = await _user_row()
+    assert u["session_token"] is not None
+
+
+async def test_toggle_enable_suppressed_by_custom(pg, monkeypatch):
+    calls: dict = {}
+    _mock_discord(monkeypatch, calls)
+    await _mk_editor_auth()
+    await _mk_custom(session_age_minutes=5,
+                     last_boost_check_at=datetime.now(UTC).isoformat())
+    await pdb.execute(
+        """INSERT INTO presence.users
+             (discord_id, username, access_token, refresh_token,
+              token_expires_at, scope, template_id, enabled, status,
+              last_installed_template_id)
+           VALUES ($1, 'u', $2, $3, now() + interval '1 day', 'scope',
+                   'only_you', false, 'active', 'only_you')""",
+        DID,
+        crypto.encrypt("at-" + DID),
+        crypto.encrypt("rt-" + DID),
+    )
+
+    resp = await internal_router.toggle(ToggleBody(discord_id=DID, enabled=True))
+    assert resp["ok"] is True
+    u = await _user_row()
+    assert u["enabled"] is True
+    assert u["session_token"] is None  # publish подавлен custom'ом
+
+
+async def test_toggle_enable_works_when_custom_idle(pg, monkeypatch):
+    calls: dict = {}
+    _mock_discord(monkeypatch, calls)
+    await _mk_editor_auth()
+    await _mk_custom(state="idle", session_age_minutes=None)
+    await pdb.execute(
+        """INSERT INTO presence.users
+             (discord_id, username, access_token, refresh_token,
+              token_expires_at, scope, template_id, enabled, status,
+              last_installed_template_id)
+           VALUES ($1, 'u', $2, $3, now() + interval '1 day', 'scope',
+                   'only_you', false, 'active', 'only_you')""",
+        DID,
+        crypto.encrypt("at-" + DID),
+        crypto.encrypt("rt-" + DID),
+    )
+
+    resp = await internal_router.toggle(ToggleBody(discord_id=DID, enabled=True))
+    assert resp["ok"] is True
+    assert (await _user_row())["session_token"] is not None

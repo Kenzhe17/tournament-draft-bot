@@ -34,6 +34,22 @@ TOKEN_REFRESH_MARGIN = 300
 
 STATES = ("idle", "publishing", "active", "failed", "boost_lost")
 
+# Worker heartbeat: Discord headless-session живёт ~20 минут.
+HEARTBEAT_INTERVAL_SECONDS = 14 * 60
+# 'publishing' старше этого возраста — результат apply потерян (крэш),
+# worker репаблишит по stale-правилу.
+STALE_PUBLISHING_SECONDS = 10 * 60
+# Boost re-check не чаще раза в час; при ошибке member API — повтор
+# через ~5 минут (last_boost_check_at сдвигается назад).
+BOOST_RECHECK_SECONDS = 60 * 60
+BOOST_RECHECK_RETRY_SECONDS = 5 * 60
+
+# Custom Presence подавляет template lifecycle, пока он «владеет»
+# присутствием. 'failed' НЕ подавляет: шаблон возобновляется, а
+# custom продолжает retry по backoff — последний успешный publish
+# побеждает. 'boost_lost'/'idle' — template работает как обычно.
+CUSTOM_SUPPRESS_STATES = ("active", "publishing")
+
 _ACTIVITY_TYPES = {"playing": 0, "streaming": 1, "listening": 2, "watching": 3, "competing": 5}
 _PLATFORMS = {"desktop", "ios", "android", "xbox", "ps5", "ps4"}
 _PROGRESS_TYPES = {"listening", "watching"}
@@ -289,6 +305,120 @@ async def get_state(discord_id: str) -> dict[str, Any]:
     return state_payload(dict(row) if row else None)
 
 
+async def custom_presence_suppresses(discord_id: str) -> bool:
+    """True, если Custom Presence подавляет template lifecycle
+    (state active/publishing). Используется publish/toggle/online
+    путями перед публикацией шаблона."""
+    state = await db.fetchval(
+        "SELECT state FROM presence.editor_presence WHERE discord_id = $1",
+        discord_id,
+    )
+    return state in CUSTOM_SUPPRESS_STATES
+
+
+def _parse_stored_config(raw: Any) -> dict[str, Any]:
+    if isinstance(raw, str):
+        try:
+            raw = json.loads(raw)
+        except ValueError:
+            return {}
+    return raw if isinstance(raw, dict) else {}
+
+
+def _ts(value: Any) -> float:
+    if value is None:
+        return 0.0
+    if hasattr(value, "timestamp"):
+        return float(value.timestamp())
+    return float(value)
+
+
+def _heartbeat_due(row: dict[str, Any], now: float) -> bool:
+    """Нужна ли републикация custom presence на этом тике."""
+    state = row["state"]
+    retry = row.get("next_retry_at")
+    retry_due = retry is not None and _ts(retry) <= now
+    if state == "active":
+        session_ts = _ts(row.get("session_at"))
+        session_stale = (
+            row.get("session_at") is None
+            or now - session_ts >= HEARTBEAT_INTERVAL_SECONDS
+        )
+        return session_stale or retry_due
+    if state == "failed":
+        # next_retry_at всегда выставлен при ошибке; NULL — репаблишим сразу.
+        return retry is None or retry_due
+    # 'publishing' сюда попадает только протухший (проверяется снаружи).
+    return True
+
+
+async def _delete_headless(discord_id: str, session_enc: str | None) -> None:
+    """Best-effort удаление headless-сессии custom presence."""
+    if not session_enc:
+        return
+    try:
+        auth = await _editor_auth(discord_id)
+        if auth is None or not has_publish_scope(auth.get("scope")):
+            return
+        access = await ensure_editor_token(auth)
+        if access:
+            await discord_api.headless_delete(access, crypto.decrypt(session_enc))
+    except Exception:  # noqa: BLE001
+        logger.warning("editor session delete failed for %s", discord_id)
+
+
+async def _boost_gate(conn: Any, discord_id: str, row: dict[str, Any]) -> bool:
+    """Периодическая проверка буста для активного custom presence.
+
+    Возвращает True, если presence был остановлен из-за потери буста
+    (state='boost_lost'). Временные ошибки Discord member API не
+    считаются потерей буста: повторная проверка через ~5 минут,
+    heartbeat продолжается.
+    """
+    last = row.get("last_boost_check_at")
+    now = time.time()
+    if last is not None and now - _ts(last) < BOOST_RECHECK_SECONDS:
+        return False
+
+    from . import editor  # локальный импорт: editor не зависит от publisher
+
+    info = await editor.evaluate_access(discord_id)
+    if info.reason == "check_failed":
+        await conn.execute(
+            """UPDATE presence.editor_presence
+               SET last_boost_check_at = now() - make_interval(secs => $2),
+                   boost_status = 'check_failed', updated_at = now()
+               WHERE discord_id = $1""",
+            discord_id,
+            BOOST_RECHECK_RETRY_SECONDS,
+        )
+        return False
+    if info.can_edit:
+        await conn.execute(
+            """UPDATE presence.editor_presence
+               SET last_boost_check_at = now(), boost_status = 'active',
+                   updated_at = now()
+               WHERE discord_id = $1""",
+            discord_id,
+        )
+        return False
+
+    # Подтверждённая потеря буста (no_boost / not_member): под общим
+    # lock удаляем сессию и паркуем custom presence. Template lifecycle
+    # возобновляется сам — state больше не suppress.
+    await _delete_headless(discord_id, row.get("session_token"))
+    await conn.execute(
+        """UPDATE presence.editor_presence
+           SET state = 'boost_lost', session_token = NULL, session_at = NULL,
+               boost_status = 'lost', last_error = 'boost_lost',
+               next_retry_at = NULL, fail_count = 0, updated_at = now()
+           WHERE discord_id = $1""",
+        discord_id,
+    )
+    logger.info("editor presence boost_lost for %s", discord_id)
+    return True
+
+
 # ---------------------------------------------------------------- publish
 
 
@@ -498,15 +628,19 @@ async def apply_presence(
             await conn.execute(
                 """INSERT INTO presence.editor_presence
                      (discord_id, config, state, version, config_hash,
-                      timer_started_at, updated_at)
+                      timer_started_at, last_boost_check_at, boost_status,
+                      updated_at)
                    VALUES ($1, $2::jsonb, 'publishing', $3, $4,
-                           to_timestamp($5), now())
+                           to_timestamp($5), now(), 'active', now())
                    ON CONFLICT (discord_id) DO UPDATE SET
                      config = EXCLUDED.config,
                      state = 'publishing',
                      version = EXCLUDED.version,
                      config_hash = EXCLUDED.config_hash,
                      timer_started_at = EXCLUDED.timer_started_at,
+                     -- PUT уже прошёл свежую проверку буста в роутере.
+                     last_boost_check_at = now(),
+                     boost_status = 'active',
                      last_error = NULL,
                      updated_at = now()""",
                 discord_id,
@@ -545,20 +679,7 @@ async def stop_presence(discord_id: str) -> dict[str, Any]:
             if row is None or row["state"] == "idle":
                 return state_payload(row)
 
-            session_enc = row.get("session_token") or ""
-            if session_enc:
-                auth = await _editor_auth(discord_id)
-                if auth is not None and has_publish_scope(auth.get("scope")):
-                    try:
-                        access = await ensure_editor_token(auth)
-                        if access:
-                            await discord_api.headless_delete(
-                                access, crypto.decrypt(session_enc)
-                            )
-                    except Exception:  # noqa: BLE001
-                        logger.warning(
-                            "editor session delete failed for %s", discord_id
-                        )
+            await _delete_headless(discord_id, row.get("session_token"))
 
             await conn.execute(
                 """UPDATE presence.editor_presence
@@ -568,6 +689,116 @@ async def stop_presence(discord_id: str) -> dict[str, Any]:
                 discord_id,
             )
             return state_payload(await _row(conn, discord_id))
+        finally:
+            await conn.execute(
+                "SELECT pg_advisory_unlock(hashtext($1)::bigint)", lock_key
+            )
+
+
+async def pause_for_offline(discord_id: str) -> dict[str, Any]:
+    """Оффлайн-пауза custom presence (вызывается из presence-state).
+
+    Зеркалит template lifecycle: headless-сессия удаляется, активность
+    пропадает; конфиг сохраняется. state → 'idle': при возвращении
+    онлайн template возобновляется, custom требует повторного Apply —
+    как и после потери буста, без неявного восстановления.
+    Идемпотентно: не-active состояния не трогаем.
+    """
+    lock_key = f"presence-publish:{discord_id}"
+    pool = db.pool()
+    async with pool.acquire() as conn:
+        await conn.execute(
+            "SELECT pg_advisory_lock(hashtext($1)::bigint)", lock_key
+        )
+        try:
+            row = await _row(conn, discord_id)
+            if row is None or row["state"] != "active":
+                return state_payload(row)
+            await _delete_headless(discord_id, row.get("session_token"))
+            await conn.execute(
+                """UPDATE presence.editor_presence
+                   SET state = 'idle', session_token = NULL, session_at = NULL,
+                       last_error = 'offline_paused', next_retry_at = NULL,
+                       updated_at = now()
+                   WHERE discord_id = $1""",
+                discord_id,
+            )
+            return state_payload(await _row(conn, discord_id))
+        finally:
+            await conn.execute(
+                "SELECT pg_advisory_unlock(hashtext($1)::bigint)", lock_key
+            )
+
+
+async def heartbeat_presence(
+    discord_id: str, invite_url: str | None
+) -> dict[str, Any] | None:
+    """Worker heartbeat для custom presence.
+
+    Вызывается из worker._tick для строк, отобранных due-запросом.
+    Под общим advisory lock: перепроверяет due, делает boost re-check
+    (не чаще раза в час), при потере буста паркует в 'boost_lost',
+    иначе репаблишит через _publish_locked с сохранением version
+    guard и timer_started_at.
+    """
+    lock_key = f"presence-publish:{discord_id}"
+    pool = db.pool()
+    async with pool.acquire() as conn:
+        await conn.execute(
+            "SELECT pg_advisory_lock(hashtext($1)::bigint)", lock_key
+        )
+        try:
+            row = await _row(conn, discord_id)
+            if row is None:
+                return None
+            state = row["state"]
+            if state == "publishing":
+                # Протухший 'publishing' (крэш посреди apply) —
+                # репаблишим; свежий не трогаем.
+                upd_ts = _ts(row.get("updated_at"))
+                if upd_ts and time.time() - upd_ts < STALE_PUBLISHING_SECONDS:
+                    return state_payload(row)
+            elif state not in ("active", "failed"):
+                return state_payload(row)
+            if not _heartbeat_due(row, time.time()):
+                return state_payload(row)
+
+            if await _boost_gate(conn, discord_id, row):
+                return state_payload(await _row(conn, discord_id))
+
+            auth = await _editor_auth(discord_id)
+            if auth is None:
+                await _set_state(
+                    conn, discord_id, int(row["version"] or 0), "failed",
+                    "unauthenticated", next_retry=3600,
+                )
+                return state_payload(await _row(conn, discord_id))
+            if not has_publish_scope(auth.get("scope")):
+                # Старый токен без publish-scope: не долбим Discord —
+                # паркуем на сутки, template lifecycle продолжает жить
+                # (state 'failed' не suppress).
+                await _set_state(
+                    conn, discord_id, int(row["version"] or 0), "failed",
+                    "reauthorization_required", next_retry=86400, fail_count=99,
+                )
+                return state_payload(await _row(conn, discord_id))
+
+            payload = _parse_stored_config(row.get("config"))
+            if not payload.get("config"):
+                await _set_state(
+                    conn, discord_id, int(row["version"] or 0), "failed",
+                    "invalid_config", next_retry=86400, fail_count=99,
+                )
+                return state_payload(await _row(conn, discord_id))
+
+            auth_row = dict(auth)
+            auth_row["_session_token_enc"] = row.get("session_token") or ""
+            auth_row["_fail_count"] = row.get("fail_count") or 0
+            anchor = _ts(row.get("timer_started_at")) or time.time()
+            return await _publish_locked(
+                conn, discord_id, auth_row, payload, invite_url,
+                int(row["version"] or 0), anchor,
+            )
         finally:
             await conn.execute(
                 "SELECT pg_advisory_unlock(hashtext($1)::bigint)", lock_key
