@@ -16,6 +16,12 @@ import os
 import subprocess
 import sys
 
+for stream in (sys.stdout, sys.stderr):
+    try:
+        stream.reconfigure(encoding="utf-8", errors="replace")
+    except Exception:
+        pass
+
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 sys.path.insert(0, ROOT)
 
@@ -25,6 +31,7 @@ EXPECTED_EXTENSIONS = {
     "cogs.voice_control",
     "cogs.presence",
     "cogs.d8_panels",
+    "cogs.ai_chat",
 }
 
 EXPECTED_COMMANDS = {
@@ -55,6 +62,7 @@ def check_missing_token() -> None:
     env = dict(os.environ)
     env.pop("DISCORD_TOKEN", None)
     env["DATA_DIR"] = env.get("DATA_DIR", os.path.join(ROOT, ".ci-data"))
+    env.setdefault("PYTHONIOENCODING", "utf-8")
     proc = subprocess.run(
         [sys.executable, "bot.py"],
         cwd=ROOT, env=env, capture_output=True, text=True, timeout=120,

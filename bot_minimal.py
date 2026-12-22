@@ -8,6 +8,7 @@
   история (существующая система)
 - /randomizer — случайное распределение
 - VAC, Voice Control
+- AI Chat (mention/reply к боту, внешний AI provider)
 - Рейтинги: Voice Activity + Chat Activity
 - ORG-1 / ORG-2
 
@@ -97,6 +98,7 @@ class MinimalBot(CoreBot):
             "cogs.presence",      # карточка #статусы
             "cogs.d8_panels",     # /d8panel info|roles|org|ratings_*
             "cogs.ktoya",         # /ктоя — случайная фраза (CV2)
+            "cogs.ai_chat",       # r!z3 AI: mention/reply собеседник
         ):
             try:
                 await self.load_extension(ext)

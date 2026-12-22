@@ -1,0 +1,60 @@
+"""Cog: r!z3 AI — ИИ-собеседник по mention/reply."""
+
+from __future__ import annotations
+
+import logging
+
+from discord.ext import commands
+
+from ai_chat.config import AIChatConfig
+from ai_chat.handler import AIChatHandler
+from ai_chat.provider import get_provider
+from ai_chat.rate_limiter import AIRateLimiter
+
+logger = logging.getLogger(__name__)
+
+
+class AIChatCog(commands.Cog):
+    def __init__(self, bot: commands.Bot) -> None:
+        self.bot = bot
+        self.config = AIChatConfig.from_env()
+        self.provider = get_provider(self.config)
+        self.limiter = AIRateLimiter(
+            user_cooldown=self.config.user_cooldown,
+            server_cooldown=self.config.server_cooldown,
+            max_concurrent=self.config.max_concurrent,
+            duplicate_window=self.config.duplicate_window,
+            daily_limit=self.config.daily_limit,
+        )
+        self.handler = AIChatHandler(
+            bot, self.config, self.provider, self.limiter
+        )
+        if not self.config.enabled:
+            logger.info("AI Chat disabled (AI_ENABLED=false)")
+        elif self.provider is None:
+            logger.warning(
+                "AI Chat enabled but provider unavailable "
+                "(missing AI_API_KEY or unsupported AI_PROVIDER=%r)",
+                self.config.provider,
+            )
+        else:
+            logger.info(
+                "AI Chat enabled provider=%s model=%s",
+                self.config.provider,
+                self.config.model,
+            )
+
+    @commands.Cog.listener()
+    async def on_message(self, message) -> None:
+        try:
+            await self.handler.handle_message(message)
+        except Exception:
+            logger.exception("AI Chat on_message failed")
+
+    async def cog_unload(self) -> None:
+        if self.provider is not None:
+            await self.provider.close()
+
+
+async def setup(bot: commands.Bot) -> None:
+    await bot.add_cog(AIChatCog(bot))

@@ -1,0 +1,82 @@
+"""r!z3 AI Chat — конфигурация из env."""
+
+from __future__ import annotations
+
+import os
+from dataclasses import dataclass
+
+_TRUE = {"1", "true", "yes", "on"}
+
+
+def _bool(name: str, default: bool) -> bool:
+    raw = os.getenv(name)
+    if raw is None:
+        return default
+    return raw.strip().lower() in _TRUE
+
+
+def _int(name: str, default: int, minimum: int = 0) -> int:
+    try:
+        return max(minimum, int(os.getenv(name, str(default))))
+    except (TypeError, ValueError):
+        return default
+
+
+def _float(name: str, default: float, minimum: float = 0.0) -> float:
+    try:
+        return max(minimum, float(os.getenv(name, str(default))))
+    except (TypeError, ValueError):
+        return default
+
+
+@dataclass(frozen=True)
+class AIChatConfig:
+    """Настройки AI Chat. Все значения переопределяются env."""
+
+    enabled: bool = False
+    provider: str = "groq"
+    api_key: str = ""
+    model: str = "qwen/qwen3.8-27b"
+    base_url: str = ""
+    max_response_chars: int = 300
+    max_request_chars: int = 1000
+    user_cooldown: float = 5.0
+    server_cooldown: float = 3.0
+    max_concurrent: int = 2
+    timeout: float = 20.0
+    max_completion_tokens: int = 512
+    daily_limit: int = 0  # 0 = без локального дневного лимита
+    duplicate_window: float = 15.0
+    temperature: float = 0.9
+    reasoning_effort: str = ""
+    reasoning_format: str = ""
+    error_replies: bool = True
+
+    @classmethod
+    def from_env(cls) -> "AIChatConfig":
+        return cls(
+            enabled=_bool("AI_ENABLED", False),
+            provider=os.getenv("AI_PROVIDER", "groq").strip().lower(),
+            api_key=os.getenv("AI_API_KEY", "").strip(),
+            model=os.getenv("AI_MODEL", "qwen/qwen3.8-27b").strip(),
+            base_url=os.getenv("AI_BASE_URL", "").strip(),
+            max_response_chars=min(
+                _int("AI_MAX_RESPONSE_CHARS", 300, 1), 1900
+            ),
+            max_request_chars=min(
+                _int("AI_MAX_REQUEST_CHARS", 1000, 1), 4000
+            ),
+            user_cooldown=_float("AI_USER_COOLDOWN", 5.0),
+            server_cooldown=_float("AI_SERVER_COOLDOWN", 3.0),
+            max_concurrent=max(1, _int("AI_MAX_CONCURRENT", 2, 1)),
+            timeout=_float("AI_TIMEOUT", 20.0, 1.0),
+            max_completion_tokens=min(
+                max(32, _int("AI_MAX_COMPLETION_TOKENS", 512, 32)), 4096
+            ),
+            daily_limit=_int("AI_DAILY_LIMIT", 0),
+            duplicate_window=_float("AI_DUPLICATE_WINDOW", 15.0),
+            temperature=_float("AI_TEMPERATURE", 0.9),
+            reasoning_effort=os.getenv("AI_REASONING_EFFORT", "").strip(),
+            reasoning_format=os.getenv("AI_REASONING_FORMAT", "").strip(),
+            error_replies=_bool("AI_ERROR_REPLIES", True),
+        )

@@ -41,6 +41,12 @@ VAC и голосовое управление. Минимальная утве�
 - `/vac`, `/unvac`, `/vacs` — VAC-баны участников
 - `/voice`, `/voice_emergency` — Voice Control (временные войс-комнаты)
 
+### AI Chat
+- `@r!z3 ...` — вопрос/разговор с ИИ-собеседником
+- Reply на сообщение r!z3 AI продолжает разговор без повторного mention
+- Язык ответа определяется по языку сообщения; постоянная история не хранится
+- Провайдер OpenAI-compatible (по умолчанию Groq), настраивается через env
+
 ## Slash-команды
 
 | Команда | Назначение |
@@ -85,6 +91,7 @@ Presence-сервис (`presence/`, FastAPI) деплоится отдельно
 | `TOURNAMENT_CHANNELS`, `ORG_ROLE_MAP`, `ORG_1_ROLE_ID`, `ORG_2_ROLE_ID` | права каналов/организаторов |
 | `ADMIN_USER_IDS`, `BOT_OWNER_ID` | админы / владелец |
 | `INFO_CHANNEL_ID` | канал инфо-центра (ссылки разделов D8) |
+| `AI_ENABLED`, `AI_PROVIDER`, `AI_API_KEY`, `AI_MODEL` | AI Chat (по умолчанию выключен) |
 
 Полный список — `.env.example` и `docs/RIZ3_MINIMAL_DEPLOY.md`.
 
