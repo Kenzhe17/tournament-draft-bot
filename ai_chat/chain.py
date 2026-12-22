@@ -40,8 +40,10 @@ _COOLDOWN_ERROR = 60.0
 _PROVIDER_SPECS: dict[str, dict] = {
     "gemini": {
         "base": "https://generativelanguage.googleapis.com/v1beta/openai",
-        "models": "gemini-2.5-flash-lite,gemma-3-27b-it",
-        "rpd": 500,
+        "models": (
+            "gemini-3.5-flash-lite,gemini-3.1-flash-lite,gemma-4-31b-it"
+        ),
+        "rpd": 450,
         "enabled": True,
         "key_envs": ("AI_GEMINI_API_KEY",),
     },

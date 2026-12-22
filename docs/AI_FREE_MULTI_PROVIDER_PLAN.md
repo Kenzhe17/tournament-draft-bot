@@ -405,17 +405,25 @@ OpenAI-compatible, ключи бесплатны и без карт (кроме
   между моделями в рамках одного free-тарифа не является
   обходом; зафиксировано в условиях.
 
-### A.2 Gemini — только публичные данные
+### A.2 Gemini — квоты подтверждены в AI Studio (2026-12-22)
 
-- Подтверждено: free tier per-project per-model, RPD reset
-  в полночь Pacific; точные числа — только в AI Studio →
-  Limits (требуется вход в Google-аккаунт пользователя).
-- Оценки по независимым чтениям страницы Limits (дек. 2026):
-  flash-lite ~15 RPM / ~500 RPD; Gemma 4 ~30 RPM / ~14.4K RPD
-  при ~16K TPM; флагманы ~5 RPM / ~20 RPD.
+- Подтверждено: free tier per-project **per-model**, RPD reset
+  в полночь Pacific; точные числа — только в AI Studio → Limits.
+- **Фактические лимиты из AI Studio:**
+  - `gemini-3.1-flash-lite`: 15 RPM / 250K TPM / **500 RPD**
+  - `gemini-3.5-flash-lite`: 15 RPM / 250K TPM / **500 RPD**
+  - `gemma-4-31b-it`: 30 RPM / 16K TPM / **14 400 RPD**
+  - `gemini-2.5-flash-lite`: **20 RPD** (устаревшая, не использовать)
+  - `gemma-3-27b-it`: отсутствует в каталоге (не использовать)
+- Model IDs подтверждены документацией: `gemini-3.5-flash-lite`,
+  `gemini-3.1-flash-lite` (GA), `gemma-4-31b-it` (gemma.ai).
+  Внимание: `gemma-4-31b-it` — thinking-модель, может потреблять
+  `max_completion_tokens` на reasoning → пустой content; держать
+  последней в цепочке.
 - OpenAI-compatible endpoint:
-  `https://generativelanguage.googleapis.com/v1beta/openai/`
-  — код-совместим с текущим провайдером.
+  `https://generativelanguage.googleapis.com/v1beta/openai/`.
+- Рекомендуемый `AI_GEMINI_RPD=450` — применяется **к каждой**
+  модели отдельно (per-model group).
 
 ### A.3 OpenRouter — проверено живым каталогом
 

@@ -408,6 +408,40 @@ async def test_paid_models_rejected(tmp_path, monkeypatch):
     assert [s.model for s in slots] == ["z-ai/glm-5.3:free"]
 
 
+def test_gemini_default_models_and_per_model_rpd(tmp_path, monkeypatch):
+    monkeypatch.setenv("AI_GEMINI_API_KEY", "k")
+    monkeypatch.setenv("AI_GEMINI_ENABLED", "1")
+    monkeypatch.delenv("AI_GEMINI_MODELS", raising=False)
+    monkeypatch.delenv("AI_GEMINI_RPD", raising=False)
+    slots = _slots_for_provider(
+        "gemini", _PROVIDER_SPECS["gemini"], make_config()
+    )
+    assert [s.model for s in slots] == [
+        "gemini-3.5-flash-lite",
+        "gemini-3.1-flash-lite",
+        "gemma-4-31b-it",
+    ]
+    # per-model group: каждая модель имеет свой счётчик и кап
+    assert len({s.group for s in slots}) == 3
+    assert all(s.daily_estimate == 450 for s in slots)
+
+
+@pytest.mark.asyncio
+async def test_gemini_models_failover_independently(tmp_path):
+    store = QuotaStore(tmp_path / "q.json")
+    p1 = FakeSlotProvider([AIUnavailableError("down")])
+    p2 = FakeSlotProvider(["3.1-flash-lite ok"])
+    slots = [
+        make_slot("gemini", "gemini-3.5-flash-lite", provider=p1),
+        make_slot("gemini", "gemini-3.1-flash-lite", provider=p2),
+    ]
+    chain, _ = make_chain(slots, store)
+    assert (
+        await chain.generate(system="s", user="u", max_tokens=8)
+        == "3.1-flash-lite ok"
+    )
+
+
 def test_unknown_provider_in_chain_skipped(tmp_path, monkeypatch):
     monkeypatch.setenv("AI_PROVIDER_CHAIN", "groq,not-a-provider")
     monkeypatch.setenv("AI_API_KEY", "k")
