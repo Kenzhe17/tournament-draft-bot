@@ -5,18 +5,15 @@
   названия команд, ростеры <@id> всех 8 участников, правила
   матча (если заданы), пароль, кнопка «ID» (ephemeral-ответ
   с копируемым ID).
-- Уведомление в ROOM_OPEN_NOTIFY_CHANNEL_ID: «КОМНАТА ОТКРЫТА»,
-  «Команда A vs Команда B», упоминания 8 участников, ссылка
-  на канал данных и на конкретную карточку. ID/пароль в
-  уведомлении НЕ публикуются.
+- Уведомление в ROOM_OPEN_NOTIFY_CHANNEL_ID отключено: в общий
+  чат ничего не отправляется, пингов участников нет.
 
 Гарантии:
 - Одна актуальная запись на match_key (room_store);
 - карточка создаётся один раз, далее редактируется по
   data_message_id — повторных карточек нет;
-- уведомление отправляется только при первой публикации
-  (notify_required + notification_message_id == 0) — при
-  изменении ID/пароля повторного уведомления нет;
+- уведомления в общий чат нет — только карточка в канале
+  данных;
 - при ошибке публикации пользователь НЕ получает ложный
   успех; card_pending запускает безопасный retry после
   рестарта (retry_pending_rooms).
@@ -30,7 +27,7 @@ from typing import TYPE_CHECKING, Any
 
 import discord
 
-from config import ROOM_DATA_CHANNEL_ID, ROOM_OPEN_NOTIFY_CHANNEL_ID
+from config import ROOM_DATA_CHANNEL_ID
 from storage.room_store import room_store
 from utils.design.layouts import DesignView
 
@@ -129,44 +126,6 @@ def build_room_card_view(
 
 
 # ---------------------------------------------------------------------------
-# Уведомление в общий чат
-# ---------------------------------------------------------------------------
-
-
-def build_room_notify_view(
-    tournament: "Tournament",
-    m: dict[str, Any],
-    data_channel_id: int,
-    data_message_id: int,
-) -> DesignView:
-    """CV2-уведомление «КОМНАТА ОТКРЫТА» для общего чата.
-
-    Упоминания 8 участников (пингуют), ссылки на канал данных
-    и на конкретную карточку. ID/пароль не раскрываются.
-    """
-    t1, t2 = _match_teams(tournament, m)
-    name1 = _team_display_name(tournament, m["teams"][0])
-    name2 = _team_display_name(tournament, m["teams"][1])
-
-    lines = [
-        "## КОМНАТА ОТКРЫТА",
-        f"**{name1} vs {name2}**",
-        _roster_mentions(tournament, t1),
-        _roster_mentions(tournament, t2),
-    ]
-    if data_message_id:
-        jump = (
-            f"https://discord.com/channels/"
-            f"{tournament.guild_id}/{data_channel_id}/{data_message_id}"
-        )
-        lines.append(f"Карточка: {jump}")
-
-    view = DesignView(timeout=None)
-    view.text("\n".join(lines))
-    return view
-
-
-# ---------------------------------------------------------------------------
 # Публикация / редактирование
 # ---------------------------------------------------------------------------
 
@@ -222,41 +181,17 @@ async def _send_or_edit_card(
         return False, 0
 
 
-async def _send_notification(
-    bot: discord.Client,
-    notify_channel,
-    tournament: "Tournament",
-    m: dict[str, Any],
-    data_channel_id: int,
-    data_message_id: int,
-) -> tuple[bool, int]:
-    """Отправить уведомление в общий чат → (ok, message_id)."""
-    view = build_room_notify_view(
-        tournament, m, data_channel_id, data_message_id
-    )
-    mentions = discord.AllowedMentions(users=True, roles=False,
-                                       everyone=False)
-    try:
-        msg = await notify_channel.send(view=view,
-                                        allowed_mentions=mentions)
-        return True, int(getattr(msg, "id", 0) or 0)
-    except Exception as exc:  # noqa: BLE001
-        logger.warning("room notify send failed: %s", exc)
-        return False, 0
-
-
 async def publish_room(
     bot: discord.Client,
     tournament: "Tournament",
     m: dict[str, Any],
     room: dict[str, Any],
 ) -> dict[str, Any]:
-    """Опубликовать/обновить карточку комнаты и уведомление.
+    """Опубликовать/обновить карточку комнаты.
 
     Возвращает {"card": bool, "notified": bool, "data_message_id": int}.
     Безопасно для повторных вызовов: карточка редактируется по
-    data_message_id, уведомление — только при notify_required
-    и отсутствии notification_message_id.
+    data_message_id. Уведомление в общий чат отключено.
     """
     gid, cid = tournament.guild_id, tournament.channel_id
     key = m["key"]
@@ -284,33 +219,7 @@ async def publish_room(
     result["card"] = True
     result["data_message_id"] = msg_id
 
-    # Уведомление — только при первой публикации.
-    needs_notify = bool(room.get("notify_required")) and not int(
-        room.get("notification_message_id") or 0)
-    if needs_notify:
-        notify_channel = await _get_channel(
-            bot, ROOM_OPEN_NOTIFY_CHANNEL_ID)
-        if notify_channel is not None:
-            ok_n, n_msg_id = await _send_notification(
-                bot, notify_channel, tournament, m,
-                ROOM_DATA_CHANNEL_ID, msg_id,
-            )
-            if ok_n and n_msg_id:
-                room_store.set_publish_state(
-                    gid, cid, key,
-                    notification_message_id=n_msg_id,
-                    notify_required=False,
-                )
-                result["notified"] = True
-            else:
-                # Карточка есть, уведомление — нет: флаг pending,
-                # recovery дошлёт его без дубля карточки.
-                room_store.set_publish_state(
-                    gid, cid, key, card_pending=True)
-        else:
-            room_store.set_publish_state(
-                gid, cid, key, card_pending=True)
-
+    # Уведомление в общий чат отключено — только карточка.
     return result
 
 
@@ -319,8 +228,7 @@ async def retry_pending_rooms(bot: discord.Client) -> int:
 
     Для каждой записи с card_pending находит турнир в store и
     повторяет publish_room — карточка редактируется/создаётся
-    по data_message_id, уведомление уходит только если его
-    ещё не было (notify_required).
+    по data_message_id.
     """
     from storage.json_store import store as tournament_store
 
