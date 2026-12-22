@@ -4,8 +4,13 @@
 // /editor, so API calls go to /api/editor/* relative to the mount prefix.
 // OAuth tokens never reach the browser — only the HttpOnly session cookie.
 import type { DiscordActivity } from "./activity";
-import { normalizeConfig } from "./normalize";
-import type { DiscordUser, EditorSettings, MemberPreset } from "./types";
+import { normalizeConfig, normalizeSettings } from "./normalize";
+import type {
+  DiscordUser,
+  EditorSettings,
+  MemberPreset,
+  PresenceConfig,
+} from "./types";
 
 export type PublishResult =
   | { ok: true }
@@ -140,16 +145,16 @@ export type MemberPresetsResult =
   | { ok: true; presets: MemberPreset[] }
   | { ok: false; reason: "not_connected" | "unauthorized" | "failed" };
 
-/** Presets saved by all server members. Endpoint появится на этапе пресетов. */
+/** Пресеты всех editor-пользователей сервера (диалог «Пресеты участников»). */
 export async function listMemberPresets(): Promise<MemberPresetsResult> {
   try {
-    const res = await fetch(`${apiBase()}/presets`, { credentials: "include" });
-    if (res.status === 401 || res.status === 403) {
+    const res = await fetch(`${apiBase()}/member-presets`, { credentials: "include" });
+    if (res.status === 401) {
       return { ok: false, reason: "unauthorized" };
     }
     if (!res.ok) return { ok: false, reason: "failed" };
     const data: unknown = await res.json();
-    const list = Array.isArray(data) ? data : [];
+    const list = isRec(data) && Array.isArray(data["presets"]) ? data["presets"] : [];
     const presets: MemberPreset[] = [];
     for (const item of list) {
       if (!isRec(item) || typeof item["name"] !== "string") continue;
@@ -163,5 +168,231 @@ export async function listMemberPresets(): Promise<MemberPresetsResult> {
     return { ok: true, presets };
   } catch {
     return { ok: false, reason: "failed" };
+  }
+}
+
+// ------------------------------------------------------------- presets API
+
+export interface RemotePreset {
+  id: string;
+  name: string;
+  config: PresenceConfig;
+  settings: EditorSettings | null;
+  createdAt: number;
+  updatedAt: number;
+  author?: string | undefined;
+}
+
+export type PresetErrorCode =
+  | "unauthorized"
+  | "no_boost"
+  | "not_member"
+  | "check_failed"
+  | "not_found"
+  | "limit_reached"
+  | "invalid_name"
+  | "empty_name"
+  | "name_too_long"
+  | "invalid_config"
+  | "payload_too_large"
+  | "nothing_to_update"
+  | "rate_limited"
+  | "db_error"
+  | "network"
+  | "failed";
+
+export type PresetListResult =
+  | { ok: true; presets: RemotePreset[]; count: number; max: number }
+  | { ok: false; error: PresetErrorCode; message: string };
+
+export type PresetOpResult =
+  | { ok: true; preset: RemotePreset }
+  | { ok: false; error: PresetErrorCode; message: string };
+
+export type PresetDeleteResult =
+  | { ok: true }
+  | { ok: false; error: PresetErrorCode; message: string };
+
+const PRESET_MESSAGES: Record<PresetErrorCode, string> = {
+  unauthorized: "Сессия истекла — войдите через Discord заново",
+  no_boost: "Редактирование доступно только активным бустерам сервера r!z3",
+  not_member: "Вы не состоите на сервере r!z3",
+  check_failed: "Не удалось проверить доступ — попробуйте позже",
+  not_found: "Пресет не найден",
+  limit_reached: "Достигнут лимит: не больше 20 пресетов",
+  invalid_name: "Некорректное название пресета",
+  empty_name: "Введите название пресета",
+  name_too_long: "Название не длиннее 60 символов",
+  invalid_config: "Некорректная конфигурация пресета",
+  payload_too_large: "Пресет слишком большой — уменьшите картинки",
+  nothing_to_update: "Нечего обновлять",
+  rate_limited: "Слишком много запросов — подождите минуту",
+  db_error: "Ошибка сервера — попробуйте позже",
+  network: "Нет соединения с сервисом Райз",
+  failed: "Не удалось выполнить операцию",
+};
+
+function presetErrorCode(detail: unknown): PresetErrorCode {
+  return typeof detail === "string" && detail in PRESET_MESSAGES
+    ? (detail as PresetErrorCode)
+    : "failed";
+}
+
+async function presetFail(res: Response): Promise<{
+  error: PresetErrorCode;
+  message: string;
+}> {
+  let detail: unknown = null;
+  try {
+    const body: unknown = await res.json();
+    if (isRec(body)) detail = body["detail"];
+  } catch {
+    // ignore
+  }
+  const error = presetErrorCode(detail);
+  return { error, message: PRESET_MESSAGES[error] };
+}
+
+function toMs(iso: unknown): number {
+  if (typeof iso !== "string") return 0;
+  const t = Date.parse(iso);
+  return Number.isNaN(t) ? 0 : t;
+}
+
+function parsePreset(item: unknown): RemotePreset | null {
+  if (!isRec(item) || typeof item["id"] !== "string" || typeof item["name"] !== "string") {
+    return null;
+  }
+  const settings = normalizeSettings(item["settings"]);
+  return {
+    id: item["id"],
+    name: item["name"],
+    config: normalizeConfig(item["config"]),
+    settings: item["settings"] === undefined ? null : settings,
+    createdAt: toMs(item["created_at"]),
+    updatedAt: toMs(item["updated_at"]),
+    author: typeof item["author"] === "string" ? item["author"] : undefined,
+  };
+}
+
+/** Список своих пресетов + счётчик лимита. Чтение — сессия, буст не нужен. */
+export async function listPresets(): Promise<PresetListResult> {
+  try {
+    const res = await fetch(`${apiBase()}/presets`, { credentials: "include" });
+    if (!res.ok) {
+      const fail = await presetFail(res);
+      return { ok: false, ...fail };
+    }
+    const data: unknown = await res.json();
+    if (!isRec(data) || !Array.isArray(data["presets"])) {
+      return { ok: false, error: "failed", message: PRESET_MESSAGES.failed };
+    }
+    const presets = data["presets"]
+      .map(parsePreset)
+      .filter((p): p is RemotePreset => p !== null);
+    return {
+      ok: true,
+      presets,
+      count: typeof data["count"] === "number" ? data["count"] : presets.length,
+      max: typeof data["max"] === "number" ? data["max"] : 20,
+    };
+  } catch {
+    return { ok: false, error: "network", message: PRESET_MESSAGES.network };
+  }
+}
+
+/** Полная конфигурация одного пресета. */
+export async function getPreset(id: string): Promise<PresetOpResult> {
+  try {
+    const res = await fetch(`${apiBase()}/presets/${encodeURIComponent(id)}`, {
+      credentials: "include",
+    });
+    if (!res.ok) {
+      const fail = await presetFail(res);
+      return { ok: false, ...fail };
+    }
+    const preset = parsePreset(await res.json());
+    if (!preset) {
+      return { ok: false, error: "failed", message: PRESET_MESSAGES.failed };
+    }
+    return { ok: true, preset };
+  } catch {
+    return { ok: false, error: "network", message: PRESET_MESSAGES.network };
+  }
+}
+
+/** Создать пресет из текущей конфигурации. Требует активный буст. */
+export async function createPreset(
+  name: string,
+  config: PresenceConfig,
+  settings: EditorSettings,
+): Promise<PresetOpResult> {
+  try {
+    const res = await fetch(`${apiBase()}/presets`, {
+      method: "POST",
+      credentials: "include",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ name, config, settings }),
+    });
+    if (!res.ok) {
+      const fail = await presetFail(res);
+      return { ok: false, ...fail };
+    }
+    const preset = parsePreset(await res.json());
+    if (!preset) {
+      return { ok: false, error: "failed", message: PRESET_MESSAGES.failed };
+    }
+    return { ok: true, preset };
+  } catch {
+    return { ok: false, error: "network", message: PRESET_MESSAGES.network };
+  }
+}
+
+export interface PresetUpdate {
+  name?: string;
+  config?: PresenceConfig;
+  settings?: EditorSettings;
+}
+
+/** Переименовать и/или перезаписать конфигурацию пресета. Буст нужен. */
+export async function updatePreset(
+  id: string,
+  update: PresetUpdate,
+): Promise<PresetOpResult> {
+  try {
+    const res = await fetch(`${apiBase()}/presets/${encodeURIComponent(id)}`, {
+      method: "PUT",
+      credentials: "include",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(update),
+    });
+    if (!res.ok) {
+      const fail = await presetFail(res);
+      return { ok: false, ...fail };
+    }
+    const preset = parsePreset(await res.json());
+    if (!preset) {
+      return { ok: false, error: "failed", message: PRESET_MESSAGES.failed };
+    }
+    return { ok: true, preset };
+  } catch {
+    return { ok: false, error: "network", message: PRESET_MESSAGES.network };
+  }
+}
+
+/** Удалить пресет. Буст нужен; чужой/несуществующий → not_found. */
+export async function deletePreset(id: string): Promise<PresetDeleteResult> {
+  try {
+    const res = await fetch(`${apiBase()}/presets/${encodeURIComponent(id)}`, {
+      method: "DELETE",
+      credentials: "include",
+    });
+    if (!res.ok) {
+      const fail = await presetFail(res);
+      return { ok: false, ...fail };
+    }
+    return { ok: true };
+  } catch {
+    return { ok: false, error: "network", message: PRESET_MESSAGES.network };
   }
 }

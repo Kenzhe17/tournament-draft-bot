@@ -2,9 +2,15 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import {
   apiBase,
   checkAccess,
+  createPreset,
+  deletePreset,
   getDiscordLoginUrl,
   getEditorSession,
+  listMemberPresets,
+  listPresets,
+  updatePreset,
 } from "@/features/presence/presence-api";
+import { defaultConfig, defaultSettings } from "@/features/presence/types";
 
 const jsonRes = (status: number, body: unknown) =>
   new Response(JSON.stringify(body), {
@@ -90,5 +96,147 @@ describe("checkAccess", () => {
   it("returns null on 401", async () => {
     vi.stubGlobal("fetch", vi.fn(async () => jsonRes(401, {})));
     expect(await checkAccess()).toBeNull();
+  });
+});
+
+// ---------------------------------------------------------------- presets
+
+const PRESET_ITEM = {
+  id: "p-1",
+  name: "Турнир",
+  config: { ...defaultConfig(), name: "Игра" },
+  settings: { hideWhenOffline: true },
+  created_at: "2025-01-01T00:00:00+00:00",
+  updated_at: "2025-01-02T00:00:00+00:00",
+};
+
+describe("listPresets", () => {
+  it("parses list with count and max", async () => {
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async () =>
+        jsonRes(200, { presets: [PRESET_ITEM], count: 1, max: 20 }),
+      ),
+    );
+    const r = await listPresets();
+    expect(r.ok).toBe(true);
+    if (r.ok) {
+      expect(r.presets).toHaveLength(1);
+      expect(r.presets[0]!.name).toBe("Турнир");
+      expect(r.presets[0]!.config.name).toBe("Игра");
+      expect(r.presets[0]!.settings?.hideWhenOffline).toBe(true);
+      expect(r.presets[0]!.updatedAt).toBeGreaterThan(0);
+      expect(r.count).toBe(1);
+      expect(r.max).toBe(20);
+    }
+  });
+
+  it("returns empty list", async () => {
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async () => jsonRes(200, { presets: [], count: 0, max: 20 })),
+    );
+    const r = await listPresets();
+    expect(r.ok && r.presets).toEqual([]);
+  });
+
+  it("maps 401 to unauthorized", async () => {
+    vi.stubGlobal("fetch", vi.fn(async () => jsonRes(401, { detail: "unauthorized" })));
+    const r = await listPresets();
+    expect(r.ok).toBe(false);
+    if (!r.ok) expect(r.error).toBe("unauthorized");
+  });
+
+  it("maps network failure", async () => {
+    vi.stubGlobal("fetch", vi.fn(async () => Promise.reject(new Error("offline"))));
+    const r = await listPresets();
+    expect(r.ok).toBe(false);
+    if (!r.ok) expect(r.error).toBe("network");
+  });
+});
+
+describe("preset mutations", () => {
+  it("createPreset posts name+config+settings", async () => {
+    const fetchMock = vi.fn(async () => jsonRes(201, PRESET_ITEM));
+    vi.stubGlobal("fetch", fetchMock);
+    const r = await createPreset("Турнир", defaultConfig(), defaultSettings());
+    expect(r.ok).toBe(true);
+    const [url, init] = fetchMock.mock.calls[0] as unknown as [string, RequestInit];
+    expect(url).toBe("/api/editor/presets");
+    expect(init.method).toBe("POST");
+    const body = JSON.parse(String(init.body));
+    expect(body.name).toBe("Турнир");
+    expect(body.config).toBeDefined();
+    expect(body.settings).toBeDefined();
+  });
+
+  it("createPreset maps limit_reached", async () => {
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async () => jsonRes(409, { detail: "limit_reached" })),
+    );
+    const r = await createPreset("x", defaultConfig(), defaultSettings());
+    expect(r.ok).toBe(false);
+    if (!r.ok) expect(r.error).toBe("limit_reached");
+  });
+
+  it("createPreset maps no_boost 403", async () => {
+    vi.stubGlobal("fetch", vi.fn(async () => jsonRes(403, { detail: "no_boost" })));
+    const r = await createPreset("x", defaultConfig(), defaultSettings());
+    expect(r.ok).toBe(false);
+    if (!r.ok) expect(r.error).toBe("no_boost");
+  });
+
+  it("updatePreset sends partial update", async () => {
+    const fetchMock = vi.fn(async () => jsonRes(200, PRESET_ITEM));
+    vi.stubGlobal("fetch", fetchMock);
+    const r = await updatePreset("p-1", { name: "Новое имя" });
+    expect(r.ok).toBe(true);
+    const [, init] = fetchMock.mock.calls[0] as unknown as [string, RequestInit];
+    expect(init.method).toBe("PUT");
+    expect(JSON.parse(String(init.body))).toEqual({ name: "Новое имя" });
+  });
+
+  it("updatePreset maps not_found for foreign preset", async () => {
+    vi.stubGlobal("fetch", vi.fn(async () => jsonRes(404, { detail: "not_found" })));
+    const r = await updatePreset("p-x", { name: "x" });
+    expect(r.ok).toBe(false);
+    if (!r.ok) expect(r.error).toBe("not_found");
+  });
+
+  it("deletePreset returns ok", async () => {
+    const fetchMock = vi.fn(async () => jsonRes(200, { ok: true }));
+    vi.stubGlobal("fetch", fetchMock);
+    const r = await deletePreset("p-1");
+    expect(r.ok).toBe(true);
+    const [url, init] = fetchMock.mock.calls[0] as unknown as [string, RequestInit];
+    expect(url).toBe("/api/editor/presets/p-1");
+    expect(init.method).toBe("DELETE");
+  });
+});
+
+describe("listMemberPresets", () => {
+  it("parses {presets:[...]} envelope", async () => {
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async () =>
+        jsonRes(200, {
+          presets: [{ ...PRESET_ITEM, author: "Member" }],
+        }),
+      ),
+    );
+    const r = await listMemberPresets();
+    expect(r.ok).toBe(true);
+    if (r.ok) {
+      expect(r.presets[0]!.author).toBe("Member");
+      expect(r.presets[0]!.name).toBe("Турнир");
+    }
+  });
+
+  it("maps 401 to unauthorized", async () => {
+    vi.stubGlobal("fetch", vi.fn(async () => jsonRes(401, {})));
+    const r = await listMemberPresets();
+    expect(r.ok).toBe(false);
+    if (!r.ok) expect(r.reason).toBe("unauthorized");
   });
 });

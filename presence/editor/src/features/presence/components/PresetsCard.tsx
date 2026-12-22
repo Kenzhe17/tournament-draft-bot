@@ -18,6 +18,8 @@ import { Panel } from "./Field";
 export function PresetsCard({
   presets,
   activeId,
+  max = MAX_PRESETS,
+  busy = false,
   onCreate,
   onLoad,
   onUpdate,
@@ -26,6 +28,8 @@ export function PresetsCard({
 }: {
   presets: Preset[];
   activeId: string | null;
+  max?: number;
+  busy?: boolean;
   onCreate: () => void;
   onLoad: (id: string) => void;
   onUpdate: (id: string) => void;
@@ -40,7 +44,7 @@ export function PresetsCard({
         <h2 className="text-base font-semibold">
           Сохранённые пресеты{" "}
           <span className="text-sm font-normal text-muted-foreground">
-            {presets.length}/{MAX_PRESETS}
+            {presets.length}/{max}
           </span>
         </h2>
         <Button
@@ -48,14 +52,14 @@ export function PresetsCard({
           size="sm"
           className="bg-surface font-semibold"
           onClick={onCreate}
-          disabled={presets.length >= MAX_PRESETS}
+          disabled={busy || presets.length >= max}
         >
           <Plus />
           Новый
         </Button>
       </div>
       <p className="mt-2 text-xs text-muted-foreground">
-        Хранятся только в этом браузере.
+        Сохраняются в вашем аккаунте r!z3 и доступны с любого устройства.
       </p>
 
       {presets.length === 0 ? (
@@ -89,21 +93,37 @@ export function PresetsCard({
                       {active ? <span className="text-muted-foreground"> · открыт</span> : null}
                     </p>
                     <p className="truncate text-sm font-semibold">{p.name}</p>
+                    {p.updatedAt > 0 ? (
+                      <p className="text-[11px] text-muted-foreground">
+                        Обновлён {new Date(p.updatedAt).toLocaleDateString("ru-RU")}
+                      </p>
+                    ) : null}
                   </div>
                   <button
                     type="button"
                     aria-label={`Переименовать пресет «${p.name}»`}
                     className="shrink-0 cursor-pointer rounded p-1.5 text-muted-foreground hover:text-foreground"
                     onClick={() => onRename(p.id)}
+                    disabled={busy}
                   >
                     <Pencil className="size-4" />
                   </button>
                 </div>
                 <div className="mt-2 grid grid-cols-3 gap-1.5">
-                  <Button variant="outline" size="sm" onClick={() => onLoad(p.id)}>
+                  <Button
+                    variant="outline"
+                    size="sm"
+                    onClick={() => onLoad(p.id)}
+                    disabled={busy}
+                  >
                     Загрузить
                   </Button>
-                  <Button variant="outline" size="sm" onClick={() => onUpdate(p.id)}>
+                  <Button
+                    variant="outline"
+                    size="sm"
+                    onClick={() => onUpdate(p.id)}
+                    disabled={busy}
+                  >
                     Обновить
                   </Button>
                   <Button
@@ -111,6 +131,7 @@ export function PresetsCard({
                     size="sm"
                     className="border-destructive/40 text-destructive hover:bg-destructive/10 hover:text-destructive"
                     onClick={() => setDeleting(p)}
+                    disabled={busy}
                   >
                     Удалить
                   </Button>

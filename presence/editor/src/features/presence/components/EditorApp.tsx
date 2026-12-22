@@ -11,17 +11,32 @@ import {
   DialogTitle,
 } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
+import {
+  AlertDialog,
+  AlertDialogAction,
+  AlertDialogCancel,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogTitle,
+} from "@/components/ui/alert-dialog";
 import { buildExport, toDiscordActivity } from "../activity";
 import { copyText } from "../clipboard";
 import {
+  createPreset,
+  deletePreset,
   getDiscordLoginUrl,
   getEditorSession,
+  getPreset,
+  listPresets,
   logout,
   publishPresence,
+  updatePreset,
   type EditorSession,
 } from "../presence-api";
 import { buildShareUrl, readTemplateFromHash } from "../share";
-import { loadDraft, loadPresets, saveDraft, savePresets, type PresetStore } from "../storage";
+import { loadDraft, saveDraft } from "../storage";
 import {
   MAX_PRESETS,
   defaultConfig,
@@ -48,12 +63,6 @@ const STEPS = [
 
 type NameDialog = { mode: "create" } | { mode: "rename"; id: string } | null;
 
-function newId(): string {
-  return typeof crypto !== "undefined" && "randomUUID" in crypto
-    ? crypto.randomUUID()
-    : `p-${Date.now()}-${Math.round(Math.random() * 1e6)}`;
-}
-
 export function EditorApp() {
   const { state, canUndo, canRedo, update, undo, redo, replace } = useEditorHistory({
     config: defaultConfig(),
@@ -62,15 +71,17 @@ export function EditorApp() {
   const { config, settings } = state;
   const [ready, setReady] = useState(false);
   const [anchor, setAnchor] = useState(0);
-  const [store, setStore] = useState<PresetStore>({ presets: [], activeId: null });
+  const [presets, setPresets] = useState<Preset[]>([]);
+  const [activePresetId, setActivePresetId] = useState<string | null>(null);
+  const [presetMax, setPresetMax] = useState(MAX_PRESETS);
+  const [presetBusy, setPresetBusy] = useState(false);
   const [showAll, setShowAll] = useState(false);
   const [tool, setTool] = useState<Tool | null>(null);
   const [nameDialog, setNameDialog] = useState<NameDialog>(null);
   const [presetName, setPresetName] = useState("");
+  const [confirmUpdate, setConfirmUpdate] = useState<Preset | null>(null);
   const [session, setSession] = useState<EditorSession | null>(null);
   const hydrated = useRef(false);
-  const storeRef = useRef(store);
-  storeRef.current = store;
 
   // Load the saved draft, presets and an optional shared template once, in the browser.
   // A shared link pasted while the editor is already open only changes the hash.
@@ -90,7 +101,6 @@ export function EditorApp() {
     if (!hydrated.current) {
       hydrated.current = true;
       replace(loadDraft());
-      setStore(loadPresets());
       setAnchor(Date.now());
       importFromHash();
       setReady(true);
@@ -107,15 +117,39 @@ export function EditorApp() {
     }
   }, [ready, state]);
 
-  const commitStore = useCallback((next: PresetStore): boolean => {
-    if (!savePresets(next)) {
-      toast.error("Не удалось сохранить пресеты: хранилище браузера переполнено");
-      return false;
-    }
-    setStore(next);
-    storeRef.current = next;
-    return true;
+  const refreshSession = useCallback(() => {
+    let cancelled = false;
+    void getEditorSession().then((s) => {
+      if (!cancelled) setSession(s);
+    });
+    return () => {
+      cancelled = true;
+    };
   }, []);
+
+  useEffect(() => refreshSession(), [refreshSession]);
+
+  const toPreset = useCallback(
+    (p: {
+      id: string;
+      name: string;
+      config: PresenceConfig;
+      updatedAt: number;
+    }): Preset => ({ id: p.id, name: p.name, config: p.config, updatedAt: p.updatedAt }),
+    [],
+  );
+
+  const refreshPresets = useCallback(async (): Promise<boolean> => {
+    const r = await listPresets();
+    if (r.ok) {
+      setPresets(r.presets.map(toPreset));
+      setPresetMax(r.max);
+      return true;
+    }
+    if (r.error === "unauthorized") refreshSession();
+    else toast.error(r.message);
+    return false;
+  }, [toPreset, refreshSession]);
 
   const patch = useCallback(
     (p: Partial<PresenceConfig>, key?: string) =>
@@ -158,23 +192,38 @@ export function EditorApp() {
     else toast.error("Не удалось войти через Discord — попробуйте ещё раз");
   }, []);
 
-  const refreshSession = useCallback(() => {
-    let cancelled = false;
-    void getEditorSession().then((s) => {
-      if (!cancelled) setSession(s);
-    });
-    return () => {
-      cancelled = true;
-    };
-  }, []);
-
-  useEffect(() => refreshSession(), [refreshSession]);
-
   const user = session?.status === "ready" ? session.user : null;
   // Редактирование — только активному бустеру (backend проверяет при каждом
   // защищённом действии; здесь дублируем для UX). Анонимы тоже не редактируют.
   const canEdit = session?.status === "ready" && session.canEdit;
   const locked = !canEdit;
+
+  // Серверные пресеты: загружаем при авторизованной сессии (просмотр
+  // не требует буста — его проверяет backend на каждую запись).
+  const sessionKey =
+    session?.status === "ready" ? (session.user?.id ?? "auth") : null;
+  useEffect(() => {
+    if (sessionKey === null) {
+      setPresets([]);
+      setActivePresetId(null);
+      return;
+    }
+    let cancelled = false;
+    void listPresets().then((r) => {
+      if (cancelled) return;
+      if (r.ok) {
+        setPresets(r.presets.map(toPreset));
+        setPresetMax(r.max);
+      } else if (r.error === "unauthorized") {
+        refreshSession();
+      } else {
+        toast.error(r.message);
+      }
+    });
+    return () => {
+      cancelled = true;
+    };
+  }, [sessionKey, toPreset, refreshSession]);
 
   const lockMessage = (): string => {
     if (session?.status === "error") {
@@ -234,7 +283,7 @@ export function EditorApp() {
   const clear = () => {
     update((s) => ({ ...s, config: defaultConfig() }));
     setShowAll(false);
-    commitStore({ presets: store.presets, activeId: null });
+    setActivePresetId(null);
     toast.message("Поля очищены", { description: "Кнопка «Отменить» вернёт их обратно." });
   };
 
@@ -257,73 +306,118 @@ export function EditorApp() {
     );
   };
 
+  const presetFail = (error: string, message: string) => {
+    toast.error(message);
+    if (error === "unauthorized") refreshSession();
+  };
+
   const openCreate = () => {
+    if (locked) {
+      toast.error(lockMessage());
+      return;
+    }
     if (!guard()) return;
-    if (store.presets.length >= MAX_PRESETS) {
-      toast.error(`Можно сохранить не больше ${MAX_PRESETS} пресетов`);
+    if (presets.length >= presetMax) {
+      toast.error(`Можно сохранить не больше ${presetMax} пресетов`);
       return;
     }
     setPresetName(config.name.trim().slice(0, 60));
     setNameDialog({ mode: "create" });
   };
 
-  const submitName = () => {
+  const submitName = async () => {
     const name = presetName.trim();
-    if (!name || !nameDialog) return;
-    if (nameDialog.mode === "create") {
-      if (store.presets.length >= MAX_PRESETS) return;
-      const preset: Preset = { id: newId(), name, config, updatedAt: Date.now() };
-      if (commitStore({ presets: [...store.presets, preset], activeId: preset.id })) {
+    if (!name || !nameDialog || presetBusy) return;
+    setPresetBusy(true);
+    try {
+      if (nameDialog.mode === "create") {
+        const r = await createPreset(name, config, settings);
+        if (!r.ok) {
+          presetFail(r.error, r.message);
+          return;
+        }
+        await refreshPresets();
+        setActivePresetId(r.preset.id);
         toast.success(`Пресет «${name}» сохранён`);
-      }
-    } else {
-      const id = nameDialog.id;
-      if (
-        commitStore({
-          ...store,
-          presets: store.presets.map((p) => (p.id === id ? { ...p, name } : p)),
-        })
-      ) {
+      } else {
+        const id = nameDialog.id;
+        const r = await updatePreset(id, { name });
+        if (!r.ok) {
+          presetFail(r.error, r.message);
+          return;
+        }
+        setPresets((prev) => prev.map((p) => (p.id === id ? toPreset(r.preset) : p)));
         toast.success("Пресет переименован");
       }
+      setNameDialog(null);
+    } finally {
+      setPresetBusy(false);
     }
-    setNameDialog(null);
   };
 
-  const loadPreset = (id: string) => {
-    const preset = store.presets.find((p) => p.id === id);
-    if (!preset) return;
-    update((s) => ({ ...s, config: preset.config }));
-    commitStore({ ...store, activeId: id });
-    setAnchor(Date.now());
-    setShowAll(false);
-    toast.success(`Пресет «${preset.name}» загружен`);
+  const loadPreset = async (id: string) => {
+    if (locked || presetBusy) return;
+    setPresetBusy(true);
+    try {
+      const r = await getPreset(id);
+      if (!r.ok) {
+        presetFail(r.error, r.message);
+        return;
+      }
+      update((s) => ({
+        ...s,
+        config: r.preset.config,
+        settings: r.preset.settings ?? s.settings,
+      }));
+      setActivePresetId(id);
+      setAnchor(Date.now());
+      setShowAll(false);
+      toast.success(`Пресет «${r.preset.name}» загружен`);
+    } finally {
+      setPresetBusy(false);
+    }
   };
 
-  const updatePreset = (id: string) => {
+  const askUpdatePreset = (id: string) => {
+    if (locked || presetBusy) return;
     if (!guard()) return;
-    const preset = store.presets.find((p) => p.id === id);
-    if (!preset) return;
-    if (
-      commitStore({
-        presets: store.presets.map((p) =>
-          p.id === id ? { ...p, config, updatedAt: Date.now() } : p,
-        ),
-        activeId: id,
-      })
-    ) {
+    const preset = presets.find((p) => p.id === id);
+    if (preset) setConfirmUpdate(preset);
+  };
+
+  const confirmUpdatePreset = async () => {
+    const preset = confirmUpdate;
+    setConfirmUpdate(null);
+    if (!preset || presetBusy) return;
+    setPresetBusy(true);
+    try {
+      const r = await updatePreset(preset.id, { config, settings });
+      if (!r.ok) {
+        presetFail(r.error, r.message);
+        return;
+      }
+      setPresets((prev) => prev.map((p) => (p.id === preset.id ? toPreset(r.preset) : p)));
+      setActivePresetId(preset.id);
       toast.success(`Пресет «${preset.name}» обновлён`);
+    } finally {
+      setPresetBusy(false);
     }
   };
 
-  const deletePreset = (id: string) => {
-    if (
-      commitStore({
-        presets: store.presets.filter((p) => p.id !== id),
-        activeId: store.activeId === id ? null : store.activeId,
-      })
-    ) {
+  const deletePresetById = async (id: string) => {
+    if (locked || presetBusy) return;
+    setPresetBusy(true);
+    try {
+      const r = await deletePreset(id);
+      if (!r.ok) {
+        presetFail(r.error, r.message);
+        return;
+      }
+      setPresets((prev) => prev.filter((p) => p.id !== id));
+      setActivePresetId((cur) => (cur === id ? null : cur));
       toast.message("Пресет удалён");
+    } finally {
+      setPresetBusy(false);
     }
   };
 
@@ -440,16 +534,18 @@ export function EditorApp() {
             <ProfilePreview config={config} anchor={anchor} user={user} />
             <fieldset disabled={locked} className="m-0 border-0 p-0">
               <PresetsCard
-              presets={store.presets}
-              activeId={store.activeId}
+              presets={presets}
+              activeId={activePresetId}
+              max={presetMax}
+              busy={presetBusy}
               onCreate={openCreate}
-              onLoad={loadPreset}
-              onUpdate={updatePreset}
+              onLoad={(id) => void loadPreset(id)}
+              onUpdate={askUpdatePreset}
               onRename={(id) => {
-                setPresetName(store.presets.find((p) => p.id === id)?.name ?? "");
+                setPresetName(presets.find((p) => p.id === id)?.name ?? "");
                 setNameDialog({ mode: "rename", id });
               }}
-              onDelete={deletePreset}
+              onDelete={(id) => void deletePresetById(id)}
               />
             </fieldset>
           </div>
@@ -467,11 +563,11 @@ export function EditorApp() {
       <TimestampsDialog open={tool === "timestamps"} onClose={() => setTool(null)} />
       <MemberPresetsDialog
         open={tool === "presets"}
-        ownPresets={store.presets}
+        ownPresets={presets}
         onClose={() => setTool(null)}
         onApply={(preset, name) => {
           update((s) => ({ ...s, config: preset }));
-          commitStore({ presets: store.presets, activeId: null });
+          setActivePresetId(null);
           setAnchor(Date.now());
           setShowAll(false);
           setTool(null);
@@ -479,13 +575,34 @@ export function EditorApp() {
         }}
       />
 
+      <AlertDialog
+        open={confirmUpdate !== null}
+        onOpenChange={(o) => !o && setConfirmUpdate(null)}
+      >
+        <AlertDialogContent>
+          <AlertDialogHeader>
+            <AlertDialogTitle>Обновить пресет?</AlertDialogTitle>
+            <AlertDialogDescription>
+              Текущая конфигурация пресета «{confirmUpdate?.name}» будет заменена
+              настройками редактора. Вернуть прежнюю версию не получится.
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            <AlertDialogCancel>Отмена</AlertDialogCancel>
+            <AlertDialogAction onClick={() => void confirmUpdatePreset()}>
+              Обновить
+            </AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
+
       <Dialog open={nameDialog !== null} onOpenChange={(o) => !o && setNameDialog(null)}>
         <DialogContent className="max-w-sm">
           <form
             className="space-y-4"
             onSubmit={(e) => {
               e.preventDefault();
-              submitName();
+              void submitName();
             }}
           >
             <DialogHeader>
