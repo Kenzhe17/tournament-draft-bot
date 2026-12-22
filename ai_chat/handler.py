@@ -330,12 +330,21 @@ class AIChatHandler:
             )
         random_member = f"<@{candidate_id}>" if candidate_id else None
         reply_context = self._reply_context(referenced_ai)
+        server_context = None
+        try:
+            from .server_context import build_server_context
+            server_context = await build_server_context(
+                self.bot, message.guild, text or ""
+            )
+        except Exception:
+            logger.debug("AI server context build failed", exc_info=True)
         user_content = build_user_content(
             text=text,
             reply_context=reply_context,
             random_member=random_member,
             memory=memory_entries,
             author_id=message.author.id,
+            server_context=server_context,
         )
 
         try:
