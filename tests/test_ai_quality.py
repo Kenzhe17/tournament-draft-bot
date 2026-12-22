@@ -197,6 +197,41 @@ def test_default_max_response_chars_allows_explanations():
     assert AIChatConfig().max_response_chars == 500
 
 
+def test_max_response_chars_env_override(monkeypatch):
+    monkeypatch.setenv("AI_MAX_RESPONSE_CHARS", "200")
+    assert AIChatConfig.from_env().max_response_chars == 200
+    monkeypatch.setenv("AI_MAX_RESPONSE_CHARS", "9999")
+    assert AIChatConfig.from_env().max_response_chars == 1900
+    monkeypatch.setenv("AI_MAX_RESPONSE_CHARS", "not-a-number")
+    assert AIChatConfig.from_env().max_response_chars == 500
+
+
+def test_clean_response_truncation_boundaries():
+    from ai_chat.personality import clean_response
+
+    # Ровно лимит — без изменений.
+    exact = "а" * 500
+    assert clean_response(exact, max_chars=500) == exact
+    # Сверх лимита — обрезка + ellipsis, длина не превышает лимит.
+    long_text = "б" * 600
+    out = clean_response(long_text, max_chars=500)
+    assert len(out) <= 500
+    assert out.endswith("…")
+    # Ответ, заканчивающийся пунктуацией до лимита, не получает «…».
+    punct = ("в" * 499) + "." + "г" * 100
+    out2 = clean_response(punct, max_chars=500)
+    assert len(out2) <= 500
+
+
+def test_prompt_has_no_conflicting_char_limit():
+    # Промпт задаёт краткость предложениями, а не символами —
+    # программная обрезка max_response_chars остаётся единым
+    # жёстким потолком и не конфликтует с инструкциями.
+    prompt = SYSTEM_PROMPT.lower()
+    assert "characters" not in prompt
+    assert "under 300" not in prompt
+
+
 @pytest.fixture(autouse=True)
 def _allow_all_guilds(monkeypatch):
     monkeypatch.setattr(handler_mod, "guild_allowed", lambda guild_id: True)
