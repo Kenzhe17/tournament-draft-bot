@@ -89,6 +89,11 @@ CREATE TABLE IF NOT EXISTS ai_mem_outreach (
     updated_at TIMESTAMPTZ NOT NULL DEFAULT now(),
     PRIMARY KEY (guild_id, user_id)
 );
+CREATE TABLE IF NOT EXISTS ai_mem_outreach_global (
+    guild_id BIGINT PRIMARY KEY,
+    last_sent_ts DOUBLE PRECISION NOT NULL DEFAULT 0,
+    updated_at TIMESTAMPTZ NOT NULL DEFAULT now()
+);
 CREATE TABLE IF NOT EXISTS ai_mem_relations (
     guild_id BIGINT NOT NULL,
     user_id BIGINT NOT NULL,
@@ -238,6 +243,7 @@ class AIMemoryStore:
             "episodes": {},
             "relations": {},
             "outreach": {},
+            "outreach_global": {},
             "next_item_id": 1,
             "next_episode_id": 1,
         }
@@ -286,7 +292,8 @@ class AIMemoryStore:
                 data.get("version"), _SCHEMA_VERSION,
             )
             return
-        for key in ("users", "items", "episodes", "relations", "outreach"):
+        for key in ("users", "items", "episodes", "relations",
+                    "outreach", "outreach_global"):
             if isinstance(data.get(key), dict):
                 self._data[key] = data[key]
         self._data["next_item_id"] = int(data.get("next_item_id", 1))
@@ -925,6 +932,60 @@ class AIMemoryStore:
                 key, self._empty_outreach(guild_id, user_id))
             raw["do_not_contact"] = bool(value)
             raw["updated_at"] = _now()
+            self._persist_json()
+
+    # ------------------------------------------------------------------
+    # Global proactive slot (1 сообщение / 24ч на guild, атомарно)
+    # ------------------------------------------------------------------
+
+    async def claim_proactive_slot(
+        self, guild_id: int, *, min_interval: float = 86400.0
+    ) -> bool:
+        """Атомарно занять слот инициативного сообщения.
+
+        True — слот наш (можно отправлять); False — за последние
+        min_interval секунд уже была отправка (в т.ч. другим
+        процессом/репликой). Устойчиво к рестарту и конкурентным
+        вызовам: PG — один атомарный UPSERT; JSON — под asyncio.Lock
+        (single-process; для multi-process нужен PG).
+        """
+        now = _now()
+        cutoff = now - min_interval
+        if self._use_db:
+            row = await self._pg_fetchrow(
+                """
+                INSERT INTO ai_mem_outreach_global
+                    (guild_id, last_sent_ts, updated_at)
+                VALUES ($1, $2, now())
+                ON CONFLICT (guild_id) DO UPDATE SET
+                    last_sent_ts = $2, updated_at = now()
+                WHERE ai_mem_outreach_global.last_sent_ts < $3
+                RETURNING guild_id
+                """,
+                guild_id, now, cutoff,
+            )
+            return row is not None
+        async with self._lock:
+            last = float(
+                self._data["outreach_global"].get(str(guild_id), 0.0)
+            )
+            if last >= cutoff and last > 0:
+                return False
+            self._data["outreach_global"][str(guild_id)] = now
+            self._persist_json()
+            return True
+
+    async def release_proactive_slot(self, guild_id: int) -> None:
+        """Освободить слот после неудачной отправки."""
+        if self._use_db:
+            await self._pg_exec(
+                "UPDATE ai_mem_outreach_global SET last_sent_ts = 0, "
+                "updated_at = now() WHERE guild_id = $1",
+                guild_id,
+            )
+            return
+        async with self._lock:
+            self._data["outreach_global"][str(guild_id)] = 0.0
             self._persist_json()
 
     # ------------------------------------------------------------------

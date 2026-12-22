@@ -70,7 +70,8 @@ IGNORE_LONG_BACKOFF = 2592000.0  # 30 дней
 ACTIVITY_WINDOW = 21600.0        # 6 часов
 DEFAULT_ACTIVE_THRESHOLD = 30    # ответов ИИ за окно → бот «активен»
 DEFAULT_TICK_INTERVAL = 900.0    # проверка каждые 15 мин
-DEFAULT_CHANCE = 0.35
+DEFAULT_CHANCE = 0.25            # вероятность отправки за проверку
+GLOBAL_WINDOW = 86400.0          # ≤1 инициативное сообщение / 24ч на guild
 DEFAULT_IDLE_MIN = 7200.0        # мин. тишина ИИ перед инициативой (2ч)
 DEFAULT_USER_IDLE = 86400.0      # cooldown после активности юзера (24ч)
 DEFAULT_QUIET_START = 23
@@ -192,7 +193,34 @@ class ProactiveEngine:
         candidate = await self._pick_candidate()
         if candidate is None:
             return False
-        return await self._send_outreach(*candidate)
+        # Глобальный лимит: ≤1 инициативное / 24ч на guild.
+        # Атомарный claim в store — устойчив к рестарту и
+        # конкурентным процессам/репликам.
+        guild_id = candidate[0]
+        claim = getattr(self.store, "claim_proactive_slot", None)
+        if claim is not None:
+            try:
+                if not await claim(
+                    guild_id, min_interval=GLOBAL_WINDOW
+                ):
+                    return False
+            except Exception:
+                logger.debug("proactive slot claim failed",
+                             exc_info=True)
+                return False
+        try:
+            sent = await self._send_outreach(*candidate)
+        except Exception:
+            sent = False
+        if not sent and claim is not None:
+            # Отправка не состоялась — слот не сжигаем.
+            release = getattr(self.store, "release_proactive_slot", None)
+            if release is not None:
+                try:
+                    await release(guild_id)
+                except Exception:
+                    pass
+        return sent
 
     # ------------------------------------------------------------------
     # Условия
@@ -229,7 +257,12 @@ class ProactiveEngine:
     async def _pick_candidate(
         self,
     ) -> tuple[int, int, int] | None:
-        """(guild_id, user_id, channel_id) лучшего подходящего."""
+        """(guild_id, user_id, channel_id) случайного знакомого.
+
+        Получатель выбирается СЛУЧАЙНО среди всех подходящих
+        знакомых (не только «лучший»), с небольшим приоритетом
+        более близким отношениям: weight = 1 + score/max_score.
+        """
         try:
             guilds = self._known_guild_ids()
         except Exception:
@@ -240,7 +273,7 @@ class ProactiveEngine:
                 top = await self.store.top_relations(
                     guild_id,
                     min_familiarity=MIN_FAMILIARITY,
-                    limit=10,
+                    limit=50,
                 )
             except Exception:
                 continue
@@ -270,10 +303,24 @@ class ProactiveEngine:
                 )
         if not candidates:
             return None
-        candidates.sort(key=lambda c: c[0], reverse=True)
-        # Лёгкая естественность: выбор среди топ-3.
-        pool = candidates[:3]
-        _, guild_id, user_id, channel_id = self._rng.choice(pool)
+        # Взвешенно-случайный выбор: базовый вес 1.0 у всех,
+        # близкие отношения дают до ~2x веса — лёгкий приоритет,
+        # но не детерминированный «лучший».
+        max_score = max(c[0] for c in candidates)
+        weights = [
+            1.0 + (score / max_score if max_score > 0 else 0.0)
+            for score, *_ in candidates
+        ]
+        total = sum(weights)
+        pick = self._rng.random() * total
+        acc = 0.0
+        chosen = candidates[-1]
+        for c, w in zip(candidates, weights):
+            acc += w
+            if pick <= acc:
+                chosen = c
+                break
+        _, guild_id, user_id, channel_id = chosen
         return guild_id, user_id, channel_id
 
     @staticmethod

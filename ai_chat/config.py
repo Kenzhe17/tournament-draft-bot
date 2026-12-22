@@ -60,7 +60,7 @@ class AIChatConfig:
     memory_extract_every: int = 8
     proactive_enabled: bool = True
     proactive_interval: float = 900.0
-    proactive_chance: float = 0.35
+    proactive_chance: float = 0.25
     proactive_tz: str = "Asia/Almaty"
     proactive_quiet_start: int = 23
     proactive_quiet_end: int = 9
@@ -105,7 +105,7 @@ class AIChatConfig:
             ),
             proactive_enabled=_bool("AI_PROACTIVE_ENABLED", True),
             proactive_interval=_float("AI_PROACTIVE_INTERVAL", 900.0),
-            proactive_chance=_float("AI_PROACTIVE_CHANCE", 0.35),
+            proactive_chance=_float("AI_PROACTIVE_CHANCE", 0.25),
             proactive_tz=os.getenv(
                 "AI_PROACTIVE_TZ", "Asia/Almaty"
             ).strip() or "Asia/Almaty",

@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+import asyncio
+import random
 import time
 
 import pytest
@@ -407,3 +409,125 @@ async def test_min_cooldown_after_reply_blocks_next_outreach(env):
         store._persist_json()
     proactive._last_exchange = time.time() - 9000
     assert await proactive.tick() is False  # last_user_ts свежий
+
+
+# --- Глобальный лимит 1 сообщение / 24ч на сервер -----------------------------
+
+
+@pytest.mark.asyncio
+async def test_global_limit_one_per_24h(env):
+    """Два подходящих получателя — за 24ч уходит максимум одно."""
+    proactive, memory, provider, bot, channel, store = env
+    await _make_close_friend(store, U1)
+    await _make_close_friend(store, U2)
+    assert await proactive.tick() is True
+    assert len(channel.sent) == 1
+    # Слот занят: второй получатель в то же окно не проходит,
+    # даже если первый уже «отправлен» и pending висит.
+    assert await proactive.tick() is False
+    assert len(channel.sent) == 1
+
+
+@pytest.mark.asyncio
+async def test_global_limit_survives_restart(env, tmp_path):
+    """Новый экземпляр store на том же файле видит занятый слот."""
+    proactive, memory, provider, bot, channel, store = env
+    await _make_close_friend(store, U1)
+    await _make_close_friend(store, U2)
+    assert await proactive.tick() is True
+    store2 = AIMemoryStore(tmp_path / "ai_memory.json")
+    proactive.store = store2
+    assert await proactive.tick() is False
+    assert len(channel.sent) == 1
+
+
+@pytest.mark.asyncio
+async def test_global_limit_expires_after_24h(env):
+    proactive, memory, provider, bot, channel, store = env
+    await _make_close_friend(store, U1)
+    await _make_close_friend(store, U2)
+    assert await proactive.tick() is True
+    # Эмулируем прошедшие >24ч.
+    async with store._lock:
+        store._data["outreach_global"][str(G)] = time.time() - 90000
+        store._persist_json()
+    proactive._last_exchange = time.time() - 9000
+    assert await proactive.tick() is True
+    assert len(channel.sent) == 2
+
+
+@pytest.mark.asyncio
+async def test_concurrent_slot_claims_single_winner(store):
+    """Параллельные claim — ровно один победитель."""
+    results = await asyncio.gather(
+        store.claim_proactive_slot(G),
+        store.claim_proactive_slot(G),
+        store.claim_proactive_slot(G),
+    )
+    assert sum(1 for r in results if r) == 1
+    # После release слот снова доступен.
+    await store.release_proactive_slot(G)
+    assert await store.claim_proactive_slot(G) is True
+
+
+@pytest.mark.asyncio
+async def test_claim_blocked_within_window(store):
+    assert await store.claim_proactive_slot(G) is True
+    assert await store.claim_proactive_slot(G) is False
+    # Другой guild — свой слот.
+    assert await store.claim_proactive_slot(999) is True
+
+
+# --- Случайность и получатель --------------------------------------------------
+
+
+@pytest.mark.asyncio
+async def test_chance_gate_skips_sometimes(env):
+    """chance=0 — никогда; chance=1 — всегда (условия выполнены)."""
+    proactive, memory, provider, bot, channel, store = env
+    await _make_close_friend(store)
+    proactive._last_exchange = time.time() - 9000
+    proactive.chance = 0.0
+    assert await proactive.tick() is False
+    assert channel.sent == []
+    proactive.chance = 1.0
+    # Слот не сгорел на неудачной chance-проверке? chance проверяется
+    # ДО claim — слот свободен, отправка проходит.
+    assert await proactive.tick() is True
+
+
+@pytest.mark.asyncio
+async def test_recipient_random_among_acquaintances(env):
+    """Выбор случайный среди знакомых, не всегда «лучший»."""
+    proactive, memory, provider, bot, channel, store = env
+    # U1 — близкий, U2..U4 — знакомые с равными отношениями.
+    await _make_close_friend(store, U1)
+    for uid in (U2, 333, 444):
+        rel = await store.get_relation(G, uid)
+        rel.familiarity = 12
+        rel.affection = 0.1
+        rel.trust = 0.1
+        await store.save_relation(rel)
+        await store.touch_outreach_channel(G, uid, CH)
+    chosen = set()
+    for _ in range(40):
+        picked = await proactive._pick_candidate()
+        assert picked is not None
+        chosen.add(picked[1])
+    eligible = {U1, U2, 333, 444}
+    assert chosen <= eligible
+    assert len(chosen) > 1  # не детерминированный «лучший»
+
+
+@pytest.mark.asyncio
+async def test_failed_send_releases_slot(env):
+    """Если отправка не удалась — 24ч-слот не сгорает."""
+    proactive, memory, provider, bot, channel, store = env
+    await _make_close_friend(store)
+    # Ломаем канал: send бросает.
+    async def _boom(content, *, allowed_mentions=None):
+        raise RuntimeError("discord down")
+    channel.send = _boom
+    assert await proactive.tick() is False
+    # Слот освобождён — claim снова доступен.
+    assert await store.claim_proactive_slot(G) is True
