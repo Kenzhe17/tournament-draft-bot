@@ -84,6 +84,7 @@ CREATE TABLE IF NOT EXISTS ai_mem_outreach (
     ignored INTEGER NOT NULL DEFAULT 0,
     pending_msg_id BIGINT,
     pending_since DOUBLE PRECISION,
+    last_user_ts DOUBLE PRECISION,
     do_not_contact BOOLEAN NOT NULL DEFAULT FALSE,
     updated_at TIMESTAMPTZ NOT NULL DEFAULT now(),
     PRIMARY KEY (guild_id, user_id)
@@ -749,6 +750,7 @@ class AIMemoryStore:
             "ignored": 0,
             "pending_msg_id": 0,
             "pending_since": 0.0,
+            "last_user_ts": 0.0,
             "do_not_contact": False,
             "updated_at": 0.0,
         }
@@ -773,6 +775,7 @@ class AIMemoryStore:
                 "ignored": int(row["ignored"] or 0),
                 "pending_msg_id": int(row["pending_msg_id"] or 0),
                 "pending_since": float(row["pending_since"] or 0),
+                "last_user_ts": float(row["last_user_ts"] or 0),
                 "do_not_contact": bool(row["do_not_contact"]),
                 "updated_at": _parse_ts(row["updated_at"]),
             }
@@ -866,18 +869,28 @@ class AIMemoryStore:
             now = _now()
             if pending_since > 0:
                 ignored = 0 if now - pending_since <= 172800.0 else ignored + 1
+            now = _now()
             await self._pg_exec(
                 "UPDATE ai_mem_outreach SET ignored=$3, "
-                "pending_msg_id=NULL, pending_since=NULL, updated_at=now() "
+                "pending_msg_id=NULL, pending_since=NULL, "
+                "last_user_ts=$4, updated_at=now() "
                 "WHERE guild_id=$1 AND user_id=$2",
-                guild_id, user_id, ignored,
+                guild_id, user_id, ignored, now,
+            )
+            # Если записи ещё нет — создаём с last_user_ts.
+            await self._pg_exec(
+                "INSERT INTO ai_mem_outreach "
+                "(guild_id, user_id, last_user_ts, updated_at) "
+                "VALUES ($1,$2,$3,now()) "
+                "ON CONFLICT (guild_id, user_id) DO UPDATE SET "
+                "last_user_ts=$3, updated_at=now()",
+                guild_id, user_id, now,
             )
             return
         async with self._lock:
             key = self._ukey(guild_id, user_id)
-            raw = self._data["outreach"].get(key)
-            if raw is None:
-                return
+            raw = self._data["outreach"].setdefault(
+                key, self._empty_outreach(guild_id, user_id))
             now = _now()
             pending_since = float(raw.get("pending_since") or 0)
             if pending_since > 0:
@@ -887,6 +900,7 @@ class AIMemoryStore:
                     raw["ignored"] = int(raw.get("ignored", 0)) + 1
                 raw["pending_msg_id"] = 0
                 raw["pending_since"] = 0.0
+            raw["last_user_ts"] = now
             raw["updated_at"] = now
             self._persist_json()
 

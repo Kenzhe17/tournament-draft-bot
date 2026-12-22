@@ -17,8 +17,9 @@ CH = 555
 
 
 class FakeChannel:
-    def __init__(self, channel_id=CH):
+    def __init__(self, channel_id=CH, guild_id=G):
         self.id = channel_id
+        self.guild = FakeGuild(guild_id) if guild_id else None
         self.sent = []
 
     async def send(self, content, *, allowed_mentions=None):
@@ -297,3 +298,112 @@ async def test_handler_no_contact_intent(store):
     outreach = await store.get_outreach(G, U1)
     assert outreach["do_not_contact"] is True
     assert msg.replies
+
+
+# --- Дополнительные гейты (review round 2) ------------------------------------
+
+
+@pytest.mark.asyncio
+async def test_idle_gate_blocks_when_ai_active_recently(env):
+    proactive, memory, provider, bot, channel, store = env
+    await _make_close_friend(store)
+    proactive._last_exchange = time.time()  # ИИ секунду назад отвечал
+    assert await proactive.tick() is False
+    assert channel.sent == []
+
+
+@pytest.mark.asyncio
+async def test_idle_gate_passes_after_quiet(env):
+    proactive, memory, provider, bot, channel, store = env
+    await _make_close_friend(store)
+    proactive._last_exchange = time.time() - 8000  # > idle_min (7200)
+    assert await proactive.tick() is True
+
+
+@pytest.mark.asyncio
+async def test_user_recent_activity_blocks_outreach(env):
+    proactive, memory, provider, bot, channel, store = env
+    await _make_close_friend(store)
+    # Пользователь сам писал боту только что.
+    await proactive.note_exchange(G, U1, CH)
+    proactive._last_exchange = time.time() - 9000  # обходим idle-гейт
+    assert await proactive.tick() is False
+
+
+@pytest.mark.asyncio
+async def test_user_idle_expires(env):
+    proactive, memory, provider, bot, channel, store = env
+    await _make_close_friend(store)
+    await proactive.note_exchange(G, U1, CH)
+    async with store._lock:
+        raw = store._data["outreach"][f"{G}:{U1}"]
+        raw["last_user_ts"] = time.time() - 90000  # > 24ч
+        store._persist_json()
+    proactive._last_exchange = time.time() - 9000
+    assert await proactive.tick() is True
+
+
+@pytest.mark.asyncio
+async def test_dm_or_foreign_channel_rejected(env):
+    proactive, memory, provider, bot, channel, store = env
+    # Канал без guild (DM) — outreach не отправляется.
+    dm = FakeChannel(CH, guild_id=None)
+    proactive.bot._channels[CH] = dm
+    await _make_close_friend(store)
+    assert await proactive.tick() is False
+    assert dm.sent == []
+    # Чужой guild.
+    foreign = FakeChannel(CH, guild_id=999)
+    proactive.bot._channels[CH] = foreign
+    await store.set_do_not_contact(G, U1, False)
+    async with store._lock:
+        store._data["outreach"][f"{G}:{U1}"]["last_attempt_ts"] = 0
+        store._data["outreach"][f"{G}:{U1}"]["pending_since"] = 0
+        store._data["outreach"][f"{G}:{U1}"]["pending_msg_id"] = 0
+        store._persist_json()
+    assert await proactive.tick() is False
+    assert foreign.sent == []
+
+
+@pytest.mark.asyncio
+async def test_third_party_memory_rejected(store):
+    engine = MemoryEngine(store, provider=None)
+    provider = type("P", (), {
+        "calls": [],
+        "generate": lambda self, **kw: None,
+    })()
+    # Прямая проверка фильтра через _store_extraction.
+    await engine._store_extraction(G, U1, {
+        "facts": [
+            "другой пользователь любит кофе",
+            "other user is admin",
+            "сам любит чай",
+        ],
+        "events": [{"type": "x", "summary": "other member said hi",
+                    "significance": 1}],
+    })
+    items = await store.list_memories(G, U1)
+    contents = [i.content for i in items]
+    assert any("чай" in c for c in contents)
+    assert all("кофе" not in c and "admin" not in c for c in contents)
+    eps = await store.list_episodes(G, U1)
+    assert all("other member" not in e.summary for e in eps)
+
+
+@pytest.mark.asyncio
+async def test_min_cooldown_after_reply_blocks_next_outreach(env):
+    """После ответа юзера — user_idle cooldown даже если backoff прошёл."""
+    proactive, memory, provider, bot, channel, store = env
+    await _make_close_friend(store)
+    await proactive.tick()          # отправили
+    await proactive.note_exchange(G, U1, CH)  # юзер ответил
+    outreach = await store.get_outreach(G, U1)
+    assert outreach["pending_msg_id"] == 0
+    # Backoff обнуляем, чтобы проверить именно user_idle.
+    async with store._lock:
+        raw = store._data["outreach"][f"{G}:{U1}"]
+        raw["last_attempt_ts"] = 0
+        raw["attempts"] = 0
+        store._persist_json()
+    proactive._last_exchange = time.time() - 9000
+    assert await proactive.tick() is False  # last_user_ts свежий

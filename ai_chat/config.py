@@ -64,6 +64,8 @@ class AIChatConfig:
     proactive_tz: str = "Asia/Almaty"
     proactive_quiet_start: int = 23
     proactive_quiet_end: int = 9
+    proactive_idle_min: float = 7200.0
+    proactive_user_idle: float = 86400.0
 
     @classmethod
     def from_env(cls) -> "AIChatConfig":
@@ -109,4 +111,6 @@ class AIChatConfig:
             ).strip() or "Asia/Almaty",
             proactive_quiet_start=_int("AI_PROACTIVE_QUIET_START", 23),
             proactive_quiet_end=_int("AI_PROACTIVE_QUIET_END", 9),
+            proactive_idle_min=_float("AI_PROACTIVE_IDLE_MIN", 7200.0),
+            proactive_user_idle=_float("AI_PROACTIVE_USER_IDLE", 86400.0),
         )

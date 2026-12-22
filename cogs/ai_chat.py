@@ -50,6 +50,8 @@ class AIChatCog(commands.Cog):
             quiet_start=self.config.proactive_quiet_start,
             quiet_end=self.config.proactive_quiet_end,
             tz_name=self.config.proactive_tz,
+            idle_min=self.config.proactive_idle_min,
+            user_idle=self.config.proactive_user_idle,
         )
         self._proactive_task = None
         self.handler = AIChatHandler(

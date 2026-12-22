@@ -71,6 +71,8 @@ ACTIVITY_WINDOW = 21600.0        # 6 часов
 DEFAULT_ACTIVE_THRESHOLD = 30    # ответов ИИ за окно → бот «активен»
 DEFAULT_TICK_INTERVAL = 900.0    # проверка каждые 15 мин
 DEFAULT_CHANCE = 0.35
+DEFAULT_IDLE_MIN = 7200.0        # мин. тишина ИИ перед инициативой (2ч)
+DEFAULT_USER_IDLE = 86400.0      # cooldown после активности юзера (24ч)
 DEFAULT_QUIET_START = 23
 DEFAULT_QUIET_END = 9
 DEFAULT_TZ = "Asia/Almaty"
@@ -111,6 +113,8 @@ class ProactiveEngine:
         quiet_start: int = DEFAULT_QUIET_START,
         quiet_end: int = DEFAULT_QUIET_END,
         tz_name: str = DEFAULT_TZ,
+        idle_min: float = DEFAULT_IDLE_MIN,
+        user_idle: float = DEFAULT_USER_IDLE,
         rng: random.Random | None = None,
     ) -> None:
         self.store = store
@@ -123,13 +127,17 @@ class ProactiveEngine:
         self.active_threshold = active_threshold
         self.quiet_start = quiet_start
         self.quiet_end = quiet_end
+        self.idle_min = idle_min
+        self.user_idle = user_idle
         try:
             self._tz = ZoneInfo(tz_name)
         except Exception:
             self._tz = ZoneInfo("UTC")
         self._rng = rng or random.SystemRandom()
-        # Времена последних ответов ИИ (для гейта активности).
+        # Времена последних ответов ИИ (для гейта активности)
+        # и последнего любого взаимодействия (idle-гейт).
         self._ai_activity: deque[float] = deque()
+        self._last_exchange = 0.0
         self._task: asyncio.Task | None = None
 
     # ------------------------------------------------------------------
@@ -141,6 +149,7 @@ class ProactiveEngine:
     ) -> None:
         """Пользователь написал боту: активность + ответ на outreach."""
         self._ai_activity.append(time.time())
+        self._last_exchange = time.time()
         try:
             await self.store.note_user_activity(guild_id, user_id)
             if channel_id:
@@ -151,8 +160,10 @@ class ProactiveEngine:
             logger.debug("proactive note_exchange failed", exc_info=True)
 
     def note_ai_reply(self) -> None:
-        """ИИ ответил — учитываем в гейте активности."""
-        self._ai_activity.append(time.time())
+        """ИИ ответил — учитываем в гейте активности и idle."""
+        now = time.time()
+        self._ai_activity.append(now)
+        self._last_exchange = now
 
     async def run_loop(self) -> None:
         """Фоновый цикл проверок. Запускается cog'ом."""
@@ -172,6 +183,8 @@ class ProactiveEngine:
         if self._in_quiet_hours():
             return False
         if self._bot_is_active():
+            return False
+        if not self._idle_long_enough():
             return False
         if self._rng.random() > self.chance:
             return False
@@ -195,6 +208,16 @@ class ProactiveEngine:
         if self.quiet_start < self.quiet_end:
             return self.quiet_start <= hour < self.quiet_end
         return hour >= self.quiet_start or hour < self.quiet_end
+
+    def _idle_long_enough(self) -> bool:
+        """ИИ давно никто не трогал — или вообще никогда.
+
+        Если last_exchange=0 (бот ещё никому не отвечал с запуска
+        proactive) — считаем достаточно давно.
+        """
+        if self._last_exchange <= 0:
+            return True
+        return (time.time() - self._last_exchange) >= self.idle_min
 
     def _bot_is_active(self) -> bool:
         now = time.time()
@@ -236,6 +259,8 @@ class ProactiveEngine:
                     continue
                 if self._has_pending(outreach):
                     continue
+                if not self._user_idle_ok(outreach):
+                    continue
                 channel_id = int(outreach.get("last_channel_id") or 0)
                 if not channel_id:
                     continue
@@ -265,6 +290,13 @@ class ProactiveEngine:
             )
         return (time.time() - last) >= backoff
 
+    def _user_idle_ok(self, outreach: dict[str, Any]) -> bool:
+        """Пользователь недавно сам писал боту — не дёргаем его."""
+        last_user = float(outreach.get("last_user_ts") or 0)
+        if last_user <= 0:
+            return True
+        return (time.time() - last_user) >= self.user_idle
+
     @staticmethod
     def _has_pending(outreach: dict[str, Any]) -> bool:
         pending_since = float(outreach.get("pending_since") or 0)
@@ -287,6 +319,15 @@ class ProactiveEngine:
     ) -> bool:
         channel = await self._resolve_channel(channel_id)
         if channel is None:
+            return False
+        # Только guild-каналы этого сервера: никаких DM/чужих чатов.
+        ch_guild = getattr(channel, "guild", None)
+        ch_gid = getattr(ch_guild, "id", None)
+        if ch_gid != guild_id:
+            logger.info(
+                "proactive skip: channel %s guild mismatch "
+                "(got %s want %s)", channel_id, ch_gid, guild_id,
+            )
             return False
         about = await self.memory.build_user_context(
             guild_id, user_id
@@ -347,6 +388,11 @@ class ProactiveEngine:
             "proactive outreach sent guild=%s user=%s ch=%s",
             guild_id, user_id, channel_id,
         )
+        # Отправка — тоже активность ИИ: idle-гейт отсчитывает
+        # от неё, следующий proactive не раньше idle_min.
+        now = time.time()
+        self._ai_activity.append(now)
+        self._last_exchange = now
         return True
 
     async def _resolve_channel(self, channel_id: int):

@@ -672,7 +672,7 @@ class MemoryEngine:
                 if not isinstance(fact, str):
                     continue
                 content = sanitize_memory_text(fact)
-                if not content:
+                if not content or _is_third_party(content):
                     continue
                 kind = "fact"
                 if _looks_like_preference(content):
@@ -687,7 +687,7 @@ class MemoryEngine:
                 if not isinstance(ev, dict):
                     continue
                 summary = sanitize_memory_text(str(ev.get("summary", "")))
-                if not summary:
+                if not summary or _is_third_party(summary):
                     continue
                 try:
                     sig = int(ev.get("significance", 1))
@@ -703,7 +703,11 @@ class MemoryEngine:
         if isinstance(facts, list):
             patch = {}
             for fact in facts[:4]:
-                if isinstance(fact, str) and len(fact) <= 80:
+                if (
+                    isinstance(fact, str)
+                    and len(fact) <= 80
+                    and not _is_third_party(fact)
+                ):
                     patch[f"note_{len(patch)}"] = fact
             if patch:
                 await self.store.merge_profile(
@@ -778,6 +782,21 @@ def _offense_reason(text: str) -> str:
     if _MILD_INSULT_RE.search(low):
         return "rude or dismissive tone"
     return "unpleasant interaction"
+
+
+# Факты/события, явно про ДРУГИХ людей — не сохраняем: память
+# участника не должна превращаться в досье на третьих лиц.
+_THIRD_PARTY_RE = re.compile(
+    r"другой\s+(пользователь|участник|member|user)|"
+    r"другие\s+(пользователи|участники)|"
+    r"other\s+(user|member|person)|another\s+(user|member)|"
+    r"someone\s+else|third\s+party",
+    re.IGNORECASE,
+)
+
+
+def _is_third_party(content: str) -> bool:
+    return bool(_THIRD_PARTY_RE.search(content or ""))
 
 
 def _looks_like_preference(content: str) -> bool:
