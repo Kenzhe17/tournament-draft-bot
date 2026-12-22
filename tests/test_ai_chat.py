@@ -611,6 +611,23 @@ async def test_memory_respects_configured_limit():
 
 
 @pytest.mark.asyncio
+async def test_allowed_mentions_payload_is_serializable():
+    provider = FakeProvider("ок <@777>")
+    handler, _, bot_user = make_handler(provider=provider)
+    ai_message = FakeAIMessage(99, bot_user, "угадываю <@777>")
+    reference = FakeReference(resolved=ai_message)
+    message = FakeMessage(
+        content="а ещё?",
+        author=FakeAuthor(456),
+        reference=reference,
+    )
+
+    assert await handler.handle_message(message) is True
+    allowed = message.replies[0]["allowed_mentions"]
+    assert allowed.to_dict()["users"] == [777]
+
+
+@pytest.mark.asyncio
 async def test_provider_error_redacts_api_key():
     config = make_config(api_key="super-secret")
     provider = OpenAICompatibleProvider(config, "https://example.test/v1/chat/completions")
