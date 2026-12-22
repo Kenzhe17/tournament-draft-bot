@@ -657,7 +657,7 @@ def test_prompt_keeps_core_personality():
     [
         # 2. Короткие ответы, ответ перед шуткой
         "answer first, joke second",
-        "one sentence",
+        "one short sentence",
         "do not repeat the user's question",
         # 8. Эмодзи 0-1
         "0-1 emoji",
