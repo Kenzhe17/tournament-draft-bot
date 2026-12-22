@@ -276,7 +276,34 @@ async def test_build_context_for_shop_question():
     bot = FakeBot()
     text = await sc.build_server_context(bot, guild, "как работает магазин?")
     assert text is not None
-    assert "Магазин" in text or "магазин" in text
+    assert "не реализован" in text.lower()
+
+
+@pytest.mark.asyncio
+async def test_build_context_for_levels_question():
+    guild = make_guild()
+    bot = FakeBot()
+    text = await sc.build_server_context(bot, guild, "как повысить уровень?")
+    assert text is not None
+    assert "НЕ реализована" in text or "не реализован" in text.lower()
+
+
+@pytest.mark.asyncio
+async def test_build_context_for_tickets_question():
+    guild = make_guild()
+    bot = FakeBot()
+    text = await sc.build_server_context(bot, guild, "как создать тикет?")
+    assert text is not None
+    assert "не реализована" in text.lower()
+
+
+@pytest.mark.asyncio
+async def test_build_context_for_tournament_uses_create_command():
+    guild = make_guild()
+    bot = FakeBot()
+    text = await sc.build_server_context(bot, guild, "как работает турнир?")
+    assert text is not None
+    assert "/create" in text
 
 
 @pytest.mark.asyncio
