@@ -30,14 +30,29 @@ export default defineConfig({
     // Keep the app's own /editor route at the same URL: TanStack basepath "/"
     // means route "/editor" is served by FastAPI at /editor.
     router: { basepath: "/" },
-    // Static SPA shell: FastAPI serves index.html for /editor; all routing
-    // and rendering happen in the browser.
-    spa: {
+    // Prerender the real /editor route (not the SPA shell): the editor is
+    // SSR-safe — it renders a placeholder until mount — so the emitted
+    // index.html hydrates without mismatches. outputPath "/index.html"
+    // writes the document to the client root, where FastAPI serves it
+    // for /editor.
+    pages: [
+      {
+        path: "/editor",
+        prerender: {
+          enabled: true,
+          outputPath: "/index.html",
+          crawlLinks: false,
+          retryCount: 0,
+        },
+      },
+    ],
+    prerender: {
       enabled: true,
-      // Prerender the shell from the editor route itself: "/" only redirects
-      // to /editor and cannot produce the SPA fallback document.
-      maskPath: "/editor",
-      prerender: { outputPath: "/index" },
+      crawlLinks: false,
+      // Only the explicit /editor page: "/" is a client-side redirect and
+      // must not race it for the same index.html output.
+      autoStaticPathsDiscovery: false,
     },
+    sitemap: { enabled: false },
   },
 });

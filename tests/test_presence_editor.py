@@ -1,7 +1,7 @@
 """Статическая раздача Lovable Rich Presence Editor через FastAPI.
 
-Проверяем только frontend-слой: /editor отдаёт SPA shell, hashed assets
-лежат под /editor/assets и CSP разрешает inline bootstrap по sha256.
+Проверяем только frontend-слой: /editor отдаёт prerendered HTML, hashed
+assets лежат под /editor/assets и CSP разрешает inline bootstrap по sha256.
 """
 
 from __future__ import annotations
@@ -31,7 +31,7 @@ EDITOR = ROOT / "presence" / "web" / "editor"
 
 
 @pytest.mark.asyncio
-async def test_editor_index_serves_spa_shell_with_scoped_csp():
+async def test_editor_index_serves_prerendered_page_with_scoped_csp():
     transport = httpx.ASGITransport(app=app)
     async with httpx.AsyncClient(
         transport=transport, base_url="http://testserver"
@@ -52,7 +52,7 @@ async def test_editor_index_serves_spa_shell_with_scoped_csp():
     assert "cdn." not in body
 
     script_srcs = re.findall(r"<script[^>]+src=\"([^\"]+)\"", body)
-    assert script_srcs, "SPA shell must load the hashed client bundle"
+    assert script_srcs, "prerendered page must load the hashed client bundle"
     assert all(src.startswith("/editor/assets/") for src in script_srcs)
 
     csp = resp.headers["content-security-policy"]
@@ -80,10 +80,13 @@ def test_editor_build_assets_are_same_origin_files():
         rel = url.removeprefix("url(").removesuffix(")")
         assert (EDITOR / rel.removeprefix("/editor/")).exists(), rel
 
-    # Ни CSS, ни HTML не должны тянуть внешние ресурсы.
+    # Ни CSS, ни HTML не должны тянуть внешние ресурсы. Исключение —
+    # xmlns="http://www.w3.org/2000/svg" внутри инлайн-SVG (namespace URI,
+    # не сетевой запрос).
     assert "fonts.googleapis.com" not in css
     assert "fonts.gstatic.com" not in css
-    assert "http://" not in html and "https://" not in html
+    html_without_xmlns = html.replace("http://www.w3.org/2000/svg", "")
+    assert "http://" not in html_without_xmlns and "https://" not in html_without_xmlns
 
 
 @pytest.mark.asyncio
