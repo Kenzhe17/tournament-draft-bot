@@ -335,6 +335,7 @@ class AIChatHandler:
             reply_context=reply_context,
             random_member=random_member,
             memory=memory_entries,
+            author_id=message.author.id,
         )
 
         try:
