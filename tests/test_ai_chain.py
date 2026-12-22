@@ -166,6 +166,22 @@ async def test_rate_limit_cooldown(tmp_path):
 
 
 @pytest.mark.asyncio
+async def test_bad_request_cooldown_not_disable(tmp_path):
+    store = QuotaStore(tmp_path / "q.json")
+    bad = FakeSlotProvider(
+        [AIProviderError("400 bad", status=400)]
+    )
+    good = FakeSlotProvider(["ok"])
+    s1 = make_slot("gemini", provider=bad)
+    chain, clock = make_chain([s1, make_slot("groq", provider=good)], store)
+
+    assert await chain.generate(system="s", user="u", max_tokens=8) == "ok"
+    # 400 — cooldown 300s, а не постоянное отключение
+    assert not s1.disabled_reason
+    assert s1.cooldown_until == clock["t"] + 300
+
+
+@pytest.mark.asyncio
 async def test_daily_429_cooldown_until_midnight(tmp_path):
     store = QuotaStore(tmp_path / "q.json")
     limited = FakeSlotProvider(

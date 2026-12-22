@@ -189,14 +189,17 @@ class AIProviderChain(AIProvider):
                 self._cooldown_slot(
                     slot, exc.retry_after or _COOLDOWN_429
                 )
-        elif isinstance(exc, AIAuthError) or getattr(
-            exc, "status", None
-        ) == 400:
+        elif isinstance(exc, AIAuthError):
+            # 401/403 — проблема ключа/доступа: слот выключаем до рестарта.
             slot.disabled_reason = str(exc)[:160]
             logger.warning(
-                "AI slot %s disabled (auth/bad request): %s",
-                slot.key, exc,
+                "AI slot %s disabled (auth): %s", slot.key, exc
             )
+        elif getattr(exc, "status", None) == 400:
+            # 400 бывает специфичен для запроса (длинный промпт,
+            # неподдерживаемый параметр) — не выключаем навсегда,
+            # даём длинный cooldown и идём к следующему слоту.
+            self._cooldown_slot(slot, 300.0)
         else:
             self._cooldown_slot(slot, _COOLDOWN_ERROR)
         logger.info(
@@ -370,7 +373,7 @@ def build_provider_chain(
     AI_PROVIDER/AI_API_KEY/AI_MODEL (Groq по умолчанию).
     """
     store = store or QuotaStore(config.quota_file or None)
-    chain_spec = _env("AI_PROVIDER_CHAIN")
+    chain_spec = config.provider_chain or _env("AI_PROVIDER_CHAIN")
 
     slots: list[ProviderSlot] = []
     if chain_spec:
