@@ -96,6 +96,7 @@ class MinimalBot(CoreBot):
             "cogs.voice_control", # /voice, голосовые комнаты
             "cogs.presence",      # карточка #статусы
             "cogs.d8_panels",     # /d8panel info|roles|org|ratings_*
+            "cogs.ktoya",         # /ктоя — случайная фраза (CV2)
         ):
             try:
                 await self.load_extension(ext)
