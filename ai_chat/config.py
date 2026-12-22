@@ -55,6 +55,9 @@ class AIChatConfig:
     provider_chain: str = ""
     global_daily_limit: int = 1000
     quota_file: str = ""
+    memory_enabled: bool = True
+    memory_file: str = ""
+    memory_extract_every: int = 8
 
     @classmethod
     def from_env(cls) -> "AIChatConfig":
@@ -87,4 +90,9 @@ class AIChatConfig:
             provider_chain=os.getenv("AI_PROVIDER_CHAIN", "").strip(),
             global_daily_limit=_int("AI_GLOBAL_DAILY_LIMIT", 1000),
             quota_file=os.getenv("AI_QUOTA_FILE", "").strip(),
+            memory_enabled=_bool("AI_MEMORY_ENABLED", True),
+            memory_file=os.getenv("AI_MEMORY_FILE", "").strip(),
+            memory_extract_every=max(
+                1, _int("AI_MEMORY_EXTRACT_EVERY", 8, 1)
+            ),
         )

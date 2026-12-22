@@ -9,7 +9,9 @@ from discord.ext import commands
 from ai_chat.chain import build_provider_chain
 from ai_chat.config import AIChatConfig
 from ai_chat.handler import AIChatHandler
+from ai_chat.memory_engine import MemoryEngine
 from ai_chat.rate_limiter import AIRateLimiter
+from storage.ai_memory_store import AIMemoryStore
 
 logger = logging.getLogger(__name__)
 
@@ -26,8 +28,18 @@ class AIChatCog(commands.Cog):
             duplicate_window=self.config.duplicate_window,
             daily_limit=self.config.daily_limit,
         )
+        memory_store = AIMemoryStore(
+            self.config.memory_file or None
+        )
+        self.memory = MemoryEngine(
+            memory_store,
+            self.provider,
+            enabled=self.config.memory_enabled,
+            extract_every=self.config.memory_extract_every,
+        )
         self.handler = AIChatHandler(
-            bot, self.config, self.provider, self.limiter
+            bot, self.config, self.provider, self.limiter,
+            memory_engine=self.memory,
         )
         if not self.config.enabled:
             logger.info("AI Chat disabled (AI_ENABLED=false)")
@@ -51,6 +63,13 @@ class AIChatCog(commands.Cog):
                     self.config.provider,
                     self.config.model,
                 )
+
+    async def cog_load(self) -> None:
+        try:
+            backend = await self.memory.init()
+            logger.info("AI memory backend: %s", backend)
+        except Exception:
+            logger.warning("AI memory init failed", exc_info=True)
 
     @commands.Cog.listener()
     async def on_message(self, message) -> None:

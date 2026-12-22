@@ -27,6 +27,11 @@ from .provider import (
 )
 from .rate_limiter import AcquireStatus, AIRateLimiter
 
+from typing import TYPE_CHECKING
+
+if TYPE_CHECKING:
+    from .memory_engine import MemoryEngine
+
 logger = logging.getLogger(__name__)
 
 _MEMBER_PICK_RE = re.compile(
@@ -64,11 +69,13 @@ class AIChatHandler:
         config: AIChatConfig,
         provider: AIProvider | None,
         limiter: AIRateLimiter,
+        memory_engine: "MemoryEngine | None" = None,
     ) -> None:
         self.bot = bot
         self.config = config
         self.provider = provider
         self.limiter = limiter
+        self.memory = memory_engine
         self._mention_patterns: dict[int, re.Pattern[str]] = {}
         self._last_candidate: dict[int, int] = {}
         self._memory: dict[
@@ -304,6 +311,26 @@ class AIChatHandler:
         if len(text) > self.config.max_request_chars:
             text = text[: self.config.max_request_chars].rstrip()
 
+        # Управление памятью («что помнишь», «забудь», opt-out) —
+        # детерминированно, без вызова LLM.
+        if self.memory is not None:
+            try:
+                privacy_reply = await self.memory.handle_privacy_intent(
+                    message.guild.id,
+                    message.author.id,
+                    text,
+                    display_name=str(
+                        getattr(message.author, "display_name", "") or ""
+                    ),
+                )
+            except Exception:
+                logger.debug("AI memory privacy intent failed",
+                             exc_info=True)
+                privacy_reply = None
+            if privacy_reply is not None:
+                await self._send_text(message, privacy_reply)
+                return True
+
         if referenced_ai is not None:
             prompt_key = f"reply:{getattr(referenced_ai, 'id', 0)}:{text}"
         else:
@@ -322,6 +349,26 @@ class AIChatHandler:
         memory = self._memory_for(memory_key)
         memory_entries = list(memory) if memory is not None else None
         self._remember(memory_key, "user", text or "[ping]")
+
+        about_user = None
+        display_name = str(
+            getattr(message.author, "display_name", "") or ""
+        )
+        if self.memory is not None:
+            try:
+                await self.memory.record_user_message(
+                    message.guild.id,
+                    message.author.id,
+                    text or "",
+                    display_name=display_name,
+                )
+                about_user = await self.memory.build_user_context(
+                    message.guild.id,
+                    message.author.id,
+                    display_name=display_name,
+                )
+            except Exception:
+                logger.debug("AI memory context failed", exc_info=True)
 
         candidate_id = None
         if text and self._might_pick_member(text):
@@ -345,6 +392,7 @@ class AIChatHandler:
             memory=memory_entries,
             author_id=message.author.id,
             server_context=server_context,
+            about_user=about_user,
         )
 
         try:
@@ -381,6 +429,20 @@ class AIChatHandler:
         if not response:
             response = self._neutral_text(text or reply_context or "")
         self._remember(memory_key, "assistant", response)
+        if self.memory is not None:
+            try:
+                fresh_entries = list(memory) if memory is not None else [
+                    ("user", text or ""), ("assistant", response)
+                ]
+                self.memory.maybe_schedule_extraction(
+                    message.guild.id,
+                    message.author.id,
+                    fresh_entries,
+                    display_name=display_name,
+                )
+            except Exception:
+                logger.debug("AI memory extraction schedule failed",
+                             exc_info=True)
         await self._send_text(
             message,
             response,
