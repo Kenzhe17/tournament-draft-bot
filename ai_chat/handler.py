@@ -41,6 +41,8 @@ _FALLBACKS = {
     "en": "Give me a sec, I'm a bit lagging right now.",
 }
 
+_ANY_USER_MENTION_RE = re.compile(r"<@!?(\d+)>")
+
 
 class AIChatHandler:
     """Активация по mention/reply, подготовка промпта и отправка ответа."""
@@ -132,6 +134,11 @@ class AIChatHandler:
         message_id = getattr(reference, "message_id", None)
         if message_id is None:
             return None
+        ref_type = getattr(
+            reference, "type", discord.MessageReferenceType.default
+        )
+        if ref_type == discord.MessageReferenceType.forward:
+            return None
 
         referenced = self._as_message(getattr(reference, "resolved", None))
         if referenced is None:
@@ -191,6 +198,7 @@ class AIChatHandler:
         self,
         message: discord.Message,
         candidate_id: int | None,
+        referenced: object | None = None,
     ) -> set[int]:
         ids = {
             getattr(member, "id", None)
@@ -199,6 +207,12 @@ class AIChatHandler:
         ids.discard(None)
         if candidate_id is not None:
             ids.add(candidate_id)
+        if referenced is not None:
+            previous = getattr(referenced, "content", "") or ""
+            ids.update(
+                int(match.group(1))
+                for match in _ANY_USER_MENTION_RE.finditer(previous)
+            )
         return {int(user_id) for user_id in ids}
 
     def _neutral_text(self, source: str) -> str:
@@ -274,9 +288,10 @@ class AIChatHandler:
                 message.guild, message.author.id
             )
         random_member = f"<@{candidate_id}>" if candidate_id else None
+        reply_context = self._reply_context(referenced_ai)
         user_content = build_user_content(
             text=text,
-            reply_context=self._reply_context(referenced_ai),
+            reply_context=reply_context,
             random_member=random_member,
         )
 
@@ -289,12 +304,14 @@ class AIChatHandler:
         except AIProviderError as exc:
             logger.warning("AI provider error: %s", exc)
             if self._should_send_provider_error(exc):
-                await self._send_error_reply(message, text)
+                await self._send_error_reply(message, text or reply_context or "")
             return True
         finally:
             self.limiter.release()
 
-        allowed_ids = self._allowed_user_ids(message, candidate_id)
+        allowed_ids = self._allowed_user_ids(
+            message, candidate_id, referenced_ai
+        )
         response = clean_response(
             raw_response,
             max_chars=self.config.max_response_chars,
@@ -302,7 +319,7 @@ class AIChatHandler:
             bot_user_id=bot_id,
         )
         if not response:
-            response = self._neutral_text(text)
+            response = self._neutral_text(text or reply_context or "")
         await self._send_text(
             message,
             response,

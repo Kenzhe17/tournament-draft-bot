@@ -9,7 +9,11 @@ import discord
 import ai_chat.handler as handler_mod
 from ai_chat.config import AIChatConfig
 from ai_chat.handler import AIChatHandler
-from ai_chat.personality import clean_response, detect_language
+from ai_chat.personality import (
+    build_user_content,
+    clean_response,
+    detect_language,
+)
 from ai_chat.provider import OpenAICompatibleProvider, get_provider
 from ai_chat.rate_limiter import AcquireStatus, AIRateLimiter
 
@@ -195,6 +199,38 @@ async def test_reply_to_ai_message_continues_without_mention():
 
 
 @pytest.mark.asyncio
+async def test_forward_reference_to_ai_is_ignored():
+    handler, provider, bot_user = make_handler()
+    ai_message = FakeAIMessage(99, bot_user, "Какой фильм посмотреть?")
+    reference = FakeReference(resolved=ai_message)
+    reference.type = discord.MessageReferenceType.forward
+    message = FakeMessage(
+        content="Достать ножи",
+        author=FakeAuthor(456),
+        reference=reference,
+    )
+
+    assert await handler.handle_message(message) is False
+    assert provider.calls == []
+
+
+@pytest.mark.asyncio
+async def test_reply_continuation_keeps_previous_ai_mention_allowed():
+    provider = FakeProvider("Точно, <@777>!")
+    handler, _, bot_user = make_handler(provider=provider)
+    ai_message = FakeAIMessage(99, bot_user, "Подозреваю <@777>")
+    reference = FakeReference(resolved=ai_message)
+    message = FakeMessage(
+        content="а ещё?",
+        author=FakeAuthor(456),
+        reference=reference,
+    )
+
+    assert await handler.handle_message(message) is True
+    assert message.replies[0]["content"] == "Точно, <@777>!"
+
+
+@pytest.mark.asyncio
 async def test_reply_to_human_message_is_ignored():
     handler, provider, _ = make_handler()
     human_message = FakeAIMessage(99, FakeUser(456), "обычное сообщение")
@@ -312,6 +348,30 @@ def test_detect_language_basic():
     assert detect_language("сәлем, қалайсың") == "kk"
 
 
+@pytest.mark.parametrize(
+    "text",
+    [
+        "привет, как дела?",
+        "сәлем, қалайсың?",
+        "hello, how are you?",
+        "hello привет mixed",
+    ],
+)
+def test_build_user_content_preserves_language(text: str):
+    content = build_user_content(text=text)
+    assert text in content
+    assert "User message:" in content
+
+
+class FakeProviderResponse:
+    def __init__(self, status: int, body: str):
+        self.status = status
+        self._body = body
+
+    async def text(self) -> str:
+        return self._body
+
+
 def test_provider_payload_and_factory():
     config = make_config(api_key="secret")
     provider = OpenAICompatibleProvider(config, "https://example.test/v1/chat/completions")
@@ -323,3 +383,24 @@ def test_provider_payload_and_factory():
 
     assert get_provider(make_config(enabled=False, api_key="x")) is None
     assert get_provider(make_config(api_key="")) is None
+    assert get_provider(
+        make_config(provider="openai_compatible", base_url="")
+    ) is None
+    assert get_provider(
+        make_config(
+            provider="openai_compatible",
+            base_url="https://example.test/v1",
+        )
+    ) is not None
+
+
+@pytest.mark.asyncio
+async def test_provider_error_redacts_api_key():
+    config = make_config(api_key="super-secret")
+    provider = OpenAICompatibleProvider(config, "https://example.test/v1/chat/completions")
+    response = FakeProviderResponse(400, "invalid key super-secret")
+
+    error = await provider._error_for_status(response)
+
+    assert "super-secret" not in str(error)
+    assert "***" in str(error)

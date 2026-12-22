@@ -182,12 +182,16 @@ def get_provider(config: AIChatConfig) -> AIProvider | None:
     if not config.enabled or not config.api_key:
         return None
     provider = config.provider or "groq"
-    if provider in {"groq", "openai", "openai_compatible"}:
-        fallback = "https://api.groq.com/openai/v1"
-        if provider != "groq":
-            fallback = config.base_url or "https://api.openai.com/v1"
-        return OpenAICompatibleProvider(
-            config, _endpoint(config.base_url or fallback, fallback)
-        )
-    logger.warning("AI provider %r is not supported", provider)
-    return None
+    if provider == "groq":
+        base = config.base_url or "https://api.groq.com/openai/v1"
+    elif provider == "openai":
+        base = config.base_url or "https://api.openai.com/v1"
+    elif provider == "openai_compatible":
+        base = config.base_url
+        if not base:
+            logger.warning("AI_PROVIDER=openai_compatible requires AI_BASE_URL")
+            return None
+    else:
+        logger.warning("AI provider %r is not supported", provider)
+        return None
+    return OpenAICompatibleProvider(config, _endpoint(base, base))
