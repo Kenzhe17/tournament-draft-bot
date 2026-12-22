@@ -1,0 +1,326 @@
+"""editor_presence на настоящем PostgreSQL (pgserver).
+
+Покрывает: схему и CHECK-констрейнт state, FK-каскад от editor_auth,
+apply_presence end-to-end с мокнутым Discord (headless_session),
+идемпотентность по config_hash, version guard, stop_presence.
+"""
+
+from __future__ import annotations
+
+import asyncio
+import os
+import sys
+import time
+from datetime import UTC, datetime
+from pathlib import Path
+
+import pytest
+import pytest_asyncio
+
+os.environ.setdefault(
+    "TOKEN_ENCRYPTION_KEY",
+    "MDEyMzQ1Njc4OWFiY2RlZjAxMjM0NTY3ODlhYmNkZWY=",
+)
+os.environ.setdefault("DATABASE_URL", "postgresql://unused:unused@localhost/unused")
+os.environ.setdefault("PRESENCE_INTERNAL_TOKEN", "test-internal-token")
+os.environ.setdefault("PRESENCE_PUBLIC_URL", "http://test.local/status")
+os.environ.setdefault("DISCORD_CLIENT_ID", "999999999999999999")
+
+pgserver = pytest.importorskip("pgserver")
+asyncpg = pytest.importorskip("asyncpg")
+
+ROOT = Path(__file__).resolve().parent.parent
+sys.path.insert(0, str(ROOT))
+
+from presence.app import crypto, db as pdb  # noqa: E402
+from presence.app import discord_api, editor_publisher as ep  # noqa: E402
+from presence.app.config import SETTINGS as CFG  # noqa: E402
+import presence.app.config as pconfig  # noqa: E402
+
+pytestmark = pytest.mark.asyncio
+
+DID = "777777777777777777"
+SCOPE_FULL = "identify guilds sdk.social_layer_presence"
+SCOPE_OLD = "identify guilds"
+
+PAYLOAD = {
+    "config": {
+        "activityType": "playing",
+        "platform": "desktop",
+        "timer": {"mode": "off", "elapsedSeconds": 0, "durationSeconds": 0, "endAt": ""},
+        "name": "PG Game",
+        "details": "",
+        "state": "",
+        "partyCurrent": None,
+        "partyMax": None,
+        "statusDisplay": "name",
+        "largeImage": {"url": "", "upload": None},
+        "largeText": "",
+        "smallImage": {"url": "", "upload": None},
+        "smallText": "",
+        "buttons": [{"label": "Play"}, {"label": ""}],
+    },
+    "settings": {"hideWhenOffline": False},
+}
+
+
+@pytest.fixture(scope="module")
+def pg_uri(tmp_path_factory):
+    pgdata = tmp_path_factory.mktemp("pgdata_editor_presence")
+    srv = pgserver.get_server(str(pgdata))
+    return srv.get_uri()
+
+
+@pytest.fixture(scope="module")
+def patched_settings(pg_uri):
+    import dataclasses
+
+    mp = pytest.MonkeyPatch()
+    new = dataclasses.replace(CFG, database_url=pg_uri)
+    mp.setattr(pdb, "SETTINGS", new)
+    mp.setattr(pconfig, "SETTINGS", new)
+    yield new
+    mp.undo()
+
+
+@pytest_asyncio.fixture()
+async def pg(patched_settings):
+    await pdb.init()
+    await pdb.execute("DELETE FROM presence.editor_presence")
+    await pdb.execute("DELETE FROM presence.editor_auth")
+    yield
+    await pdb.close()
+
+
+async def _seed_auth(scope: str = SCOPE_FULL, did: str = DID) -> None:
+    await pdb.execute(
+        """INSERT INTO presence.editor_auth
+             (discord_id, username, access_token, refresh_token,
+              token_expires_at, scope)
+           VALUES ($1, $2, $3, $4, to_timestamp($5), $6)""",
+        did,
+        "pguser",
+        crypto.encrypt("access-token"),
+        crypto.encrypt("refresh-token"),
+        time.time() + 3600,
+        scope,
+    )
+
+
+def _patch_discord(monkeypatch, calls):
+    async def fake_headless(access, activity, session_token):
+        calls.append({"activity": activity, "session": session_token})
+        return discord_api.HeadlessResult(ok=True, session_token="sess-1", status=200)
+
+    async def fake_delete(access, session_token):
+        calls.append({"delete": session_token})
+        return True
+
+    monkeypatch.setattr(discord_api, "headless_session", fake_headless)
+    monkeypatch.setattr(discord_api, "headless_delete", fake_delete)
+    # Токен свежий — refresh не нужен.
+    monkeypatch.setattr(ep, "ensure_editor_token", _fresh_token)
+
+
+async def _fresh_token(auth):
+    return "access-token"
+
+
+async def _row(did: str = DID):
+    return await pdb.fetch_one(
+        "SELECT * FROM presence.editor_presence WHERE discord_id = $1", did
+    )
+
+
+# ------------------------------------------------------------------ schema
+
+
+async def test_schema_and_state_check(pg):
+    await _seed_auth()
+    row = await _row()
+    assert row is None
+    # Недопустимый state отклоняется CHECK-констрейнтом.
+    with pytest.raises(Exception):
+        await pdb.execute(
+            """INSERT INTO presence.editor_presence (discord_id, config, state)
+               VALUES ($1, '{}'::jsonb, 'bogus')""",
+            DID,
+        )
+
+
+async def test_cascade_delete(pg):
+    await _seed_auth()
+    await pdb.execute(
+        """INSERT INTO presence.editor_presence (discord_id, config, state)
+           VALUES ($1, '{}'::jsonb, 'idle')""",
+        DID,
+    )
+    await pdb.execute("DELETE FROM presence.editor_auth WHERE discord_id = $1", DID)
+    assert await _row() is None
+
+
+# --------------------------------------------------------------- apply
+
+
+async def test_apply_success(pg, monkeypatch):
+    await _seed_auth()
+    calls = []
+    _patch_discord(monkeypatch, calls)
+
+    state = await ep.apply_presence(DID, PAYLOAD, "https://discord.gg/riz3")
+    assert state["state"] == "active"
+    assert state["version"] == 1
+    assert state["published_version"] == 1
+    assert state["session_at"] is not None
+    assert len(calls) == 1
+
+    row = await _row()
+    assert row["state"] == "active"
+    assert row["version"] == 1
+    # session_token зашифрован — plaintext в БД нет.
+    assert "sess-1" not in (row["session_token"] or "")
+    assert crypto.decrypt(row["session_token"]) == "sess-1"
+    # activity — resolved payload.
+    activity = row["activity"]
+    if isinstance(activity, str):
+        import json
+
+        activity = json.loads(activity)
+    assert activity["name"] == "PG Game"
+    assert activity["application_id"] == ep.SETTINGS.discord_client_id
+    assert activity["buttons"] == [{"label": "Play", "url": "https://discord.gg/riz3"}]
+
+
+async def test_apply_idempotent_same_config(pg, monkeypatch):
+    await _seed_auth()
+    calls = []
+    _patch_discord(monkeypatch, calls)
+
+    first = await ep.apply_presence(DID, PAYLOAD, "https://discord.gg/riz3")
+    second = await ep.apply_presence(DID, PAYLOAD, "https://discord.gg/riz3")
+    assert first["state"] == second["state"] == "active"
+    assert second["version"] == first["version"]
+    # Вторая идентичная публикация не создаёт новую сессию.
+    assert len(calls) == 1
+
+
+async def test_apply_changed_config_bumps_version(pg, monkeypatch):
+    await _seed_auth()
+    calls = []
+    _patch_discord(monkeypatch, calls)
+
+    await ep.apply_presence(DID, PAYLOAD, "https://discord.gg/riz3")
+    changed = {
+        **PAYLOAD,
+        "config": {**PAYLOAD["config"], "name": "PG Game 2"},
+    }
+    state = await ep.apply_presence(DID, changed, "https://discord.gg/riz3")
+    assert state["version"] == 2
+    assert state["published_version"] == 2
+    assert len(calls) == 2
+    # Старая session переиспользуется (token передан в payload).
+    assert calls[1]["session"] == "sess-1"
+
+
+async def test_apply_reuses_timer_anchor(pg, monkeypatch):
+    """Повторная публикация того же config после stop сохраняет
+    timer_started_at — отсчёт не сбрасывается."""
+    await _seed_auth()
+    calls = []
+    _patch_discord(monkeypatch, calls)
+    timer_payload = {
+        **PAYLOAD,
+        "config": {
+            **PAYLOAD["config"],
+            "timer": {"mode": "count_up", "elapsedSeconds": 0, "durationSeconds": 0, "endAt": ""},
+        },
+    }
+    await ep.apply_presence(DID, timer_payload, "https://discord.gg/riz3")
+    first_anchor = (await _row())["timer_started_at"]
+    assert first_anchor is not None
+
+    await ep.stop_presence(DID)
+    await asyncio.sleep(0.05)
+    await ep.apply_presence(DID, timer_payload, "https://discord.gg/riz3")
+    second_anchor = (await _row())["timer_started_at"]
+    assert second_anchor == first_anchor
+
+
+async def test_apply_old_scope_rejected(pg):
+    await _seed_auth(scope=SCOPE_OLD)
+    with pytest.raises(ep.PublishError) as exc:
+        await ep.apply_presence(DID, PAYLOAD, "https://discord.gg/riz3")
+    assert exc.value.status_code == 403
+    assert exc.value.detail == "reauthorization_required"
+    # Никаких записей в editor_presence.
+    assert await _row() is None
+
+
+async def test_apply_no_auth_row(pg):
+    with pytest.raises(ep.PublishError) as exc:
+        await ep.apply_presence(DID, PAYLOAD, "https://discord.gg/riz3")
+    assert exc.value.status_code == 401
+
+
+async def test_apply_discord_failure_marks_failed(pg, monkeypatch):
+    await _seed_auth()
+
+    async def fake_headless(access, activity, session_token):
+        return discord_api.HeadlessResult(
+            ok=False, status=500, error="http_500", retry_after=0
+        )
+
+    monkeypatch.setattr(discord_api, "headless_session", fake_headless)
+    monkeypatch.setattr(ep, "ensure_editor_token", _fresh_token)
+
+    state = await ep.apply_presence(DID, PAYLOAD, "https://discord.gg/riz3")
+    assert state["state"] == "failed"
+    assert state["last_error"]
+    row = await _row()
+    assert row["config"] is not None  # конфиг сохранён
+
+
+# ------------------------------------------------------------------ stop
+
+
+async def test_stop_idle_idempotent(pg, monkeypatch):
+    await _seed_auth()
+    calls = []
+    _patch_discord(monkeypatch, calls)
+    state = await ep.stop_presence(DID)
+    assert state["state"] == "idle"
+    assert calls == []
+
+
+async def test_stop_active_drops_session(pg, monkeypatch):
+    await _seed_auth()
+    calls = []
+    _patch_discord(monkeypatch, calls)
+    await ep.apply_presence(DID, PAYLOAD, "https://discord.gg/riz3")
+    calls.clear()
+
+    state = await ep.stop_presence(DID)
+    assert state["state"] == "idle"
+    assert state["session_at"] is None
+    # headless_delete вызван с расшифрованным session token.
+    assert any(c.get("delete") == "sess-1" for c in calls)
+    row = await _row()
+    assert row["session_token"] is None
+    # Конфиг сохранён.
+    assert row["config"] is not None
+
+
+async def test_two_users_isolated(pg, monkeypatch):
+    did_b = "888888888888888888"
+    await _seed_auth(did=DID)
+    await _seed_auth(did=did_b)
+    calls = []
+    _patch_discord(monkeypatch, calls)
+
+    await ep.apply_presence(DID, PAYLOAD, "https://discord.gg/riz3")
+    await ep.apply_presence(did_b, PAYLOAD, "https://discord.gg/riz3")
+    assert len(calls) == 2
+    s1 = await ep.get_state(DID)
+    s2 = await ep.get_state(did_b)
+    assert s1["state"] == s2["state"] == "active"
+    assert s1["version"] == s2["version"] == 1

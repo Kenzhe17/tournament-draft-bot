@@ -142,7 +142,8 @@ async def test_auth_discord_redirects_to_discord(fake):
     assert resp.status_code == 302
     loc = resp.headers["location"]
     assert loc.startswith("https://discord.com/api/v10/oauth2/authorize?")
-    assert "scope=identify+guilds" in loc or "identify%20guilds" in loc.replace("+", "%20")
+    assert "sdk.social_layer_presence" in loc
+    assert "identify" in loc and "guilds" in loc
     assert "state=state-abc" in loc
     assert "code_challenge=challenge-xyz" in loc
     assert "redirect_uri=https%3A%2F%2Fpresence.example.test%2Fapi%2Feditor%2Fauth%2Fcallback" in loc

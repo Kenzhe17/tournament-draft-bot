@@ -168,9 +168,10 @@ CREATE TABLE IF NOT EXISTS presence.editor_oauth_states (
     created_at     timestamptz NOT NULL DEFAULT now()
 );
 
--- OAuth-токены Editor (identify+guilds) — НЕ presence.users: там лежат
--- токены со scope sdk.social_layer_presence для публикации, смешивать
--- нельзя (editor-токен не имеет права headless-session).
+-- OAuth-токены Editor (identify+guilds+sdk.social_layer_presence) —
+-- НЕ presence.users: там токены publish-контура /status-flow, контуры
+-- разделены, но оба могут публиковать headless-сессии (общий
+-- advisory lock presence-publish:{discord_id}).
 CREATE TABLE IF NOT EXISTS presence.editor_auth (
     discord_id        text PRIMARY KEY,
     username          text NOT NULL DEFAULT '',
@@ -212,6 +213,34 @@ CREATE INDEX IF NOT EXISTS presence_editor_presets_user_idx
     ON presence.editor_presets (discord_id);
 CREATE INDEX IF NOT EXISTS presence_editor_presets_user_updated_idx
     ON presence.editor_presets (discord_id, updated_at DESC);
+
+-- Custom Presence Editor: применённая пользователем конфигурация и
+-- состояние headless-сессии. config — {"config","settings"} как у
+-- пресетов; activity — последний resolved Discord payload (аудит).
+-- session_token хранится зашифрованным (Fernet). version растёт при
+-- каждой смене config_hash; published_version — что реально ушло в
+-- Discord. state: idle|publishing|active|failed|boost_lost.
+CREATE TABLE IF NOT EXISTS presence.editor_presence (
+    discord_id        text PRIMARY KEY
+        REFERENCES presence.editor_auth (discord_id) ON DELETE CASCADE,
+    config            jsonb NOT NULL,
+    activity          jsonb,
+    state             text NOT NULL DEFAULT 'idle'
+        CHECK (state IN ('idle','publishing','active','failed','boost_lost')),
+    session_token     text,
+    session_at        timestamptz,
+    timer_started_at  timestamptz,
+    version           bigint NOT NULL DEFAULT 0,
+    published_version bigint,
+    config_hash       text,
+    last_error        text,
+    fail_count        integer NOT NULL DEFAULT 0,
+    next_retry_at     timestamptz,
+    last_boost_check_at timestamptz,
+    boost_status      text,
+    created_at        timestamptz NOT NULL DEFAULT now(),
+    updated_at        timestamptz NOT NULL DEFAULT now()
+);
 """
 
 

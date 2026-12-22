@@ -19,8 +19,10 @@ logger = logging.getLogger(__name__)
 
 API = "https://discord.com/api/v10"
 OAUTH_SCOPE = "openid sdk.social_layer_presence"
-# Editor: профиль + список гильдий пользователя (для boost check).
-EDITOR_OAUTH_SCOPE = "identify guilds"
+# Editor: профиль + список гильдий + publish-capable scope для
+# headless-сессий Custom Presence. Старые токены только с identify+guilds
+# не проходят проверку scope в editor_publisher (reauthorization_required).
+EDITOR_OAUTH_SCOPE = "identify guilds sdk.social_layer_presence"
 
 _client: httpx.AsyncClient | None = None
 

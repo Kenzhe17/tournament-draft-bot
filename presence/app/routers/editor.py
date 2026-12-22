@@ -22,8 +22,9 @@ from datetime import UTC, datetime
 from fastapi import APIRouter, Request
 from fastapi.responses import JSONResponse, RedirectResponse, Response
 
-from .. import crypto, db, discord_api, editor, editor_presets
+from .. import crypto, db, discord_api, editor, editor_presets, editor_publisher
 from ..config import SETTINGS, base_path
+from ..worker import _refresh_invite_link
 
 logger = logging.getLogger(__name__)
 router = APIRouter(prefix="/api/editor", tags=["editor"])
@@ -462,3 +463,67 @@ async def member_presets(request: Request) -> JSONResponse:
         logger.exception("member presets list failed")
         return JSONResponse({"detail": "db_error"}, status_code=503)
     return JSONResponse({"presets": items})
+
+
+# ------------------------------------------------------- custom presence
+#
+# PUT применяет конфигурацию и публикует headless-session; GET — только
+# чтение состояния (без буста); DELETE — остановка (с бустом).
+# Scope sdk.social_layer_presence проверяется внутри publisher.
+
+
+@router.put("/presence")
+async def presence_apply(request: Request) -> JSONResponse:
+    if await _rate_limited(request, "presence-write", 20):
+        return JSONResponse({"detail": "rate_limited"}, status_code=429)
+    discord_id = await _require_boost(request)
+    if isinstance(discord_id, JSONResponse):
+        return discord_id
+    body = await _json_body(request)
+    if isinstance(body, JSONResponse):
+        return body
+    try:
+        payload = editor_presets.validate_payload(
+            {"config": body.get("config"), "settings": body.get("settings")}
+        )
+    except editor_presets.PresetError as exc:
+        return _preset_error(exc)
+    try:
+        invite_url = await _refresh_invite_link()
+        state = await editor_publisher.apply_presence(discord_id, payload, invite_url)
+    except editor_publisher.PublishError as exc:
+        return JSONResponse({"detail": exc.detail}, status_code=exc.status_code)
+    except Exception:  # noqa: BLE001
+        logger.exception("editor presence apply failed")
+        return JSONResponse({"detail": "db_error"}, status_code=503)
+    return JSONResponse(state)
+
+
+@router.get("/presence")
+async def presence_state(request: Request) -> JSONResponse:
+    if await _rate_limited(request, "presence-read", 60):
+        return JSONResponse({"detail": "rate_limited"}, status_code=429)
+    discord_id = await _require_session(request)
+    if isinstance(discord_id, JSONResponse):
+        return discord_id
+    try:
+        state = await editor_publisher.get_state(discord_id)
+    except Exception:  # noqa: BLE001
+        logger.exception("editor presence state failed")
+        return JSONResponse({"detail": "db_error"}, status_code=503)
+    return JSONResponse(state)
+
+
+@router.delete("/presence")
+async def presence_stop(request: Request) -> JSONResponse:
+    if await _rate_limited(request, "presence-write", 20):
+        return JSONResponse({"detail": "rate_limited"}, status_code=429)
+    discord_id = await _require_boost(request)
+    if isinstance(discord_id, JSONResponse):
+        return discord_id
+    try:
+        state = await editor_publisher.stop_presence(discord_id)
+    except Exception:  # noqa: BLE001
+        logger.exception("editor presence stop failed")
+        return JSONResponse({"detail": "db_error"}, status_code=503)
+    return JSONResponse(state)
