@@ -196,15 +196,10 @@ class AIChatHandler:
 
     def _allowed_user_ids(
         self,
-        message: discord.Message,
         candidate_id: int | None,
         referenced: object | None = None,
     ) -> set[int]:
-        ids = {
-            getattr(member, "id", None)
-            for member in (getattr(message, "mentions", []) or [])
-        }
-        ids.discard(None)
+        ids: set[int] = set()
         if candidate_id is not None:
             ids.add(candidate_id)
         if referenced is not None:
@@ -309,9 +304,7 @@ class AIChatHandler:
         finally:
             self.limiter.release()
 
-        allowed_ids = self._allowed_user_ids(
-            message, candidate_id, referenced_ai
-        )
+        allowed_ids = self._allowed_user_ids(candidate_id, referenced_ai)
         response = clean_response(
             raw_response,
             max_chars=self.config.max_response_chars,

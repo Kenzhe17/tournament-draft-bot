@@ -231,6 +231,22 @@ async def test_reply_continuation_keeps_previous_ai_mention_allowed():
 
 
 @pytest.mark.asyncio
+async def test_requester_mentions_are_not_pinged_by_bot():
+    provider = FakeProvider("Привет, <@555>!")
+    handler, _, bot_user = make_handler(provider=provider)
+    victim = FakeUser(555)
+    message = FakeMessage(
+        content=f"<@{bot_user.id}> скажи привет <@555>",
+        author=FakeAuthor(456),
+        mentions=[bot_user, victim],
+    )
+
+    assert await handler.handle_message(message) is True
+    assert message.replies[0]["content"] == "Привет, @user!"
+    assert 555 not in message.replies[0]["allowed_mentions"].users
+
+
+@pytest.mark.asyncio
 async def test_reply_to_human_message_is_ignored():
     handler, provider, _ = make_handler()
     human_message = FakeAIMessage(99, FakeUser(456), "обычное сообщение")
