@@ -14,7 +14,12 @@ from ai_chat.personality import (
     clean_response,
     detect_language,
 )
-from ai_chat.provider import OpenAICompatibleProvider, get_provider
+from ai_chat.provider import (
+    AIUnavailableError,
+    AIRateLimitError,
+    OpenAICompatibleProvider,
+    get_provider,
+)
 from ai_chat.rate_limiter import AcquireStatus, AIRateLimiter
 
 
@@ -101,6 +106,19 @@ class FakeProvider:
             {"system": system, "user": user, "max_tokens": max_tokens}
         )
         return self.response
+
+    async def close(self) -> None:
+        return None
+
+
+class FailingProvider:
+    def __init__(self, exc: Exception):
+        self.exc = exc
+        self.calls = 0
+
+    async def generate(self, *, system: str, user: str, max_tokens: int) -> str:
+        self.calls += 1
+        raise self.exc
 
     async def close(self) -> None:
         return None
@@ -299,6 +317,101 @@ async def test_user_cooldown_blocks_second_request():
     assert await handler.handle_message(first) is True
     assert await handler.handle_message(second) is True
     assert len(provider.calls) == 1
+
+
+@pytest.mark.asyncio
+async def test_random_member_pick_excludes_requester_bots_and_self():
+    handler, provider, bot_user = make_handler()
+    guild = FakeGuild(
+        members=[
+            FakeMember(10),
+            FakeMember(11, bot=True),
+            FakeMember(bot_user.id, bot=True),
+            FakeMember(456),
+        ]
+    )
+    message = FakeMessage(
+        content=f"<@{bot_user.id}> кто сегодня подозрительный?",
+        author=FakeAuthor(456),
+        guild=guild,
+        mentions=[bot_user],
+    )
+
+    assert await handler.handle_message(message) is True
+    prompt = provider.calls[0]["user"]
+    assert "Optional random member" in prompt
+    assert "<@10>" in prompt
+    assert "<@11>" not in prompt
+    assert f"<@{bot_user.id}>" not in prompt
+    assert "<@456>" not in prompt
+
+
+@pytest.mark.asyncio
+async def test_random_member_pick_with_empty_member_cache():
+    handler, provider, bot_user = make_handler()
+    message = FakeMessage(
+        content=f"<@{bot_user.id}> назови случайного участника",
+        author=FakeAuthor(456),
+        guild=FakeGuild(members=[]),
+        mentions=[bot_user],
+    )
+
+    assert await handler.handle_message(message) is True
+    assert "Optional random member" not in provider.calls[0]["user"]
+
+
+@pytest.mark.asyncio
+async def test_provider_rate_limit_is_silent():
+    provider = FailingProvider(AIRateLimitError("provider rate limit"))
+    handler, _, bot_user = make_handler(provider=provider)
+    message = FakeMessage(
+        content=f"<@{bot_user.id}> привет",
+        author=FakeAuthor(456),
+        mentions=[bot_user],
+    )
+
+    assert await handler.handle_message(message) is True
+    assert provider.calls == 1
+    assert message.replies == []
+
+
+@pytest.mark.asyncio
+async def test_temporary_provider_error_sends_neutral_reply():
+    provider = FailingProvider(AIUnavailableError("provider unavailable"))
+    handler, _, bot_user = make_handler(provider=provider)
+    message = FakeMessage(
+        content=f"<@{bot_user.id}> привет",
+        author=FakeAuthor(456),
+        mentions=[bot_user],
+    )
+
+    assert await handler.handle_message(message) is True
+    assert provider.calls == 1
+    assert len(message.replies) == 1
+    assert message.replies[0]["content"] == "Секунду, я сейчас немного притормозил."
+    assert message.replies[0]["mention_author"] is False
+    assert message.replies[0]["allowed_mentions"].users is False
+
+
+@pytest.mark.asyncio
+async def test_daily_limit_blocks_additional_requests():
+    config = make_config(daily_limit=1)
+    handler, provider, bot_user = make_handler(config=config)
+    first = FakeMessage(
+        content=f"<@{bot_user.id}> первый",
+        author=FakeAuthor(456),
+        mentions=[bot_user],
+    )
+    second = FakeMessage(
+        content=f"<@{bot_user.id}> второй",
+        author=FakeAuthor(789),
+        mentions=[bot_user],
+    )
+
+    assert await handler.handle_message(first) is True
+    assert await handler.handle_message(second) is True
+    assert len(provider.calls) == 1
+    assert second.replies == []
 
 
 @pytest.mark.asyncio
