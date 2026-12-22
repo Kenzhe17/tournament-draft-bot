@@ -591,12 +591,20 @@ async def _set_state(
 
 
 async def apply_presence(
-    discord_id: str, payload: dict[str, Any], invite_url: str | None
+    discord_id: str,
+    payload: dict[str, Any],
+    invite_url: str | None,
+    *,
+    expected_hash: str | None = None,
 ) -> dict[str, Any]:
     """Применить конфигурацию: проверить scope, сохранить, опубликовать.
 
     Вызывается под _require_boost в роутере; scope проверяется здесь —
     publish не должен зависеть от того, какой endpoint позвал.
+
+    expected_hash (auto-switch): под lock сверяем config_hash текущей
+    строки — если пользователь успел применить другую конфигурацию,
+    возвращаем её состояние без публикации (ручное действие важнее).
     """
     auth = await _editor_auth(discord_id)
     if auth is None:
@@ -613,6 +621,13 @@ async def apply_presence(
         )
         try:
             existing = await _row(conn, discord_id)
+            if (
+                expected_hash is not None
+                and (existing is None or existing.get("config_hash") != expected_hash)
+            ):
+                # Auto-switch: конфигурация изменилась с момента выбора
+                # (ручной Apply/Stop) — не перезаписываем.
+                return state_payload(existing)
             now = time.time()
             if (
                 existing is not None

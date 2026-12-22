@@ -6,7 +6,8 @@ import asyncio
 import logging
 import time
 
-from . import catalog, db, discord_api, editor_publisher, presence
+from . import (catalog, db, discord_api, editor_autoswitch,
+               editor_publisher, presence)
 from .config import SETTINGS
 
 logger = logging.getLogger(__name__)
@@ -207,11 +208,32 @@ async def _tick() -> None:
             except Exception:  # noqa: BLE001
                 logger.exception("publish failed for %s", row["discord_id"])
 
+    # Auto-switch Presets: до heartbeat — если пресет сменился,
+    # heartbeat в этом же тике увидит свежую session_at и не будет
+    # репаблишить устаревший конфиг второй раз.
     try:
-        custom_invite = await _refresh_invite_link() if custom_rows else None
+        auto_ids = await editor_autoswitch.due_discord_ids()
+    except Exception:  # noqa: BLE001
+        logger.exception("autoswitch due query failed")
+        auto_ids = []
+
+    try:
+        custom_invite = (
+            await _refresh_invite_link() if (custom_rows or auto_ids) else None
+        )
     except Exception:  # noqa: BLE001
         logger.exception("invite refresh for custom presence failed")
         custom_invite = None
+
+    async def _auto_one(discord_id: str) -> None:
+        async with sem:
+            try:
+                await editor_autoswitch.maybe_switch(discord_id, custom_invite)
+            except Exception:  # noqa: BLE001
+                logger.exception("autoswitch failed for %s", discord_id)
+
+    if auto_ids:
+        await asyncio.gather(*(_auto_one(d) for d in auto_ids))
 
     async def _custom_one(row) -> None:
         async with sem:

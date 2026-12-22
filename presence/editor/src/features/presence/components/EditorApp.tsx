@@ -26,6 +26,7 @@ import { copyText } from "../clipboard";
 import {
   createPreset,
   deletePreset,
+  getAutoSwitch,
   getDiscordLoginUrl,
   getEditorSession,
   getPresenceState,
@@ -33,8 +34,11 @@ import {
   listPresets,
   logout,
   publishPresence,
+  saveAutoSwitch,
   stopPresence,
   updatePreset,
+  type AutoSwitchSettings,
+  type AutoSwitchUpdate,
   type EditorSession,
   type PresenceStatus,
 } from "../presence-api";
@@ -51,6 +55,7 @@ import {
 import { useEditorHistory } from "../use-editor-history";
 import { hasErrors, validateConfig, type Errors } from "../validation";
 import { ActivityDetailsCard, type Tool } from "./ActivityDetailsCard";
+import { AutoSwitchCard } from "./AutoSwitchCard";
 import { ImagesButtonsCard } from "./ImagesButtonsCard";
 import { PresetsCard } from "./PresetsCard";
 import { ProfilePreview } from "./ProfilePreview";
@@ -86,6 +91,9 @@ export function EditorApp() {
   const [presence, setPresence] = useState<PresenceStatus | null>(null);
   const [presenceBusy, setPresenceBusy] = useState(false);
   const [session, setSession] = useState<EditorSession | null>(null);
+  const [autoSwitch, setAutoSwitch] = useState<AutoSwitchSettings | null>(null);
+  const [autoBusy, setAutoBusy] = useState(false);
+  const [autoError, setAutoError] = useState<string | null>(null);
   const hydrated = useRef(false);
 
   // Load the saved draft, presets and an optional shared template once, in the browser.
@@ -143,6 +151,13 @@ export function EditorApp() {
     }): Preset => ({ id: p.id, name: p.name, config: p.config, updatedAt: p.updatedAt }),
     [],
   );
+
+  const refreshAutoSwitch = useCallback(async () => {
+    const r = await getAutoSwitch();
+    if (r.ok) setAutoSwitch(r.settings);
+    else if (r.error === "unauthorized") refreshSession();
+    // Ошибки чтения не блокируют редактор — карточка просто не рисуется.
+  }, [refreshSession]);
 
   const refreshPresets = useCallback(async (): Promise<boolean> => {
     const r = await listPresets();
@@ -211,6 +226,7 @@ export function EditorApp() {
     if (sessionKey === null) {
       setPresets([]);
       setActivePresetId(null);
+      setAutoSwitch(null);
       return;
     }
     let cancelled = false;
@@ -227,6 +243,11 @@ export function EditorApp() {
     });
     void getPresenceState().then((s) => {
       if (!cancelled) setPresence(s);
+    });
+    void getAutoSwitch().then((r) => {
+      if (cancelled) return;
+      if (r.ok) setAutoSwitch(r.settings);
+      else if (r.error === "unauthorized") refreshSession();
     });
     return () => {
       cancelled = true;
@@ -293,6 +314,7 @@ export function EditorApp() {
             : "Статус применён — Discord ещё не подтвердил",
         );
         void getPresenceState().then(setPresence);
+        void refreshAutoSwitch();
       } else {
         toast.error(result.message, {
           description:
@@ -316,6 +338,7 @@ export function EditorApp() {
         setPresence((p) => (p ? { ...p, state: result.state } : p));
         toast.message("Статус остановлен");
         void getPresenceState().then(setPresence);
+        void refreshAutoSwitch();
       } else {
         toast.error(result.message);
         if (result.reason === "unauthorized") refreshSession();
@@ -460,9 +483,28 @@ export function EditorApp() {
       }
       setPresets((prev) => prev.filter((p) => p.id !== id));
       setActivePresetId((cur) => (cur === id ? null : cur));
+      void refreshAutoSwitch();
       toast.message("Пресет удалён");
     } finally {
       setPresetBusy(false);
+    }
+  };
+
+  const saveAutoSwitchSettings = async (update: AutoSwitchUpdate) => {
+    if (locked || autoBusy) return;
+    setAutoBusy(true);
+    setAutoError(null);
+    try {
+      const r = await saveAutoSwitch(update);
+      if (r.ok) {
+        setAutoSwitch(r.settings);
+        toast.success("Настройки автопереключения сохранены");
+      } else {
+        setAutoError(r.message);
+        if (r.error === "unauthorized") refreshSession();
+      }
+    } finally {
+      setAutoBusy(false);
     }
   };
 
@@ -596,6 +638,17 @@ export function EditorApp() {
               onDelete={(id) => void deletePresetById(id)}
               />
             </fieldset>
+            {autoSwitch ? (
+              <fieldset disabled={locked} className="m-0 border-0 p-0">
+                <AutoSwitchCard
+                  settings={autoSwitch}
+                  presets={presets}
+                  busy={autoBusy}
+                  error={autoError}
+                  onSave={(u) => void saveAutoSwitchSettings(u)}
+                />
+              </fieldset>
+            ) : null}
           </div>
         </main>
       )}

@@ -22,7 +22,8 @@ from datetime import UTC, datetime
 from fastapi import APIRouter, Request
 from fastapi.responses import JSONResponse, RedirectResponse, Response
 
-from .. import crypto, db, discord_api, editor, editor_presets, editor_publisher
+from .. import (crypto, db, discord_api, editor, editor_autoswitch,
+                editor_presets, editor_publisher)
 from ..config import SETTINGS, base_path
 from ..worker import _refresh_invite_link
 
@@ -446,6 +447,9 @@ async def presets_delete(request: Request, preset_id: str) -> JSONResponse:
         return JSONResponse({"detail": "db_error"}, status_code=503)
     if not deleted:
         return JSONResponse({"detail": "not_found"}, status_code=404)
+    # Удалённый пресет не должен оставаться активной ссылкой
+    # в правилах Auto-switch.
+    await editor_autoswitch.detach_preset(discord_id, preset_id)
     return JSONResponse({"ok": True})
 
 
@@ -496,6 +500,9 @@ async def presence_apply(request: Request) -> JSONResponse:
     except Exception:  # noqa: BLE001
         logger.exception("editor presence apply failed")
         return JSONResponse({"detail": "db_error"}, status_code=503)
+    # Ручной Apply приостанавливает Auto-switch до пересохранения
+    # настроек — автоматизация не перезаписывает действия пользователя.
+    await editor_autoswitch.note_manual_action(discord_id)
     return JSONResponse(state)
 
 
@@ -526,4 +533,5 @@ async def presence_stop(request: Request) -> JSONResponse:
     except Exception:  # noqa: BLE001
         logger.exception("editor presence stop failed")
         return JSONResponse({"detail": "db_error"}, status_code=503)
+    await editor_autoswitch.note_manual_action(discord_id)
     return JSONResponse(state)

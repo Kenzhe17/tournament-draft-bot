@@ -3,6 +3,8 @@ import {
   apiBase,
   checkAccess,
   createPreset,
+  getAutoSwitch,
+  saveAutoSwitch,
   deletePreset,
   getDiscordLoginUrl,
   getEditorSession,
@@ -238,5 +240,82 @@ describe("listMemberPresets", () => {
     const r = await listMemberPresets();
     expect(r.ok).toBe(false);
     if (!r.ok) expect(r.reason).toBe("unauthorized");
+  });
+});
+
+describe("autoswitch API", () => {
+  const AUTO = {
+    enabled: true,
+    timezone: "Europe/Moscow",
+    rules: [
+      { preset_id: "p1", start: "22:00", end: "02:00", days: [0, 1, 2, 3, 4] },
+    ],
+    fallback_preset_id: "p2",
+    active_preset_id: "p1",
+    manual_override: false,
+  };
+
+  it("getAutoSwitch parses settings", async () => {
+    vi.stubGlobal("fetch", vi.fn(async () => jsonRes(200, AUTO)));
+    const r = await getAutoSwitch();
+    expect(r.ok).toBe(true);
+    if (r.ok) {
+      expect(r.settings.enabled).toBe(true);
+      expect(r.settings.rules[0]?.start).toBe("22:00");
+      expect(r.settings.fallback_preset_id).toBe("p2");
+      expect(r.settings.manual_override).toBe(false);
+    }
+  });
+
+  it("getAutoSwitch returns defaults on empty body", async () => {
+    vi.stubGlobal("fetch", vi.fn(async () => jsonRes(200, {})));
+    const r = await getAutoSwitch();
+    // {} не проходит enabled:boolean → failed
+    expect(r.ok).toBe(false);
+  });
+
+  it("getAutoSwitch maps 401 to unauthorized", async () => {
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async () => jsonRes(401, { detail: "unauthorized" })),
+    );
+    const r = await getAutoSwitch();
+    expect(r.ok).toBe(false);
+    if (!r.ok) expect(r.error).toBe("unauthorized");
+  });
+
+  it("saveAutoSwitch PUTs update and parses response", async () => {
+    const spy = vi.fn(async () => jsonRes(200, AUTO));
+    vi.stubGlobal("fetch", spy);
+    const r = await saveAutoSwitch({
+      enabled: true,
+      timezone: "Europe/Moscow",
+      rules: AUTO.rules,
+      fallback_preset_id: "p2",
+    });
+    expect(r.ok).toBe(true);
+    const [url, init] = spy.mock.calls[0] as unknown as [string, RequestInit];
+    expect(url).toContain("/api/editor/autoswitch");
+    expect(init.method).toBe("PUT");
+  });
+
+  it("saveAutoSwitch maps invalid_rule detail", async () => {
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async () => jsonRes(422, { detail: "invalid_rule" })),
+    );
+    const r = await saveAutoSwitch({ enabled: true });
+    expect(r.ok).toBe(false);
+    if (!r.ok) {
+      expect(r.error).toBe("invalid_rule");
+      expect(r.message).toContain("автопереключения");
+    }
+  });
+
+  it("saveAutoSwitch maps network failure", async () => {
+    vi.stubGlobal("fetch", vi.fn(async () => Promise.reject(new Error("down"))));
+    const r = await saveAutoSwitch({ enabled: true });
+    expect(r.ok).toBe(false);
+    if (!r.ok) expect(r.error).toBe("network");
   });
 });

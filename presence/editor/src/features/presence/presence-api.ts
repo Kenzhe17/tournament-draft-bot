@@ -448,6 +448,10 @@ export type PresetErrorCode =
   | "invalid_config"
   | "payload_too_large"
   | "nothing_to_update"
+  | "invalid_timezone"
+  | "invalid_rule"
+  | "invalid_settings"
+  | "unknown_preset"
   | "rate_limited"
   | "db_error"
   | "network"
@@ -478,6 +482,10 @@ const PRESET_MESSAGES: Record<PresetErrorCode, string> = {
   invalid_config: "Некорректная конфигурация пресета",
   payload_too_large: "Пресет слишком большой — уменьшите картинки",
   nothing_to_update: "Нечего обновлять",
+  invalid_timezone: "Некорректный часовой пояс",
+  invalid_rule: "Некорректное правило автопереключения",
+  invalid_settings: "Некорректные настройки автопереключения",
+  unknown_preset: "Правило ссылается на несуществующий пресет",
   rate_limited: "Слишком много запросов — подождите минуту",
   db_error: "Ошибка сервера — попробуйте позже",
   network: "Нет соединения с сервисом Райз",
@@ -644,6 +652,113 @@ export async function deletePreset(id: string): Promise<PresetDeleteResult> {
       return { ok: false, ...fail };
     }
     return { ok: true };
+  } catch {
+    return { ok: false, error: "network", message: PRESET_MESSAGES.network };
+  }
+}
+
+// -------------------------------------------------------- autoswitch API
+
+export interface AutoSwitchRule {
+  preset_id: string;
+  /** "HH:MM" локального времени; start>end — интервал через полночь. */
+  start: string;
+  end: string;
+  /** Дни недели: 0=Пн … 6=Вс. Интервал через полночь относится к дню начала. */
+  days: number[];
+}
+
+export interface AutoSwitchSettings {
+  enabled: boolean;
+  timezone: string;
+  rules: AutoSwitchRule[];
+  fallback_preset_id: string | null;
+  /** Какой пресет сейчас применён автоматикой (для UI). */
+  active_preset_id: string | null;
+  /** Ручной Apply/Stop приостановил автоматизацию до пересохранения. */
+  manual_override: boolean;
+}
+
+export type AutoSwitchResult =
+  | { ok: true; settings: AutoSwitchSettings }
+  | { ok: false; error: PresetErrorCode; message: string };
+
+function parseAutoSwitch(data: unknown): AutoSwitchSettings | null {
+  if (!isRec(data) || typeof data["enabled"] !== "boolean") return null;
+  const rawRules = Array.isArray(data["rules"]) ? data["rules"] : [];
+  const rules: AutoSwitchRule[] = [];
+  for (const item of rawRules) {
+    if (!isRec(item) || typeof item["preset_id"] !== "string") continue;
+    rules.push({
+      preset_id: item["preset_id"],
+      start: typeof item["start"] === "string" ? item["start"] : "00:00",
+      end: typeof item["end"] === "string" ? item["end"] : "00:00",
+      days: Array.isArray(item["days"])
+        ? item["days"].filter((d): d is number => typeof d === "number")
+        : [],
+    });
+  }
+  return {
+    enabled: data["enabled"],
+    timezone: typeof data["timezone"] === "string" ? data["timezone"] : "UTC",
+    rules,
+    fallback_preset_id:
+      typeof data["fallback_preset_id"] === "string"
+        ? data["fallback_preset_id"]
+        : null,
+    active_preset_id:
+      typeof data["active_preset_id"] === "string"
+        ? data["active_preset_id"]
+        : null,
+    manual_override: data["manual_override"] === true,
+  };
+}
+
+/** Настройки Auto-switch. Чтение — сессия, буст не нужен. */
+export async function getAutoSwitch(): Promise<AutoSwitchResult> {
+  try {
+    const res = await fetch(`${apiBase()}/autoswitch`, { credentials: "include" });
+    if (!res.ok) {
+      const fail = await presetFail(res);
+      return { ok: false, ...fail };
+    }
+    const settings = parseAutoSwitch(await res.json());
+    if (!settings) {
+      return { ok: false, error: "failed", message: PRESET_MESSAGES.failed };
+    }
+    return { ok: true, settings };
+  } catch {
+    return { ok: false, error: "network", message: PRESET_MESSAGES.network };
+  }
+}
+
+export interface AutoSwitchUpdate {
+  enabled?: boolean;
+  timezone?: string;
+  rules?: AutoSwitchRule[];
+  fallback_preset_id?: string | null;
+}
+
+/** Сохранить настройки Auto-switch. Требует активный буст. */
+export async function saveAutoSwitch(
+  update: AutoSwitchUpdate,
+): Promise<AutoSwitchResult> {
+  try {
+    const res = await fetch(`${apiBase()}/autoswitch`, {
+      method: "PUT",
+      credentials: "include",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(update),
+    });
+    if (!res.ok) {
+      const fail = await presetFail(res);
+      return { ok: false, ...fail };
+    }
+    const settings = parseAutoSwitch(await res.json());
+    if (!settings) {
+      return { ok: false, error: "failed", message: PRESET_MESSAGES.failed };
+    }
+    return { ok: true, settings };
   } catch {
     return { ok: false, error: "network", message: PRESET_MESSAGES.network };
   }

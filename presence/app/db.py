@@ -272,6 +272,26 @@ CREATE TABLE IF NOT EXISTS presence.editor_images (
 );
 CREATE INDEX IF NOT EXISTS presence_editor_images_user_idx
     ON presence.editor_images (discord_id, created_at DESC);
+
+-- Auto-switch Presets: автоматическое применение пресетов по
+-- времени/дням в timezone пользователя. rules jsonb — упорядоченный
+-- список {preset_id, start, end (минуты), days[0..6]}; порядок
+-- массива = приоритет. fallback_preset_id — пресет по умолчанию.
+-- active_preset_id — что сейчас применено автоматикой (для UI).
+-- manual_override — ручной Apply/Stop приостановил автоматизацию до
+-- повторного сохранения настроек.
+CREATE TABLE IF NOT EXISTS presence.editor_autoswitch (
+    discord_id        text PRIMARY KEY
+        REFERENCES presence.editor_auth (discord_id) ON DELETE CASCADE,
+    enabled           boolean NOT NULL DEFAULT false,
+    timezone          text NOT NULL DEFAULT 'UTC',
+    fallback_preset_id uuid,
+    rules             jsonb NOT NULL DEFAULT '[]'::jsonb,
+    active_preset_id  uuid,
+    manual_override   boolean NOT NULL DEFAULT false,
+    created_at        timestamptz NOT NULL DEFAULT now(),
+    updated_at        timestamptz NOT NULL DEFAULT now()
+);
 """
 
 
