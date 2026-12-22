@@ -111,8 +111,14 @@ def _win_delta(diff: float) -> int:
     return round(20 * _clamp(1 - diff / 200, 0.5, 1.5))
 
 
+# V4: поражение смягчено на 40% — LOSS_MULTIPLIER=0.60.
+# При diff=0: победа +20, поражение −12.
+LOSS_MULTIPLIER = 0.60
+
+
 def _loss_delta(diff: float) -> int:
-    return -round(20 * _clamp(1 + diff / 200, 0.5, 1.5))
+    return -round(
+        20 * _clamp(1 + diff / 200, 0.5, 1.5) * LOSS_MULTIPLIER)
 
 
 def _actual_delta(old_elo: int, calculated: int) -> tuple[int, int]:
@@ -178,12 +184,15 @@ async def apply_match_result(
                         "period_start": period,
                         "reason": "duplicate"}
 
-            # Текущий ELO всех уже игравших на этой неделе +
-            # участники матча без строки считаются с elo=0.
+            # V4.1: база среднего — только участники этого матча
+            # (лобби winners+losers), а не весь пул недели.
+            # ELO берётся до применения результатов матча;
+            # участник без строки считается с DEFAULT_ELO.
             rows = await conn.fetch(
                 """SELECT user_id, elo FROM weekly_elo
-                   WHERE guild_id=$1 AND period_start=$2""",
-                guild_id, period)
+                   WHERE guild_id=$1 AND period_start=$2
+                     AND user_id = ANY($3::bigint[])""",
+                guild_id, period, participants)
             elos = {int(r["user_id"]): int(r["elo"]) for r in rows}
             for uid in participants:
                 # Новый игрок недели стартует с DEFAULT_ELO —
