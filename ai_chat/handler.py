@@ -359,7 +359,9 @@ class AIChatHandler:
             response,
             allowed_mentions=discord.AllowedMentions(
                 everyone=False,
-                users=sorted(allowed_ids),
+                users=[
+                    discord.Object(i) for i in sorted(allowed_ids)
+                ],
                 roles=False,
                 replied_user=False,
             ),
