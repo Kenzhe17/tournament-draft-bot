@@ -127,14 +127,21 @@ async def _apply_online_state(discord_id: str, online: bool,
         # Пользователь может существовать только в editor-контуре:
         # offline → пауза custom, online → resume paused_offline
         # (force_online: само событие — сигнал онлайна).
+        # Маркер offline ставится БЕЗ advisory lock — publish-пути
+        # видят его сразу, даже пока ждут Discord API.
         if online:
+            await editor_publisher.mark_online(discord_id)
             await editor_publisher.heartbeat_presence(
                 discord_id, await _refresh_invite_link(), force_online=True
             )
         else:
+            await editor_publisher.mark_offline(discord_id)
             await editor_publisher.pause_for_offline(discord_id)
         return
     if not online:
+        # Маркер — до любых lock'ов: in-flight publish увидит offline
+        # сразу после ответа Discord API и не запишет 'active'.
+        await editor_publisher.mark_offline(discord_id)
         if row["paused_at"] is None:
             await db.execute(
                 "UPDATE presence.users SET paused_at = now(), "
@@ -148,6 +155,9 @@ async def _apply_online_state(discord_id: str, online: bool,
             await presence.drop_session(dict(row))
         await editor_publisher.pause_for_offline(discord_id)
         return
+    # Online: маркер снимаем до resume/republish — publish-пути
+    # больше не считают пользователя offline.
+    await editor_publisher.mark_online(discord_id)
     if row["paused_at"] is not None:
         await db.execute(
             """UPDATE presence.users

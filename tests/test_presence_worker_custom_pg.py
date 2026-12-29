@@ -8,6 +8,7 @@ offline-паузу, kill-switch, восстановление шаблона п�
 
 from __future__ import annotations
 
+import asyncio
 import json
 import os
 import sys
@@ -996,3 +997,469 @@ async def test_hide_on_legacy_missing_settings_pauses(pg, monkeypatch):
     await internal_router.presence_state(
         PresenceStateBody(discord_id=DID, online=False))
     assert (await _custom_row())["state"] == "paused_offline"
+
+
+# ------------------------------------------- offline-during-publish race (5.8.3)
+#
+# Race: presence-state offline, обработанный до захвата advisory lock
+# публикацией, «терялся» — pause_for_offline видел idle/None и
+# ничего не делал, а apply затем публиковал Activity оффлайн-
+# пользователю. Фикс: kv-маркер editor_offline:{did} ставится без
+# lock в _apply_online_state; publish-пути проверяют его до записи
+# 'publishing' и повторно после ответа Discord API.
+
+
+def _mock_gated_discord(monkeypatch, calls: dict, *,
+                        on_request=None, fail_delete=False):
+    """Discord mock с управляемой задержкой headless_session.
+
+    on_request — async hook, вызываемый внутри «запроса» (имитация
+    offline/online/kill-switch события посреди HTTP-вызова).
+    Возвращает (started, release) — Events для теста.
+    """
+    started = asyncio.Event()
+    release = asyncio.Event()
+    seq = {"n": 0}
+
+    async def fake_headless(access, activity, session_token):
+        calls["headless"] = calls.get("headless", 0) + 1
+        calls.setdefault("sessions_in", []).append(session_token)
+        started.set()
+        await release.wait()
+        if on_request is not None:
+            await on_request()
+        seq["n"] += 1
+        return discord_api.HeadlessResult(
+            ok=True, session_token=f"csess-{seq['n']}", status=200)
+
+    async def fake_delete(access, session_token):
+        calls["delete"] = calls.get("delete", 0) + 1
+        calls.setdefault("deleted", []).append(session_token)
+        if fail_delete:
+            raise RuntimeError("discord delete boom")
+        return True
+
+    async def fake_access(discord_id):
+        calls["boost_checks"] = calls.get("boost_checks", 0) + 1
+        return BOOST_OK
+
+    async def fake_vanity(guild_id):
+        return None
+
+    monkeypatch.setattr(discord_api, "headless_session", fake_headless)
+    monkeypatch.setattr(discord_api, "headless_delete", fake_delete)
+    monkeypatch.setattr(discord_api, "guild_vanity", fake_vanity)
+    monkeypatch.setattr(editor, "evaluate_access", fake_access)
+    return started, release
+
+
+async def _wait_started(started: asyncio.Event) -> None:
+    for _ in range(200):
+        if started.is_set():
+            return
+        await asyncio.sleep(0.01)
+    raise AssertionError("headless_session was not called")
+
+
+async def test_apply_while_offline_parks_paused(pg, monkeypatch):
+    """Offline ДО Apply (editor-only): публикация не начинается,
+    конфиг паркуется в paused_offline; online → resume публикует."""
+    calls: dict = {}
+    _mock_discord(monkeypatch, calls)
+    await _mk_editor_auth()
+
+    await internal_router.presence_state(
+        PresenceStateBody(discord_id=DID, online=False))
+    state = await ep.apply_presence(DID, PAYLOAD, "https://discord.gg/test")
+    assert state["state"] == "paused_offline"
+    assert state["last_error"] == "offline_paused"
+    assert calls.get("headless", 0) == 0
+    row = await _custom_row()
+    cfg = row["config"]
+    if isinstance(cfg, str):
+        cfg = json.loads(cfg)
+    assert cfg["config"]["name"] == "Worker Custom Game"
+    assert row["session_token"] is None
+
+    await internal_router.presence_state(
+        PresenceStateBody(discord_id=DID, online=True))
+    row = await _custom_row()
+    assert row["state"] == "active"
+    assert calls.get("headless", 0) == 1
+
+
+async def test_offline_during_publish_request_retires_session(
+    pg, monkeypatch
+):
+    """Offline во время внешнего Discord-запроса: publish не пишет
+    'active', созданная сессия удаляется, state → paused_offline."""
+    calls: dict = {}
+    started, release = _mock_gated_discord(monkeypatch, calls)
+    await _mk_editor_auth()
+
+    apply_task = asyncio.create_task(
+        ep.apply_presence(DID, PAYLOAD, "https://discord.gg/test"))
+    await _wait_started(started)
+    # offline-событие: маркер ставится сразу, pause_for_offline
+    # ждёт advisory lock за publish'ем. Ждём маркер детерминированно.
+    pause_task = asyncio.create_task(internal_router.presence_state(
+        PresenceStateBody(discord_id=DID, online=False)))
+    for _ in range(200):
+        if await ep._offline_marked(DID):
+            break
+        await asyncio.sleep(0.01)
+    assert await ep._offline_marked(DID)
+    release.set()
+    state = await apply_task
+    await pause_task
+
+    assert state["state"] == "paused_offline"
+    row = await _custom_row()
+    assert row["state"] == "paused_offline"
+    assert row["session_token"] is None
+    assert row["last_error"] == "offline_paused"
+    # удалена именно сессия, созданная этой публикацией
+    assert calls.get("deleted") == ["csess-1"]
+    assert calls.get("headless", 0) == 1
+
+
+async def test_offline_marker_set_inside_discord_call(pg, monkeypatch):
+    """Offline «между ответом Discord и записью active»: маркер
+    поставлен внутри headless_session — post-check ловит его."""
+    calls: dict = {}
+
+    async def on_request():
+        await ep.mark_offline(DID)
+
+    started, release = _mock_gated_discord(
+        monkeypatch, calls, on_request=on_request)
+    release.set()  # запрос «мгновенный» — событие внутри него
+    await _mk_editor_auth()
+
+    state = await ep.apply_presence(DID, PAYLOAD, "https://discord.gg/test")
+    assert state["state"] == "paused_offline"
+    row = await _custom_row()
+    assert row["session_token"] is None
+    assert calls.get("deleted") == ["csess-1"]
+
+
+async def test_online_during_publish_keeps_active(pg, monkeypatch):
+    """Offline→online до завершения запроса: маркер снят — publish
+    честно пишет 'active' (пользователь снова онлайн)."""
+    calls: dict = {}
+
+    async def on_request():
+        await ep.mark_offline(DID)
+        await ep.mark_online(DID)
+
+    started, release = _mock_gated_discord(
+        monkeypatch, calls, on_request=on_request)
+    release.set()
+    await _mk_editor_auth()
+
+    state = await ep.apply_presence(DID, PAYLOAD, "https://discord.gg/test")
+    assert state["state"] == "active"
+    assert calls.get("deleted", []) == []
+
+
+async def test_offline_online_offline_flap_ends_paused(pg, monkeypatch):
+    """Offline→online→offline за время одного запроса: финальный
+    статус offline побеждает — paused_offline. Маркеры ставятся
+    напрямую (без lock), чтобы порядок событий был детерминированным;
+    реальный presence-state offline дополнительно гоняет pause-путь."""
+    calls: dict = {}
+    started, release = _mock_gated_discord(monkeypatch, calls)
+    await _mk_editor_auth()
+
+    apply_task = asyncio.create_task(
+        ep.apply_presence(DID, PAYLOAD, "https://discord.gg/test"))
+    await _wait_started(started)
+    await ep.mark_offline(DID)
+    await ep.mark_online(DID)
+    await ep.mark_offline(DID)  # финальный статус — offline
+    pause_task = asyncio.create_task(internal_router.presence_state(
+        PresenceStateBody(discord_id=DID, online=False)))
+    await asyncio.sleep(0.05)
+    release.set()
+    await apply_task
+    await pause_task
+
+    row = await _custom_row()
+    assert row["state"] == "paused_offline"
+    assert row["session_token"] is None
+    assert "csess-1" in calls.get("deleted", [])
+
+
+async def test_online_clears_marker_so_queued_pause_skips(
+    pg, monkeypatch
+):
+    """Запоздалый offline-pause после online не гасит свежий active:
+    pause_for_offline проверяет актуальный маркер под lock."""
+    calls: dict = {}
+    started, release = _mock_gated_discord(monkeypatch, calls)
+    await _mk_editor_auth()
+
+    apply_task = asyncio.create_task(
+        ep.apply_presence(DID, PAYLOAD, "https://discord.gg/test"))
+    await _wait_started(started)
+    pause_task = asyncio.create_task(internal_router.presence_state(
+        PresenceStateBody(discord_id=DID, online=False)))
+    # Ждём, пока offline-событие реально поставит маркер — иначе
+    # под нагрузкой online может «обогнать» его и тест флаки.
+    for _ in range(200):
+        if await ep._offline_marked(DID):
+            break
+        await asyncio.sleep(0.01)
+    assert await ep._offline_marked(DID)
+    # online до завершения publish: маркер снят, heartbeat ждёт lock
+    online_task = asyncio.create_task(internal_router.presence_state(
+        PresenceStateBody(discord_id=DID, online=True)))
+    for _ in range(200):
+        if not await ep._offline_marked(DID):
+            break
+        await asyncio.sleep(0.01)
+    assert not await ep._offline_marked(DID)
+    release.set()
+    state = await apply_task
+    await pause_task
+    await online_task
+
+    # publish записал active (онлайн), запоздалый pause его не тронул
+    assert state["state"] == "active"
+    row = await _custom_row()
+    assert row["state"] == "active"
+    assert row["session_token"] is not None
+
+
+
+
+async def test_stop_during_publish_wins(pg, monkeypatch):
+    """Stop во время публикации: после ответа Discord state=idle,
+    созданная сессия удалена stop'ом."""
+    calls: dict = {}
+    started, release = _mock_gated_discord(monkeypatch, calls)
+    await _mk_editor_auth()
+
+    apply_task = asyncio.create_task(
+        ep.apply_presence(DID, PAYLOAD, "https://discord.gg/test"))
+    await _wait_started(started)
+    stop_task = asyncio.create_task(ep.stop_presence(DID))
+    await asyncio.sleep(0.05)
+    release.set()
+    await apply_task
+    state = await stop_task
+
+    assert state["state"] == "idle"
+    assert (await _custom_row())["state"] == "idle"
+    assert "csess-1" in calls.get("deleted", [])
+
+
+async def test_kill_switch_enabled_during_publish_retires(
+    pg, monkeypatch
+):
+    """Kill switch, включённый посреди Discord-запроса: publish не
+    пишет 'active', созданная сессия удалена, state='failed'."""
+    calls: dict = {}
+
+    async def on_request():
+        await pdb.kv_set("kill_switch", True)
+
+    started, release = _mock_gated_discord(
+        monkeypatch, calls, on_request=on_request)
+    release.set()
+    await _mk_editor_auth()
+
+    try:
+        state = await ep.apply_presence(
+            DID, PAYLOAD, "https://discord.gg/test")
+    finally:
+        await pdb.kv_set("kill_switch", False)
+
+    assert state["state"] == "failed"
+    assert state["last_error"] == "kill_switch"
+    row = await _custom_row()
+    assert row["state"] == "failed"
+    assert calls.get("deleted") == ["csess-1"]
+    assert calls.get("headless", 0) == 1
+
+
+async def test_apply_hide_false_while_offline_publishes(pg, monkeypatch):
+    """hideWhenOffline=false: offline не останавливает Custom Presence —
+    publish завершается 'active', паузы нет."""
+    calls: dict = {}
+    _mock_discord(monkeypatch, calls)
+    await _mk_editor_auth()
+    await internal_router.presence_state(
+        PresenceStateBody(discord_id=DID, online=False))
+
+    state = await ep.apply_presence(
+        DID, NO_HIDE_PAYLOAD, "https://discord.gg/test")
+    assert state["state"] == "active"
+    assert calls.get("headless", 0) == 1
+    row = await _custom_row()
+    assert row["state"] == "active"
+    assert row["session_token"] is not None
+
+
+async def test_retire_delete_failure_still_parks(pg, monkeypatch):
+    """Ошибка Discord API при cleanup созданной сессии не отменяет
+    безопасный переход в paused_offline."""
+    calls: dict = {}
+
+    async def on_request():
+        await ep.mark_offline(DID)
+
+    started, release = _mock_gated_discord(
+        monkeypatch, calls, on_request=on_request, fail_delete=True)
+    release.set()
+    await _mk_editor_auth()
+
+    state = await ep.apply_presence(DID, PAYLOAD, "https://discord.gg/test")
+    assert state["state"] == "paused_offline"
+    assert (await _custom_row())["session_token"] is None
+
+
+async def test_stale_publishing_paused_by_offline_event(pg, monkeypatch):
+    """Stale 'publishing' + offline-событие → paused_offline
+    (под lock свежий publishing не виден — наблюдаемый всегда stale)."""
+    calls: dict = {}
+    _mock_discord(monkeypatch, calls)
+    await _mk_editor_auth()
+    await _mk_custom(state="publishing", session_age_minutes=None)
+    await pdb.execute(
+        "UPDATE presence.editor_presence "
+        "SET updated_at = now() - interval '1 hour' WHERE discord_id = $1",
+        DID,
+    )
+
+    await internal_router.presence_state(
+        PresenceStateBody(discord_id=DID, online=False))
+    row = await _custom_row()
+    assert row["state"] == "paused_offline"
+    assert row["session_token"] is None
+
+
+async def test_stale_publishing_heartbeat_blocked_while_offline(
+    pg, monkeypatch
+):
+    """Stale recovery не возобновляет Activity у offline
+    editor-only пользователя: маркер блокирует heartbeat."""
+    calls: dict = {}
+    _mock_discord(monkeypatch, calls)
+    await _mk_editor_auth()
+    await _mk_custom(state="publishing", session_age_minutes=None)
+    await pdb.execute(
+        "UPDATE presence.editor_presence "
+        "SET updated_at = now() - interval '1 hour' WHERE discord_id = $1",
+        DID,
+    )
+    await ep.mark_offline(DID)
+
+    state = await ep.heartbeat_presence(DID, "https://discord.gg/test")
+    assert state["state"] == "publishing"  # не репаблишим, ждём online
+    assert calls.get("headless", 0) == 0
+
+
+async def test_repeated_offline_online_events_idempotent(pg, monkeypatch):
+    """Повторные offline/online события идемпотентны."""
+    calls: dict = {}
+    _mock_discord(monkeypatch, calls)
+    await _mk_editor_auth()
+    await _mk_custom(session_age_minutes=5,
+                     last_boost_check_at=datetime.now(UTC).isoformat())
+
+    for _ in range(2):
+        await internal_router.presence_state(
+            PresenceStateBody(discord_id=DID, online=False))
+    row = await _custom_row()
+    assert row["state"] == "paused_offline"
+
+    for _ in range(2):
+        await internal_router.presence_state(
+            PresenceStateBody(discord_id=DID, online=True))
+    row = await _custom_row()
+    assert row["state"] == "active"
+    assert calls.get("headless", 0) == 1  # resume один раз
+
+
+async def test_two_concurrent_applies_single_publish(pg, monkeypatch):
+    """Два одновременных Apply: lock сериализует, второй идемпотентен —
+    одна публикация."""
+    calls: dict = {}
+    _mock_discord(monkeypatch, calls)
+    await _mk_editor_auth()
+
+    results = await asyncio.gather(
+        ep.apply_presence(DID, PAYLOAD, "https://discord.gg/test"),
+        ep.apply_presence(DID, PAYLOAD, "https://discord.gg/test"),
+    )
+    assert all(r["state"] == "active" for r in results)
+    assert calls.get("headless", 0) == 1
+
+
+async def test_retired_session_not_deleted_again_on_resume(
+    pg, monkeypatch
+):
+    """Cleanup оффлайн-публикации удаляет только её сессию: resume
+    создаёт новую, старый cleanup её не трогает."""
+    calls: dict = {}
+
+    async def on_request():
+        await ep.mark_offline(DID)
+
+    started, release = _mock_gated_discord(
+        monkeypatch, calls, on_request=on_request)
+    release.set()
+    await _mk_editor_auth()
+
+    state = await ep.apply_presence(DID, PAYLOAD, "https://discord.gg/test")
+    assert state["state"] == "paused_offline"
+    assert calls.get("deleted") == ["csess-1"]
+
+    # online → resume → вторая публикация
+    _mock_discord(monkeypatch, calls)
+    await internal_router.presence_state(
+        PresenceStateBody(discord_id=DID, online=True))
+    row = await _custom_row()
+    assert row["state"] == "active"
+    # старый cleanup не удалял сессию resume — удалений больше нет
+    assert calls.get("deleted") == ["csess-1"]
+
+
+async def test_worker_restart_paused_offline_with_marker(pg, monkeypatch):
+    """Worker restart во время paused_offline + offline-маркер:
+    tick не возобновляет Activity."""
+    calls: dict = {}
+    _mock_discord(monkeypatch, calls)
+    await _mk_editor_auth()
+    await _mk_paused_custom(
+        last_boost_check_at=datetime.now(UTC).isoformat())
+    await ep.mark_offline(DID)
+
+    await pworker._tick()
+    row = await _custom_row()
+    assert row["state"] == "paused_offline"
+    assert row["session_token"] is None
+    assert calls.get("headless", 0) == 0
+
+
+async def test_offline_during_heartbeat_retires(pg, monkeypatch):
+    """Offline во время heartbeat-републикации: та же post-check
+    защита — paused_offline вместо active."""
+    calls: dict = {}
+
+    async def on_request():
+        await ep.mark_offline(DID)
+
+    started, release = _mock_gated_discord(
+        monkeypatch, calls, on_request=on_request)
+    release.set()
+    await _mk_editor_auth()
+    await _mk_custom(session_age_minutes=20,  # session протухла → due
+                     last_boost_check_at=datetime.now(UTC).isoformat())
+
+    state = await ep.heartbeat_presence(DID, "https://discord.gg/test")
+    assert state["state"] == "paused_offline"
+    row = await _custom_row()
+    assert row["session_token"] is None
+    assert calls.get("deleted") == ["csess-1"]

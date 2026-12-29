@@ -199,6 +199,88 @@ async def _kill_switch_on() -> bool:
     return await presence.kill_switch_enabled()
 
 
+# ------------------------------------------------------- offline marker
+#
+# Последний известный Discord-статус пользователя (presence-state
+# события бота). Маркер — kv-запись без advisory lock: он виден
+# publish-путям сразу, в т.ч. пока _publish_locked ждёт Discord API.
+# Без него offline, обработанный до захвата lock'а публикацией,
+# «терялся»: pause_for_offline видел idle/None и ничего не делал,
+# а apply затем публиковал Activity оффлайн-пользователю.
+
+_OFFLINE_KV_PREFIX = "editor_offline:"
+
+
+async def mark_offline(discord_id: str) -> None:
+    """Зафиксировать offline-статус (presence-state событие)."""
+    await db.kv_set(_OFFLINE_KV_PREFIX + discord_id, time.time())
+
+
+async def mark_online(discord_id: str) -> None:
+    """Снять offline-маркер (presence-state online событие)."""
+    await db.kv_set(_OFFLINE_KV_PREFIX + discord_id, False)
+
+
+async def _offline_marked(discord_id: str) -> bool:
+    return bool(await db.kv_get(_OFFLINE_KV_PREFIX + discord_id, False))
+
+
+async def _offline_state(discord_id: str) -> str:
+    """Три состояния маркера: 'offline' | 'online' | 'unknown'.
+
+    'unknown' — события presence-state ещё не было (или kv-запись
+    не удалась): для pause_for_offline это НЕ доказательство онлайна,
+    паузу выполняем как раньше. Пропускаем паузу только при явном
+    'online' — более новом online-событии.
+    """
+    value = await db.kv_get(_OFFLINE_KV_PREFIX + discord_id, None)
+    if value is None:
+        return "unknown"
+    return "offline" if value else "online"
+
+
+async def _user_offline(conn: Any, discord_id: str) -> bool:
+    """Последний известный Discord-статус пользователя = offline.
+
+    Источники: kv-маркер presence-state (все пользователи, включая
+    editor-only) и paused_at template-контура — страховка на случай,
+    если маркер не записался. Отсутствие обоих ≠ offline: сервис
+    просто не знает статус (editor-only до первого события).
+    """
+    if await _offline_marked(discord_id):
+        return True
+    return await _online_status(conn, discord_id) is False
+
+
+def _payload_hide_when_offline(payload: dict[str, Any]) -> bool:
+    """Hide when Offline из применяемого payload.
+
+    Зеркалит _hide_when_offline для сохранённой строки: default True
+    (включая legacy-записи без settings).
+    """
+    settings = payload.get("settings")
+    if not isinstance(settings, dict):
+        return True
+    return settings.get("hideWhenOffline") is not False
+
+
+async def _retire_session(access: str, session_token: str | None) -> None:
+    """Best-effort удаление конкретной headless-сессии.
+
+    Вызывается, когда publish завершился после смены lifecycle
+    (offline/kill switch): удаляем именно токен, созданный этой
+    публикацией, — более новая сессия не затрагивается. Ошибки
+    Discord API глотаем: состояние уже переведено в безопасное,
+    повторная попытка — следующим heartbeat.
+    """
+    if not session_token:
+        return
+    try:
+        await discord_api.headless_delete(access, session_token)
+    except Exception:  # noqa: BLE001
+        logger.warning("editor retire session failed")
+
+
 def build_custom_activity(
     config: dict[str, Any],
     discord_id: str,
@@ -569,6 +651,38 @@ async def _publish_locked(
             return state_payload(await _row(conn, discord_id))
 
         if result.ok:
+            # Lifecycle revalidation: за время внешнего запроса
+            # пользователь мог уйти offline (presence-state маркер
+            # ставится без lock — виден здесь сразу) или включиться
+            # kill switch. 'active' безусловно не пишем: созданную
+            # именно этой публикацией сессию удаляем и паркуем
+            # состояние — pause_for_offline/stop, ждущие lock,
+            # увидят уже финальное состояние.
+            if await _kill_switch_on():
+                await _retire_session(
+                    access, result.session_token or session_token
+                )
+                await _set_state(
+                    conn, discord_id, version, "failed", "kill_switch",
+                    next_retry=86400, fail_count=99,
+                )
+                return state_payload(await _row(conn, discord_id))
+            if _payload_hide_when_offline(payload) and await _user_offline(
+                conn, discord_id
+            ):
+                await _retire_session(
+                    access, result.session_token or session_token
+                )
+                await conn.execute(
+                    """UPDATE presence.editor_presence
+                       SET state = 'paused_offline', session_token = NULL,
+                           session_at = NULL, last_error = 'offline_paused',
+                           next_retry_at = NULL, updated_at = now()
+                       WHERE discord_id = $1 AND version = $2""",
+                    discord_id,
+                    version,
+                )
+                return state_payload(await _row(conn, discord_id))
             await conn.execute(
                 """UPDATE presence.editor_presence
                    SET session_token = $3, session_at = now(), state = 'active',
@@ -765,6 +879,49 @@ async def apply_presence(
                 else now
             )
 
+            if _payload_hide_when_offline(payload) and await _user_offline(
+                conn, discord_id
+            ):
+                # Offline + Hide when Offline: новая публикация не
+                # начинается — конфиг паркуется в 'paused_offline'
+                # (та же семантика, что у pause_for_offline), а по
+                # online-событию resume-путь опубликует его сам.
+                # Живую сессию старого конфига (если была — например,
+                # hide сменили false→true) удаляем best-effort.
+                if existing is not None and existing.get("session_token"):
+                    await _delete_headless(
+                        discord_id, existing.get("session_token")
+                    )
+                await conn.execute(
+                    """INSERT INTO presence.editor_presence
+                         (discord_id, config, state, version, config_hash,
+                          timer_started_at, last_boost_check_at,
+                          boost_status, session_token, session_at,
+                          last_error, next_retry_at, updated_at)
+                       VALUES ($1, $2::jsonb, 'paused_offline', $3, $4,
+                               to_timestamp($5), now(), 'active',
+                               NULL, NULL, 'offline_paused', NULL, now())
+                       ON CONFLICT (discord_id) DO UPDATE SET
+                         config = EXCLUDED.config,
+                         state = 'paused_offline',
+                         version = EXCLUDED.version,
+                         config_hash = EXCLUDED.config_hash,
+                         timer_started_at = EXCLUDED.timer_started_at,
+                         last_boost_check_at = now(),
+                         boost_status = 'active',
+                         session_token = NULL,
+                         session_at = NULL,
+                         last_error = 'offline_paused',
+                         next_retry_at = NULL,
+                         updated_at = now()""",
+                    discord_id,
+                    json.dumps(payload, ensure_ascii=False),
+                    version,
+                    config_hash,
+                    timer_anchor,
+                )
+                return state_payload(await _row(conn, discord_id))
+
             await conn.execute(
                 """INSERT INTO presence.editor_presence
                      (discord_id, config, state, version, config_hash,
@@ -859,11 +1016,15 @@ async def pause_for_offline(discord_id: str) -> dict[str, Any]:
     state → 'paused_offline' — отлично от 'idle' (явный Stop) и
     'boost_lost' (потеря буста): при online custom возобновляется
     автоматически через resume-путь, без повторного Apply.
-    Переходят 'active' и 'failed' (у failed тоже может быть живая
-    сессия/ожидающий retry); 'publishing'/'boost_lost'/'idle' не трогаем.
+    Переходят 'active', 'failed' и протухший 'publishing' (под lock
+    свежий publishing не виден — он держит lock до конца запроса,
+    значит наблюдаемый всегда stale; paused_offline корректно
+    резюмится online-событием); 'boost_lost'/'idle' не трогаем.
     При выключенной настройке Hide when Offline сессия сохраняется —
     статус остаётся опубликованным, пока пользователь офлайн.
-    Идемпотентно.
+    Идемпотентно. Если с момента offline-события пользователь уже
+    вернулся online (маркер снят), паузу пропускаем — иначе
+    запоздалый offline гасил бы свежую публикацию.
     """
     lock_key = f"presence-publish:{discord_id}"
     pool = db.pool()
@@ -873,7 +1034,12 @@ async def pause_for_offline(discord_id: str) -> dict[str, Any]:
         )
         try:
             row = await _row(conn, discord_id)
-            if row is None or row["state"] not in ("active", "failed"):
+            if row is None or await _offline_state(discord_id) == "online":
+                # 'online' — более новое online-событие сняло маркер:
+                # запоздалый offline не должен гасить свежую сессию.
+                # 'unknown'/'offline' — паузим как обычно.
+                return state_payload(row)
+            if row["state"] not in ("active", "failed", "publishing"):
                 return state_payload(row)
             if not _hide_when_offline(row):
                 return state_payload(row)
@@ -957,6 +1123,12 @@ async def heartbeat_presence(
             hide = _hide_when_offline(row)
             if not force_online and hide:
                 online = await _online_status(conn, discord_id)
+                if online is not False and await _offline_marked(discord_id):
+                    # Editor-only пользователь: presence.users нет,
+                    # paused_at неизвестен — offline зафиксирован
+                    # kv-маркером presence-state. Консервативно
+                    # считаем offline: не публикуем и не резюмим.
+                    online = False
                 if is_resume:
                     # Возобновляем только при подтверждённом онлайне:
                     # у editor-only пользователей worker не знает
