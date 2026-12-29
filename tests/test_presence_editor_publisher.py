@@ -161,12 +161,6 @@ def test_build_timestamps_modes():
         "end": str(int((ANCHOR + 300) * 1000)),
     }
 
-    # local_time: полночь локального дня anchor.
-    c = cfg(timer={"mode": "local_time", "elapsedSeconds": 0, "durationSeconds": 0, "endAt": ""})
-    a = ep.build_custom_activity(c, DID, INVITE, ANCHOR)
-    local_midnight = datetime.fromtimestamp(ANCHOR).replace(hour=0, minute=0, second=0, microsecond=0)
-    assert a["timestamps"]["start"] == str(int(local_midnight.timestamp() * 1000))
-
 
 def test_build_progress_bar_only_listening_watching():
     c = cfg(
@@ -186,6 +180,115 @@ def test_build_date_countdown():
     c = cfg(timer={"mode": "date_countdown", "elapsedSeconds": 0, "durationSeconds": 0, "endAt": end})
     a = ep.build_custom_activity(c, DID, INVITE, ANCHOR)
     assert a["timestamps"]["end"] == str(int((ANCHOR + 3600) * 1000))
+
+
+# ------------------------------------------------------- timezone (5.8.1)
+#
+# endAt: offset-aware ISO — абсолютный момент; legacy naive трактуется
+# как UTC (на prod Railway=UTC — прежнее поведение). local_time:
+# полночь в IANA-timezone пользователя (settings.timezone), не сервера.
+
+
+def _freeze_now(monkeypatch, dt: datetime) -> None:
+    """Подменить ep.datetime.now — local_time становится детерминированным."""
+
+    class FrozenDT(datetime):
+        @classmethod
+        def now(cls, tz=None):
+            return dt if tz is None else dt.astimezone(tz)
+
+    monkeypatch.setattr(ep, "datetime", FrozenDT)
+
+
+def _timer(mode: str, end_at: str = "") -> dict:
+    return {"mode": mode, "elapsedSeconds": 0, "durationSeconds": 0, "endAt": end_at}
+
+
+def test_build_date_countdown_offset_aware():
+    # ISO с offset — абсолютный момент, не зависит от tz сервера.
+    c = cfg(timer=_timer("date_countdown", "2030-06-15T12:00:00+05:00"))
+    a = ep.build_custom_activity(c, DID, INVITE, ANCHOR)
+    expected = datetime(2030, 6, 15, 7, 0, 0, tzinfo=UTC).timestamp()
+    assert a["timestamps"]["start"] == str(int(ANCHOR * 1000))
+    assert a["timestamps"]["end"] == str(int(expected * 1000))
+
+
+def test_build_date_countdown_zulu():
+    c = cfg(timer=_timer("date_countdown", "2030-06-15T12:00:00Z"))
+    a = ep.build_custom_activity(c, DID, INVITE, ANCHOR)
+    expected = datetime(2030, 6, 15, 12, 0, 0, tzinfo=UTC).timestamp()
+    assert a["timestamps"]["end"] == str(int(expected * 1000))
+
+
+def test_build_date_countdown_legacy_naive_is_utc():
+    # Legacy naive "YYYY-MM-DDTHH:mm" → UTC, а не локальное время сервера.
+    c = cfg(timer=_timer("date_countdown", "2030-06-15T12:00"))
+    a = ep.build_custom_activity(c, DID, INVITE, ANCHOR)
+    expected = datetime(2030, 6, 15, 12, 0, 0, tzinfo=UTC).timestamp()
+    assert a["timestamps"]["end"] == str(int(expected * 1000))
+
+
+def test_build_local_time_user_timezone_utc_plus5(monkeypatch):
+    """Asia/Almaty (UTC+5): 13:45 UTC = 18:45 локально → полночь
+    2026-06-15 00:00+05 = 2026-06-14 19:00 UTC."""
+    _freeze_now(monkeypatch, datetime(2026, 6, 15, 13, 45, tzinfo=UTC))
+    c = cfg(timer=_timer("local_time"))
+    a = ep.build_custom_activity(
+        c, DID, INVITE, ANCHOR, user_timezone="Asia/Almaty"
+    )
+    expected = datetime(2026, 6, 14, 19, 0, tzinfo=UTC).timestamp()
+    assert a["timestamps"]["start"] == str(int(expected * 1000))
+
+
+def test_build_local_time_user_timezone_utc_plus3_and_utc(monkeypatch):
+    _freeze_now(monkeypatch, datetime(2026, 6, 15, 13, 45, tzinfo=UTC))
+    c = cfg(timer=_timer("local_time"))
+    a3 = ep.build_custom_activity(
+        c, DID, INVITE, ANCHOR, user_timezone="Europe/Moscow"
+    )
+    # 00:00 MSK == 2026-06-14 21:00 UTC.
+    assert a3["timestamps"]["start"] == str(
+        int(datetime(2026, 6, 14, 21, 0, tzinfo=UTC).timestamp() * 1000)
+    )
+    au = ep.build_custom_activity(c, DID, INVITE, ANCHOR, user_timezone="UTC")
+    assert au["timestamps"]["start"] == str(
+        int(datetime(2026, 6, 15, 0, 0, tzinfo=UTC).timestamp() * 1000)
+    )
+    # Разные timezone → разный start: полночь действительно пользовательская.
+    assert a3["timestamps"]["start"] != au["timestamps"]["start"]
+
+
+def test_build_local_time_negative_offset(monkeypatch):
+    """America/New_York (EDT, UTC-4): 13:45 UTC = 09:45 локально →
+    полночь 2026-06-15 00:00-04 = 2026-06-15 04:00 UTC."""
+    _freeze_now(monkeypatch, datetime(2026, 6, 15, 13, 45, tzinfo=UTC))
+    c = cfg(timer=_timer("local_time"))
+    a = ep.build_custom_activity(
+        c, DID, INVITE, ANCHOR, user_timezone="America/New_York"
+    )
+    expected = datetime(2026, 6, 15, 4, 0, tzinfo=UTC).timestamp()
+    assert a["timestamps"]["start"] == str(int(expected * 1000))
+
+
+def test_build_local_time_dst_boundary(monkeypatch):
+    """2026-03-08 — spring forward в NY: полночь ещё EST (UTC-5)
+    = 2026-03-08 05:00 UTC, а не сдвинутая DST-полночь."""
+    _freeze_now(monkeypatch, datetime(2026, 3, 8, 12, 0, tzinfo=UTC))
+    c = cfg(timer=_timer("local_time"))
+    a = ep.build_custom_activity(
+        c, DID, INVITE, ANCHOR, user_timezone="America/New_York"
+    )
+    expected = datetime(2026, 3, 8, 5, 0, tzinfo=UTC).timestamp()
+    assert a["timestamps"]["start"] == str(int(expected * 1000))
+
+
+def test_build_local_time_invalid_or_missing_tz_falls_back_utc(monkeypatch):
+    _freeze_now(monkeypatch, datetime(2026, 6, 15, 13, 45, tzinfo=UTC))
+    c = cfg(timer=_timer("local_time"))
+    expected = str(int(datetime(2026, 6, 15, 0, 0, tzinfo=UTC).timestamp() * 1000))
+    for tz in ("Not/AZone", "", "  ", None, 123):
+        a = ep.build_custom_activity(c, DID, INVITE, ANCHOR, user_timezone=tz)
+        assert a["timestamps"]["start"] == expected, tz
 
 
 def test_build_unknown_fields_ignored():

@@ -174,6 +174,39 @@ async def test_put_invalid_config(fake):
     assert fake.apply_calls == []
 
 
+async def test_put_blank_name_rejected(fake):
+    """Пустое config.name отклоняется до publish — не доходит до
+    состояния 'publishing' (Bug 2, этап 5.8.1)."""
+    bad = {**VALID_BODY, "config": {**VALID_BODY["config"], "name": "   "}}
+    async with client() as c:
+        auth(c)
+        resp = await c.put("/api/editor/presence", json=bad)
+    assert resp.status_code == 422
+    assert resp.json()["detail"] == "empty_name"
+    assert fake.apply_calls == []
+
+
+async def test_put_missing_name_rejected(fake):
+    cfg = {k: v for k, v in VALID_BODY["config"].items() if k != "name"}
+    bad = {**VALID_BODY, "config": cfg}
+    async with client() as c:
+        auth(c)
+        resp = await c.put("/api/editor/presence", json=bad)
+    assert resp.status_code == 422
+    assert resp.json()["detail"] == "empty_name"
+    assert fake.apply_calls == []
+
+
+async def test_put_empty_name_rejected(fake):
+    bad = {**VALID_BODY, "config": {**VALID_BODY["config"], "name": ""}}
+    async with client() as c:
+        auth(c)
+        resp = await c.put("/api/editor/presence", json=bad)
+    assert resp.status_code == 422
+    assert resp.json()["detail"] == "empty_name"
+    assert fake.apply_calls == []
+
+
 async def test_put_success(fake):
     async with client() as c:
         auth(c)

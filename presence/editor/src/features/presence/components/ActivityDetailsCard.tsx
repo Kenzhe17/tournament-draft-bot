@@ -23,6 +23,7 @@ import {
   type TimerMode,
 } from "../types";
 import type { Errors } from "../validation";
+import { endAtToLocalInput, localInputToIso } from "../timestamps";
 import { Field, Panel, selectTriggerClass } from "./Field";
 
 export type Tool = "combos" | "fonts" | "timestamps" | "presets";
@@ -199,8 +200,10 @@ export function ActivityDetailsCard({
               <Input
                 id="timer-end"
                 type="datetime-local"
-                value={timer.endAt}
-                onChange={(e) => setTimer({ endAt: e.target.value }, "timer-end")}
+                value={endAtToLocalInput(timer.endAt)}
+                onChange={(e) =>
+                  setTimer({ endAt: localInputToIso(e.target.value) }, "timer-end")
+                }
               />
             </Field>
           ) : null}

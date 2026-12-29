@@ -4,6 +4,7 @@ import {
   type ImageRef,
   type PresenceConfig,
 } from "./types";
+import { parseEndAtMs } from "./timestamps";
 
 export const LIMITS = {
   nameMin: 2,
@@ -77,7 +78,7 @@ export function validateConfig(config: PresenceConfig): Errors {
   } else if (t.mode === "countdown" && t.durationSeconds <= 0) {
     e.timer = "Укажите длительность";
   } else if (t.mode === "date_countdown") {
-    if (!t.endAt || Number.isNaN(Date.parse(t.endAt))) e.timer = "Выберите дату и время";
+    if (!t.endAt || Number.isNaN(parseEndAtMs(t.endAt))) e.timer = "Выберите дату и время";
   }
 
   const li = imageError(config.largeImage);

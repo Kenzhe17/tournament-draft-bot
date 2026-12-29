@@ -765,3 +765,110 @@ async def test_owner_isolation(pg, monkeypatch):
     st2 = await eas.get_settings(DID2)
     assert st2["enabled"] is False and st2["rules"] == []
     assert await eas.due_discord_ids() == [DID]
+
+
+# ------------------------------------------------- invalid config (5.8.1)
+
+
+async def test_switch_invalid_preset_config_parks_failed(pg, monkeypatch):
+    """Пресет с невалидным config.name (legacy-строка, обходящая
+    валидацию API): auto-switch → 'failed', не 'publishing';
+    повторных попыток и подавления template нет."""
+    calls: dict = {}
+    _mock_discord(monkeypatch, calls)
+    await _mk_editor_auth()
+    await _apply(DID, "Good")
+    # Пресет с пустым config.name — пишем напрямую, как legacy-строка.
+    row = await pdb.fetch_one(
+        """INSERT INTO presence.editor_presets (discord_id, name, config)
+           VALUES ($1, $2, $3::jsonb) RETURNING id::text AS id""",
+        DID, "Broken", json.dumps(_payload(""), ensure_ascii=False),
+    )
+    bad_pid = row["id"]
+    _freeze_now(monkeypatch, datetime(2026, 12, 21, 12, 0))
+    await eas.save_settings(DID, {
+        "enabled": True, "timezone": "UTC",
+        "rules": [{"preset_id": bad_pid, "start": "00:00", "end": "23:59",
+                   "days": [0, 1, 2, 3, 4, 5, 6]}],
+    })
+    calls["headless"] = 0
+
+    await eas.maybe_switch(DID, "https://discord.gg/test")
+    pres = await _presence()
+    assert pres["state"] == "failed"
+    assert pres["last_error"] == "empty_name"
+    assert calls.get("headless", 0) == 0  # Discord не вызывался
+
+    # Повторный тик: 'failed' → maybe_switch no-op; heartbeat не
+    # репаблишит (next_retry ~сутки). Template не подавляется.
+    await eas.maybe_switch(DID, "https://discord.gg/test")
+    assert calls.get("headless", 0) == 0
+    state = await ep.heartbeat_presence(DID, "https://discord.gg/test")
+    assert state["state"] == "failed"
+    assert calls.get("headless", 0) == 0
+    assert await ep.custom_presence_suppresses(DID) is False
+
+
+async def test_switch_local_time_uses_stored_timezone(pg, monkeypatch):
+    """Пресет без settings.timezone + timer local_time: maybe_switch
+    подставляет timezone из последнего применённого конфига —
+    полночь считается в timezone пользователя, не сервера/UTC."""
+    activities: list[dict] = []
+
+    async def fake_headless(access, activity, session_token):
+        activities.append(activity)
+        return discord_api.HeadlessResult(
+            ok=True, session_token="csess-x", status=200)
+
+    async def fake_delete(access, session_token):
+        return True
+
+    async def fake_access(discord_id):
+        return BOOST_OK
+
+    monkeypatch.setattr(discord_api, "headless_session", fake_headless)
+    monkeypatch.setattr(discord_api, "headless_delete", fake_delete)
+    monkeypatch.setattr(editor, "evaluate_access", fake_access)
+    await _mk_editor_auth()
+
+    # «Сейчас» зафиксировано: 2026-12-21 12:00 UTC (пн).
+    frozen = datetime(2026, 12, 21, 12, 0, tzinfo=ZoneInfo("UTC"))
+    class FrozenDT(datetime):
+        @classmethod
+        def now(cls, tz=None):
+            return frozen if tz is None else frozen.astimezone(tz)
+    monkeypatch.setattr(ep, "datetime", FrozenDT)
+    _freeze_now(monkeypatch, frozen)
+
+    # Ручной Apply с timezone Asia/Almaty (UTC+5) в settings.
+    applied = _payload("Base")
+    applied["settings"]["timezone"] = "Asia/Almaty"
+    await ep.apply_presence(DID, applied, "https://discord.gg/test")
+    assert activities[-1]["name"] == "Base"
+
+    # Пресет с local_time и БЕЗ timezone в settings.
+    local_cfg = _cfg("Local")
+    local_cfg["timer"] = {
+        "mode": "local_time", "elapsedSeconds": 0,
+        "durationSeconds": 0, "endAt": "",
+    }
+    preset_payload = {"config": local_cfg, "settings": {"hideWhenOffline": True}}
+    row = await pdb.fetch_one(
+        """INSERT INTO presence.editor_presets (discord_id, name, config)
+           VALUES ($1, $2, $3::jsonb) RETURNING id::text AS id""",
+        DID, "Local", json.dumps(preset_payload, ensure_ascii=False),
+    )
+    pid = row["id"]
+    await eas.save_settings(DID, {
+        "enabled": True, "timezone": "UTC",
+        "rules": [{"preset_id": pid, "start": "00:00", "end": "23:59",
+                   "days": [0, 1, 2, 3, 4, 5, 6]}],
+    })
+
+    await eas.maybe_switch(DID, "https://discord.gg/test")
+    activity = activities[-1]
+    # 2026-12-21 12:00 UTC = 17:00 Almaty → полночь 2026-12-20 19:00 UTC.
+    expected = int(
+        datetime(2026, 12, 20, 19, 0, tzinfo=ZoneInfo("UTC")).timestamp() * 1000
+    )
+    assert activity["timestamps"]["start"] == str(expected)

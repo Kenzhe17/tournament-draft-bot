@@ -354,6 +354,29 @@ def _local_now(timezone: str) -> datetime:
         return datetime.now(ZoneInfo(DEFAULT_TIMEZONE))
 
 
+def _fill_missing_timezone(payload: dict[str, Any], pres_row: Any) -> None:
+    """local_time считает полночь в timezone пользователя: если пресет
+    сохранён без settings.timezone, подставляем timezone из последнего
+    применённого конфига (туда её пишет клиент при каждом Apply)."""
+    settings = payload.get("settings")
+    if isinstance(settings, dict) and str(settings.get("timezone") or "").strip():
+        return
+    stored = editor_publisher._parse_stored_config(
+        pres_row["config"] if pres_row is not None else None
+    )
+    stored_settings = stored.get("settings")
+    tz = (
+        stored_settings.get("timezone")
+        if isinstance(stored_settings, dict)
+        else None
+    )
+    if not (isinstance(tz, str) and tz.strip()):
+        return
+    if not isinstance(settings, dict):
+        payload["settings"] = settings = {}
+    settings["timezone"] = tz.strip()[:64]
+
+
 # ------------------------------------------------------------------ worker
 
 
@@ -373,7 +396,7 @@ async def maybe_switch(discord_id: str, invite_url: str | None) -> None:
         return
 
     pres = await db.fetch_one(
-        "SELECT state, config_hash, version, published_version "
+        "SELECT state, config_hash, version, published_version, config "
         "FROM presence.editor_presence WHERE discord_id = $1",
         discord_id,
     )
@@ -400,6 +423,7 @@ async def maybe_switch(discord_id: str, invite_url: str | None) -> None:
     payload = await editor_presets.get_preset_payload(discord_id, chosen)
     if payload is None:
         return  # пресет удалён между выборкой и чтением
+    _fill_missing_timezone(payload, pres)
 
     chosen_hash = editor_publisher._config_hash(payload)
     if (

@@ -103,7 +103,18 @@ export async function getPresenceState(): Promise<PresenceStatus | null> {
   }
 }
 
-/** Применить конфигурацию и опубликовать Rich Presence в Discord. */
+/** IANA timezone браузера (для local_time на бэкенде). "" при сбое. */
+export function browserTimezone(): string {
+  try {
+    return Intl.DateTimeFormat().resolvedOptions().timeZone || "";
+  } catch {
+    return "";
+  }
+}
+
+/** Применить конфигурацию и опубликовать Rich Presence в Discord.
+ *  settings.timezone всегда берётся из браузера — local_time считает
+ *  полночь в timezone пользователя, а не там, где сохранён пресет. */
 export async function publishPresence(
   config: PresenceConfig,
   settings: EditorSettings,
@@ -113,7 +124,10 @@ export async function publishPresence(
       method: "PUT",
       credentials: "include",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ config, settings }),
+      body: JSON.stringify({
+        config,
+        settings: { ...settings, timezone: browserTimezone() },
+      }),
     });
     const data: unknown = await res.json().catch(() => null);
     if (res.ok) {

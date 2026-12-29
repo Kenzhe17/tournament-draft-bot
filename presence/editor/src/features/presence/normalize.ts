@@ -73,5 +73,8 @@ export function normalizeConfig(input: unknown): PresenceConfig {
 
 export function normalizeSettings(input: unknown): EditorSettings {
   if (!isRec(input)) return defaultSettings();
-  return { hideWhenOffline: input["hideWhenOffline"] === true };
+  return {
+    hideWhenOffline: input["hideWhenOffline"] === true,
+    timezone: str(input["timezone"], 64),
+  };
 }

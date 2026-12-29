@@ -285,6 +285,31 @@ async def test_create_validation_errors(fake):
     assert no_config.status_code == 422
 
 
+async def test_create_rejects_empty_config_name(fake):
+    """config.name обязателен: пустое/пробельное/отсутствующее имя
+    не должно сохраняться — иначе apply упрётся в publish-валидацию."""
+    blank = dict(VALID_CONFIG, name="   ")
+    missing = {k: v for k, v in VALID_CONFIG.items() if k != "name"}
+    async with client() as c:
+        auth(c)
+        r1 = await c.post("/api/editor/presets", json={"name": "a", "config": blank})
+        r2 = await c.post("/api/editor/presets", json={"name": "a", "config": missing})
+    assert r1.status_code == 422 and r1.json()["detail"] == "empty_name"
+    assert r2.status_code == 422 and r2.json()["detail"] == "empty_name"
+
+
+async def test_update_rejects_empty_config_name(fake):
+    fake.rows[PID] = {"_owner": DID, "name": "Old", "config": VALID_CONFIG}
+    bad = dict(VALID_CONFIG, name="")
+    async with client() as c:
+        auth(c)
+        resp = await c.put(f"/api/editor/presets/{PID}", json={"config": bad})
+    assert resp.status_code == 422
+    assert resp.json()["detail"] == "empty_name"
+    # Конфиг не перезаписан.
+    assert fake.rows[PID]["config"]["name"] == "Игра"
+
+
 async def test_create_rejects_secret_keys_and_http_url(fake):
     bad1 = dict(VALID_CONFIG, access_token="x")
     bad2 = dict(
@@ -407,6 +432,32 @@ async def test_validate_payload_rejects_deep_nesting():
         cur = cur["x"]
     with pytest.raises(editor_presets.PresetError):
         editor_presets.validate_payload({"config": dict(VALID_CONFIG, deep=node)})
+
+
+async def test_validate_payload_requires_config_name():
+    cfg = {k: v for k, v in VALID_CONFIG.items() if k != "name"}
+    with pytest.raises(editor_presets.PresetError) as exc:
+        editor_presets.validate_payload({"config": cfg})
+    assert exc.value.detail == "empty_name"
+    with pytest.raises(editor_presets.PresetError) as exc2:
+        editor_presets.validate_payload(
+            {"config": dict(VALID_CONFIG, name="  ")}
+        )
+    assert exc2.value.detail == "empty_name"
+
+
+async def test_validate_payload_settings_timezone():
+    out = editor_presets.validate_payload(
+        {
+            "config": VALID_CONFIG,
+            "settings": {"hideWhenOffline": True, "timezone": "Asia/Almaty"},
+        }
+    )
+    assert out["settings"]["timezone"] == "Asia/Almaty"
+    with pytest.raises(editor_presets.PresetError):
+        editor_presets.validate_payload(
+            {"config": VALID_CONFIG, "settings": {"timezone": 123}}
+        )
 
 
 async def test_validate_payload_rejects_non_https_image_url():

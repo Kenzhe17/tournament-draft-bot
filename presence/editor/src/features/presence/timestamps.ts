@@ -61,3 +61,35 @@ export function toLocalInput(date: Date): string {
   const p = (n: number) => String(n).padStart(2, "0");
   return `${date.getFullYear()}-${p(date.getMonth() + 1)}-${p(date.getDate())}T${p(date.getHours())}:${p(date.getMinutes())}:${p(date.getSeconds())}`;
 }
+
+// ---------------------------------------------------------------- date_countdown
+// endAt хранится как ISO 8601: offset-aware значение — абсолютный момент.
+// Legacy naive "YYYY-MM-DDTHH:mm[:ss]" (конфиги до этапа 5.8.1)
+// интерпретируется как UTC — на production (Railway=UTC) это в точности
+// прежнее поведение публикации; backend делает то же самое.
+
+const HAS_ZONE = /(?:[zZ]|[+-]\d{2}:?\d{2})$/;
+
+/** endAt → Unix ms. Naive legacy трактуется как UTC. NaN при мусоре. */
+export function parseEndAtMs(value: string): number {
+  const v = value.trim();
+  if (!v) return NaN;
+  return Date.parse(HAS_ZONE.test(v) ? v : `${v}Z`);
+}
+
+/** endAt → "YYYY-MM-DDTHH:mm" в локальной timezone браузера (для input). */
+export function endAtToLocalInput(value: string): string {
+  const ms = parseEndAtMs(value);
+  if (Number.isNaN(ms)) return "";
+  const d = new Date(ms);
+  const p = (n: number) => String(n).padStart(2, "0");
+  return `${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())}T${p(d.getHours())}:${p(d.getMinutes())}`;
+}
+
+/** "YYYY-MM-DDTHH:mm" из datetime-local → ISO UTC ("") при пустом вводе. */
+export function localInputToIso(value: string): string {
+  const v = value.trim();
+  if (!v) return "";
+  const d = new Date(v);
+  return Number.isNaN(d.getTime()) ? "" : d.toISOString();
+}

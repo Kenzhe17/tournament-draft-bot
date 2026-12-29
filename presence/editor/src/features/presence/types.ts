@@ -53,7 +53,7 @@ export interface TimerConfig {
   elapsedSeconds: number;
   /** Total length in seconds (countdown, progress_bar). */
   durationSeconds: number;
-  /** Local datetime string (YYYY-MM-DDTHH:mm) for date_countdown, or "". */
+  /** ISO 8601 для date_countdown (offset-aware; legacy naive → UTC), или "". */
   endAt: string;
 }
 
@@ -93,6 +93,8 @@ export interface PresenceConfig {
 
 export interface EditorSettings {
   hideWhenOffline: boolean;
+  /** IANA timezone браузера — для local_time (полночь пользователя). */
+  timezone: string;
 }
 
 export interface EditorState {
@@ -132,7 +134,7 @@ export function defaultConfig(): PresenceConfig {
 }
 
 export function defaultSettings(): EditorSettings {
-  return { hideWhenOffline: false };
+  return { hideWhenOffline: false, timezone: "" };
 }
 
 export function activityMeta(type: ActivityType) {

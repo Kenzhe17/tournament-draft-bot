@@ -183,6 +183,12 @@ def _check_config(cfg: Any) -> None:
     _opt_enum(cfg.get("statusDisplay"), _STATUS_DISPLAYS, "statusDisplay")
     for field in TEXT_FIELDS:
         _opt_str(cfg.get(field), TEXT_MAX, field)
+    # config.name обязателен: build_custom_activity отклоняет пустое
+    # имя, а apply_presence фиксирует 'publishing' до валидации —
+    # без этой проверки невалидный конфиг застревал бы в publishing.
+    name = cfg.get("name")
+    if not isinstance(name, str) or not name.strip():
+        raise PresetError(422, "empty_name")
     _check_image(cfg.get("largeImage"), "largeImage")
     _check_image(cfg.get("smallImage"), "smallImage")
     _check_buttons(cfg.get("buttons"))
@@ -208,6 +214,8 @@ def _check_settings(settings: Any) -> None:
         settings["hideWhenOffline"], bool
     ):
         raise PresetError(422, "invalid_config")
+    if "timezone" in settings:
+        _opt_str(settings["timezone"], 64, "settings.timezone")
 
 
 def validate_name(name: Any) -> str:

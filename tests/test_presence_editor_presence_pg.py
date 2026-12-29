@@ -8,6 +8,7 @@ apply_presence end-to-end с мокнутым Discord (headless_session),
 from __future__ import annotations
 
 import asyncio
+import json
 import os
 import sys
 import time
@@ -278,6 +279,122 @@ async def test_apply_discord_failure_marks_failed(pg, monkeypatch):
     assert state["last_error"]
     row = await _row()
     assert row["config"] is not None  # конфиг сохранён
+
+
+# ------------------------------------------- invalid config → failed (5.8.1)
+
+
+def _payload_with_name(name):
+    cfg = dict(PAYLOAD["config"])
+    if name is None:
+        cfg.pop("name", None)
+    else:
+        cfg["name"] = name
+    return {**PAYLOAD, "config": cfg}
+
+
+async def test_apply_blank_name_parks_failed(pg, monkeypatch):
+    """Пустое config.name: 'failed' (не вечный 'publishing'), Discord
+    не вызывается, template не подавляется."""
+    await _seed_auth()
+    calls = []
+    _patch_discord(monkeypatch, calls)
+
+    state = await ep.apply_presence(
+        DID, _payload_with_name("   "), "https://discord.gg/riz3"
+    )
+    assert state["state"] == "failed"
+    assert state["last_error"] == "empty_name"
+    assert calls == []
+    row = await _row()
+    assert row["state"] == "failed"
+    assert row["next_retry_at"] is not None
+    assert await ep.custom_presence_suppresses(DID) is False
+
+
+async def test_apply_missing_name_parks_failed(pg, monkeypatch):
+    await _seed_auth()
+    calls = []
+    _patch_discord(monkeypatch, calls)
+
+    state = await ep.apply_presence(
+        DID, _payload_with_name(None), "https://discord.gg/riz3"
+    )
+    assert state["state"] == "failed"
+    assert state["last_error"] == "empty_name"
+    assert calls == []
+
+
+async def test_apply_recovers_after_fixing_name(pg, monkeypatch):
+    """После исправления конфига повторный Apply публикует успешно."""
+    await _seed_auth()
+    calls = []
+    _patch_discord(monkeypatch, calls)
+
+    bad = await ep.apply_presence(
+        DID, _payload_with_name(""), "https://discord.gg/riz3"
+    )
+    assert bad["state"] == "failed"
+
+    good = await ep.apply_presence(DID, PAYLOAD, "https://discord.gg/riz3")
+    assert good["state"] == "active"
+    assert good["version"] == 2
+    assert len(calls) == 1
+
+
+async def test_stale_publishing_invalid_config_parks_failed(pg, monkeypatch):
+    """Строка, застрявшая в 'publishing' с невалидным конфигом
+    (крэш/legacy до фикса): heartbeat → 'failed', а не зацикленный
+    stale-recovery; Discord не вызывается."""
+    await _seed_auth()
+    calls = []
+    _patch_discord(monkeypatch, calls)
+    bad = _payload_with_name("")
+    await pdb.execute(
+        """INSERT INTO presence.editor_presence
+             (discord_id, config, state, version, config_hash,
+              timer_started_at, last_boost_check_at, boost_status, updated_at)
+           VALUES ($1, $2::jsonb, 'publishing', 1, 'stale-hash',
+                   now() - interval '1 hour', now(), 'active',
+                   now() - interval '11 minutes')""",
+        DID,
+        json.dumps(bad, ensure_ascii=False),
+    )
+
+    state = await ep.heartbeat_presence(DID, "https://discord.gg/riz3")
+    assert state["state"] == "failed"
+    assert state["last_error"] == "empty_name"
+    assert calls == []
+    row = await _row()
+    assert row["state"] == "failed"
+    # Парковка: повторный heartbeat не_due (next_retry ~сутки).
+    again = await ep.heartbeat_presence(DID, "https://discord.gg/riz3")
+    assert again["state"] == "failed"
+    assert calls == []
+    assert await ep.custom_presence_suppresses(DID) is False
+
+
+async def test_heartbeat_invalid_config_stored_parks_failed(pg, monkeypatch):
+    """Активная строка, чей сохранённый конфиг повреждён (пустое имя),
+    на heartbeat → 'failed', template не блокируется."""
+    await _seed_auth()
+    calls = []
+    _patch_discord(monkeypatch, calls)
+    bad = _payload_with_name(None)
+    await pdb.execute(
+        """INSERT INTO presence.editor_presence
+             (discord_id, config, state, version, config_hash,
+              timer_started_at, last_boost_check_at, boost_status,
+              session_at, next_retry_at, updated_at)
+           VALUES ($1, $2::jsonb, 'active', 1, 'h',
+                   now() - interval '1 hour', now(), 'active',
+                   now() - interval '20 minutes', NULL, now())""",
+        DID,
+        json.dumps(bad, ensure_ascii=False),
+    )
+    state = await ep.heartbeat_presence(DID, "https://discord.gg/riz3")
+    assert state["state"] == "failed"
+    assert calls == []
 
 
 # ------------------------------------------------------------------ stop

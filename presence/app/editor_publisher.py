@@ -20,9 +20,10 @@ import ipaddress
 import json
 import logging
 import time
-from datetime import datetime
+from datetime import UTC, datetime, tzinfo
 from typing import Any
 from urllib.parse import urlparse
+from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
 
 from . import crypto, db, discord_api
 from .config import SETTINGS
@@ -159,11 +160,40 @@ def _config_hash(payload: dict[str, Any]) -> str:
     ).hexdigest()
 
 
+def _parse_end_at(value: str) -> datetime | None:
+    """ISO-8601 endAt → aware datetime.
+
+    Значение с offset/Z — абсолютный момент. Legacy naive
+    (YYYY-MM-DDTHH:mm из конфигов до этапа 5.8.1) трактуется как
+    UTC: на production (Railway=UTC) это в точности прежнее
+    поведение, а зависимость от timezone сервера убирается.
+    """
+    try:
+        dt = datetime.fromisoformat(value)
+    except ValueError:
+        return None
+    if dt.tzinfo is None:
+        dt = dt.replace(tzinfo=UTC)
+    return dt
+
+
+def _user_timezone(name: Any) -> tzinfo:
+    """IANA timezone пользователя → tzinfo; fallback UTC."""
+    if isinstance(name, str) and name.strip():
+        try:
+            return ZoneInfo(name.strip())
+        except (ZoneInfoNotFoundError, ValueError):
+            pass
+    return UTC
+
+
 def build_custom_activity(
     config: dict[str, Any],
     discord_id: str,
     invite_url: str | None,
     timer_anchor: float,
+    *,
+    user_timezone: str | None = None,
 ) -> dict[str, Any]:
     """PresenceConfig (camelCase, уже провалидирован) → Discord payload.
 
@@ -173,7 +203,7 @@ def build_custom_activity(
     """
     name = str(config.get("name") or "").strip()
     if not name:
-        raise PublishError(422, "invalid_config")
+        raise PublishError(422, "empty_name")
     activity: dict[str, Any] = {
         "name": name[:128],
         "type": _ACTIVITY_TYPES.get(config.get("activityType"), 0),
@@ -248,20 +278,24 @@ def build_custom_activity(
         ts["start"] = _ms(timer_anchor)
         ts["end"] = _ms(timer_anchor + duration)
     elif mode == "date_countdown" and isinstance(end_at, str) and end_at:
-        try:
-            end_ms = datetime.fromisoformat(end_at).timestamp()
-        except ValueError:
-            end_ms = 0
-        if end_ms > 0:
+        end_dt = _parse_end_at(end_at.strip())
+        if end_dt is not None:
             ts["start"] = _ms(timer_anchor)
-            ts["end"] = _ms(end_ms)
+            ts["end"] = _ms(end_dt.timestamp())
     elif mode == "progress_bar" and duration > 0 and activity["type"] in (2, 3):
         start = timer_anchor - max(0, elapsed)
         ts["start"] = _ms(start)
         ts["end"] = _ms(start + duration)
     elif mode == "local_time":
-        d = datetime.fromtimestamp(timer_anchor).replace(hour=0, minute=0, second=0, microsecond=0)
-        ts["start"] = _ms(d.timestamp())
+        # Полночь в timezone пользователя (settings.timezone), а не
+        # сервера. Пересчёт на каждой публикации: heartbeat ~14 мин
+        # обновляет значение, на границе суток таймер корректно
+        # сбрасывается. Fallback — UTC при отсутствии/невалидной tz.
+        tz = _user_timezone(user_timezone)
+        day_start = datetime.now(tz).replace(
+            hour=0, minute=0, second=0, microsecond=0
+        )
+        ts["start"] = _ms(day_start.timestamp())
     if ts:
         activity["timestamps"] = ts
     return activity
@@ -469,10 +503,29 @@ async def _publish_locked(
         except RuntimeError:
             session_token = None
 
-    activity = build_custom_activity(
-        payload["config"], discord_id, invite_url, timer_anchor
-    )
-    activity_json = json.dumps(activity, ensure_ascii=False)
+    settings = payload.get("settings")
+    try:
+        activity = build_custom_activity(
+            payload["config"],
+            discord_id,
+            invite_url,
+            timer_anchor,
+            user_timezone=(
+                settings.get("timezone") if isinstance(settings, dict) else None
+            ),
+        )
+        activity_json = json.dumps(activity, ensure_ascii=False)
+    except PublishError as exc:
+        # Ошибка валидации конфига (напр. пустое имя) — паркуем в
+        # 'failed', а не оставляем вечный 'publishing': stale-recovery
+        # не должен зацикливаться на заведомо невалидном payload,
+        # а 'failed' не входит в CUSTOM_SUPPRESS_STATES — обычный
+        # шаблон возобновляется. Retry — раз в сутки до исправления.
+        await _set_state(
+            conn, discord_id, version, "failed", exc.detail,
+            next_retry=86400, fail_count=99,
+        )
+        return state_payload(await _row(conn, discord_id))
 
     refreshed = False
     recreated = False

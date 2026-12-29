@@ -8,6 +8,7 @@ import {
   type PresenceConfig,
 } from "./types";
 import { serverInviteUrl } from "./server";
+import { parseEndAtMs } from "./timestamps";
 import { isHttpsUrl } from "./validation";
 
 export interface ResolvedTimestamps {
@@ -28,7 +29,7 @@ export function resolveTimestamps(config: PresenceConfig, anchor: number): Resol
         ? { start: anchor, end: anchor + t.durationSeconds * 1000 }
         : {};
     case "date_countdown": {
-      const end = Date.parse(t.endAt);
+      const end = parseEndAtMs(t.endAt);
       return Number.isNaN(end) ? {} : { start: anchor, end };
     }
     case "progress_bar": {
