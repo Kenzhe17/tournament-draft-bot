@@ -15,6 +15,7 @@ from __future__ import annotations
 import asyncio
 import io
 import logging
+import re
 import secrets
 import uuid
 from typing import Any
@@ -22,6 +23,7 @@ from typing import Any
 from PIL import Image
 
 from . import db, image_store
+from .config import SETTINGS
 
 logger = logging.getLogger(__name__)
 
@@ -195,10 +197,16 @@ async def list_images(discord_id: str) -> list[dict[str, Any]]:
     ]
 
 
-async def _image_in_use(discord_id: str, url: str) -> bool:
+async def _image_in_use_conn(
+    conn: Any, discord_id: str, url: str
+) -> bool:
     """URL используется в активном Custom Presence, его activity-аудите
-    или любом сохранённом пресете → удаление заблокировано."""
-    row = await db.fetch_val(
+    или любом сохранённом пресете → удаление заблокировано.
+
+    Conn-вариант: вызывается внутри транзакции, удерживающей
+    image-lock (6.6) — проверка и DELETE сериализованы с
+    созданием ссылок."""
+    row = await conn.fetchval(
         """SELECT 1 FROM (
              SELECT config::text AS t FROM presence.editor_presence
                WHERE discord_id = $1
@@ -215,10 +223,162 @@ async def _image_in_use(discord_id: str, url: str) -> bool:
     return row is not None
 
 
+# --------------------------------------- image reference locks (6.6)
+#
+# Протокол сериализации «ссылка vs удаление»: и reference-creating
+# писатели (create/update пресета, apply presence), и destructive
+# пути (delete_image, cleanup sweep) берут ОДИН И ТОТ ЖЕ
+# transaction-scoped advisory lock на storage_key:
+#
+#   SELECT pg_advisory_xact_lock(hashtextextended('editor-image:<key>', 0))
+#
+# Писатель: lock всех ключей из payload (отсортированных —
+# детерминированный порядок, deadlock-free) → проверка существования
+# строк editor_images → INSERT/UPDATE. Cleanup/delete: lock ключа →
+# повторная проверка владельца и ВСЕХ источников ссылок внутри той же
+# транзакции → DELETE строки → commit → blob delete вне транзакции
+# (идемпотентно, retryable через cleanup-очередь).
+#
+# Blob-delete сознательно ВНЕ DB-транзакции: PG↔object-storage
+# атомарности нет, поэтому порядок «строка → blob» даёт безопасное
+# восстановление — после commit строки новый писатель под lock'ом
+# видит отсутствие строки и отклоняет ссылку (image_not_found), а
+# retry зачищает осиротевший blob.
+
+_IMAGE_URL_RE = re.compile(r"/api/images/([A-Za-z0-9_.-]+)$")
+# substring-вариант: _image_in_use ищет ПОЛНЫЙ url через strpos по
+# всему config::text — тот же ключ может встретиться в любом строковом
+# поле (включая текстовые). Для lock-множества берём все вхождения —
+# over-inclusion безопасен (лишняя сериализация), under-inclusion —
+# гонка.
+_IMAGE_URL_IN_TEXT_RE = re.compile(r"/api/images/([A-Za-z0-9_.-]+)")
+_IMAGE_FIELDS = ("largeImage", "smallImage")
+
+
+def image_key_from_url(url: str) -> str | None:
+    """storage_key из URL нашего image-endpoint'а. Чужие/внешние URL
+    → None (тот же разбор, что editor_presets._image_key_from_url)."""
+    m = _IMAGE_URL_RE.search(url)
+    key = m.group(1) if m else None
+    if key is None:
+        base = (SETTINGS.image_public_base or "").rstrip("/")
+        if base and url.startswith(base + "/"):
+            key = url[len(base) + 1 :]
+    if key and image_store.valid_key(key):
+        return key
+    return None
+
+
+def _keys_in_string(value: str) -> set[str]:
+    """Все hosted storage_keys, встречающиеся в строке —
+    superset того, что заметит strpos-проверка _image_in_use.
+    Покрывает оба формата public_url: /api/images/{key} и
+    {image_public_base}/{key} (CDN-база без /api/images/)."""
+    keys = {
+        m.group(1)
+        for m in _IMAGE_URL_IN_TEXT_RE.finditer(value)
+        if image_store.valid_key(m.group(1))
+    }
+    base = (SETTINGS.image_public_base or "").rstrip("/")
+    if base:
+        for m in re.finditer(
+            re.escape(base) + r"/([A-Za-z0-9_.-]+)", value
+        ):
+            if image_store.valid_key(m.group(1)):
+                keys.add(m.group(1))
+    return keys
+
+
+def _walk_strings(node: Any):
+    """Все строковые значения payload рекурсивно (dict/list/str)."""
+    if isinstance(node, str):
+        yield node
+    elif isinstance(node, dict):
+        for v in node.values():
+            yield from _walk_strings(v)
+    elif isinstance(node, list):
+        for item in node:
+            yield from _walk_strings(item)
+
+
+def payload_lock_keys(payload: Any) -> list[str]:
+    """Sorted distinct ключи для image-lock'ов: ЛЮБОЕ вхождение
+    hosted image URL в payload (рендеримые поля + строки, которые
+    заметит _image_in_use). Sorted — детерминированный порядок
+    захвата (deadlock-free)."""
+    keys: set[str] = set()
+    for s in _walk_strings(payload):
+        keys.update(_keys_in_string(s))
+    return sorted(keys)
+
+
+def payload_image_keys(payload: Any) -> list[str]:
+    """Sorted distinct storage_keys из рендеримых полей
+    config.largeImage/smallImage.url — именно они создают
+    видимую Discord-ссылку на изображение и проверяются на
+    существование строки editor_images."""
+    if not isinstance(payload, dict):
+        return []
+    config = payload.get("config")
+    if not isinstance(config, dict):
+        return []
+    keys = set()
+    for field in _IMAGE_FIELDS:
+        img = config.get(field)
+        if not isinstance(img, dict):
+            continue
+        url = img.get("url")
+        if not isinstance(url, str) or not url.strip():
+            continue
+        key = image_key_from_url(url)
+        if key is not None:
+            keys.add(key)
+    return sorted(keys)
+
+
+async def lock_image_keys(conn: Any, keys: list[str]) -> None:
+    """Взять image-lock'и внутри текущей транзакции conn.
+    keys должен быть отсортирован (payload_*_keys уже sorted)."""
+    for key in keys:
+        await conn.execute(
+            "SELECT pg_advisory_xact_lock(hashtextextended($1, 0))",
+            f"editor-image:{key}",
+        )
+
+
+async def missing_image_keys(conn: Any, keys: list[str]) -> list[str]:
+    """Ключи без строки editor_images (любого владельца — URL
+    глобален). Вызывается ПОД lock'ом: отсутствие строки означает,
+    что изображение уже удалено и ссылаться на него нельзя."""
+    if not keys:
+        return []
+    rows = await conn.fetch(
+        "SELECT storage_key FROM presence.editor_images "
+        "WHERE storage_key = ANY($1::text[])",
+        keys,
+    )
+    have = {str(r["storage_key"]) for r in rows}
+    return [k for k in keys if k not in have]
+
+
+async def lock_and_check_payload_images(
+    conn: Any, payload: Any
+) -> list[str]:
+    """Полный writer-протокол для reference-creating записи:
+    lock ВСЕХ ключей, встречающихся в payload, → вернуть missing
+    рендеримых image-полей (вызывающий бросает свою ошибку).
+    Должно вызываться внутри conn.transaction()."""
+    await lock_image_keys(conn, payload_lock_keys(payload))
+    return await missing_image_keys(conn, payload_image_keys(payload))
+
+
 async def delete_image(discord_id: str, image_id: str) -> str:
     """Удалить собственное изображение.
 
     Возвращает 'deleted' | 'not_found' | 'in_use'.
+    Протокол 6.6: image-lock → повторный in_use-check → DELETE
+    строки в одной транзакции; blob удаляется после commit
+    (идемпотентно; сбой → durable cleanup-очередь).
     """
     row = await db.fetch_one(
         """SELECT id, storage_key, url FROM presence.editor_images
@@ -228,13 +388,37 @@ async def delete_image(discord_id: str, image_id: str) -> str:
     )
     if row is None:
         return "not_found"
-    if await _image_in_use(discord_id, row["url"]):
-        return "in_use"
-    await db.execute(
-        "DELETE FROM presence.editor_images WHERE id = $1::uuid",
-        image_id,
-    )
-    await image_store.get_store().delete(row["storage_key"])
+    key = str(row["storage_key"])
+    pool = db.pool()
+    async with pool.acquire() as conn:
+        async with conn.transaction():
+            await conn.execute(
+                "SELECT pg_advisory_xact_lock(hashtextextended($1, 0))",
+                f"editor-image:{key}",
+            )
+            if await _image_in_use_conn(conn, discord_id, row["url"]):
+                return "in_use"
+            await conn.execute(
+                "DELETE FROM presence.editor_images "
+                "WHERE id = $1::uuid AND discord_id = $2",
+                image_id,
+                discord_id,
+            )
+    try:
+        await image_store.get_store().delete(key)
+    except Exception:  # noqa: BLE001
+        # Строка уже удалена — осиротевший blob не должен пропасть
+        # бесследно: durable cleanup-очередь повторит удаление.
+        logger.warning(
+            "image blob delete failed after row delete key=%s",
+            key, exc_info=True,
+        )
+        try:
+            await enqueue_image_cleanup(discord_id, key, image_id)
+        except Exception:  # noqa: BLE001
+            logger.exception(
+                "image cleanup enqueue failed key=%s", key
+            )
     return "deleted"
 
 
@@ -399,49 +583,87 @@ async def _cleanup_retry(row: Any, token: str, exc: BaseException) -> bool:
     return updated
 
 
+async def _cleanup_delete_txn(
+    discord_id: str, key: str, row_id: Any
+) -> str:
+    """Защищённая транзакция удаления строки editor_images (6.6).
+
+    image-lock на storage_key → повторные проверки владельца и
+    ссылок (все источники, внутри lock'а) → DELETE строки → commit.
+    Писатель, создающий ссылку, ждёт тот же lock: либо его ссылка
+    уже committed и видна повторной проверке (→ 'referenced',
+    ничего не удаляем), либо cleanup успел первым — тогда у писателя
+    missing_image_keys вернёт ключ и он отклонит запись.
+
+    Возвращает 'owner_mismatch' | 'referenced' | 'deleted' |
+    'row_absent'. Blob НЕ трогается — удаляется после commit
+    вызывающим кодом (идемпотентно, retryable).
+    """
+    pool = db.pool()
+    async with pool.acquire() as conn:
+        async with conn.transaction():
+            await conn.execute(
+                "SELECT pg_advisory_xact_lock(hashtextextended($1, 0))",
+                f"editor-image:{key}",
+            )
+            if row_id is not None:
+                image_row = await conn.fetchrow(
+                    "SELECT id, discord_id, storage_key, url "
+                    "FROM presence.editor_images WHERE id = $1::uuid",
+                    row_id,
+                )
+            else:
+                # Blob-only задача: если строка с этим ключом всё же
+                # есть — работаем с ней (те же проверки), а не
+                # оставляем её указывать на удалённый blob.
+                image_row = await conn.fetchrow(
+                    "SELECT id, discord_id, storage_key, url "
+                    "FROM presence.editor_images WHERE storage_key = $1",
+                    key,
+                )
+            if image_row is None:
+                return "row_absent"
+            if str(image_row["discord_id"]) != discord_id:
+                # Строка принадлежит другому владельцу — не трогаем.
+                return "owner_mismatch"
+            if await _image_in_use_conn(conn, discord_id, image_row["url"]):
+                return "referenced"
+            await conn.execute(
+                "DELETE FROM presence.editor_images "
+                "WHERE id = $1::uuid AND discord_id = $2",
+                image_row["id"],
+                discord_id,
+            )
+            return "deleted"
+
+
 async def _process_cleanup_row(row: Any) -> None:
-    """Одна задача зачистки под активным lease. Идемпотентна: все
-    удаления прощают уже-удалённое (missing_ok / DELETE без
-    совпадений), поэтому повторное выполнение после reclaim
-    безопасно."""
+    """Одна задача зачистки под активным lease. Протокол 6.6:
+    защищённая транзакция (image-lock + re-check + DELETE строки),
+    затем идемпотентный blob-delete вне транзакции. Повторное
+    выполнение после reclaim безопасно на каждой границе."""
     discord_id = str(row["discord_id"])
     key = str(row["storage_key"])
     row_id = row["image_row_id"]
     token = str(row["claim_token"])
     cleanup_id = str(row["id"])
 
-    image_row = None
-    if row_id is not None:
-        image_row = await db.fetch_one(
-            "SELECT id, discord_id, storage_key, url "
-            "FROM presence.editor_images WHERE id = $1::uuid",
-            row_id,
+    outcome = await _cleanup_delete_txn(discord_id, key, row_id)
+    if outcome == "owner_mismatch":
+        await _cleanup_finish(
+            cleanup_id, token, "done", "owner_mismatch"
         )
-        if image_row is not None:
-            if str(image_row["discord_id"]) != discord_id:
-                # Строка принадлежит другому владельцу — не трогаем.
-                await _cleanup_finish(
-                    cleanup_id, token, "done", "owner_mismatch"
-                )
-                return
-            if await _image_in_use(discord_id, image_row["url"]):
-                # URL уже используется конфигом/пресетом — картинка
-                # нужна, cleanup считается выполненной без удаления.
-                await _cleanup_finish(
-                    cleanup_id, token, "done", "referenced"
-                )
-                return
+        return
+    if outcome == "referenced":
+        # URL уже используется конфигом/пресетом — картинка нужна,
+        # cleanup считается выполненной без удаления.
+        await _cleanup_finish(cleanup_id, token, "done", "referenced")
+        return
 
-    # Blob первым: если DELETE строки упадёт, повторный прогон
-    # удалит уже отсутствующий blob (missing_ok) и повторит строку.
+    # 'deleted' | 'row_absent': blob удаляем после commit строки.
+    # Если DELETE blob падает — _cleanup_retry вернёт задачу в
+    # pending, повторный прогон пройдёт по row_absent-ветке.
     await image_store.get_store().delete(key)
-    if image_row is not None:
-        await db.execute(
-            "DELETE FROM presence.editor_images "
-            "WHERE id = $1::uuid AND discord_id = $2",
-            row_id,
-            discord_id,
-        )
     if not await _cleanup_finish(cleanup_id, token, "done"):
         logger.warning(
             "image cleanup %s: stale claim, lease already reclaimed",

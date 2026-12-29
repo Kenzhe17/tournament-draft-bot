@@ -13,6 +13,7 @@ from __future__ import annotations
 import asyncio
 import dataclasses
 import io
+import json
 import os
 import sys
 import uuid
@@ -39,7 +40,13 @@ ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT))
 
 from presence.app import crypto, db as pdb  # noqa: E402
-from presence.app import editor, editor_images, editor_presets, image_store  # noqa: E402
+from presence.app import (  # noqa: E402
+    discord_api,
+    editor,
+    editor_images,
+    editor_presets,
+    image_store,
+)
 from presence.app import editor_publisher as ep  # noqa: E402
 from presence.app.config import SETTINGS as CFG  # noqa: E402
 import presence.app.config as pconfig  # noqa: E402
@@ -827,8 +834,8 @@ async def test_cleanup_retry_after_store_delete_failure(
 async def test_cleanup_retry_after_db_delete_failure(
     pg, access, patched, monkeypatch
 ):
-    """DELETE editor_images падает → blob уже удалён, строка остаётся
-    и retry удаляет её при следующем sweep."""
+    """DELETE editor_images падает внутри защищённой транзакции →
+    откат: и строка, и blob остаются, retry завершает оба."""
     await _seed_auth(DID)
     row_id, key, _url = await _mk_image()
     await editor_images.enqueue_image_cleanup(DID, key, row_id)
@@ -840,8 +847,8 @@ async def test_cleanup_retry_after_db_delete_failure(
     row = await _cleanup_row(key)
     assert row["state"] == "pending"
     assert int(row["attempts"]) == 1
-    # Blob удалён, DB-строка ещё жива (сломанная картинка до retry).
-    assert not _blob_exists(patched.image_dir, key)
+    # Транзакция откачена: blob и строка оба живы.
+    assert _blob_exists(patched.image_dir, key)
     assert (
         await pdb.fetch_val(
             "SELECT count(*) FROM presence.editor_images WHERE id = $1::uuid",
@@ -855,6 +862,7 @@ async def test_cleanup_retry_after_db_delete_failure(
     assert await editor_images.sweep_image_cleanup() == 1
     row = await _cleanup_row(key)
     assert row["state"] == "done"
+    assert not _blob_exists(patched.image_dir, key)
     assert (
         await pdb.fetch_val(
             "SELECT count(*) FROM presence.editor_images WHERE id = $1::uuid",
@@ -1247,9 +1255,9 @@ async def test_cleanup_stale_worker_cannot_overwrite(
 async def test_cleanup_crash_mid_processing_recovers(
     pg, access, patched, monkeypatch
 ):
-    """Падение между удалением blob и DELETE строки БД: задача
-    остаётся в 'processing' до истечения lease, затем reclaim
-    доводит зачистку до конца (идемпотентно)."""
+    """Падение внутри защищённой транзакции (DELETE строки):
+    откат — blob и строка живы, задача висит в processing до
+    истечения lease, затем reclaim доводит зачистку до конца."""
     await _seed_auth(DID)
     row_id, key, _url = await _mk_image()
     await editor_images.enqueue_image_cleanup(DID, key, row_id)
@@ -1262,10 +1270,11 @@ async def test_cleanup_crash_mid_processing_recovers(
     assert len(claimed) == 1
     with pytest.raises(RuntimeError):
         await editor_images._process_cleanup_row(claimed[0])
-    # «Краш» — retry не отмечен, задача висит в processing.
+    # «Краш» — retry не отмечен, транзакция откачена: blob и строка
+    # оба на месте, задача висит в processing.
     row = await _cleanup_row(key)
     assert row["state"] == "processing"
-    assert not _blob_exists(patched.image_dir, key)  # blob уже удалён
+    assert _blob_exists(patched.image_dir, key)
     assert (
         await pdb.fetch_val(
             "SELECT count(*) FROM presence.editor_images WHERE id = $1::uuid",
@@ -1422,3 +1431,412 @@ async def test_cleanup_concurrent_enqueue_same_key(pg, access, patched):
         key,
     )
     assert int(n) == 1
+
+
+# ----------------- image reference lock protocol (6.6)
+
+
+def _payload_with(url: str, name: str = "X") -> dict:
+    return {
+        "config": {
+            "name": name,
+            "largeImage": {"url": url, "upload": None},
+        }
+    }
+
+
+def _img_key(url: str) -> str:
+    return url.rsplit("/", 1)[-1]
+
+
+async def _session_lock(key: str):
+    """Захватить image-lock на отдельном соединении (session-level —
+    тот же 64-bit key space, что и pg_advisory_xact_lock)."""
+    conn = await pdb.pool().acquire()
+    await conn.execute(
+        "SELECT pg_advisory_lock(hashtextextended($1, 0))",
+        f"editor-image:{key}",
+    )
+    return conn
+
+
+async def _session_unlock(conn, key: str) -> None:
+    await conn.execute(
+        "SELECT pg_advisory_unlock(hashtextextended($1, 0))",
+        f"editor-image:{key}",
+    )
+    await pdb.pool().release(conn)
+
+
+async def test_lock_blocks_preset_create_then_rejects_deleted(
+    pg, access, patched
+):
+    """Cleanup/delete держит image-lock: create_preset ждёт.
+    После commit удаления строки писатель отклоняется
+    image_not_found — битой ссылки не возникает."""
+    await _seed_auth(DID)
+    row_id, key, url = await _mk_image()
+
+    conn = await _session_lock(key)
+    task = asyncio.create_task(
+        editor_presets.create_preset(DID, "P", _payload_with(url))
+    )
+    await asyncio.sleep(0.3)
+    assert not task.done()  # заблокирован на image-lock
+
+    # «Deleter» удаляет строку под тем же lock'ом и отпускает.
+    await conn.execute(
+        "DELETE FROM presence.editor_images WHERE id = $1::uuid",
+        row_id,
+    )
+    await _session_unlock(conn, key)
+
+    with pytest.raises(editor_presets.PresetError) as ei:
+        await task
+    assert ei.value.detail == "image_not_found"
+    assert await editor_presets.count_presets(DID) == 0
+
+
+async def test_cleanup_waits_for_committed_reference(
+    pg, access, patched
+):
+    """Писатель держит image-lock и коммитит пресет: cleanup ждёт
+    lock, повторно проверяет ссылки внутри транзакции и сохраняет
+    изображение (done/referenced)."""
+    await _seed_auth(DID)
+    row_id, key, url = await _mk_image()
+    await editor_images.enqueue_image_cleanup(DID, key, row_id)
+
+    pool = pdb.pool()
+    conn = await pool.acquire()
+    sweep_task = None
+    try:
+        async with conn.transaction():
+            await conn.execute(
+                "SELECT pg_advisory_xact_lock(hashtextextended($1, 0))",
+                f"editor-image:{key}",
+            )
+            # Cleanup стартует, пока lock занят — блокируется в
+            # _cleanup_delete_txn.
+            sweep_task = asyncio.create_task(
+                editor_images.sweep_image_cleanup()
+            )
+            await asyncio.sleep(0.3)
+            assert not sweep_task.done()
+            # «Писатель» коммитит ссылку в той же транзакции.
+            await conn.execute(
+                """INSERT INTO presence.editor_presets
+                     (discord_id, name, config)
+                   VALUES ($1, 'P', $2::jsonb)""",
+                DID,
+                json.dumps(_payload_with(url), ensure_ascii=False),
+            )
+        # commit → lock отпущен → sweep доходит до re-check.
+        assert await sweep_task == 1
+    finally:
+        if sweep_task is not None and not sweep_task.done():
+            sweep_task.cancel()
+        await pool.release(conn)
+
+    row = await _cleanup_row(key)
+    assert row["state"] == "done"
+    assert row["last_error"] == "referenced"
+    assert _blob_exists(patched.image_dir, key)
+    assert (
+        await pdb.fetch_val(
+            "SELECT count(*) FROM presence.editor_images WHERE id = $1::uuid",
+            row_id,
+        )
+        == 1
+    )
+
+
+async def test_reference_vs_cleanup_race_is_serializable(
+    pg, access, patched
+):
+    """Lock отпускается без записи: create_preset и sweep гонятся —
+    исход сериализуем: либо пресет создан и image сохранён
+    (referenced), либо пресет отклонён image_not_found и image
+    удалён. Битой ссылки быть не может."""
+    await _seed_auth(DID)
+    row_id, key, url = await _mk_image()
+    await editor_images.enqueue_image_cleanup(DID, key, row_id)
+
+    conn = await _session_lock(key)
+    sweep_task = asyncio.create_task(editor_images.sweep_image_cleanup())
+    create_task = asyncio.create_task(
+        editor_presets.create_preset(DID, "P", _payload_with(url))
+    )
+    await asyncio.sleep(0.3)
+    assert not sweep_task.done() and not create_task.done()
+    await _session_unlock(conn, key)  # без записи — чистый release
+
+    sweep_n = await sweep_task
+    created = None
+    err = None
+    try:
+        created = await create_task
+    except editor_presets.PresetError as exc:
+        err = exc
+
+    assert sweep_n == 1
+    row = await _cleanup_row(key)
+    assert row["state"] == "done"
+    if created is not None:
+        # Писатель выиграл: cleanup увидел committed-ссылку.
+        assert row["last_error"] == "referenced"
+        assert _blob_exists(patched.image_dir, key)
+        assert (
+            await pdb.fetch_val(
+                "SELECT count(*) FROM presence.editor_images "
+                "WHERE id = $1::uuid",
+                row_id,
+            )
+            == 1
+        )
+    else:
+        # Cleanup выиграл: писатель отклонён, image удалён.
+        assert err is not None and err.detail == "image_not_found"
+        assert row["last_error"] is None
+        assert not _blob_exists(patched.image_dir, key)
+        assert (
+            await pdb.fetch_val(
+                "SELECT count(*) FROM presence.editor_images "
+                "WHERE id = $1::uuid",
+                row_id,
+            )
+            == 0
+        )
+
+
+async def test_sorted_image_locks_no_deadlock(pg, access, patched):
+    """Два пресета с одной парой изображений в обратном порядке полей:
+    sorted lock-order не даёт deadlock — обе записи завершаются."""
+    await _seed_auth(DID)
+    _r1, key1, url1 = await _mk_image()
+    _r2, key2, url2 = await _mk_image()
+    assert key1 < key2
+
+    p1 = {
+        "config": {
+            "name": "A",
+            "largeImage": {"url": url1, "upload": None},
+            "smallImage": {"url": url2, "upload": None},
+        }
+    }
+    p2 = {
+        "config": {
+            "name": "B",
+            "largeImage": {"url": url2, "upload": None},
+            "smallImage": {"url": url1, "upload": None},
+        }
+    }
+    # payload_lock_keys всегда sorted — порядок полей не влияет.
+    assert editor_images.payload_lock_keys(p1) == [key1, key2]
+    assert editor_images.payload_lock_keys(p2) == [key1, key2]
+
+    results = await asyncio.wait_for(
+        asyncio.gather(
+            editor_presets.create_preset(DID, "P1", p1),
+            editor_presets.create_preset(DID, "P2", p2),
+        ),
+        timeout=15,
+    )
+    assert len(results) == 2
+    assert _blob_exists(patched.image_dir, key1)
+    assert _blob_exists(patched.image_dir, key2)
+
+
+async def test_copy_vs_cleanup_preserves_successful_copy(
+    pg, access, patched
+):
+    """Публичный пресет с изображением: конкурентные copy и cleanup —
+    copy получает независимый клон, исходник сохранён (referenced)."""
+    await _seed_auth(DID)
+    await _seed_auth(DID2)
+    async with _client() as c:
+        c.cookies.set(editor.SESSION_COOKIE, f"sess-{DID}")
+        r = await _upload(c, _png(), "a.png", "image/png")
+    url = r.json()["url"]
+    key = _img_key(url)
+    row_id = await pdb.fetch_val(
+        "SELECT id::text FROM presence.editor_images WHERE storage_key = $1",
+        key,
+    )
+    pid = await _public_preset_with_images(
+        DID, {"largeImage": {"url": url, "upload": None}}
+    )
+    await editor_images.enqueue_image_cleanup(DID, key, row_id)
+
+    copy_task = asyncio.create_task(
+        editor_presets.copy_preset(DID2, pid)
+    )
+    sweep_task = asyncio.create_task(
+        editor_images.sweep_image_cleanup()
+    )
+    copied, swept = await asyncio.gather(copy_task, sweep_task)
+
+    assert swept == 1
+    assert copied is not None
+    # Исходник не тронут.
+    assert _blob_exists(patched.image_dir, key)
+    row = await _cleanup_row(key)
+    assert row["state"] == "done"
+    assert row["last_error"] == "referenced"
+    # Копия ссылается на СОБСТВЕННЫЙ клон (другой ключ).
+    new_url = copied["config"]["largeImage"]["url"]
+    new_key = _img_key(new_url)
+    assert new_key != key
+    assert _blob_exists(patched.image_dir, new_key)
+
+
+async def test_row_deleted_then_crash_blob_recovers_and_blocks_refs(
+    pg, access, patched
+):
+    """Строка удалена в защищённой транзакции, процесс «падает» до
+    blob-delete: reclaim завершает blob, а новая ссылка на
+    отсутствующую строку отклоняется image_not_found."""
+    await _seed_auth(DID)
+    row_id, key, url = await _mk_image()
+    await editor_images.enqueue_image_cleanup(DID, key, row_id)
+
+    token = str(uuid.uuid4())
+    claimed = await editor_images._claim_cleanup_jobs(50, token)
+    assert len(claimed) == 1
+    outcome = await editor_images._cleanup_delete_txn(DID, key, row_id)
+    assert outcome == "deleted"
+    # «Крэш» — blob-delete не выполнялся, состояние processing.
+    assert _blob_exists(patched.image_dir, key)
+    assert (
+        await pdb.fetch_val(
+            "SELECT count(*) FROM presence.editor_images WHERE id = $1::uuid",
+            row_id,
+        )
+        == 0
+    )
+    # Новая ссылка на уже удалённую строку — отклоняется.
+    with pytest.raises(editor_presets.PresetError) as ei:
+        await editor_presets.create_preset(DID, "P", _payload_with(url))
+    assert ei.value.detail == "image_not_found"
+
+    await _expire_cleanup_lease(key)
+    assert await editor_images.sweep_image_cleanup() == 1
+    row = await _cleanup_row(key)
+    assert row["state"] == "done"
+    assert not _blob_exists(patched.image_dir, key)
+
+
+async def test_cleanup_delete_txn_idempotent_repeat(pg, access, patched):
+    """Повторный прогон после lease reclaim: строка уже удалена —
+    row_absent-ветка идемпотентно удаляет blob и завершает."""
+    await _seed_auth(DID)
+    row_id, key, _url = await _mk_image()
+    await editor_images.enqueue_image_cleanup(DID, key, row_id)
+
+    token1 = str(uuid.uuid4())
+    c1 = await editor_images._claim_cleanup_jobs(50, token1)
+    assert await editor_images._cleanup_delete_txn(
+        DID, key, row_id
+    ) == "deleted"
+    # Первый «воркер» завершает blob+finish.
+    await image_store.get_store().delete(key)
+    assert await editor_images._cleanup_finish(
+        str(c1[0]["id"]), token1, "done"
+    )
+
+    # Идемпотентность: повторная защищённая транзакция видит
+    # отсутствие строки и не падает; blob-delete missing_ok.
+    assert await editor_images._cleanup_delete_txn(
+        DID, key, row_id
+    ) == "row_absent"
+    await image_store.get_store().delete(key)
+
+
+async def test_apply_presence_reference_blocks_cleanup(
+    pg, access, patched, monkeypatch
+):
+    """PUT /presence (editor_presence.config) — тоже reference-path:
+    применённый конфиг с изображением защищает его от cleanup."""
+    await _seed_auth(DID)
+    row_id, key, url = await _mk_image()
+
+    async def fake_headless(access_, activity, session_token):
+        return discord_api.HeadlessResult(
+            ok=True, session_token="csess-1", status=200
+        )
+
+    async def fake_delete(access_, session_token):
+        return True
+
+    async def fake_access(discord_id):
+        return editor.AccessInfo("member", True, True, "ok")
+
+    monkeypatch.setattr(discord_api, "headless_session", fake_headless)
+    monkeypatch.setattr(discord_api, "headless_delete", fake_delete)
+    monkeypatch.setattr(editor, "evaluate_access", fake_access)
+
+    await ep.apply_presence(DID, _payload_with(url), "https://discord.gg/t")
+    await editor_images.enqueue_image_cleanup(DID, key, row_id)
+    assert await editor_images.sweep_image_cleanup() == 1
+
+    row = await _cleanup_row(key)
+    assert row["state"] == "done"
+    assert row["last_error"] == "referenced"
+    assert _blob_exists(patched.image_dir, key)
+
+
+async def test_update_preset_reference_blocks_cleanup(
+    pg, access, patched
+):
+    """PUT пресета с новым изображением — reference-path через
+    update_preset: cleanup видит committed-ссылку и сохраняет blob."""
+    await _seed_auth(DID)
+    row_id, key, url = await _mk_image()
+    pid = await editor_presets.create_preset(
+        DID, "P", {"config": {"name": "X"}}
+    )
+    await editor_presets.update_preset(
+        DID, pid["id"], payload=_payload_with(url)
+    )
+    await editor_images.enqueue_image_cleanup(DID, key, row_id)
+    assert await editor_images.sweep_image_cleanup() == 1
+
+    row = await _cleanup_row(key)
+    assert row["state"] == "done"
+    assert row["last_error"] == "referenced"
+    assert _blob_exists(patched.image_dir, key)
+
+
+async def test_delete_image_waits_lock_and_sees_reference(
+    pg, access, patched
+):
+    """Gallery delete_image — тот же протокол: под занятым
+    image-lock ждёт, после commit пресета возвращает 'in_use'."""
+    await _seed_auth(DID)
+    row_id, key, url = await _mk_image()
+
+    conn = await pdb.pool().acquire()
+    delete_task = None
+    try:
+        async with conn.transaction():
+            await conn.execute(
+                "SELECT pg_advisory_xact_lock(hashtextextended($1, 0))",
+                f"editor-image:{key}",
+            )
+            delete_task = asyncio.create_task(
+                editor_images.delete_image(DID, row_id)
+            )
+            await asyncio.sleep(0.3)
+            assert not delete_task.done()
+            await conn.execute(
+                """INSERT INTO presence.editor_presets
+                     (discord_id, name, config)
+                   VALUES ($1, 'P', $2::jsonb)""",
+                DID,
+                json.dumps(_payload_with(url), ensure_ascii=False),
+            )
+        assert await delete_task == "in_use"
+    finally:
+        if delete_task is not None and not delete_task.done():
+            delete_task.cancel()
+        await pdb.pool().release(conn)

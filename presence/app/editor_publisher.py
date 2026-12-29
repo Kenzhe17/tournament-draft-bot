@@ -896,27 +896,75 @@ async def apply_presence(
                     await _delete_headless(
                         discord_id, existing.get("session_token")
                     )
+                # Image-lock протокол (6.6): config — источник
+                # ссылок на hosted-изображения; под lock'ом
+                # проверяем, что все ключи ещё существуют.
+                from . import editor_images  # noqa: PLC0415
+
+                async with conn.transaction():
+                    missing = (
+                        await editor_images.lock_and_check_payload_images(
+                            conn, payload
+                        )
+                    )
+                    if missing:
+                        raise PublishError(422, "image_not_found")
+                    await conn.execute(
+                        """INSERT INTO presence.editor_presence
+                             (discord_id, config, state, version, config_hash,
+                              timer_started_at, last_boost_check_at,
+                              boost_status, session_token, session_at,
+                              last_error, next_retry_at, updated_at)
+                           VALUES ($1, $2::jsonb, 'paused_offline', $3, $4,
+                                   to_timestamp($5), now(), 'active',
+                                   NULL, NULL, 'offline_paused', NULL, now())
+                           ON CONFLICT (discord_id) DO UPDATE SET
+                             config = EXCLUDED.config,
+                             state = 'paused_offline',
+                             version = EXCLUDED.version,
+                             config_hash = EXCLUDED.config_hash,
+                             timer_started_at = EXCLUDED.timer_started_at,
+                             last_boost_check_at = now(),
+                             boost_status = 'active',
+                             session_token = NULL,
+                             session_at = NULL,
+                             last_error = 'offline_paused',
+                             next_retry_at = NULL,
+                             updated_at = now()""",
+                        discord_id,
+                        json.dumps(payload, ensure_ascii=False),
+                        version,
+                        config_hash,
+                        timer_anchor,
+                    )
+                return state_payload(await _row(conn, discord_id))
+
+            # Image-lock протокол (6.6) — как в paused_offline-ветке.
+            from . import editor_images  # noqa: PLC0415
+
+            async with conn.transaction():
+                missing = await editor_images.lock_and_check_payload_images(
+                    conn, payload
+                )
+                if missing:
+                    raise PublishError(422, "image_not_found")
                 await conn.execute(
                     """INSERT INTO presence.editor_presence
                          (discord_id, config, state, version, config_hash,
-                          timer_started_at, last_boost_check_at,
-                          boost_status, session_token, session_at,
-                          last_error, next_retry_at, updated_at)
-                       VALUES ($1, $2::jsonb, 'paused_offline', $3, $4,
-                               to_timestamp($5), now(), 'active',
-                               NULL, NULL, 'offline_paused', NULL, now())
+                          timer_started_at, last_boost_check_at, boost_status,
+                          updated_at)
+                       VALUES ($1, $2::jsonb, 'publishing', $3, $4,
+                               to_timestamp($5), now(), 'active', now())
                        ON CONFLICT (discord_id) DO UPDATE SET
                          config = EXCLUDED.config,
-                         state = 'paused_offline',
+                         state = 'publishing',
                          version = EXCLUDED.version,
                          config_hash = EXCLUDED.config_hash,
                          timer_started_at = EXCLUDED.timer_started_at,
+                         -- PUT уже прошёл свежую проверку членства в роутере.
                          last_boost_check_at = now(),
                          boost_status = 'active',
-                         session_token = NULL,
-                         session_at = NULL,
-                         last_error = 'offline_paused',
-                         next_retry_at = NULL,
+                         last_error = NULL,
                          updated_at = now()""",
                     discord_id,
                     json.dumps(payload, ensure_ascii=False),
@@ -924,32 +972,6 @@ async def apply_presence(
                     config_hash,
                     timer_anchor,
                 )
-                return state_payload(await _row(conn, discord_id))
-
-            await conn.execute(
-                """INSERT INTO presence.editor_presence
-                     (discord_id, config, state, version, config_hash,
-                      timer_started_at, last_boost_check_at, boost_status,
-                      updated_at)
-                   VALUES ($1, $2::jsonb, 'publishing', $3, $4,
-                           to_timestamp($5), now(), 'active', now())
-                   ON CONFLICT (discord_id) DO UPDATE SET
-                     config = EXCLUDED.config,
-                     state = 'publishing',
-                     version = EXCLUDED.version,
-                     config_hash = EXCLUDED.config_hash,
-                     timer_started_at = EXCLUDED.timer_started_at,
-                     -- PUT уже прошёл свежую проверку членства в роутере.
-                     last_boost_check_at = now(),
-                     boost_status = 'active',
-                     last_error = NULL,
-                     updated_at = now()""",
-                discord_id,
-                json.dumps(payload, ensure_ascii=False),
-                version,
-                config_hash,
-                timer_anchor,
-            )
             fresh = await _row(conn, discord_id)
             if fresh is None:
                 raise PublishError(503, "db_error")

@@ -13,13 +13,11 @@ from __future__ import annotations
 
 import json
 import logging
-import re
 import secrets
 from datetime import UTC, datetime
 from typing import Any
 
 from . import db, image_store
-from .config import SETTINGS
 
 logger = logging.getLogger(__name__)
 
@@ -372,23 +370,35 @@ async def create_preset(
             "SELECT pg_advisory_lock(hashtext($1)::bigint)", lock_key
         )
         try:
-            count = await conn.fetchval(
-                "SELECT count(*) FROM presence.editor_presets WHERE discord_id = $1",
-                discord_id,
-            )
-            if int(count or 0) >= MAX_PRESETS_PER_USER:
-                raise PresetError(409, "limit_reached")
-            row = await conn.fetchrow(
-                """INSERT INTO presence.editor_presets
-                     (discord_id, name, config, visibility)
-                   VALUES ($1, $2, $3::jsonb, $4)
-                   RETURNING id, name, config, visibility,
-                             created_at, updated_at""",
-                discord_id,
-                name,
-                json.dumps(payload, ensure_ascii=False),
-                visibility,
-            )
+            async with conn.transaction():
+                # Image-lock протокол (6.6): ссылки на hosted-изображения
+                # сериализуются с их удалением. Под lock'ом проверяем,
+                # что все ключи ещё существуют — иначе пресет получил
+                # бы битую ссылку на только что удалённый blob.
+                from . import editor_images  # noqa: PLC0415
+
+                missing = await editor_images.lock_and_check_payload_images(
+                    conn, payload
+                )
+                if missing:
+                    raise PresetError(422, "image_not_found")
+                count = await conn.fetchval(
+                    "SELECT count(*) FROM presence.editor_presets WHERE discord_id = $1",
+                    discord_id,
+                )
+                if int(count or 0) >= MAX_PRESETS_PER_USER:
+                    raise PresetError(409, "limit_reached")
+                row = await conn.fetchrow(
+                    """INSERT INTO presence.editor_presets
+                         (discord_id, name, config, visibility)
+                       VALUES ($1, $2, $3::jsonb, $4)
+                       RETURNING id, name, config, visibility,
+                                 created_at, updated_at""",
+                    discord_id,
+                    name,
+                    json.dumps(payload, ensure_ascii=False),
+                    visibility,
+                )
         finally:
             await conn.execute(
                 "SELECT pg_advisory_unlock(hashtext($1)::bigint)", lock_key
@@ -408,20 +418,40 @@ async def update_preset(
     не найден/чужой. visibility=None — не менять."""
     if visibility is not None:
         visibility = validate_visibility(visibility)
-    row = await db.fetch_one(
-        """UPDATE presence.editor_presets
+    update_sql = """UPDATE presence.editor_presets
            SET name = COALESCE($3, name),
                config = COALESCE($4::jsonb, config),
                visibility = COALESCE($5, visibility),
                updated_at = now()
            WHERE id = $1::uuid AND discord_id = $2
-           RETURNING id, name, config, visibility, created_at, updated_at""",
+           RETURNING id, name, config, visibility, created_at, updated_at"""
+    args = (
         preset_id,
         discord_id,
         name,
         json.dumps(payload, ensure_ascii=False) if payload is not None else None,
         visibility,
     )
+    if payload is None:
+        # Без смены config новых ссылок не появляется — image-lock
+        # не нужен (name/visibility обновляются атомарно одним
+        # statement'ом, как раньше).
+        row = await db.fetch_one(update_sql, *args)
+    else:
+        # Image-lock протокол (6.6): config заменяется целиком —
+        # все hosted-ключи лочим и проверяем существование под
+        # lock'ом до UPDATE.
+        pool = db.pool()
+        async with pool.acquire() as conn:
+            async with conn.transaction():
+                from . import editor_images  # noqa: PLC0415
+
+                missing = await editor_images.lock_and_check_payload_images(
+                    conn, payload
+                )
+                if missing:
+                    raise PresetError(422, "image_not_found")
+                row = await conn.fetchrow(update_sql, *args)
     return _item(row) if row else None
 
 
@@ -516,22 +546,16 @@ async def get_public_preset(preset_id: str) -> dict[str, Any] | None:
 # ------------------------------------------------------------- copying
 
 
-_IMAGE_URL_RE = re.compile(r"/api/images/([A-Za-z0-9_.-]+)$")
 _IMAGE_FIELDS = ("largeImage", "smallImage")
 
 
 def _image_key_from_url(url: str) -> str | None:
     """storage_key из URL нашего image-endpoint'а. Чужие/внешние URL
-    → None: их не трогаем и не клонируем."""
-    m = _IMAGE_URL_RE.search(url)
-    key = m.group(1) if m else None
-    if key is None:
-        base = (SETTINGS.image_public_base or "").rstrip("/")
-        if base and url.startswith(base + "/"):
-            key = url[len(base) + 1 :]
-    if key and image_store.valid_key(key):
-        return key
-    return None
+    → None: их не трогаем и не клонируем. Делегировано
+    editor_images.image_key_from_url — единый разбор URL."""
+    from . import editor_images  # noqa: PLC0415
+
+    return editor_images.image_key_from_url(url)
 
 
 class _CloneFailed(Exception):
