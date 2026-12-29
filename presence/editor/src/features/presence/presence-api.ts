@@ -40,6 +40,7 @@ export type PublishFailReason =
   | "discord_unavailable"
   | "db_error"
   | "rate_limited"
+  | "kill_switch"
   | "network"
   | "failed";
 
@@ -59,6 +60,7 @@ const PUBLISH_MESSAGES: Record<PublishFailReason, string> = {
   discord_unavailable: "Discord сейчас недоступен — попробуйте позже",
   db_error: "Ошибка сервера — попробуйте позже",
   rate_limited: "Слишком много запросов — подождите минуту",
+  kill_switch: "Публикация временно отключена администратором",
   network: "Нет соединения с сервисом Райз",
   failed: "Не удалось обновить статус",
 };

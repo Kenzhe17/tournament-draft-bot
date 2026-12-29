@@ -187,6 +187,18 @@ def _user_timezone(name: Any) -> tzinfo:
     return UTC
 
 
+async def _kill_switch_on() -> bool:
+    """Kill switch (env PRESENCE_KILL_SWITCH или kv-флаг admin API).
+
+    Проверяется внутри advisory lock перед каждой публикацией:
+    ручной Apply не может обойти аварийную остановку. Вызывается
+    только из publish-путей — stop/pause-операции не блокируются.
+    """
+    from . import presence
+
+    return await presence.kill_switch_enabled()
+
+
 def build_custom_activity(
     config: dict[str, Any],
     discord_id: str,
@@ -527,6 +539,13 @@ async def _publish_locked(
         )
         return state_payload(await _row(conn, discord_id))
 
+    if await _kill_switch_on():
+        # Kill switch мог включиться между проверкой вызывающего кода
+        # и этой точкой — heartbeat/resume/retry приходят сюда без
+        # pre-check. Не публикуем и не меняем состояние: 'publishing'
+        # apply-пути разрешится stale-recovery после выключения.
+        return state_payload(await _row(conn, discord_id))
+
     refreshed = False
     recreated = False
     fail_count = int(auth.get("_fail_count") or 0)
@@ -720,6 +739,12 @@ async def apply_presence(
             ):
                 # Идемпотентно: та же конфигурация уже активна.
                 return state_payload(existing)
+
+            if await _kill_switch_on():
+                # Аварийная остановка: новый Apply не публикует.
+                # Состояние не меняем — пользователь повторит после
+                # выключения kill switch.
+                raise PublishError(503, "kill_switch")
 
             same_config = (
                 existing is not None and existing.get("config_hash") == config_hash

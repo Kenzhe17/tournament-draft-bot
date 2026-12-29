@@ -461,6 +461,15 @@ async def member_presets(request: Request) -> JSONResponse:
     discord_id = await _require_session(request)
     if isinstance(discord_id, JSONResponse):
         return discord_id
+    # Чужие пресеты — только участникам целевого сервера: свежая
+    # проверка membership в Discord на каждый запрос (без кэша).
+    # 404 → не член (403); любая ошибка Discord API → 503,
+    # fail-open запрещён — данные не отдаём.
+    access = await editor.evaluate_access(discord_id)
+    if access.membership != "member":
+        if access.reason == "check_failed":
+            return JSONResponse({"detail": "check_failed"}, status_code=503)
+        return JSONResponse({"detail": "not_member"}, status_code=403)
     try:
         items = await editor_presets.list_member_presets()
     except Exception:  # noqa: BLE001

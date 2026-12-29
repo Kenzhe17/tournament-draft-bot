@@ -476,3 +476,42 @@ async def test_validate_name_bounds():
         editor_presets.validate_name("x" * 61)
     with pytest.raises(editor_presets.PresetError):
         editor_presets.validate_name(123)
+
+
+# ------------------------------------------------- member-presets auth (5.8.2)
+
+
+async def test_member_presets_denies_non_member(fake):
+    """Пользователь вне сервера → 403, данные не раскрываются."""
+    fake.access = editor.AccessInfo("none", False, False, "not_member")
+    fake.rows["pid-1"] = {"_owner": DID, "name": "A", "config": VALID_CONFIG}
+    async with client() as c:
+        auth(c)
+        resp = await c.get("/api/editor/member-presets")
+    assert resp.status_code == 403
+    assert resp.json()["detail"] == "not_member"
+    assert "presets" not in resp.json()
+
+
+async def test_member_presets_api_error_503(fake):
+    """Discord API недоступен → 503, fail-open запрещён."""
+    fake.access = editor.AccessInfo("unknown", None, False, "check_failed")
+    fake.rows["pid-1"] = {"_owner": DID, "name": "A", "config": VALID_CONFIG}
+    async with client() as c:
+        auth(c)
+        resp = await c.get("/api/editor/member-presets")
+    assert resp.status_code == 503
+    assert resp.json()["detail"] == "check_failed"
+    assert "presets" not in resp.json()
+
+
+async def test_member_presets_member_without_boost_allowed(fake):
+    """Участник сервера без буста может смотреть пресеты участников —
+    membership, а не boost, является условием доступа."""
+    fake.access = editor.AccessInfo("member", False, False, "no_boost")
+    fake.rows["pid-1"] = {"_owner": DID, "name": "A", "config": VALID_CONFIG}
+    async with client() as c:
+        auth(c)
+        resp = await c.get("/api/editor/member-presets")
+    assert resp.status_code == 200
+    assert resp.json()["presets"]

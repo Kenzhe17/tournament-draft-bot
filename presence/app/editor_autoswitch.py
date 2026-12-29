@@ -441,12 +441,18 @@ async def maybe_switch(discord_id: str, invite_url: str | None) -> None:
     # current_hash=None не должен превращаться в manual apply без guard:
     # пустая строка гарантированно не совпадёт с config_hash в БД.
     current_hash = pres["config_hash"] or ""
-    state = await editor_publisher.apply_presence(
-        discord_id, payload, invite_url,
-        expected_hash=current_hash,
-        expected_autoswitch_updated_at=row["updated_at"],
-        preset_id=chosen,
-    )
+    try:
+        state = await editor_publisher.apply_presence(
+            discord_id, payload, invite_url,
+            expected_hash=current_hash,
+            expected_autoswitch_updated_at=row["updated_at"],
+            preset_id=chosen,
+        )
+    except editor_publisher.PublishError as exc:
+        # kill_switch / reauthorization / прочие publish-отказы —
+        # не ошибка автоматизации, просто пропускаем тик.
+        logger.info("autoswitch apply skipped for %s: %s", discord_id, exc.detail)
+        return
     if state.get("state") not in ("active", "publishing"):
         return
     # apply_presence может вернуть текущее состояние при abort guard'а

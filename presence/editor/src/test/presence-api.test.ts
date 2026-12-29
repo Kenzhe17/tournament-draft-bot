@@ -4,6 +4,7 @@ import {
   checkAccess,
   createPreset,
   getAutoSwitch,
+  publishPresence,
   saveAutoSwitch,
   deletePreset,
   getDiscordLoginUrl,
@@ -317,5 +318,52 @@ describe("autoswitch API", () => {
     const r = await saveAutoSwitch({ enabled: true });
     expect(r.ok).toBe(false);
     if (!r.ok) expect(r.error).toBe("network");
+  });
+});
+
+// ------------------------------------------------- kill switch / member gate (5.8.2)
+
+describe("publishPresence", () => {
+  it("maps kill_switch 503 to dedicated reason", async () => {
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async () => jsonRes(503, { detail: "kill_switch" })),
+    );
+    const r = await publishPresence(defaultConfig(), defaultSettings());
+    expect(r.ok).toBe(false);
+    if (!r.ok) {
+      expect(r.reason).toBe("kill_switch");
+      expect(r.message).toContain("администратором");
+    }
+  });
+
+  it("sends browser timezone inside settings", async () => {
+    const fetchMock = vi.fn(async (_url: unknown, _init?: RequestInit) =>
+      jsonRes(200, { state: "active", version: 1, published_version: 1 }),
+    );
+    vi.stubGlobal("fetch", fetchMock);
+    await publishPresence(defaultConfig(), { ...defaultSettings(), timezone: "" });
+    const body = JSON.parse(String(fetchMock.mock.calls[0]![1]!.body));
+    expect(typeof body.settings.timezone).toBe("string");
+  });
+});
+
+describe("listMemberPresets errors", () => {
+  it("maps 403 not_member to failed without data", async () => {
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async () => jsonRes(403, { detail: "not_member" })),
+    );
+    const r = await listMemberPresets();
+    expect(r).toEqual({ ok: false, reason: "failed" });
+  });
+
+  it("maps 503 check_failed to failed without data", async () => {
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async () => jsonRes(503, { detail: "check_failed" })),
+    );
+    const r = await listMemberPresets();
+    expect(r).toEqual({ ok: false, reason: "failed" });
   });
 });

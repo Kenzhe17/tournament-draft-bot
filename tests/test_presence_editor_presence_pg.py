@@ -441,3 +441,168 @@ async def test_two_users_isolated(pg, monkeypatch):
     s2 = await ep.get_state(did_b)
     assert s1["state"] == s2["state"] == "active"
     assert s1["version"] == s2["version"] == 1
+
+
+# ------------------------------------------------------- kill switch (5.8.2)
+
+
+async def test_apply_blocked_by_kill_switch(pg, monkeypatch):
+    """Ручной Apply при активном kill switch → 503, состояние не
+    создаётся, Discord не вызывается."""
+    await _seed_auth()
+    calls = []
+    _patch_discord(monkeypatch, calls)
+    await pdb.kv_set("kill_switch", True)
+    try:
+        with pytest.raises(ep.PublishError) as exc:
+            await ep.apply_presence(DID, PAYLOAD, "https://discord.gg/riz3")
+    finally:
+        await pdb.kv_set("kill_switch", False)
+    assert exc.value.status_code == 503
+    assert exc.value.detail == "kill_switch"
+    assert calls == []
+    assert await _row() is None
+
+
+async def test_apply_kill_switch_preserves_active_state(pg, monkeypatch):
+    """Apply нового конфига при kill switch не меняет активную
+    сессию и не публикует."""
+    await _seed_auth()
+    calls = []
+    _patch_discord(monkeypatch, calls)
+    await ep.apply_presence(DID, PAYLOAD, "https://discord.gg/riz3")
+    changed = {**PAYLOAD, "config": {**PAYLOAD["config"], "name": "Other"}}
+    await pdb.kv_set("kill_switch", True)
+    try:
+        with pytest.raises(ep.PublishError) as exc:
+            await ep.apply_presence(DID, changed, "https://discord.gg/riz3")
+    finally:
+        await pdb.kv_set("kill_switch", False)
+    assert exc.value.detail == "kill_switch"
+    row = await _row()
+    assert row["state"] == "active"
+    assert row["version"] == 1
+    assert len(calls) == 1
+
+
+async def test_heartbeat_blocked_by_kill_switch(pg, monkeypatch):
+    """Heartbeat/republish при kill switch не создаёт вызовов Discord,
+    состояние не меняется."""
+    await _seed_auth()
+    calls = []
+    _patch_discord(monkeypatch, calls)
+    await ep.apply_presence(DID, PAYLOAD, "https://discord.gg/riz3")
+    await pdb.execute(
+        "UPDATE presence.editor_presence "
+        "SET session_at = now() - interval '20 minutes' WHERE discord_id = $1",
+        DID,
+    )
+    await pdb.kv_set("kill_switch", True)
+    try:
+        state = await ep.heartbeat_presence(DID, "https://discord.gg/riz3")
+    finally:
+        await pdb.kv_set("kill_switch", False)
+    assert state["state"] == "active"
+    assert len(calls) == 1  # только первичный apply
+
+
+async def test_stale_publishing_blocked_by_kill_switch(pg, monkeypatch):
+    """Stale recovery 'publishing' при kill switch не публикует."""
+    await _seed_auth()
+    calls = []
+    _patch_discord(monkeypatch, calls)
+    await pdb.execute(
+        """INSERT INTO presence.editor_presence
+             (discord_id, config, state, version, config_hash,
+              timer_started_at, last_boost_check_at, boost_status, updated_at)
+           VALUES ($1, $2::jsonb, 'publishing', 1, 'h',
+                   now() - interval '1 hour', now(), 'active',
+                   now() - interval '11 minutes')""",
+        DID,
+        json.dumps(PAYLOAD, ensure_ascii=False),
+    )
+    await pdb.kv_set("kill_switch", True)
+    try:
+        state = await ep.heartbeat_presence(DID, "https://discord.gg/riz3")
+    finally:
+        await pdb.kv_set("kill_switch", False)
+    assert state["state"] == "publishing"
+    assert calls == []
+
+
+async def test_failed_retry_blocked_by_kill_switch(pg, monkeypatch):
+    """Retry 'failed' при kill switch не публикует."""
+    await _seed_auth()
+    calls = []
+    _patch_discord(monkeypatch, calls)
+    await pdb.execute(
+        """INSERT INTO presence.editor_presence
+             (discord_id, config, state, version, config_hash,
+              timer_started_at, last_boost_check_at, boost_status,
+              next_retry_at, updated_at)
+           VALUES ($1, $2::jsonb, 'failed', 1, 'h',
+                   now(), now(), 'active',
+                   now() - interval '1 minute', now())""",
+        DID,
+        json.dumps(PAYLOAD, ensure_ascii=False),
+    )
+    await pdb.kv_set("kill_switch", True)
+    try:
+        state = await ep.heartbeat_presence(DID, "https://discord.gg/riz3")
+    finally:
+        await pdb.kv_set("kill_switch", False)
+    assert state["state"] == "failed"
+    assert calls == []
+
+
+async def test_kill_switch_off_allows_apply_again(pg, monkeypatch):
+    """После выключения kill switch Apply работает; остановленные
+    сессии сами не воскресают."""
+    await _seed_auth()
+    calls = []
+    _patch_discord(monkeypatch, calls)
+    await pdb.kv_set("kill_switch", True)
+    try:
+        with pytest.raises(ep.PublishError):
+            await ep.apply_presence(DID, PAYLOAD, "https://discord.gg/riz3")
+    finally:
+        await pdb.kv_set("kill_switch", False)
+    state = await ep.apply_presence(DID, PAYLOAD, "https://discord.gg/riz3")
+    assert state["state"] == "active"
+    assert len(calls) == 1
+
+
+async def test_stop_works_during_kill_switch(pg, monkeypatch):
+    """Stop — операция остановки, kill switch её не блокирует."""
+    await _seed_auth()
+    calls = []
+    _patch_discord(monkeypatch, calls)
+    await ep.apply_presence(DID, PAYLOAD, "https://discord.gg/riz3")
+    await pdb.kv_set("kill_switch", True)
+    try:
+        state = await ep.stop_presence(DID)
+    finally:
+        await pdb.kv_set("kill_switch", False)
+    assert state["state"] == "idle"
+    assert any(c.get("delete") == "sess-1" for c in calls)
+
+
+async def test_parallel_applies_blocked_by_kill_switch(pg, monkeypatch):
+    """Два одновременных Apply при kill switch — оба отклонены,
+    состояние не создано, Discord не вызывался."""
+    await _seed_auth()
+    calls = []
+    _patch_discord(monkeypatch, calls)
+    await pdb.kv_set("kill_switch", True)
+    try:
+        results = await asyncio.gather(
+            ep.apply_presence(DID, PAYLOAD, "https://discord.gg/riz3"),
+            ep.apply_presence(DID, PAYLOAD, "https://discord.gg/riz3"),
+            return_exceptions=True,
+        )
+    finally:
+        await pdb.kv_set("kill_switch", False)
+    assert all(isinstance(r, ep.PublishError) for r in results)
+    assert all(r.detail == "kill_switch" for r in results)
+    assert calls == []
+    assert await _row() is None

@@ -872,3 +872,31 @@ async def test_switch_local_time_uses_stored_timezone(pg, monkeypatch):
         datetime(2026, 12, 20, 19, 0, tzinfo=ZoneInfo("UTC")).timestamp() * 1000
     )
     assert activity["timestamps"]["start"] == str(expected)
+
+
+async def test_switch_blocked_by_kill_switch(pg, monkeypatch):
+    """Kill switch: maybe_switch → apply_presence отклоняет публикацию,
+    применённый пресет и состояние не меняются."""
+    calls: dict = {}
+    _mock_discord(monkeypatch, calls)
+    await _mk_editor_auth()
+    await _mk_preset(DID, "Day")
+    pb = await _mk_preset(DID, "Night")
+    await _apply(DID, "Day")
+    _freeze_now(monkeypatch, datetime(2026, 12, 21, 23, 0))
+    await eas.save_settings(DID, {
+        "enabled": True, "timezone": "UTC",
+        "rules": [{"preset_id": pb, "start": "22:00", "end": "02:00",
+                   "days": [0, 1, 2, 3, 4, 5, 6]}],
+    })
+    await pdb.kv_set("kill_switch", True)
+    try:
+        await eas.maybe_switch(DID, "https://discord.gg/test")
+    finally:
+        await pdb.kv_set("kill_switch", False)
+    row = await _presence()
+    assert _conf_name(row) == "Day"  # конфиг не переключился
+    assert row["state"] == "active"
+    st = await eas.get_settings(DID)
+    assert st["active_preset_id"] != pb
+    assert calls.get("headless", 0) == 1  # только первичный apply
