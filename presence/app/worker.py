@@ -7,7 +7,7 @@ import logging
 import time
 
 from . import (catalog, db, discord_api, editor_autoswitch,
-               editor_publisher, presence)
+               editor_images, editor_publisher, presence)
 from .config import SETTINGS
 
 logger = logging.getLogger(__name__)
@@ -52,6 +52,13 @@ async def _poll_invite_uses() -> None:
 
 async def _tick() -> None:
     await db.kv_set("worker_last_tick", {"at": time.time()})
+    # Зачистка клонов изображений после неудачного copy пресета
+    # (6.5): durable-очередь, идемпотентно, bounded backoff.
+    # Независима от kill-switch — это гигиена хранилища, не publish.
+    try:
+        await editor_images.sweep_image_cleanup()
+    except Exception:  # noqa: BLE001
+        logger.exception("editor image cleanup sweep failed")
     if SETTINGS.kill_switch or await db.kv_get("kill_switch", False):
         return
     # гигиена: просроченные oauth-состояния

@@ -127,7 +127,7 @@ async def clean(pg):
     for t in (
         "users", "link_sessions", "events", "kv", "oauth_states",
         "editor_auth", "editor_presence", "editor_sessions",
-        "editor_presets", "editor_images", "install_ops",
+        "editor_presets", "editor_images", "editor_image_cleanup", "install_ops",
     ):
         await pdb.execute(f"DELETE FROM presence.{t}")
     yield
@@ -698,3 +698,379 @@ async def test_copy_preset_limit_rolls_back_clones(pg, access, patched):
     )
     assert int(rows[0]["c"]) == 0
     assert _blob_count(patched.image_dir) == blobs_before
+
+
+# ------------------------------ durable cleanup queue (6.5 hardening)
+
+
+async def _mk_image(did: str = DID) -> tuple[str, str, str]:
+    """upload → (row_id, storage_key, url)."""
+    async with _client() as c:
+        r = await _upload(
+            c, _png(), "c.png", "image/png", cookie=f"sess-{did}"
+        )
+    item = r.json()
+    return item["id"], item["url"].rsplit("/", 1)[-1], item["url"]
+
+
+async def _cleanup_row(key: str):
+    return await pdb.fetch_one(
+        "SELECT * FROM presence.editor_image_cleanup WHERE storage_key = $1",
+        key,
+    )
+
+
+async def _force_cleanup_due(key: str) -> None:
+    await pdb.execute(
+        "UPDATE presence.editor_image_cleanup SET next_retry_at = now() "
+        "WHERE storage_key = $1",
+        key,
+    )
+
+
+def _blob_exists(image_dir: str, key: str) -> bool:
+    return (Path(image_dir) / key).exists()
+
+
+class _CleanupConnProxy:
+    """Прокси asyncpg-conn: падает один раз на заданном SQL."""
+
+    def __init__(self, conn, pool_proxy):
+        self._c = conn
+        self._pp = pool_proxy
+
+    async def fetchrow(self, q, *a):
+        return await self._c.fetchrow(q, *a)
+
+    async def fetch(self, q, *a):
+        return await self._c.fetch(q, *a)
+
+    async def fetchval(self, q, *a):
+        return await self._c.fetchval(q, *a)
+
+    async def execute(self, q, *a):
+        if self._pp.armed and "DELETE FROM presence.editor_images" in q:
+            self._pp.armed = False
+            raise RuntimeError("db down")
+        return await self._c.execute(q, *a)
+
+    def transaction(self):
+        return self._c.transaction()
+
+
+class _CleanupAcquireProxy:
+    def __init__(self, cm, pp):
+        self._cm = cm
+        self._pp = pp
+
+    async def __aenter__(self):
+        conn = await self._cm.__aenter__()
+        return _CleanupConnProxy(conn, self._pp)
+
+    async def __aexit__(self, *a):
+        return await self._cm.__aexit__(*a)
+
+
+class _CleanupPoolProxy:
+    def __init__(self, pool):
+        self._pool = pool
+        self.armed = True
+
+    def acquire(self):
+        return _CleanupAcquireProxy(self._pool.acquire(), self)
+
+
+async def test_cleanup_retry_after_store_delete_failure(
+    pg, access, patched, monkeypatch
+):
+    """store.delete падает → задача остаётся pending с backoff,
+    повторный sweep после восстановления завершает зачистку."""
+    await _seed_auth(DID)
+    row_id, key, _url = await _mk_image()
+    await editor_images.enqueue_image_cleanup(DID, key, row_id)
+
+    store = image_store.get_store()
+    orig_delete = store.delete
+    calls = {"n": 0}
+
+    async def flaky_delete(k):
+        calls["n"] += 1
+        if calls["n"] == 1:
+            raise RuntimeError("s3 down")
+        return await orig_delete(k)
+
+    monkeypatch.setattr(store, "delete", flaky_delete)
+    assert await editor_images.sweep_image_cleanup() == 1
+
+    row = await _cleanup_row(key)
+    assert row["state"] == "pending"
+    assert int(row["attempts"]) == 1
+    # Backoff: next_retry_at в будущем — немедленный повтор не берёт.
+    assert await editor_images.sweep_image_cleanup() == 0
+
+    await _force_cleanup_due(key)
+    assert await editor_images.sweep_image_cleanup() == 1
+    row = await _cleanup_row(key)
+    assert row["state"] == "done"
+    assert not _blob_exists(patched.image_dir, key)
+    assert (
+        await pdb.fetch_val(
+            "SELECT count(*) FROM presence.editor_images WHERE id = $1::uuid",
+            row_id,
+        )
+        == 0
+    )
+
+
+async def test_cleanup_retry_after_db_delete_failure(
+    pg, access, patched, monkeypatch
+):
+    """DELETE editor_images падает → blob уже удалён, строка остаётся
+    и retry удаляет её при следующем sweep."""
+    await _seed_auth(DID)
+    row_id, key, _url = await _mk_image()
+    await editor_images.enqueue_image_cleanup(DID, key, row_id)
+
+    proxy = _CleanupPoolProxy(pdb.pool())
+    monkeypatch.setattr(pdb, "pool", lambda: proxy)
+    assert await editor_images.sweep_image_cleanup() == 1
+
+    row = await _cleanup_row(key)
+    assert row["state"] == "pending"
+    assert int(row["attempts"]) == 1
+    # Blob удалён, DB-строка ещё жива (сломанная картинка до retry).
+    assert not _blob_exists(patched.image_dir, key)
+    assert (
+        await pdb.fetch_val(
+            "SELECT count(*) FROM presence.editor_images WHERE id = $1::uuid",
+            row_id,
+        )
+        == 1
+    )
+
+    await _force_cleanup_due(key)
+    # armed уже False — прокси больше не падает, sweep проходит.
+    assert await editor_images.sweep_image_cleanup() == 1
+    row = await _cleanup_row(key)
+    assert row["state"] == "done"
+    assert (
+        await pdb.fetch_val(
+            "SELECT count(*) FROM presence.editor_images WHERE id = $1::uuid",
+            row_id,
+        )
+        == 0
+    )
+
+
+async def test_cleanup_mixed_blob_and_row_states(pg, access, patched):
+    """Смешанный случай: blob уже удалён вручную (строка жива) +
+    blob-only задача без строки БД — обе завершаются done."""
+    await _seed_auth(DID)
+    row_id, key, _url = await _mk_image()
+    await image_store.get_store().delete(key)  # blob ушёл раньше
+    await editor_images.enqueue_image_cleanup(DID, key, row_id)
+
+    orphan_key = "orphanblobkey01.png"
+    await image_store.get_store().put(orphan_key, _png(), "image/png")
+    await editor_images.enqueue_image_cleanup(DID, orphan_key, None)
+
+    assert await editor_images.sweep_image_cleanup() == 2
+    for k in (key, orphan_key):
+        row = await _cleanup_row(k)
+        assert row["state"] == "done", k
+    assert (
+        await pdb.fetch_val(
+            "SELECT count(*) FROM presence.editor_images WHERE id = $1::uuid",
+            row_id,
+        )
+        == 0
+    )
+    assert not _blob_exists(patched.image_dir, orphan_key)
+
+
+async def test_cleanup_restart_recovery(pg, access, patched, monkeypatch):
+    """Pending-задача переживает «перезапуск» (новый sweep-проход)
+    и не обрабатывается до next_retry_at."""
+    await _seed_auth(DID)
+    row_id, key, _url = await _mk_image()
+    await editor_images.enqueue_image_cleanup(DID, key, row_id)
+
+    store = image_store.get_store()
+    orig_delete = store.delete
+
+    async def always_fail(k):
+        raise RuntimeError("s3 down")
+
+    monkeypatch.setattr(store, "delete", always_fail)
+    await editor_images.sweep_image_cleanup()
+    # «Рестарт»: monkeypatch снят ниже, состояние в БД сохранилось.
+    monkeypatch.setattr(store, "delete", orig_delete)
+    row = await _cleanup_row(key)
+    assert row["state"] == "pending"
+    assert await editor_images.sweep_image_cleanup() == 0  # ещё не due
+    await _force_cleanup_due(key)
+    assert await editor_images.sweep_image_cleanup() == 1
+    assert (await _cleanup_row(key))["state"] == "done"
+    assert not _blob_exists(patched.image_dir, key)
+
+
+async def test_cleanup_terminal_failure_after_max_attempts(
+    pg, access, patched, monkeypatch
+):
+    """После CLEANUP_MAX_ATTEMPTS задача → 'failed' (наблюдаемый
+    терминальный статус), sweep её больше не берёт."""
+    await _seed_auth(DID)
+    _row_id, key, _url = await _mk_image()
+    await editor_images.enqueue_image_cleanup(DID, key, None)
+    await pdb.execute(
+        "UPDATE presence.editor_image_cleanup SET attempts = $2 "
+        "WHERE storage_key = $1",
+        key,
+        editor_images.CLEANUP_MAX_ATTEMPTS - 1,
+    )
+    store = image_store.get_store()
+
+    async def always_fail(k):
+        raise RuntimeError("s3 down")
+
+    monkeypatch.setattr(store, "delete", always_fail)
+    assert await editor_images.sweep_image_cleanup() == 1
+    row = await _cleanup_row(key)
+    assert row["state"] == "failed"
+    assert row["last_error"] == "RuntimeError"
+    # blob и строка не тронуты — failed не удаляет данные.
+    assert _blob_exists(patched.image_dir, key)
+    await _force_cleanup_due(key)
+    assert await editor_images.sweep_image_cleanup() == 0
+
+
+async def test_cleanup_never_deletes_referenced_image(pg, access, patched):
+    """Если clone-URL уже попал в конфиг/пресет владельца — cleanup
+    помечается done/referenced и ничего не удаляет."""
+    await _seed_auth(DID)
+    row_id, key, url = await _mk_image()
+    # Владелец сохранил пресет, ссылающийся на этот URL.
+    await editor_presets.create_preset(
+        DID, "Uses img", {"config": {"name": "X", "largeImage": {"url": url}}}
+    )
+    await editor_images.enqueue_image_cleanup(DID, key, row_id)
+    assert await editor_images.sweep_image_cleanup() == 1
+    row = await _cleanup_row(key)
+    assert row["state"] == "done"
+    assert row["last_error"] == "referenced"
+    assert _blob_exists(patched.image_dir, key)
+    assert (
+        await pdb.fetch_val(
+            "SELECT count(*) FROM presence.editor_images WHERE id = $1::uuid",
+            row_id,
+        )
+        == 1
+    )
+
+
+async def test_cleanup_owner_mismatch_protected(pg, access, patched):
+    """image_row_id указывает на строку другого владельца — sweep
+    не удаляет чужое изображение."""
+    await _seed_auth(DID)
+    await _seed_auth(DID2)
+    row_id, key, _url = await _mk_image(DID2)  # владелец DID2
+    # Задача «от DID» ссылается на чужую строку — защита по владельцу.
+    await pdb.execute(
+        """INSERT INTO presence.editor_image_cleanup
+             (discord_id, storage_key, image_row_id)
+           VALUES ($1, $2, $3::uuid)""",
+        DID,
+        key,
+        row_id,
+    )
+    assert await editor_images.sweep_image_cleanup() == 1
+    row = await _cleanup_row(key)
+    assert row["state"] == "done"
+    assert row["last_error"] == "owner_mismatch"
+    # Чужой blob и строка нетронуты.
+    assert _blob_exists(patched.image_dir, key)
+    assert (
+        await pdb.fetch_val(
+            "SELECT count(*) FROM presence.editor_images WHERE id = $1::uuid",
+            row_id,
+        )
+        == 1
+    )
+
+
+async def _force_all_cleanup_due() -> None:
+    await pdb.execute(
+        "UPDATE presence.editor_image_cleanup SET next_retry_at = now() "
+        "WHERE state = 'pending'"
+    )
+
+
+async def test_copy_rollback_failure_enqueues_cleanup(
+    pg, access, patched, monkeypatch
+):
+    """End-to-end: copy падает на image_clone_failed И store.delete
+    тоже падает во время отката → durable-задача создана, sweep
+    завершает зачистку без пресета и без утечек."""
+    await _seed_auth(DID)
+    await _seed_auth(DID2)
+    async with _client() as c:
+        c.cookies.set(editor.SESSION_COOKIE, f"sess-{DID}")
+        r = await _upload(c, _png(), "a.png", "image/png")
+        r2 = await _upload(c, _png((32, 32)), "b.png", "image/png")
+    url1, url2 = r.json()["url"], r2.json()["url"]
+
+    pid = await _public_preset_with_images(
+        DID,
+        {
+            "largeImage": {"url": url1, "upload": None},
+            "smallImage": {"url": url2, "upload": None},
+        },
+    )
+
+    # store.put падает на втором клоне → rollback; store.delete
+    # тоже падает → созданные клоны уходят в cleanup-очередь.
+    store = image_store.get_store()
+    orig_put, orig_delete = store.put, store.delete
+    puts = {"n": 0}
+
+    async def flaky_put(key, data, content_type):
+        puts["n"] += 1
+        if puts["n"] == 2:
+            raise RuntimeError("s3 down")
+        return await orig_put(key, data, content_type)
+
+    async def flaky_delete(key):
+        raise RuntimeError("s3 down")
+
+    monkeypatch.setattr(store, "put", flaky_put)
+    monkeypatch.setattr(store, "delete", flaky_delete)
+    with pytest.raises(RuntimeError):
+        await editor_presets.copy_preset(DID2, pid)
+
+    rows = await pdb.fetch_all(
+        "SELECT storage_key FROM presence.editor_image_cleanup "
+        "WHERE discord_id = $1 AND state = 'pending'",
+        DID2,
+    )
+    assert len(rows) >= 1
+    n_pending = len(rows)
+
+    monkeypatch.setattr(store, "delete", orig_delete)
+    await _force_all_cleanup_due()
+    assert await editor_images.sweep_image_cleanup(limit=100) >= n_pending
+
+    assert await editor_presets.count_presets(DID2) == 0
+    left = await pdb.fetch_val(
+        "SELECT count(*) FROM presence.editor_image_cleanup "
+        "WHERE discord_id = $1 AND state = 'pending'",
+        DID2,
+    )
+    assert int(left) == 0
+    # У копирующего не осталось строк editor_images.
+    assert (
+        await pdb.fetch_val(
+            "SELECT count(*) FROM presence.editor_images WHERE discord_id = $1",
+            DID2,
+        )
+        == 0
+    )

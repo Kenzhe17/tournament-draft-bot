@@ -540,24 +540,46 @@ class _CloneFailed(Exception):
     ссылаться на чужой или мёртвый URL."""
 
 
-async def _rollback_clones(created: list[tuple[str, str]]) -> None:
+async def _rollback_clones(
+    created: list[tuple[str, str]], discord_id: str
+) -> None:
     """Удалить ранее созданные клоны (строка editor_images + blob).
-    Best-effort: ошибки только логируем — важнее исходная ошибка."""
+
+    Best-effort inline-откат. Если удаление строки или blob падает,
+    остаток ставится в durable-очередь editor_image_cleanup — worker
+    повторит с backoff (6.5). Ошибки enqueue логируются: это
+    последняя линия защиты от утечки, complete silent failure
+    недопустим."""
+    from . import editor_images  # noqa: PLC0415
+
     store = image_store.get_store()
     for key, row_id in created:
+        ok = True
         try:
             await db.execute(
                 "DELETE FROM presence.editor_images WHERE id = $1::uuid",
                 row_id,
             )
         except Exception:  # noqa: BLE001
+            ok = False
             logger.warning(
                 "clone rollback: image row delete failed", exc_info=True
             )
         try:
             await store.delete(key)
         except Exception:  # noqa: BLE001
+            ok = False
             logger.warning("clone rollback: blob delete failed %s", key)
+        if ok:
+            continue
+        try:
+            await editor_images.enqueue_image_cleanup(
+                discord_id, key, row_id
+            )
+        except Exception:  # noqa: BLE001
+            logger.exception(
+                "clone rollback: cleanup enqueue failed key=%s", key
+            )
 
 
 async def _clone_owned_image(
@@ -608,7 +630,21 @@ async def _clone_owned_image(
         )
     except Exception:
         # Blob без строки — удаляем, чтобы не остался orphan.
-        await store.delete(new_key)
+        # Если и это падает — durable cleanup-очередь (6.5).
+        try:
+            await store.delete(new_key)
+        except Exception:  # noqa: BLE001
+            logger.warning("clone orphan blob delete failed: %s", new_key)
+            try:
+                from . import editor_images  # noqa: PLC0415
+
+                await editor_images.enqueue_image_cleanup(
+                    discord_id, new_key
+                )
+            except Exception:  # noqa: BLE001
+                logger.exception(
+                    "clone orphan cleanup enqueue failed: %s", new_key
+                )
         raise
     created.append((new_key, str(new_row["id"])))
     return new_url
@@ -674,11 +710,11 @@ async def _clone_preset_images(
             img["url"] = new_url
             cache[url] = new_url
     except _CloneFailed as exc:
-        await _rollback_clones(created)
+        await _rollback_clones(created, discord_id)
         logger.warning("preset copy: image clone failed: %s", exc)
         raise PresetError(409, "image_clone_failed") from None
     except Exception:
-        await _rollback_clones(created)
+        await _rollback_clones(created, discord_id)
         raise
     return payload, created
 
@@ -740,6 +776,6 @@ async def copy_preset(
         # Если INSERT уже закоммитился (строка есть), откатывать
         # нельзя: пресет ссылается на клоны — оставляем как есть.
         if row is None:
-            await _rollback_clones(clones)
+            await _rollback_clones(clones, discord_id)
         raise
     return _item(row)

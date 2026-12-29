@@ -116,7 +116,7 @@ async def clean(pg):
     for t in (
         "users", "link_sessions", "events", "kv", "oauth_states",
         "editor_auth", "editor_presence", "editor_sessions",
-        "editor_presets", "editor_autoswitch", "editor_images",
+        "editor_presets", "editor_autoswitch", "editor_images", "editor_image_cleanup",
         "install_ops",
     ):
         await pdb.execute(f"DELETE FROM presence.{t}")

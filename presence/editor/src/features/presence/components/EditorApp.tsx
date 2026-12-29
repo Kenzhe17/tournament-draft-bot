@@ -631,7 +631,7 @@ export function EditorApp() {
       {!ready ? (
         <p className="mt-10 text-center text-sm text-muted-foreground">Загружаем редактор…</p>
       ) : (
-        <main className="mt-4 grid items-start gap-4 lg:grid-cols-[minmax(0,1fr)_minmax(0,440px)]">
+        <main className="mt-4 grid grid-cols-[minmax(0,1fr)] items-start gap-4 lg:grid-cols-[minmax(0,1fr)_minmax(0,440px)]">
           <fieldset disabled={locked} className="m-0 min-w-0 space-y-4 border-0 p-0">
             <ActivityDetailsCard
               config={config}
@@ -663,10 +663,10 @@ export function EditorApp() {
           </fieldset>
           <div className="min-w-0 space-y-4 lg:sticky lg:top-4">
             <ProfilePreview config={config} anchor={anchor} user={user} />
-            <fieldset disabled={locked} className="m-0 border-0 p-0">
+            <fieldset disabled={locked} className="m-0 min-w-0 border-0 p-0">
               <TemplatesCard onApply={applyTemplate} reloadKey={sessionKey} />
             </fieldset>
-            <fieldset disabled={locked} className="m-0 border-0 p-0">
+            <fieldset disabled={locked} className="m-0 min-w-0 border-0 p-0">
               <PresetsCard
                 presets={presets}
                 activeId={activePresetId}
@@ -684,7 +684,7 @@ export function EditorApp() {
               />
             </fieldset>
             {autoSwitch ? (
-              <fieldset disabled={locked} className="m-0 border-0 p-0">
+              <fieldset disabled={locked} className="m-0 min-w-0 border-0 p-0">
                 <AutoSwitchCard
                   settings={autoSwitch}
                   presets={presets}

@@ -289,6 +289,33 @@ CREATE TABLE IF NOT EXISTS presence.editor_images (
 CREATE INDEX IF NOT EXISTS presence_editor_images_user_idx
     ON presence.editor_images (discord_id, created_at DESC);
 
+-- Очередь зачистки клонов изображений при неудачном копировании
+-- пресета (all-or-nothing rollback из 6.4). Строка появляется,
+-- только если немедленный откат (DELETE строки + store.delete)
+-- завершился частичным сбоем: worker подбирает due-записи с
+-- bounded backoff. image_row_id NULL — blob без строки БД
+-- (INSERT editor_images упал, blob уже записан).
+-- state: pending | done | failed (terminal после MAX_ATTEMPTS —
+-- наблюдаемо через last_error/логи, ручное вмешательство).
+-- FK на editor_auth нет намеренно: discord_id — информационный
+-- контекст владельца; каскадное удаление аккаунта не должно
+-- стирать durable-задачи очистки хранилища.
+CREATE TABLE IF NOT EXISTS presence.editor_image_cleanup (
+    id            uuid PRIMARY KEY DEFAULT gen_random_uuid(),
+    discord_id    text NOT NULL,
+    storage_key   text NOT NULL UNIQUE,
+    image_row_id  uuid,
+    attempts      integer NOT NULL DEFAULT 0,
+    next_retry_at timestamptz NOT NULL DEFAULT now(),
+    last_error    text,
+    state         text NOT NULL DEFAULT 'pending',
+    created_at    timestamptz NOT NULL DEFAULT now(),
+    updated_at    timestamptz NOT NULL DEFAULT now()
+);
+CREATE INDEX IF NOT EXISTS presence_editor_image_cleanup_due_idx
+    ON presence.editor_image_cleanup (next_retry_at)
+    WHERE state = 'pending';
+
 -- Auto-switch Presets: автоматическое применение пресетов по
 -- времени/дням в timezone пользователя. rules jsonb — упорядоченный
 -- список {preset_id, start, end (минуты), days[0..6]}; порядок

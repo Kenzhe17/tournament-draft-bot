@@ -249,3 +249,156 @@ async def get_image_file(key: str) -> tuple[bytes, str] | None:
     if row is None:
         return None
     return await image_store.get_store().get(row["storage_key"])
+
+
+# ------------------------------------------- durable cleanup queue (6.5)
+#
+# Копирование пресета клонирует hosted-изображения all-or-nothing.
+# Если откат клона падает (store.delete / DELETE editor_images),
+# остатки не должны исчезнуть бесследно: enqueue_image_cleanup
+# пишет durable-задачу, worker.sweep_image_cleanup выполняет её
+# с bounded backoff. Все операции идемпотентны — повторный прогон
+# безопасен после process restart.
+
+CLEANUP_MAX_ATTEMPTS = 10
+CLEANUP_BATCH = 50
+# Backoff: 30s, 60s, 120s, ... cap 1h. После 10 попыток — 'failed'.
+
+
+async def enqueue_image_cleanup(
+    discord_id: str, storage_key: str, image_row_id: str | None = None
+) -> None:
+    """Поставить blob/строку в очередь зачистки. Идемпотентно по
+    storage_key: повторный enqueue того же ключа — no-op."""
+    await db.execute(
+        """INSERT INTO presence.editor_image_cleanup
+             (discord_id, storage_key, image_row_id)
+           VALUES ($1, $2, $3::uuid)
+           ON CONFLICT (storage_key) DO NOTHING""",
+        discord_id,
+        storage_key,
+        image_row_id,
+    )
+
+
+async def _cleanup_finish(
+    cleanup_id: str, state: str, error: str | None = None
+) -> None:
+    await db.execute(
+        """UPDATE presence.editor_image_cleanup
+           SET state = $2, last_error = $3, updated_at = now()
+           WHERE id = $1::uuid AND state = 'pending'""",
+        cleanup_id,
+        state,
+        error,
+    )
+
+
+async def _cleanup_retry(row: Any, exc: BaseException) -> None:
+    """Отметить неудачную попытку: backoff или terminal 'failed'."""
+    attempts = int(row["attempts"]) + 1
+    terminal = attempts >= CLEANUP_MAX_ATTEMPTS
+    delay = min(30 * (2 ** attempts), 3600)
+    await db.execute(
+        """UPDATE presence.editor_image_cleanup
+           SET attempts = $2,
+               state = CASE WHEN $3 THEN 'failed' ELSE 'pending' END,
+               next_retry_at = CASE WHEN $3 THEN next_retry_at
+                   ELSE now() + make_interval(secs => $4) END,
+               last_error = $5,
+               updated_at = now()
+           WHERE id = $1::uuid AND state = 'pending'""",
+        row["id"],
+        attempts,
+        terminal,
+        float(delay),
+        type(exc).__name__[:200],
+    )
+    if terminal:
+        logger.error(
+            "image cleanup %s reached %s attempts, marked failed "
+            "(key=%s owner=%s)",
+            row["id"], attempts, row["storage_key"], row["discord_id"],
+        )
+
+
+async def _process_cleanup_row(row: Any) -> None:
+    """Одна задача зачистки. Идемпотентна: все удаления прощают
+    уже-удалённое (missing_ok / DELETE без совпадений)."""
+    discord_id = str(row["discord_id"])
+    key = str(row["storage_key"])
+    row_id = row["image_row_id"]
+
+    image_row = None
+    if row_id is not None:
+        image_row = await db.fetch_one(
+            "SELECT id, discord_id, storage_key, url "
+            "FROM presence.editor_images WHERE id = $1::uuid",
+            row_id,
+        )
+        if image_row is not None:
+            if str(image_row["discord_id"]) != discord_id:
+                # Строка принадлежит другому владельцу — не трогаем.
+                await _cleanup_finish(str(row["id"]), "done", "owner_mismatch")
+                return
+            if await _image_in_use(discord_id, image_row["url"]):
+                # URL уже используется конфигом/пресетом — картинка
+                # нужна, cleanup считается выполненной без удаления.
+                await _cleanup_finish(str(row["id"]), "done", "referenced")
+                return
+
+    # Blob первым: если DELETE строки упадёт, повторный прогон
+    # удалит уже отсутствующий blob (missing_ok) и повторит строку.
+    await image_store.get_store().delete(key)
+    if image_row is not None:
+        await db.execute(
+            "DELETE FROM presence.editor_images "
+            "WHERE id = $1::uuid AND discord_id = $2",
+            row_id,
+            discord_id,
+        )
+    await _cleanup_finish(str(row["id"]), "done")
+
+
+async def sweep_image_cleanup(limit: int = CLEANUP_BATCH) -> int:
+    """Подобрать due-задачи очистки и выполнить их.
+
+    Claim — FOR UPDATE SKIP LOCKED в короткой транзакции: пакет
+    забирается целиком, параллельные worker'ы не схватят одну задачу,
+    а упавшая задача не зациклится внутри одного sweep (повтор —
+    только на следующем тике worker'а). Сама зачистка вне
+    claim-транзакции (store.delete — сетевой IO), завершение/ретрай —
+    guarded UPDATE по state='pending': повторная обработка
+    идемпотентна, в т.ч. после process restart.
+    Возвращает число обработанных задач.
+    """
+    pool = db.pool()
+    async with pool.acquire() as conn:
+        async with conn.transaction():
+            rows = await conn.fetch(
+                """SELECT id, discord_id, storage_key, image_row_id,
+                          attempts
+                   FROM presence.editor_image_cleanup
+                   WHERE state = 'pending' AND next_retry_at <= now()
+                   ORDER BY next_retry_at
+                   LIMIT $1
+                   FOR UPDATE SKIP LOCKED""",
+                limit,
+            )
+    processed = 0
+    for row in rows:
+        try:
+            await _process_cleanup_row(row)
+        except Exception as exc:  # noqa: BLE001
+            logger.warning(
+                "image cleanup %s attempt failed: %s",
+                row["id"], type(exc).__name__,
+            )
+            try:
+                await _cleanup_retry(row, exc)
+            except Exception:  # noqa: BLE001
+                logger.exception(
+                    "image cleanup %s retry-mark failed", row["id"]
+                )
+        processed += 1
+    return processed
