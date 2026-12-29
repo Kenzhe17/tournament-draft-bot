@@ -16,6 +16,7 @@ import asyncio
 import io
 import logging
 import secrets
+import uuid
 from typing import Any
 
 from PIL import Image
@@ -259,9 +260,22 @@ async def get_image_file(key: str) -> tuple[bytes, str] | None:
 # пишет durable-задачу, worker.sweep_image_cleanup выполняет её
 # с bounded backoff. Все операции идемпотентны — повторный прогон
 # безопасен после process restart.
+#
+# Захват задачи — атомарный lease (6.5.1): один UPDATE с
+# CTE+FOR UPDATE SKIP LOCKED переводит due-строки в
+# state='processing' с уникальным claim_token и lease_until ДО
+# коммита транзакции. Пока lease жив, ни один другой worker не
+# выберет задачу. После падения worker'а lease истекает, и задача
+# становится снова выбираемой (at-least-once). Все финальные
+# UPDATE'ы привязаны к claim_token — устаревший worker не может
+# перезаписать результат нового владельца lease.
 
 CLEANUP_MAX_ATTEMPTS = 10
 CLEANUP_BATCH = 50
+# Lease захваченной задачи: заметно больше времени обработки
+# (blob+row delete — секунды), но ограничивает задержку reclaim
+# после падения worker'а.
+CLEANUP_LEASE_SECONDS = 300
 # Backoff: 30s, 60s, 120s, ... cap 1h. После 10 попыток — 'failed'.
 
 
@@ -281,53 +295,120 @@ async def enqueue_image_cleanup(
     )
 
 
+async def _claim_cleanup_jobs(limit: int, token: str) -> list[Any]:
+    """Атомарно захватить до `limit` due-задач под claim `token`.
+
+    Одна транзакция: CTE выбирает кандидатов (pending с наступившим
+    next_retry_at ИЛИ processing с истёкшим lease — reclaim после
+    падения worker'а) с FOR UPDATE SKIP LOCKED, затем UPDATE
+    переводит их в 'processing' с новым claim_token и lease_until.
+    Параллельный sweep видит уже 'processing' строки и пропускает
+    их; истёкший lease делает строку снова кандидатом.
+    """
+    pool = db.pool()
+    async with pool.acquire() as conn:
+        async with conn.transaction():
+            return await conn.fetch(
+                """WITH picked AS (
+                     SELECT id
+                     FROM presence.editor_image_cleanup
+                     WHERE (state = 'pending' AND next_retry_at <= now())
+                        OR (state = 'processing'
+                            AND lease_until <= now())
+                     ORDER BY next_retry_at
+                     LIMIT $1
+                     FOR UPDATE SKIP LOCKED
+                   )
+                   UPDATE presence.editor_image_cleanup c
+                   SET state = 'processing',
+                       claim_token = $2::uuid,
+                       claimed_at = now(),
+                       lease_until = now() + make_interval(secs => $3),
+                       updated_at = now()
+                   FROM picked
+                   WHERE c.id = picked.id
+                   RETURNING c.id, c.discord_id, c.storage_key,
+                             c.image_row_id, c.attempts, c.claim_token""",
+                limit,
+                token,
+                float(CLEANUP_LEASE_SECONDS),
+            )
+
+
 async def _cleanup_finish(
-    cleanup_id: str, state: str, error: str | None = None
-) -> None:
-    await db.execute(
+    cleanup_id: str, token: str, state: str, error: str | None = None
+) -> bool:
+    """Завершить задачу — только если claim `token` всё ещё актуален.
+
+    Возвращает True, если строка обновлена. False = lease уже
+    перехвачен другим worker'ом: результат этого worker'а
+    игнорируется, destructive-операции уже выполнены и
+    идемпотентны, новый владелец доведёт задачу до конца.
+    """
+    status = await db.execute(
         """UPDATE presence.editor_image_cleanup
-           SET state = $2, last_error = $3, updated_at = now()
-           WHERE id = $1::uuid AND state = 'pending'""",
+           SET state = $3, last_error = $4,
+               claim_token = NULL, claimed_at = NULL,
+               lease_until = NULL, updated_at = now()
+           WHERE id = $1::uuid AND claim_token = $2::uuid
+             AND state = 'processing'""",
         cleanup_id,
+        token,
         state,
         error,
     )
+    return status.endswith(" 1")
 
 
-async def _cleanup_retry(row: Any, exc: BaseException) -> None:
-    """Отметить неудачную попытку: backoff или terminal 'failed'."""
+async def _cleanup_retry(row: Any, token: str, exc: BaseException) -> bool:
+    """Отметить неудачную попытку: backoff или terminal 'failed'.
+
+    Guarded по claim_token+state='processing': если lease уже
+    перехвачен, устаревший worker не испортит attempts/backoff
+    нового владельца. Возвращает True при успешной записи.
+    """
     attempts = int(row["attempts"]) + 1
     terminal = attempts >= CLEANUP_MAX_ATTEMPTS
     delay = min(30 * (2 ** attempts), 3600)
-    await db.execute(
+    status = await db.execute(
         """UPDATE presence.editor_image_cleanup
            SET attempts = $2,
                state = CASE WHEN $3 THEN 'failed' ELSE 'pending' END,
                next_retry_at = CASE WHEN $3 THEN next_retry_at
                    ELSE now() + make_interval(secs => $4) END,
                last_error = $5,
+               claim_token = NULL, claimed_at = NULL,
+               lease_until = NULL,
                updated_at = now()
-           WHERE id = $1::uuid AND state = 'pending'""",
+           WHERE id = $1::uuid AND claim_token = $6::uuid
+             AND state = 'processing'""",
         row["id"],
         attempts,
         terminal,
         float(delay),
         type(exc).__name__[:200],
+        token,
     )
-    if terminal:
+    updated = status.endswith(" 1")
+    if updated and terminal:
         logger.error(
             "image cleanup %s reached %s attempts, marked failed "
             "(key=%s owner=%s)",
             row["id"], attempts, row["storage_key"], row["discord_id"],
         )
+    return updated
 
 
 async def _process_cleanup_row(row: Any) -> None:
-    """Одна задача зачистки. Идемпотентна: все удаления прощают
-    уже-удалённое (missing_ok / DELETE без совпадений)."""
+    """Одна задача зачистки под активным lease. Идемпотентна: все
+    удаления прощают уже-удалённое (missing_ok / DELETE без
+    совпадений), поэтому повторное выполнение после reclaim
+    безопасно."""
     discord_id = str(row["discord_id"])
     key = str(row["storage_key"])
     row_id = row["image_row_id"]
+    token = str(row["claim_token"])
+    cleanup_id = str(row["id"])
 
     image_row = None
     if row_id is not None:
@@ -339,12 +420,16 @@ async def _process_cleanup_row(row: Any) -> None:
         if image_row is not None:
             if str(image_row["discord_id"]) != discord_id:
                 # Строка принадлежит другому владельцу — не трогаем.
-                await _cleanup_finish(str(row["id"]), "done", "owner_mismatch")
+                await _cleanup_finish(
+                    cleanup_id, token, "done", "owner_mismatch"
+                )
                 return
             if await _image_in_use(discord_id, image_row["url"]):
                 # URL уже используется конфигом/пресетом — картинка
                 # нужна, cleanup считается выполненной без удаления.
-                await _cleanup_finish(str(row["id"]), "done", "referenced")
+                await _cleanup_finish(
+                    cleanup_id, token, "done", "referenced"
+                )
                 return
 
     # Blob первым: если DELETE строки упадёт, повторный прогон
@@ -357,35 +442,28 @@ async def _process_cleanup_row(row: Any) -> None:
             row_id,
             discord_id,
         )
-    await _cleanup_finish(str(row["id"]), "done")
+    if not await _cleanup_finish(cleanup_id, token, "done"):
+        logger.warning(
+            "image cleanup %s: stale claim, lease already reclaimed",
+            cleanup_id,
+        )
 
 
 async def sweep_image_cleanup(limit: int = CLEANUP_BATCH) -> int:
-    """Подобрать due-задачи очистки и выполнить их.
+    """Захватить и выполнить due-задачи очистки.
 
-    Claim — FOR UPDATE SKIP LOCKED в короткой транзакции: пакет
-    забирается целиком, параллельные worker'ы не схватят одну задачу,
-    а упавшая задача не зациклится внутри одного sweep (повтор —
-    только на следующем тике worker'а). Сама зачистка вне
-    claim-транзакции (store.delete — сетевой IO), завершение/ретрай —
-    guarded UPDATE по state='pending': повторная обработка
-    идемпотентна, в т.ч. после process restart.
-    Возвращает число обработанных задач.
+    Claim — один атомарный UPDATE (CTE + FOR UPDATE SKIP LOCKED):
+    строки переходят в 'processing' с claim_token/lease_until до
+    коммита, поэтому параллельные worker'ы никогда не обрабатывают
+    одну задачу одновременно. Истёкший lease делает задачу снова
+    доступной (crash recovery). Обработка вне claim-транзакции
+    (store.delete — сетевой IO); все финальные UPDATE'ы привязаны
+    к claim_token — at-least-once, не exactly-once: side effects
+    идемпотентны.
+    Возвращает число захваченных задач.
     """
-    pool = db.pool()
-    async with pool.acquire() as conn:
-        async with conn.transaction():
-            rows = await conn.fetch(
-                """SELECT id, discord_id, storage_key, image_row_id,
-                          attempts
-                   FROM presence.editor_image_cleanup
-                   WHERE state = 'pending' AND next_retry_at <= now()
-                   ORDER BY next_retry_at
-                   LIMIT $1
-                   FOR UPDATE SKIP LOCKED""",
-                limit,
-            )
-    processed = 0
+    token = str(uuid.uuid4())
+    rows = await _claim_cleanup_jobs(limit, token)
     for row in rows:
         try:
             await _process_cleanup_row(row)
@@ -395,10 +473,9 @@ async def sweep_image_cleanup(limit: int = CLEANUP_BATCH) -> int:
                 row["id"], type(exc).__name__,
             )
             try:
-                await _cleanup_retry(row, exc)
+                await _cleanup_retry(row, token, exc)
             except Exception:  # noqa: BLE001
                 logger.exception(
                     "image cleanup %s retry-mark failed", row["id"]
                 )
-        processed += 1
-    return processed
+    return len(rows)

@@ -10,10 +10,12 @@ Discord не вызывается — сессия и boost замоканы.
 
 from __future__ import annotations
 
+import asyncio
 import dataclasses
 import io
 import os
 import sys
+import uuid
 from pathlib import Path
 
 import httpx
@@ -1074,3 +1076,349 @@ async def test_copy_rollback_failure_enqueues_cleanup(
         )
         == 0
     )
+
+
+# -------------------- cleanup queue claim/lease concurrency (6.5.1)
+
+
+async def _expire_cleanup_lease(key: str) -> None:
+    await pdb.execute(
+        "UPDATE presence.editor_image_cleanup "
+        "SET lease_until = now() - interval '1 second' "
+        "WHERE storage_key = $1",
+        key,
+    )
+
+
+async def test_cleanup_concurrent_sweeps_single_claim(
+    pg, access, patched, monkeypatch
+):
+    """Два sweep'а overlap на одной due-задаче: lease исключает
+    двойную обработку — задачу забирает ровно один worker."""
+    await _seed_auth(DID)
+    row_id, key, _url = await _mk_image()
+    await editor_images.enqueue_image_cleanup(DID, key, row_id)
+
+    store = image_store.get_store()
+    orig_delete = store.delete
+    entered = asyncio.Event()
+    release = asyncio.Event()
+    deletes = {"n": 0}
+
+    async def gated_delete(k):
+        deletes["n"] += 1
+        if k == key:
+            entered.set()
+            await release.wait()
+        return await orig_delete(k)
+
+    monkeypatch.setattr(store, "delete", gated_delete)
+    t1 = asyncio.create_task(editor_images.sweep_image_cleanup())
+    await entered.wait()  # worker 1 держит lease и ждёт в delete
+
+    # Worker 2 видит задачу как 'processing' с живым lease.
+    assert await editor_images.sweep_image_cleanup() == 0
+    release.set()
+    assert await t1 == 1
+
+    row = await _cleanup_row(key)
+    assert row["state"] == "done"
+    assert row["claim_token"] is None
+    assert row["lease_until"] is None
+    assert deletes["n"] == 1
+    assert not _blob_exists(patched.image_dir, key)
+
+
+async def test_cleanup_concurrent_batch_no_duplicates(
+    pg, access, patched, monkeypatch
+):
+    """Два sweep'а параллельно разбирают пакет: ни одна задача не
+    обрабатывается дважды, ни одна не теряется."""
+    await _seed_auth(DID)
+    store = image_store.get_store()
+    keys = [f"concbatch{i:011d}x.png" for i in range(5)]
+    for k in keys:
+        await store.put(k, _png(), "image/png")
+        await editor_images.enqueue_image_cleanup(DID, k, None)
+
+    delete_counts: dict[str, int] = {}
+    orig_delete = store.delete
+
+    async def counting_delete(k):
+        delete_counts[k] = delete_counts.get(k, 0) + 1
+        return await orig_delete(k)
+
+    monkeypatch.setattr(store, "delete", counting_delete)
+    results = await asyncio.gather(
+        editor_images.sweep_image_cleanup(),
+        editor_images.sweep_image_cleanup(),
+    )
+    assert sum(results) == len(keys)
+    assert all(delete_counts.get(k) == 1 for k in keys)
+    for k in keys:
+        assert (await _cleanup_row(k))["state"] == "done"
+
+
+async def test_cleanup_crash_after_claim_reclaimed(
+    pg, access, patched
+):
+    """Worker захватил задачу и «умер» до обработки: после истечения
+    lease задача reclaim'ится новым token'ом и завершается."""
+    await _seed_auth(DID)
+    row_id, key, _url = await _mk_image()
+    await editor_images.enqueue_image_cleanup(DID, key, row_id)
+
+    token1 = str(uuid.uuid4())
+    claimed1 = await editor_images._claim_cleanup_jobs(50, token1)
+    assert len(claimed1) == 1
+    row = await _cleanup_row(key)
+    assert row["state"] == "processing"
+    assert str(row["claim_token"]) == token1
+    assert row["claimed_at"] is not None
+    assert row["lease_until"] is not None
+
+    # «Краш»: больше ничего не происходит. Пока lease жив —
+    # задача недоступна другим sweep'ам.
+    assert await editor_images.sweep_image_cleanup() == 0
+
+    await _expire_cleanup_lease(key)
+    token2 = str(uuid.uuid4())
+    claimed2 = await editor_images._claim_cleanup_jobs(50, token2)
+    assert len(claimed2) == 1
+    assert str(claimed2[0]["claim_token"]) == token2
+
+    # Устаревший worker не может завершить/отметить retry — его
+    # claim_token больше не актуален.
+    stale_id = str(claimed1[0]["id"])
+    assert (
+        await editor_images._cleanup_finish(stale_id, token1, "done")
+        is False
+    )
+    assert (
+        await editor_images._cleanup_retry(
+            claimed1[0], token1, RuntimeError("late")
+        )
+        is False
+    )
+
+    await editor_images._process_cleanup_row(claimed2[0])
+    row = await _cleanup_row(key)
+    assert row["state"] == "done"
+    assert row["claim_token"] is None
+    assert not _blob_exists(patched.image_dir, key)
+
+
+async def test_cleanup_stale_worker_cannot_overwrite(
+    pg, access, patched
+):
+    """Lease перехвачен и задача завершена новым worker'ом:
+    запоздавшие finish/retry старого claim'а — no-op."""
+    await _seed_auth(DID)
+    _row_id, key, _url = await _mk_image()
+    await editor_images.enqueue_image_cleanup(DID, key, None)
+
+    token1 = str(uuid.uuid4())
+    claimed1 = await editor_images._claim_cleanup_jobs(50, token1)
+    await _expire_cleanup_lease(key)
+    token2 = str(uuid.uuid4())
+    claimed2 = await editor_images._claim_cleanup_jobs(50, token2)
+    await editor_images._process_cleanup_row(claimed2[0])
+
+    row = await _cleanup_row(key)
+    assert row["state"] == "done"
+    # Старый worker «проснулся» и пытается завершить свою попытку.
+    assert (
+        await editor_images._cleanup_finish(
+            str(claimed1[0]["id"]), token1, "done", "stale"
+        )
+        is False
+    )
+    assert (
+        await editor_images._cleanup_retry(
+            claimed1[0], token1, RuntimeError("stale")
+        )
+        is False
+    )
+    row = await _cleanup_row(key)
+    assert row["state"] == "done"
+    assert row["last_error"] is None
+
+
+async def test_cleanup_crash_mid_processing_recovers(
+    pg, access, patched, monkeypatch
+):
+    """Падение между удалением blob и DELETE строки БД: задача
+    остаётся в 'processing' до истечения lease, затем reclaim
+    доводит зачистку до конца (идемпотентно)."""
+    await _seed_auth(DID)
+    row_id, key, _url = await _mk_image()
+    await editor_images.enqueue_image_cleanup(DID, key, row_id)
+
+    real_pool_fn = pdb.pool
+    proxy = _CleanupPoolProxy(real_pool_fn())  # падает на DELETE editor_images
+    monkeypatch.setattr(pdb, "pool", lambda: proxy)
+    token = str(uuid.uuid4())
+    claimed = await editor_images._claim_cleanup_jobs(50, token)
+    assert len(claimed) == 1
+    with pytest.raises(RuntimeError):
+        await editor_images._process_cleanup_row(claimed[0])
+    # «Краш» — retry не отмечен, задача висит в processing.
+    row = await _cleanup_row(key)
+    assert row["state"] == "processing"
+    assert not _blob_exists(patched.image_dir, key)  # blob уже удалён
+    assert (
+        await pdb.fetch_val(
+            "SELECT count(*) FROM presence.editor_images WHERE id = $1::uuid",
+            row_id,
+        )
+        == 1
+    )
+
+    await _expire_cleanup_lease(key)
+    # «Рестарт»: реальный pool, sweep забирает истёкший lease.
+    monkeypatch.setattr(pdb, "pool", real_pool_fn)
+    assert await editor_images.sweep_image_cleanup() == 1
+    row = await _cleanup_row(key)
+    assert row["state"] == "done"
+    assert (
+        await pdb.fetch_val(
+            "SELECT count(*) FROM presence.editor_images WHERE id = $1::uuid",
+            row_id,
+        )
+        == 0
+    )
+
+
+async def test_cleanup_crash_after_row_delete_before_finish(
+    pg, access, patched, monkeypatch
+):
+    """Падение после DELETE editor_images, но до финального UPDATE
+    задачи: reclaim видит отсутствие строки/бlob'а и безопасно
+    завершает (все операции missing_ok)."""
+    await _seed_auth(DID)
+    row_id, key, _url = await _mk_image()
+    await editor_images.enqueue_image_cleanup(DID, key, row_id)
+
+    real_pool_fn = pdb.pool
+
+    class _FinishFailProxy(_CleanupConnProxy):
+        async def execute(self, q, *a):
+            if self._pp.armed and "SET state = $3" in q:
+                self._pp.armed = False
+                raise RuntimeError("db down")
+            return await self._c.execute(q, *a)
+
+    class _FinishAcquireProxy(_CleanupAcquireProxy):
+        async def __aenter__(self):
+            conn = await self._cm.__aenter__()
+            return _FinishFailProxy(conn, self._pp)
+
+    class _FinishPoolProxy:
+        def __init__(self, pool):
+            self._pool = pool
+            self.armed = True
+
+        def acquire(self):
+            return _FinishAcquireProxy(self._pool.acquire(), self)
+
+    fproxy = _FinishPoolProxy(real_pool_fn())
+    monkeypatch.setattr(pdb, "pool", lambda: fproxy)
+    token = str(uuid.uuid4())
+    claimed = await editor_images._claim_cleanup_jobs(50, token)
+    assert len(claimed) == 1
+    with pytest.raises(RuntimeError):
+        await editor_images._process_cleanup_row(claimed[0])
+
+    # Blob и строка уже удалены, задача висит в processing.
+    row = await _cleanup_row(key)
+    assert row["state"] == "processing"
+    assert not _blob_exists(patched.image_dir, key)
+    assert (
+        await pdb.fetch_val(
+            "SELECT count(*) FROM presence.editor_images WHERE id = $1::uuid",
+            row_id,
+        )
+        == 0
+    )
+
+    await _expire_cleanup_lease(key)
+    monkeypatch.setattr(pdb, "pool", real_pool_fn)
+    assert await editor_images.sweep_image_cleanup() == 1
+    row = await _cleanup_row(key)
+    assert row["state"] == "done"
+
+
+async def test_cleanup_concurrent_referenced_guard(
+    pg, access, patched
+):
+    """Под параллельными sweep'ами referenced- и owner-guard'ы
+    по-прежнему не дают удалить нужное/чужое изображение."""
+    await _seed_auth(DID)
+    row_id, key, url = await _mk_image()
+    await editor_presets.create_preset(
+        DID, "Uses img", {"config": {"name": "X", "largeImage": {"url": url}}}
+    )
+    await editor_images.enqueue_image_cleanup(DID, key, row_id)
+
+    results = await asyncio.gather(
+        editor_images.sweep_image_cleanup(),
+        editor_images.sweep_image_cleanup(),
+    )
+    assert sum(results) == 1
+    row = await _cleanup_row(key)
+    assert row["state"] == "done"
+    assert row["last_error"] == "referenced"
+    assert _blob_exists(patched.image_dir, key)
+    assert (
+        await pdb.fetch_val(
+            "SELECT count(*) FROM presence.editor_images WHERE id = $1::uuid",
+            row_id,
+        )
+        == 1
+    )
+
+
+async def test_cleanup_retry_clears_claim_fields(
+    pg, access, patched, monkeypatch
+):
+    """После неудачной попытки задача возвращается в pending без
+    claim_token/lease — claim-поля не «залипают»."""
+    await _seed_auth(DID)
+    _row_id, key, _url = await _mk_image()
+    await editor_images.enqueue_image_cleanup(DID, key, None)
+
+    store = image_store.get_store()
+    orig_delete = store.delete
+
+    async def always_fail(k):
+        raise RuntimeError("s3 down")
+
+    monkeypatch.setattr(store, "delete", always_fail)
+    assert await editor_images.sweep_image_cleanup() == 1
+    row = await _cleanup_row(key)
+    assert row["state"] == "pending"
+    assert row["claim_token"] is None
+    assert row["claimed_at"] is None
+    assert row["lease_until"] is None
+    assert int(row["attempts"]) == 1
+    # Пока next_retry_at в будущем — sweep не берёт даже pending.
+    assert await editor_images.sweep_image_cleanup() == 0
+    monkeypatch.setattr(store, "delete", orig_delete)
+
+
+async def test_cleanup_concurrent_enqueue_same_key(pg, access, patched):
+    """Параллельный enqueue одного storage_key не создаёт дублей
+    (UNIQUE + ON CONFLICT DO NOTHING)."""
+    await _seed_auth(DID)
+    key = "dupkey000000000001.png"
+    await asyncio.gather(
+        editor_images.enqueue_image_cleanup(DID, key, None),
+        editor_images.enqueue_image_cleanup(DID, key, None),
+        editor_images.enqueue_image_cleanup(DID, key, None),
+    )
+    n = await pdb.fetch_val(
+        "SELECT count(*) FROM presence.editor_image_cleanup "
+        "WHERE storage_key = $1",
+        key,
+    )
+    assert int(n) == 1

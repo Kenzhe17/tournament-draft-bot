@@ -309,12 +309,30 @@ CREATE TABLE IF NOT EXISTS presence.editor_image_cleanup (
     next_retry_at timestamptz NOT NULL DEFAULT now(),
     last_error    text,
     state         text NOT NULL DEFAULT 'pending',
+    -- Durable claim/lease (6.5.1): 'processing' + claim_token +
+    -- lease_until делают захват атомарным и восстановимым после
+    -- падения worker'а. claim_token привязывает finish/retry к
+    -- конкретному захвату — устаревший worker не перезапишет
+    -- результат нового.
+    claim_token   uuid,
+    claimed_at    timestamptz,
+    lease_until   timestamptz,
     created_at    timestamptz NOT NULL DEFAULT now(),
     updated_at    timestamptz NOT NULL DEFAULT now()
 );
 CREATE INDEX IF NOT EXISTS presence_editor_image_cleanup_due_idx
     ON presence.editor_image_cleanup (next_retry_at)
     WHERE state = 'pending';
+CREATE INDEX IF NOT EXISTS presence_editor_image_cleanup_lease_idx
+    ON presence.editor_image_cleanup (lease_until)
+    WHERE state = 'processing';
+-- Для существующих таблиц: lease-колонки (идемпотентно).
+ALTER TABLE presence.editor_image_cleanup
+    ADD COLUMN IF NOT EXISTS claim_token uuid;
+ALTER TABLE presence.editor_image_cleanup
+    ADD COLUMN IF NOT EXISTS claimed_at timestamptz;
+ALTER TABLE presence.editor_image_cleanup
+    ADD COLUMN IF NOT EXISTS lease_until timestamptz;
 
 -- Auto-switch Presets: автоматическое применение пресетов по
 -- времени/дням в timezone пользователя. rules jsonb — упорядоченный
