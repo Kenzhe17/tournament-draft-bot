@@ -84,7 +84,11 @@ export function TextToolsDialog({
           <span className="text-muted-foreground">
             {tab === "fonts" ? "Применить шрифт к:" : "Добавить в поле:"}
           </span>
-          <div className="flex gap-1 rounded-lg border bg-surface p-1" role="group" aria-label="Поле">
+          <div
+            className="flex gap-1 rounded-lg border bg-surface p-1"
+            role="group"
+            aria-label="Поле"
+          >
             {FIELDS.map((f) => (
               <button
                 key={f.value}

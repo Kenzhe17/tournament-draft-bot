@@ -453,11 +453,21 @@ export function ImagesButtonsCard({
                     : "Сохраняет карточку и публикует её в Discord."}
         </p>
         <div className="mt-4 grid grid-cols-2 gap-2 sm:grid-cols-3">
-          <Button variant="outline" className="bg-surface" onClick={actions.undo} disabled={!canUndo}>
+          <Button
+            variant="outline"
+            className="bg-surface"
+            onClick={actions.undo}
+            disabled={!canUndo}
+          >
             <Undo2 />
             Отменить
           </Button>
-          <Button variant="outline" className="bg-surface" onClick={actions.redo} disabled={!canRedo}>
+          <Button
+            variant="outline"
+            className="bg-surface"
+            onClick={actions.redo}
+            disabled={!canRedo}
+          >
             <Redo2 />
             Повторить
           </Button>

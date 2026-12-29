@@ -25,9 +25,7 @@ export function resolveTimestamps(config: PresenceConfig, anchor: number): Resol
     case "custom_elapsed":
       return { start: anchor - t.elapsedSeconds * 1000 };
     case "countdown":
-      return t.durationSeconds > 0
-        ? { start: anchor, end: anchor + t.durationSeconds * 1000 }
-        : {};
+      return t.durationSeconds > 0 ? { start: anchor, end: anchor + t.durationSeconds * 1000 } : {};
     case "date_countdown": {
       const end = parseEndAtMs(t.endAt);
       return Number.isNaN(end) ? {} : { start: anchor, end };

@@ -38,7 +38,12 @@ export function buildTimestampFormats(date: Date, now: Date): TimestampFormat[] 
       tag: tag("F"),
       preview: fmt({ dateStyle: "full", timeStyle: "short" }).format(date),
     },
-    { style: "t", label: "Время", tag: tag("t"), preview: fmt({ timeStyle: "short" }).format(date) },
+    {
+      style: "t",
+      label: "Время",
+      tag: tag("t"),
+      preview: fmt({ timeStyle: "short" }).format(date),
+    },
     {
       style: "T",
       label: "Время с секундами",

@@ -110,12 +110,7 @@ export function PresetsCard({
                   </button>
                 </div>
                 <div className="mt-2 grid grid-cols-3 gap-1.5">
-                  <Button
-                    variant="outline"
-                    size="sm"
-                    onClick={() => onLoad(p.id)}
-                    disabled={busy}
-                  >
+                  <Button variant="outline" size="sm" onClick={() => onLoad(p.id)} disabled={busy}>
                     Загрузить
                   </Button>
                   <Button

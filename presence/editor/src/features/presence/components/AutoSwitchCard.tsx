@@ -164,8 +164,8 @@ export function AutoSwitchCard({
 
       {settings.manual_override ? (
         <p className="mt-3 rounded-lg border border-amber-500/40 bg-amber-500/10 px-3 py-2 text-xs text-amber-200">
-          Автопереключение приостановлено: вы вручную сохранили или остановили статус.
-          Сохраните настройки ниже, чтобы возобновить.
+          Автопереключение приостановлено: вы вручную сохранили или остановили статус. Сохраните
+          настройки ниже, чтобы возобновить.
         </p>
       ) : null}
 
@@ -339,7 +339,6 @@ export function AutoSwitchCard({
               </SelectContent>
             </Select>
           </Field>
-
         </div>
       ) : (
         <p className="mt-3 text-xs text-muted-foreground">

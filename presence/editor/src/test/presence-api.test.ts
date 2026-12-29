@@ -48,14 +48,20 @@ describe("apiBase", () => {
 
 describe("getEditorSession", () => {
   it("maps 401 to anonymous", async () => {
-    vi.stubGlobal("fetch", vi.fn(async () => jsonRes(401, { detail: "unauthorized" })));
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async () => jsonRes(401, { detail: "unauthorized" })),
+    );
     const s = await getEditorSession();
     expect(s.status).toBe("anonymous");
     expect(s.canEdit).toBe(false);
   });
 
   it("maps booster payload to editable session", async () => {
-    vi.stubGlobal("fetch", vi.fn(async () => jsonRes(200, BOOSTER)));
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async () => jsonRes(200, BOOSTER)),
+    );
     const s = await getEditorSession();
     expect(s.status).toBe("ready");
     expect(s.canEdit).toBe(true);
@@ -66,7 +72,9 @@ describe("getEditorSession", () => {
   it("maps no_boost to read-only session", async () => {
     vi.stubGlobal(
       "fetch",
-      vi.fn(async () => jsonRes(200, { ...BOOSTER, can_edit: false, reason: "no_boost", boost: false })),
+      vi.fn(async () =>
+        jsonRes(200, { ...BOOSTER, can_edit: false, reason: "no_boost", boost: false }),
+      ),
     );
     const s = await getEditorSession();
     expect(s.status).toBe("ready");
@@ -75,13 +83,19 @@ describe("getEditorSession", () => {
   });
 
   it("maps HTTP failure to error state", async () => {
-    vi.stubGlobal("fetch", vi.fn(async () => jsonRes(503, { detail: "x" })));
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async () => jsonRes(503, { detail: "x" })),
+    );
     const s = await getEditorSession();
     expect(s.status).toBe("error");
   });
 
   it("maps network failure to error state", async () => {
-    vi.stubGlobal("fetch", vi.fn(async () => Promise.reject(new Error("offline"))));
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async () => Promise.reject(new Error("offline"))),
+    );
     const s = await getEditorSession();
     expect(s.status).toBe("error");
   });
@@ -91,13 +105,18 @@ describe("checkAccess", () => {
   it("returns canEdit for booster", async () => {
     vi.stubGlobal(
       "fetch",
-      vi.fn(async () => jsonRes(200, { can_edit: true, reason: "ok", membership: "member", boost: true })),
+      vi.fn(async () =>
+        jsonRes(200, { can_edit: true, reason: "ok", membership: "member", boost: true }),
+      ),
     );
     expect(await checkAccess()).toEqual({ canEdit: true, reason: "ok" });
   });
 
   it("returns null on 401", async () => {
-    vi.stubGlobal("fetch", vi.fn(async () => jsonRes(401, {})));
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async () => jsonRes(401, {})),
+    );
     expect(await checkAccess()).toBeNull();
   });
 });
@@ -117,9 +136,7 @@ describe("listPresets", () => {
   it("parses list with count and max", async () => {
     vi.stubGlobal(
       "fetch",
-      vi.fn(async () =>
-        jsonRes(200, { presets: [PRESET_ITEM], count: 1, max: 20 }),
-      ),
+      vi.fn(async () => jsonRes(200, { presets: [PRESET_ITEM], count: 1, max: 20 })),
     );
     const r = await listPresets();
     expect(r.ok).toBe(true);
@@ -144,14 +161,20 @@ describe("listPresets", () => {
   });
 
   it("maps 401 to unauthorized", async () => {
-    vi.stubGlobal("fetch", vi.fn(async () => jsonRes(401, { detail: "unauthorized" })));
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async () => jsonRes(401, { detail: "unauthorized" })),
+    );
     const r = await listPresets();
     expect(r.ok).toBe(false);
     if (!r.ok) expect(r.error).toBe("unauthorized");
   });
 
   it("maps network failure", async () => {
-    vi.stubGlobal("fetch", vi.fn(async () => Promise.reject(new Error("offline"))));
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async () => Promise.reject(new Error("offline"))),
+    );
     const r = await listPresets();
     expect(r.ok).toBe(false);
     if (!r.ok) expect(r.error).toBe("network");
@@ -184,7 +207,10 @@ describe("preset mutations", () => {
   });
 
   it("createPreset maps no_boost 403", async () => {
-    vi.stubGlobal("fetch", vi.fn(async () => jsonRes(403, { detail: "no_boost" })));
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async () => jsonRes(403, { detail: "no_boost" })),
+    );
     const r = await createPreset("x", defaultConfig(), defaultSettings());
     expect(r.ok).toBe(false);
     if (!r.ok) expect(r.error).toBe("no_boost");
@@ -201,7 +227,10 @@ describe("preset mutations", () => {
   });
 
   it("updatePreset maps not_found for foreign preset", async () => {
-    vi.stubGlobal("fetch", vi.fn(async () => jsonRes(404, { detail: "not_found" })));
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async () => jsonRes(404, { detail: "not_found" })),
+    );
     const r = await updatePreset("p-x", { name: "x" });
     expect(r.ok).toBe(false);
     if (!r.ok) expect(r.error).toBe("not_found");
@@ -237,7 +266,10 @@ describe("listMemberPresets", () => {
   });
 
   it("maps 401 to unauthorized", async () => {
-    vi.stubGlobal("fetch", vi.fn(async () => jsonRes(401, {})));
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async () => jsonRes(401, {})),
+    );
     const r = await listMemberPresets();
     expect(r.ok).toBe(false);
     if (!r.ok) expect(r.reason).toBe("unauthorized");
@@ -248,16 +280,17 @@ describe("autoswitch API", () => {
   const AUTO = {
     enabled: true,
     timezone: "Europe/Moscow",
-    rules: [
-      { preset_id: "p1", start: "22:00", end: "02:00", days: [0, 1, 2, 3, 4] },
-    ],
+    rules: [{ preset_id: "p1", start: "22:00", end: "02:00", days: [0, 1, 2, 3, 4] }],
     fallback_preset_id: "p2",
     active_preset_id: "p1",
     manual_override: false,
   };
 
   it("getAutoSwitch parses settings", async () => {
-    vi.stubGlobal("fetch", vi.fn(async () => jsonRes(200, AUTO)));
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async () => jsonRes(200, AUTO)),
+    );
     const r = await getAutoSwitch();
     expect(r.ok).toBe(true);
     if (r.ok) {
@@ -269,7 +302,10 @@ describe("autoswitch API", () => {
   });
 
   it("getAutoSwitch returns defaults on empty body", async () => {
-    vi.stubGlobal("fetch", vi.fn(async () => jsonRes(200, {})));
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async () => jsonRes(200, {})),
+    );
     const r = await getAutoSwitch();
     // {} не проходит enabled:boolean → failed
     expect(r.ok).toBe(false);
@@ -314,7 +350,10 @@ describe("autoswitch API", () => {
   });
 
   it("saveAutoSwitch maps network failure", async () => {
-    vi.stubGlobal("fetch", vi.fn(async () => Promise.reject(new Error("down"))));
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async () => Promise.reject(new Error("down"))),
+    );
     const r = await saveAutoSwitch({ enabled: true });
     expect(r.ok).toBe(false);
     if (!r.ok) expect(r.error).toBe("network");

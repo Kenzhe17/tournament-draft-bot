@@ -4,20 +4,10 @@
 // /editor, so API calls go to /api/editor/* relative to the mount prefix.
 // OAuth tokens never reach the browser — only the HttpOnly session cookie.
 import { normalizeConfig, normalizeSettings } from "./normalize";
-import type {
-  DiscordUser,
-  EditorSettings,
-  MemberPreset,
-  PresenceConfig,
-} from "./types";
+import type { DiscordUser, EditorSettings, MemberPreset, PresenceConfig } from "./types";
 
 export type PresenceStateName =
-  | "idle"
-  | "publishing"
-  | "active"
-  | "failed"
-  | "boost_lost"
-  | "paused_offline";
+  "idle" | "publishing" | "active" | "failed" | "boost_lost" | "paused_offline";
 
 export interface PresenceStatus {
   state: PresenceStateName;
@@ -51,8 +41,7 @@ export type PublishResult =
 const PUBLISH_MESSAGES: Record<PublishFailReason, string> = {
   unauthorized: "Сессия истекла — войдите через Discord заново",
   no_boost: "Публикация доступна только активным бустерам сервера r!z3",
-  reauthorization_required:
-    "Нужно повторно войти через Discord — обновились права доступа",
+  reauthorization_required: "Нужно повторно войти через Discord — обновились права доступа",
   invalid_config: "Discord отклонил активность — проверьте поля карточки",
   empty_name: "Укажите название активности",
   name_too_long: "Название не длиннее 128 символов",
@@ -205,8 +194,7 @@ export const IMAGE_MESSAGES: Record<ImageFailReason, string> = {
 };
 
 export type ImageUploadResult =
-  | { ok: true; image: EditorImage }
-  | { ok: false; reason: ImageFailReason; message: string };
+  { ok: true; image: EditorImage } | { ok: false; reason: ImageFailReason; message: string };
 
 function imageFailReason(detail: unknown): ImageFailReason {
   return typeof detail === "string" && detail in IMAGE_MESSAGES
@@ -258,8 +246,7 @@ export function uploadImage(
       const reason = imageFailReason(isRec(data) ? data["detail"] : null);
       resolve({ ok: false, reason, message: IMAGE_MESSAGES[reason] });
     };
-    xhr.onerror = () =>
-      resolve({ ok: false, reason: "network", message: IMAGE_MESSAGES.network });
+    xhr.onerror = () => resolve({ ok: false, reason: "network", message: IMAGE_MESSAGES.network });
     const form = new FormData();
     form.append("file", blob, fileName);
     xhr.send(form);
@@ -273,9 +260,7 @@ export async function listImages(): Promise<EditorImage[]> {
     if (!res.ok) return [];
     const data: unknown = await res.json();
     if (!isRec(data) || !Array.isArray(data["images"])) return [];
-    return data["images"]
-      .map(parseEditorImage)
-      .filter((i): i is EditorImage => i !== null);
+    return data["images"].map(parseEditorImage).filter((i): i is EditorImage => i !== null);
   } catch {
     return [];
   }
@@ -296,12 +281,7 @@ export async function deleteImage(id: string): Promise<ImageFailReason | null> {
   }
 }
 
-export type AccessReason =
-  | "ok"
-  | "not_member"
-  | "no_boost"
-  | "check_failed"
-  | "unauthenticated";
+export type AccessReason = "ok" | "not_member" | "no_boost" | "check_failed" | "unauthenticated";
 
 export type Membership = "member" | "none" | "unknown";
 
@@ -478,12 +458,10 @@ export type PresetListResult =
   | { ok: false; error: PresetErrorCode; message: string };
 
 export type PresetOpResult =
-  | { ok: true; preset: RemotePreset }
-  | { ok: false; error: PresetErrorCode; message: string };
+  { ok: true; preset: RemotePreset } | { ok: false; error: PresetErrorCode; message: string };
 
 export type PresetDeleteResult =
-  | { ok: true }
-  | { ok: false; error: PresetErrorCode; message: string };
+  { ok: true } | { ok: false; error: PresetErrorCode; message: string };
 
 const PRESET_MESSAGES: Record<PresetErrorCode, string> = {
   unauthorized: "Сессия истекла — войдите через Discord заново",
@@ -563,9 +541,7 @@ export async function listPresets(): Promise<PresetListResult> {
     if (!isRec(data) || !Array.isArray(data["presets"])) {
       return { ok: false, error: "failed", message: PRESET_MESSAGES.failed };
     }
-    const presets = data["presets"]
-      .map(parsePreset)
-      .filter((p): p is RemotePreset => p !== null);
+    const presets = data["presets"].map(parsePreset).filter((p): p is RemotePreset => p !== null);
     return {
       ok: true,
       presets,
@@ -631,10 +607,7 @@ export interface PresetUpdate {
 }
 
 /** Переименовать и/или перезаписать конфигурацию пресета. Буст нужен. */
-export async function updatePreset(
-  id: string,
-  update: PresetUpdate,
-): Promise<PresetOpResult> {
+export async function updatePreset(id: string, update: PresetUpdate): Promise<PresetOpResult> {
   try {
     const res = await fetch(`${apiBase()}/presets/${encodeURIComponent(id)}`, {
       method: "PUT",
@@ -719,13 +692,9 @@ function parseAutoSwitch(data: unknown): AutoSwitchSettings | null {
     timezone: typeof data["timezone"] === "string" ? data["timezone"] : "UTC",
     rules,
     fallback_preset_id:
-      typeof data["fallback_preset_id"] === "string"
-        ? data["fallback_preset_id"]
-        : null,
+      typeof data["fallback_preset_id"] === "string" ? data["fallback_preset_id"] : null,
     active_preset_id:
-      typeof data["active_preset_id"] === "string"
-        ? data["active_preset_id"]
-        : null,
+      typeof data["active_preset_id"] === "string" ? data["active_preset_id"] : null,
     manual_override: data["manual_override"] === true,
   };
 }
@@ -756,9 +725,7 @@ export interface AutoSwitchUpdate {
 }
 
 /** Сохранить настройки Auto-switch. Требует активный буст. */
-export async function saveAutoSwitch(
-  update: AutoSwitchUpdate,
-): Promise<AutoSwitchResult> {
+export async function saveAutoSwitch(update: AutoSwitchUpdate): Promise<AutoSwitchResult> {
   try {
     const res = await fetch(`${apiBase()}/autoswitch`, {
       method: "PUT",

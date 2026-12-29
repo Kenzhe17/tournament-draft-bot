@@ -9,7 +9,12 @@ const baseSettings = (over: Partial<AutoSwitchSettings> = {}): AutoSwitchSetting
   enabled: true,
   timezone: "Europe/Moscow",
   rules: [
-    { preset_id: "11111111-1111-4111-8111-111111111111", start: "09:00", end: "18:00", days: [0, 1, 2, 3, 4] },
+    {
+      preset_id: "11111111-1111-4111-8111-111111111111",
+      start: "09:00",
+      end: "18:00",
+      days: [0, 1, 2, 3, 4],
+    },
   ],
   fallback_preset_id: null,
   active_preset_id: null,

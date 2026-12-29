@@ -4,11 +4,7 @@ import { decodeTemplate, encodeTemplate } from "@/features/presence/share";
 import { defaultConfig, defaultSettings, type PresenceConfig } from "@/features/presence/types";
 import { SERVER_INVITE_URL } from "@/features/presence/server";
 import { validateConfig } from "@/features/presence/validation";
-import {
-  endAtToLocalInput,
-  localInputToIso,
-  parseEndAtMs,
-} from "@/features/presence/timestamps";
+import { endAtToLocalInput, localInputToIso, parseEndAtMs } from "@/features/presence/timestamps";
 
 const base = (patch: Partial<PresenceConfig> = {}): PresenceConfig => ({
   ...defaultConfig(),
@@ -27,7 +23,9 @@ describe("Discord limits", () => {
 
   it("limits details, state and hover text to 128 characters", () => {
     const long = "x".repeat(129);
-    const e = validateConfig(base({ details: long, state: long, largeText: long, smallText: long }));
+    const e = validateConfig(
+      base({ details: long, state: long, largeText: long, smallText: long }),
+    );
     expect(e.details && e.state && e.largeText && e.smallText).toBeTruthy();
     const ok = validateConfig(base({ details: "x".repeat(128) }));
     expect(ok.details).toBeUndefined();
@@ -49,7 +47,12 @@ describe("Discord limits", () => {
   });
 
   it("allows the progress bar only for Listening and Watching", () => {
-    const timer = { mode: "progress_bar" as const, elapsedSeconds: 10, durationSeconds: 60, endAt: "" };
+    const timer = {
+      mode: "progress_bar" as const,
+      elapsedSeconds: 10,
+      durationSeconds: 60,
+      endAt: "",
+    };
     expect(validateConfig(base({ activityType: "playing", timer })).timer).toBeDefined();
     expect(validateConfig(base({ activityType: "listening", timer })).timer).toBeUndefined();
     expect(validateConfig(base({ activityType: "watching", timer })).timer).toBeUndefined();
@@ -111,16 +114,10 @@ describe("date_countdown timezone (5.8.1)", () => {
 
   it("parses naive legacy endAt as UTC, not browser-local", () => {
     // "2030-06-15T12:00" без offset → UTC (как backend _parse_end_at).
-    expect(parseEndAtMs("2030-06-15T12:00")).toBe(
-      Date.parse("2030-06-15T12:00:00Z"),
-    );
+    expect(parseEndAtMs("2030-06-15T12:00")).toBe(Date.parse("2030-06-15T12:00:00Z"));
     // Offset-aware — абсолютный момент.
-    expect(parseEndAtMs("2030-06-15T12:00:00+05:00")).toBe(
-      Date.parse("2030-06-15T07:00:00Z"),
-    );
-    expect(parseEndAtMs("2030-06-15T12:00:00Z")).toBe(
-      Date.parse("2030-06-15T12:00:00Z"),
-    );
+    expect(parseEndAtMs("2030-06-15T12:00:00+05:00")).toBe(Date.parse("2030-06-15T07:00:00Z"));
+    expect(parseEndAtMs("2030-06-15T12:00:00Z")).toBe(Date.parse("2030-06-15T12:00:00Z"));
   });
 
   it("preview timestamps match published absolute instant", () => {
@@ -136,7 +133,12 @@ describe("date_countdown timezone (5.8.1)", () => {
     expect(ts.end).toBe(Date.parse("2030-06-15T07:00:00Z"));
     // Legacy naive — тоже UTC, консистентно с backend.
     const legacy = base({
-      timer: { mode: "date_countdown", elapsedSeconds: 0, durationSeconds: 0, endAt: "2030-06-15T12:00" },
+      timer: {
+        mode: "date_countdown",
+        elapsedSeconds: 0,
+        durationSeconds: 0,
+        endAt: "2030-06-15T12:00",
+      },
     });
     expect(resolveTimestamps(legacy, 0).end).toBe(Date.parse("2030-06-15T12:00:00Z"));
   });

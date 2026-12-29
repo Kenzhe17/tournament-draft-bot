@@ -201,9 +201,7 @@ export function ActivityDetailsCard({
                 id="timer-end"
                 type="datetime-local"
                 value={endAtToLocalInput(timer.endAt)}
-                onChange={(e) =>
-                  setTimer({ endAt: localInputToIso(e.target.value) }, "timer-end")
-                }
+                onChange={(e) => setTimer({ endAt: localInputToIso(e.target.value) }, "timer-end")}
               />
             </Field>
           ) : null}

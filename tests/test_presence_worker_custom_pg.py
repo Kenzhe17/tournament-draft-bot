@@ -1463,3 +1463,82 @@ async def test_offline_during_heartbeat_retires(pg, monkeypatch):
     row = await _custom_row()
     assert row["session_token"] is None
     assert calls.get("deleted") == ["csess-1"]
+
+
+# ------------------------------------------- offline marker reliability (5.8.4)
+
+
+async def test_offline_marker_survives_restart(pg, monkeypatch):
+    """Маркер живёт в PostgreSQL kv — «restart» worker'а его не
+    теряет: paused_offline + marker → tick не возобновляет."""
+    calls: dict = {}
+    _mock_discord(monkeypatch, calls)
+    await _mk_editor_auth()
+    await _mk_paused_custom(
+        last_boost_check_at=datetime.now(UTC).isoformat())
+    await ep.mark_offline(DID)
+
+    # «restart»: чистый tick на том же состоянии
+    await pworker._tick()
+    await pworker._tick()
+    row = await _custom_row()
+    assert row["state"] == "paused_offline"
+    assert calls.get("headless", 0) == 0
+    assert await ep._offline_marked(DID)
+
+
+async def test_bulk_resync_recovers_missed_online(pg, monkeypatch):
+    """Пропущенное online-событие: маркер застрял в offline →
+    bulk-ресинк бота (on_ready/periodic) снимает его, apply снова
+    публикует."""
+    calls: dict = {}
+    _mock_discord(monkeypatch, calls)
+    await _mk_editor_auth()
+    await ep.mark_offline(DID)  # offline был, online потерялся
+
+    # apply паркуется — статус неизвестен сервису как offline
+    state = await ep.apply_presence(DID, PAYLOAD, "https://discord.gg/test")
+    assert state["state"] == "paused_offline"
+    assert calls.get("headless", 0) == 0
+
+    # bulk-ресинк: пользователь online → маркер снят → resume
+    await internal_router.presence_state_bulk(
+        internal_router.PresenceStateBulkBody(
+            states={DID: True}))
+    assert not await ep._offline_marked(DID)
+    row = await _custom_row()
+    assert row["state"] == "active"
+    assert calls.get("headless", 0) == 1
+
+
+async def test_bulk_resync_recovers_missed_offline(pg, monkeypatch):
+    """Пропущенное offline-событие: активная сессия есть, маркера
+    нет → bulk-ресинк с offline переводит в paused_offline."""
+    calls: dict = {}
+    _mock_discord(monkeypatch, calls)
+    await _mk_editor_auth()
+    await _mk_custom(session_age_minutes=5,
+                     last_boost_check_at=datetime.now(UTC).isoformat())
+
+    await internal_router.presence_state_bulk(
+        internal_router.PresenceStateBulkBody(
+            states={DID: False}))
+    row = await _custom_row()
+    assert row["state"] == "paused_offline"
+    assert row["session_token"] is None
+    assert calls.get("delete", 0) >= 1
+
+
+async def test_marker_offline_wins_over_template_online(pg, monkeypatch):
+    """Template-пользователь online (paused_at NULL) + редакторский
+    маркер offline → консервативно offline: publish паркуется.
+    Маркер и paused_at расходятся только в безопасную сторону."""
+    calls: dict = {}
+    _mock_discord(monkeypatch, calls)
+    await _mk_editor_auth()
+    await _mk_template_user(session=False)  # paused_at NULL = online
+    await ep.mark_offline(DID)              # но маркер говорит offline
+
+    state = await ep.apply_presence(DID, PAYLOAD, "https://discord.gg/test")
+    assert state["state"] == "paused_offline"
+    assert calls.get("headless", 0) == 0

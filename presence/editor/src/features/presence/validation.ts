@@ -1,9 +1,5 @@
 // Discord Rich Presence limits, expressed as field-level validation messages.
-import {
-  PROGRESS_BAR_TYPES,
-  type ImageRef,
-  type PresenceConfig,
-} from "./types";
+import { PROGRESS_BAR_TYPES, type ImageRef, type PresenceConfig } from "./types";
 import { parseEndAtMs } from "./timestamps";
 
 export const LIMITS = {
@@ -73,8 +69,7 @@ export function validateConfig(config: PresenceConfig): Errors {
     if (!PROGRESS_BAR_TYPES.includes(config.activityType))
       e.timer = "Полоса прогресса работает только для «Слушает» и «Смотрит»";
     else if (t.durationSeconds <= 0) e.timer = "Укажите длительность";
-    else if (t.elapsedSeconds > t.durationSeconds)
-      e.timer = "Прошедшее время больше длительности";
+    else if (t.elapsedSeconds > t.durationSeconds) e.timer = "Прошедшее время больше длительности";
   } else if (t.mode === "countdown" && t.durationSeconds <= 0) {
     e.timer = "Укажите длительность";
   } else if (t.mode === "date_countdown") {
@@ -88,8 +83,7 @@ export function validateConfig(config: PresenceConfig): Errors {
 
   config.buttons.forEach((b, i) => {
     if (b.label.trim().length > LIMITS.buttonLabel) {
-      e[i === 0 ? "button0Label" : "button1Label"] =
-        `Не длиннее ${LIMITS.buttonLabel} символов`;
+      e[i === 0 ? "button0Label" : "button1Label"] = `Не длиннее ${LIMITS.buttonLabel} символов`;
     }
   });
 

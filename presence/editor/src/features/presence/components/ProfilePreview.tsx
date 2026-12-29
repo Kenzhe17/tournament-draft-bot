@@ -27,7 +27,11 @@ function useNow(): number {
 
 function PlatformIcon({ platform }: { platform: Platform }) {
   const Icon =
-    platform === "desktop" ? Monitor : platform === "ios" || platform === "android" ? Smartphone : Gamepad2;
+    platform === "desktop"
+      ? Monitor
+      : platform === "ios" || platform === "android"
+        ? Smartphone
+        : Gamepad2;
   return <Icon className="size-3.5" aria-hidden />;
 }
 
@@ -122,7 +126,9 @@ function ActivityCard({
           ) : null}
         </div>
         <div className="min-w-0 flex-1 text-[13px] leading-snug">
-          <p className="truncate text-sm font-bold">{config.name.trim() || "Название активности"}</p>
+          <p className="truncate text-sm font-bold">
+            {config.name.trim() || "Название активности"}
+          </p>
           {config.details.trim() ? <p className="truncate">{config.details.trim()}</p> : null}
           {state ? <p className="truncate">{state}</p> : null}
           {timer.kind === "text" ? (
@@ -143,7 +149,10 @@ function ActivityCard({
             aria-valuemin={0}
             aria-valuemax={100}
           >
-            <div className="h-full rounded-full bg-foreground" style={{ width: `${timer.ratio * 100}%` }} />
+            <div
+              className="h-full rounded-full bg-foreground"
+              style={{ width: `${timer.ratio * 100}%` }}
+            />
           </div>
           <span>{timer.total}</span>
         </div>
@@ -249,13 +258,18 @@ export function ProfilePreview({
       : shownKey === "state"
         ? config.state.trim()
         : config.name.trim() || "Название активности";
-  const shownLabel = shownKey === "details" ? "детали" : shownKey === "state" ? "статус" : "название";
+  const shownLabel =
+    shownKey === "details" ? "детали" : shownKey === "state" ? "статус" : "название";
 
   return (
     <Panel>
       <div className="flex items-center justify-between gap-3">
         <h2 className="text-base font-semibold">Предпросмотр профиля</h2>
-        <div className="flex gap-1 rounded-lg border bg-surface p-1" role="group" aria-label="Устройство">
+        <div
+          className="flex gap-1 rounded-lg border bg-surface p-1"
+          role="group"
+          aria-label="Устройство"
+        >
           {(
             [
               ["pc", "ПК", Monitor],

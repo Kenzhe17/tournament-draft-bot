@@ -143,12 +143,12 @@ export function EditorApp() {
   useEffect(() => refreshSession(), [refreshSession]);
 
   const toPreset = useCallback(
-    (p: {
-      id: string;
-      name: string;
-      config: PresenceConfig;
-      updatedAt: number;
-    }): Preset => ({ id: p.id, name: p.name, config: p.config, updatedAt: p.updatedAt }),
+    (p: { id: string; name: string; config: PresenceConfig; updatedAt: number }): Preset => ({
+      id: p.id,
+      name: p.name,
+      config: p.config,
+      updatedAt: p.updatedAt,
+    }),
     [],
   );
 
@@ -207,8 +207,7 @@ export function EditorApp() {
     window.history.replaceState(null, "", window.location.pathname);
     if (auth === "ok") toast.success("Discord подключён");
     else if (auth === "denied") toast.message("Вход через Discord отменён");
-    else if (auth === "state")
-      toast.error("Ссылка входа устарела — попробуйте ещё раз");
+    else if (auth === "state") toast.error("Ссылка входа устарела — попробуйте ещё раз");
     else toast.error("Не удалось войти через Discord — попробуйте ещё раз");
   }, []);
 
@@ -220,8 +219,7 @@ export function EditorApp() {
 
   // Серверные пресеты: загружаем при авторизованной сессии (просмотр
   // не требует буста — его проверяет backend на каждую запись).
-  const sessionKey =
-    session?.status === "ready" ? (session.user?.id ?? "auth") : null;
+  const sessionKey = session?.status === "ready" ? (session.user?.id ?? "auth") : null;
   useEffect(() => {
     if (sessionKey === null) {
       setPresets([]);
@@ -588,10 +586,7 @@ export function EditorApp() {
         <p className="mt-10 text-center text-sm text-muted-foreground">Загружаем редактор…</p>
       ) : (
         <main className="mt-4 grid items-start gap-4 lg:grid-cols-[minmax(0,1fr)_minmax(0,440px)]">
-          <fieldset
-            disabled={locked}
-            className="m-0 min-w-0 space-y-4 border-0 p-0"
-          >
+          <fieldset disabled={locked} className="m-0 min-w-0 space-y-4 border-0 p-0">
             <ActivityDetailsCard
               config={config}
               errors={errors}
@@ -624,18 +619,18 @@ export function EditorApp() {
             <ProfilePreview config={config} anchor={anchor} user={user} />
             <fieldset disabled={locked} className="m-0 border-0 p-0">
               <PresetsCard
-              presets={presets}
-              activeId={activePresetId}
-              max={presetMax}
-              busy={presetBusy}
-              onCreate={openCreate}
-              onLoad={(id) => void loadPreset(id)}
-              onUpdate={askUpdatePreset}
-              onRename={(id) => {
-                setPresetName(presets.find((p) => p.id === id)?.name ?? "");
-                setNameDialog({ mode: "rename", id });
-              }}
-              onDelete={(id) => void deletePresetById(id)}
+                presets={presets}
+                activeId={activePresetId}
+                max={presetMax}
+                busy={presetBusy}
+                onCreate={openCreate}
+                onLoad={(id) => void loadPreset(id)}
+                onUpdate={askUpdatePreset}
+                onRename={(id) => {
+                  setPresetName(presets.find((p) => p.id === id)?.name ?? "");
+                  setNameDialog({ mode: "rename", id });
+                }}
+                onDelete={(id) => void deletePresetById(id)}
               />
             </fieldset>
             {autoSwitch ? (
@@ -676,16 +671,13 @@ export function EditorApp() {
         }}
       />
 
-      <AlertDialog
-        open={confirmUpdate !== null}
-        onOpenChange={(o) => !o && setConfirmUpdate(null)}
-      >
+      <AlertDialog open={confirmUpdate !== null} onOpenChange={(o) => !o && setConfirmUpdate(null)}>
         <AlertDialogContent>
           <AlertDialogHeader>
             <AlertDialogTitle>Обновить пресет?</AlertDialogTitle>
             <AlertDialogDescription>
-              Текущая конфигурация пресета «{confirmUpdate?.name}» будет заменена
-              настройками редактора. Вернуть прежнюю версию не получится.
+              Текущая конфигурация пресета «{confirmUpdate?.name}» будет заменена настройками
+              редактора. Вернуть прежнюю версию не получится.
             </AlertDialogDescription>
           </AlertDialogHeader>
           <AlertDialogFooter>
@@ -735,7 +727,6 @@ export function EditorApp() {
           </form>
         </DialogContent>
       </Dialog>
-
     </div>
   );
 }

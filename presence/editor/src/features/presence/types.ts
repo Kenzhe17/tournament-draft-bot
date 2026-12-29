@@ -126,10 +126,7 @@ export function defaultConfig(): PresenceConfig {
     largeText: "",
     smallImage: { url: "", upload: null },
     smallText: "",
-    buttons: [
-      { label: "" },
-      { label: "" },
-    ],
+    buttons: [{ label: "" }, { label: "" }],
   };
 }
 
