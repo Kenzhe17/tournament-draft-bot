@@ -4,7 +4,13 @@
 // /editor, so API calls go to /api/editor/* relative to the mount prefix.
 // OAuth tokens never reach the browser — only the HttpOnly session cookie.
 import { normalizeConfig, normalizeSettings } from "./normalize";
-import type { DiscordUser, EditorSettings, MemberPreset, PresenceConfig } from "./types";
+import type {
+  DiscordUser,
+  EditorSettings,
+  MemberPreset,
+  PresenceConfig,
+  PresetVisibility,
+} from "./types";
 
 export type PresenceStateName =
   "idle" | "publishing" | "active" | "failed" | "boost_lost" | "paused_offline";
@@ -429,6 +435,7 @@ export interface RemotePreset {
   createdAt: number;
   updatedAt: number;
   author?: string | undefined;
+  visibility: PresetVisibility;
 }
 
 export type PresetErrorCode =
@@ -443,6 +450,7 @@ export type PresetErrorCode =
   | "name_too_long"
   | "invalid_config"
   | "payload_too_large"
+  | "invalid_visibility"
   | "nothing_to_update"
   | "invalid_timezone"
   | "invalid_rule"
@@ -475,6 +483,7 @@ const PRESET_MESSAGES: Record<PresetErrorCode, string> = {
   name_too_long: "Название не длиннее 60 символов",
   invalid_config: "Некорректная конфигурация пресета",
   payload_too_large: "Пресет слишком большой — уменьшите картинки",
+  invalid_visibility: "Некорректная видимость пресета",
   nothing_to_update: "Нечего обновлять",
   invalid_timezone: "Некорректный часовой пояс",
   invalid_rule: "Некорректное правило автопереключения",
@@ -526,6 +535,7 @@ function parsePreset(item: unknown): RemotePreset | null {
     createdAt: toMs(item["created_at"]),
     updatedAt: toMs(item["updated_at"]),
     author: typeof item["author"] === "string" ? item["author"] : undefined,
+    visibility: item["visibility"] === "public" ? "public" : "private",
   };
 }
 
@@ -573,18 +583,20 @@ export async function getPreset(id: string): Promise<PresetOpResult> {
   }
 }
 
-/** Создать пресет из текущей конфигурации. Требует member-доступ. */
+/** Создать пресет из текущей конфигурации. Требует member-доступ.
+ *  visibility="public" публикует пресет в каталоге «Кастомки». */
 export async function createPreset(
   name: string,
   config: PresenceConfig,
   settings: EditorSettings,
+  visibility: PresetVisibility = "private",
 ): Promise<PresetOpResult> {
   try {
     const res = await fetch(`${apiBase()}/presets`, {
       method: "POST",
       credentials: "include",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ name, config, settings }),
+      body: JSON.stringify({ name, config, settings, visibility }),
     });
     if (!res.ok) {
       const fail = await presetFail(res);
@@ -604,9 +616,11 @@ export interface PresetUpdate {
   name?: string;
   config?: PresenceConfig;
   settings?: EditorSettings;
+  visibility?: PresetVisibility;
 }
 
-/** Переименовать и/или перезаписать конфигурацию пресета. Буст нужен. */
+/** Переименовать и/или перезаписать конфигурацию/видимость пресета.
+ *  Нужен member-доступ. */
 export async function updatePreset(id: string, update: PresetUpdate): Promise<PresetOpResult> {
   try {
     const res = await fetch(`${apiBase()}/presets/${encodeURIComponent(id)}`, {
@@ -629,7 +643,7 @@ export async function updatePreset(id: string, update: PresetUpdate): Promise<Pr
   }
 }
 
-/** Удалить пресет. Буст нужен; чужой/несуществующий → not_found. */
+/** Удалить пресет. Нужен member-доступ; чужой/несуществующий → not_found. */
 export async function deletePreset(id: string): Promise<PresetDeleteResult> {
   try {
     const res = await fetch(`${apiBase()}/presets/${encodeURIComponent(id)}`, {
@@ -641,6 +655,116 @@ export async function deletePreset(id: string): Promise<PresetDeleteResult> {
       return { ok: false, ...fail };
     }
     return { ok: true };
+  } catch {
+    return { ok: false, error: "network", message: PRESET_MESSAGES.network };
+  }
+}
+
+// ------------------------------------------------- public catalog (6.3)
+
+/** Элемент публичного каталога «Кастомки»: только метаданные
+ *  и preview-поля для карточки — полный config отдаёт detail-endpoint. */
+export interface PublicPresetItem {
+  id: string;
+  name: string;
+  author: string;
+  createdAt: number;
+  updatedAt: number;
+  preview: {
+    activityType: string;
+    name: string;
+    details: string;
+    state: string;
+  };
+}
+
+export type PublicPresetListResult =
+  | { ok: true; presets: PublicPresetItem[] }
+  | { ok: false; error: PresetErrorCode; message: string };
+
+function parsePublicPreset(item: unknown): PublicPresetItem | null {
+  if (!isRec(item) || typeof item["id"] !== "string" || typeof item["name"] !== "string") {
+    return null;
+  }
+  const pv = isRec(item["preview"]) ? item["preview"] : {};
+  const str = (v: unknown) => (typeof v === "string" ? v : "");
+  return {
+    id: item["id"],
+    name: item["name"],
+    author: typeof item["author"] === "string" ? item["author"] : "",
+    createdAt: toMs(item["created_at"]),
+    updatedAt: toMs(item["updated_at"]),
+    preview: {
+      activityType: str(pv["activityType"]),
+      name: str(pv["name"]),
+      details: str(pv["details"]),
+      state: str(pv["state"]),
+    },
+  };
+}
+
+/** Каталог публичных кастомок всех участников. Member-check на backend. */
+export async function listPublicPresets(): Promise<PublicPresetListResult> {
+  try {
+    const res = await fetch(`${apiBase()}/presets/public`, { credentials: "include" });
+    if (!res.ok) {
+      const fail = await presetFail(res);
+      return { ok: false, ...fail };
+    }
+    const data: unknown = await res.json();
+    if (!isRec(data) || !Array.isArray(data["presets"])) {
+      return { ok: false, error: "failed", message: PRESET_MESSAGES.failed };
+    }
+    return {
+      ok: true,
+      presets: data["presets"]
+        .map(parsePublicPreset)
+        .filter((p): p is PublicPresetItem => p !== null),
+    };
+  } catch {
+    return { ok: false, error: "network", message: PRESET_MESSAGES.network };
+  }
+}
+
+/** Полная публичная кастомка (config+settings) — превью/копирование.
+ *  Private и несуществующие id неотличимы → not_found. */
+export async function getPublicPreset(id: string): Promise<PresetOpResult> {
+  try {
+    const res = await fetch(`${apiBase()}/presets/public/${encodeURIComponent(id)}`, {
+      credentials: "include",
+    });
+    if (!res.ok) {
+      const fail = await presetFail(res);
+      return { ok: false, ...fail };
+    }
+    const preset = parsePreset(await res.json());
+    if (!preset) {
+      return { ok: false, error: "failed", message: PRESET_MESSAGES.failed };
+    }
+    return { ok: true, preset };
+  } catch {
+    return { ok: false, error: "network", message: PRESET_MESSAGES.network };
+  }
+}
+
+/** Скопировать публичную кастомку в «Созданное тобой»: независимая
+ *  приватная запись. Копирование НЕ применяет пресет к статусу —
+ *  пользователь сам решает, когда загрузить/применить копию. */
+export async function copyPreset(id: string): Promise<PresetOpResult> {
+  try {
+    const res = await fetch(`${apiBase()}/presets/${encodeURIComponent(id)}/copy`, {
+      method: "POST",
+      credentials: "include",
+    });
+    if (!res.ok) {
+      const fail = await presetFail(res);
+      return { ok: false, ...fail };
+    }
+    const preset = parsePreset(await res.json());
+    if (!preset) {
+      return { ok: false, error: "failed", message: PRESET_MESSAGES.failed };
+    }
+    return { ok: true, preset };
   } catch {
     return { ok: false, error: "network", message: PRESET_MESSAGES.network };
   }

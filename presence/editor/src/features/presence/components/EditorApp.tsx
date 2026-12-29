@@ -11,6 +11,7 @@ import {
   DialogTitle,
 } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
+import { Switch } from "@/components/ui/switch";
 import {
   AlertDialog,
   AlertDialogAction,
@@ -51,6 +52,7 @@ import {
   type EditorSettings,
   type PresenceConfig,
   type Preset,
+  type PresetVisibility,
 } from "../types";
 import { useEditorHistory } from "../use-editor-history";
 import { hasErrors, validateConfig, type Errors } from "../validation";
@@ -59,7 +61,7 @@ import { AutoSwitchCard } from "./AutoSwitchCard";
 import { ImagesButtonsCard } from "./ImagesButtonsCard";
 import { PresetsCard } from "./PresetsCard";
 import { ProfilePreview } from "./ProfilePreview";
-import { MemberPresetsDialog } from "./MemberPresetsDialog";
+import { PublicPresetsDialog } from "./PublicPresetsDialog";
 import { TextToolsDialog, type TextTab } from "./TextToolsDialog";
 import { TimestampsDialog } from "./TimestampsDialog";
 
@@ -87,6 +89,7 @@ export function EditorApp() {
   const [tool, setTool] = useState<Tool | null>(null);
   const [nameDialog, setNameDialog] = useState<NameDialog>(null);
   const [presetName, setPresetName] = useState("");
+  const [presetVisibility, setPresetVisibility] = useState<PresetVisibility>("private");
   const [confirmUpdate, setConfirmUpdate] = useState<Preset | null>(null);
   const [presence, setPresence] = useState<PresenceStatus | null>(null);
   const [presenceBusy, setPresenceBusy] = useState(false);
@@ -143,11 +146,18 @@ export function EditorApp() {
   useEffect(() => refreshSession(), [refreshSession]);
 
   const toPreset = useCallback(
-    (p: { id: string; name: string; config: PresenceConfig; updatedAt: number }): Preset => ({
+    (p: {
+      id: string;
+      name: string;
+      config: PresenceConfig;
+      updatedAt: number;
+      visibility?: PresetVisibility;
+    }): Preset => ({
       id: p.id,
       name: p.name,
       config: p.config,
       updatedAt: p.updatedAt,
+      visibility: p.visibility ?? "private",
     }),
     [],
   );
@@ -389,6 +399,7 @@ export function EditorApp() {
       return;
     }
     setPresetName(config.name.trim().slice(0, 60));
+    setPresetVisibility("private");
     setNameDialog({ mode: "create" });
   };
 
@@ -398,7 +409,7 @@ export function EditorApp() {
     setPresetBusy(true);
     try {
       if (nameDialog.mode === "create") {
-        const r = await createPreset(name, config, settings);
+        const r = await createPreset(name, config, settings, presetVisibility);
         if (!r.ok) {
           presetFail(r.error, r.message);
           return;
@@ -466,6 +477,26 @@ export function EditorApp() {
       setPresets((prev) => prev.map((p) => (p.id === preset.id ? toPreset(r.preset) : p)));
       setActivePresetId(preset.id);
       toast.success(`Пресет «${preset.name}» обновлён`);
+    } finally {
+      setPresetBusy(false);
+    }
+  };
+
+  const togglePresetVisibility = async (id: string, visibility: PresetVisibility) => {
+    if (locked || presetBusy) return;
+    setPresetBusy(true);
+    try {
+      const r = await updatePreset(id, { visibility });
+      if (!r.ok) {
+        presetFail(r.error, r.message);
+        return;
+      }
+      setPresets((prev) => prev.map((p) => (p.id === id ? toPreset(r.preset) : p)));
+      toast.success(
+        visibility === "public"
+          ? `«${r.preset.name}» теперь виден всем участникам сервера`
+          : `«${r.preset.name}» снова приватный`,
+      );
     } finally {
       setPresetBusy(false);
     }
@@ -632,6 +663,7 @@ export function EditorApp() {
                   setNameDialog({ mode: "rename", id });
                 }}
                 onDelete={(id) => void deletePresetById(id)}
+                onToggleVisibility={(id, v) => void togglePresetVisibility(id, v)}
               />
             </fieldset>
             {autoSwitch ? (
@@ -658,18 +690,11 @@ export function EditorApp() {
         onApply={(field, text) => patch({ [field]: text })}
       />
       <TimestampsDialog open={tool === "timestamps"} onClose={() => setTool(null)} />
-      <MemberPresetsDialog
+      <PublicPresetsDialog
         open={tool === "presets"}
         ownPresets={presets}
         onClose={() => setTool(null)}
-        onApply={(preset, name) => {
-          update((s) => ({ ...s, config: preset }));
-          setActivePresetId(null);
-          setAnchor(Date.now());
-          setShowAll(false);
-          setTool(null);
-          toast.success(`Пресет «${name}» применён`);
-        }}
+        onCopied={() => void refreshPresets()}
       />
 
       <AlertDialog open={confirmUpdate !== null} onOpenChange={(o) => !o && setConfirmUpdate(null)}>
@@ -717,6 +742,18 @@ export function EditorApp() {
               value={presetName}
               onChange={(e) => setPresetName(e.target.value)}
             />
+            {nameDialog?.mode === "create" ? (
+              <label className="flex items-center justify-between gap-3 text-sm">
+                <span className="text-muted-foreground">
+                  Публичный — виден всем участникам в «Кастомках»
+                </span>
+                <Switch
+                  aria-label="Публичный пресет"
+                  checked={presetVisibility === "public"}
+                  onCheckedChange={(v) => setPresetVisibility(v ? "public" : "private")}
+                />
+              </label>
+            ) : null}
             <DialogFooter>
               <Button type="button" variant="outline" onClick={() => setNameDialog(null)}>
                 Отмена

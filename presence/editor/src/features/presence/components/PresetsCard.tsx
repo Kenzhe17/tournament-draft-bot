@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { Gamepad2, Pencil, Plus } from "lucide-react";
+import { Gamepad2, Globe, Lock, Pencil, Plus } from "lucide-react";
 import {
   AlertDialog,
   AlertDialogAction,
@@ -12,8 +12,58 @@ import {
 } from "@/components/ui/alert-dialog";
 import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
-import { MAX_PRESETS, activityMeta, imageSrc, type Preset } from "../types";
+import { MAX_PRESETS, activityMeta, imageSrc, type Preset, type PresetVisibility } from "../types";
 import { Panel } from "./Field";
+
+function VisibilitySwitch({
+  id,
+  name,
+  visibility,
+  busy,
+  onToggle,
+}: {
+  id: string;
+  name: string;
+  visibility: PresetVisibility;
+  busy: boolean;
+  onToggle: (id: string, visibility: PresetVisibility) => void;
+}) {
+  const options: { value: PresetVisibility; label: string; icon: typeof Lock }[] = [
+    { value: "private", label: "Только для меня", icon: Lock },
+    { value: "public", label: "Для всех", icon: Globe },
+  ];
+  return (
+    <div
+      className="mt-2 grid grid-cols-2 gap-1 rounded-lg border bg-surface/60 p-1"
+      role="group"
+      aria-label={`Видимость пресета «${name}»`}
+    >
+      {options.map(({ value, label, icon: Icon }) => {
+        const active = visibility === value;
+        return (
+          <button
+            key={value}
+            type="button"
+            aria-pressed={active}
+            aria-label={`${label}: пресет «${name}»`}
+            disabled={busy || active}
+            onClick={() => onToggle(id, value)}
+            className={cn(
+              "flex items-center justify-center gap-1.5 rounded-md px-2 py-1 text-[11px] font-semibold transition-colors",
+              active
+                ? "bg-primary text-primary-foreground"
+                : "text-muted-foreground hover:bg-accent hover:text-foreground",
+              busy && "opacity-60",
+            )}
+          >
+            <Icon className="size-3" aria-hidden />
+            {label}
+          </button>
+        );
+      })}
+    </div>
+  );
+}
 
 export function PresetsCard({
   presets,
@@ -25,6 +75,7 @@ export function PresetsCard({
   onUpdate,
   onRename,
   onDelete,
+  onToggleVisibility,
 }: {
   presets: Preset[];
   activeId: string | null;
@@ -35,6 +86,7 @@ export function PresetsCard({
   onUpdate: (id: string) => void;
   onRename: (id: string) => void;
   onDelete: (id: string) => void;
+  onToggleVisibility: (id: string, visibility: PresetVisibility) => void;
 }) {
   const [deleting, setDeleting] = useState<Preset | null>(null);
 
@@ -42,7 +94,7 @@ export function PresetsCard({
     <Panel>
       <div className="flex items-center justify-between gap-3">
         <h2 className="text-base font-semibold">
-          Сохранённые пресеты{" "}
+          Созданное тобой{" "}
           <span className="text-sm font-normal text-muted-foreground">
             {presets.length}/{max}
           </span>
@@ -71,6 +123,7 @@ export function PresetsCard({
           {presets.map((p) => {
             const thumb = imageSrc(p.config.largeImage);
             const active = p.id === activeId;
+            const visibility: PresetVisibility = p.visibility ?? "private";
             return (
               <li
                 key={p.id}
@@ -109,6 +162,13 @@ export function PresetsCard({
                     <Pencil className="size-4" />
                   </button>
                 </div>
+                <VisibilitySwitch
+                  id={p.id}
+                  name={p.name}
+                  visibility={visibility}
+                  busy={busy}
+                  onToggle={onToggleVisibility}
+                />
                 <div className="mt-2 grid grid-cols-3 gap-1.5">
                   <Button variant="outline" size="sm" onClick={() => onLoad(p.id)} disabled={busy}>
                     Загрузить
@@ -142,7 +202,7 @@ export function PresetsCard({
           <AlertDialogHeader>
             <AlertDialogTitle>Удалить пресет?</AlertDialogTitle>
             <AlertDialogDescription>
-              Пресет «{deleting?.name}» будет удалён из этого браузера. Вернуть его не получится.
+              Пресет «{deleting?.name}» будет удалён из вашего аккаунта. Вернуть его не получится.
             </AlertDialogDescription>
           </AlertDialogHeader>
           <AlertDialogFooter>

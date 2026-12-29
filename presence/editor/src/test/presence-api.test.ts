@@ -2,8 +2,11 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import {
   apiBase,
   checkAccess,
+  copyPreset,
   createPreset,
   getAutoSwitch,
+  getPublicPreset,
+  listPublicPresets,
   publishPresence,
   saveAutoSwitch,
   deletePreset,
@@ -244,6 +247,159 @@ describe("preset mutations", () => {
     const [url, init] = fetchMock.mock.calls[0] as unknown as [string, RequestInit];
     expect(url).toBe("/api/editor/presets/p-1");
     expect(init.method).toBe("DELETE");
+  });
+
+  it("createPreset sends visibility and defaults to private", async () => {
+    const fetchMock = vi.fn(async () => jsonRes(201, PRESET_ITEM));
+    vi.stubGlobal("fetch", fetchMock);
+    await createPreset("Турнир", defaultConfig(), defaultSettings());
+    let body = JSON.parse(
+      String((fetchMock.mock.calls[0] as unknown as [string, RequestInit])[1]!.body),
+    );
+    expect(body.visibility).toBe("private");
+
+    await createPreset("Публичный", defaultConfig(), defaultSettings(), "public");
+    body = JSON.parse(
+      String((fetchMock.mock.calls[1] as unknown as [string, RequestInit])[1]!.body),
+    );
+    expect(body.visibility).toBe("public");
+  });
+
+  it("updatePreset sends visibility toggle", async () => {
+    const fetchMock = vi.fn(async () => jsonRes(200, { ...PRESET_ITEM, visibility: "public" }));
+    vi.stubGlobal("fetch", fetchMock);
+    const r = await updatePreset("p-1", { visibility: "public" });
+    expect(r.ok).toBe(true);
+    if (r.ok) expect(r.preset.visibility).toBe("public");
+    const [, init] = fetchMock.mock.calls[0] as unknown as [string, RequestInit];
+    expect(JSON.parse(String(init.body))).toEqual({ visibility: "public" });
+  });
+
+  it("maps invalid_visibility 422", async () => {
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async () => jsonRes(422, { detail: "invalid_visibility" })),
+    );
+    const r = await updatePreset("p-1", { visibility: "public" });
+    expect(r.ok).toBe(false);
+    if (!r.ok) expect(r.error).toBe("invalid_visibility");
+  });
+});
+
+// ------------------------------------------------- public catalog (6.3)
+
+const PUBLIC_ITEM = {
+  id: "pub-1",
+  name: "Чужой пресет",
+  author: "Member",
+  created_at: "2025-01-01T00:00:00+00:00",
+  updated_at: "2025-01-02T00:00:00+00:00",
+  preview: {
+    activityType: "playing",
+    name: "Игра",
+    details: "Детали",
+    state: "Статус",
+  },
+};
+
+describe("listPublicPresets", () => {
+  it("parses catalog metadata + preview", async () => {
+    const fetchMock = vi.fn(async () => jsonRes(200, { presets: [PUBLIC_ITEM] }));
+    vi.stubGlobal("fetch", fetchMock);
+    const r = await listPublicPresets();
+    expect(r.ok).toBe(true);
+    if (r.ok) {
+      expect(r.presets).toHaveLength(1);
+      const p = r.presets[0]!;
+      expect(p.id).toBe("pub-1");
+      expect(p.author).toBe("Member");
+      expect(p.preview.name).toBe("Игра");
+      expect(p.preview.details).toBe("Детали");
+      expect(p.createdAt).toBeGreaterThan(0);
+    }
+    const [url] = fetchMock.mock.calls[0] as unknown as [string];
+    expect(url).toBe("/api/editor/presets/public");
+  });
+
+  it("maps 403 not_member", async () => {
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async () => jsonRes(403, { detail: "not_member" })),
+    );
+    const r = await listPublicPresets();
+    expect(r.ok).toBe(false);
+    if (!r.ok) expect(r.error).toBe("not_member");
+  });
+
+  it("maps network failure", async () => {
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async () => Promise.reject(new Error("offline"))),
+    );
+    const r = await listPublicPresets();
+    expect(r.ok).toBe(false);
+    if (!r.ok) expect(r.error).toBe("network");
+  });
+});
+
+describe("getPublicPreset", () => {
+  it("fetches detail by id", async () => {
+    const fetchMock = vi.fn(async () =>
+      jsonRes(200, { ...PRESET_ITEM, visibility: "public", author: "Member" }),
+    );
+    vi.stubGlobal("fetch", fetchMock);
+    const r = await getPublicPreset("pub-1");
+    expect(r.ok).toBe(true);
+    if (r.ok) {
+      expect(r.preset.config.name).toBe("Игра");
+      expect(r.preset.visibility).toBe("public");
+      expect(r.preset.author).toBe("Member");
+    }
+    const [url] = fetchMock.mock.calls[0] as unknown as [string];
+    expect(url).toBe("/api/editor/presets/public/pub-1");
+  });
+
+  it("maps private/404 to not_found", async () => {
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async () => jsonRes(404, { detail: "not_found" })),
+    );
+    const r = await getPublicPreset("priv-1");
+    expect(r.ok).toBe(false);
+    if (!r.ok) expect(r.error).toBe("not_found");
+  });
+});
+
+describe("copyPreset", () => {
+  it("POSTs to copy endpoint and returns private copy", async () => {
+    const fetchMock = vi.fn(async () => jsonRes(201, { ...PRESET_ITEM, visibility: "private" }));
+    vi.stubGlobal("fetch", fetchMock);
+    const r = await copyPreset("pub-1");
+    expect(r.ok).toBe(true);
+    if (r.ok) expect(r.preset.visibility).toBe("private");
+    const [url, init] = fetchMock.mock.calls[0] as unknown as [string, RequestInit];
+    expect(url).toBe("/api/editor/presets/pub-1/copy");
+    expect(init.method).toBe("POST");
+  });
+
+  it("maps 404 (private source) to not_found", async () => {
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async () => jsonRes(404, { detail: "not_found" })),
+    );
+    const r = await copyPreset("priv-1");
+    expect(r.ok).toBe(false);
+    if (!r.ok) expect(r.error).toBe("not_found");
+  });
+
+  it("maps limit_reached 409", async () => {
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async () => jsonRes(409, { detail: "limit_reached" })),
+    );
+    const r = await copyPreset("pub-1");
+    expect(r.ok).toBe(false);
+    if (!r.ok) expect(r.error).toBe("limit_reached");
   });
 });
 

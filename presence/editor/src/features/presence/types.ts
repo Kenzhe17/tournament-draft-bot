@@ -102,11 +102,17 @@ export interface EditorState {
   settings: EditorSettings;
 }
 
+/** Видимость серверного пресета: private — только владелец,
+ *  public — доступен всем участникам сервера (каталог «Кастомки»). */
+export type PresetVisibility = "private" | "public";
+
 export interface Preset {
   id: string;
   name: string;
   config: PresenceConfig;
   updatedAt: number;
+  /** Серверные пресеты; локальные/прототипные могут не иметь поля. */
+  visibility?: PresetVisibility;
 }
 
 export const MAX_PRESETS = 20;
