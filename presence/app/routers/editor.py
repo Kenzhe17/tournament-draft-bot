@@ -22,8 +22,8 @@ from datetime import UTC, datetime
 from fastapi import APIRouter, Request
 from fastapi.responses import JSONResponse, RedirectResponse, Response
 
-from .. import (crypto, db, discord_api, editor, editor_autoswitch,
-                editor_presets, editor_publisher)
+from .. import (catalog, crypto, db, discord_api, editor,
+                editor_autoswitch, editor_presets, editor_publisher)
 from ..config import SETTINGS, base_path
 from ..worker import _refresh_invite_link
 
@@ -543,6 +543,21 @@ async def presets_copy(request: Request, preset_id: str) -> JSONResponse:
     if item is None:
         return JSONResponse({"detail": "not_found"}, status_code=404)
     return JSONResponse(item, status_code=201)
+
+
+@router.get("/templates")
+async def editor_templates_list(request: Request) -> JSONResponse:
+    """16 официальных шаблонов в конфиге редактора (раздел
+    «Шаблоны»). Данные не приватные — достаточно сессии,
+    member-check не нужен."""
+    if await _rate_limited(request, "presets-read", 60):
+        return JSONResponse({"detail": "rate_limited"}, status_code=429)
+    discord_id = await _require_session(request)
+    if isinstance(discord_id, JSONResponse):
+        return discord_id
+    return JSONResponse(
+        {"templates": catalog.editor_templates(SETTINGS.public_url)}
+    )
 
 
 @router.get("/member-presets")

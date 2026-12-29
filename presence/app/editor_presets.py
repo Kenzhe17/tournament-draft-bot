@@ -534,39 +534,69 @@ def _image_key_from_url(url: str) -> str | None:
     return None
 
 
-async def _clone_image_url(url: str, discord_id: str) -> str | None:
-    """Склонировать blob изображения в аккаунт копирующего.
+class _CloneFailed(Exception):
+    """Внутренний маркер: hosted-изображение нельзя склонировать
+    (нет строки/ blob). Копия целиком откатывается — она не должна
+    ссылаться на чужой или мёртвый URL."""
 
-    Возвращает новый публичный URL или None (не наше изображение /
-    blob уже удалён / копирование не удалось — тогда сохраняем
-    исходный URL: поведение не хуже, чем до копирования).
+
+async def _rollback_clones(created: list[tuple[str, str]]) -> None:
+    """Удалить ранее созданные клоны (строка editor_images + blob).
+    Best-effort: ошибки только логируем — важнее исходная ошибка."""
+    store = image_store.get_store()
+    for key, row_id in created:
+        try:
+            await db.execute(
+                "DELETE FROM presence.editor_images WHERE id = $1::uuid",
+                row_id,
+            )
+        except Exception:  # noqa: BLE001
+            logger.warning(
+                "clone rollback: image row delete failed", exc_info=True
+            )
+        try:
+            await store.delete(key)
+        except Exception:  # noqa: BLE001
+            logger.warning("clone rollback: blob delete failed %s", key)
+
+
+async def _clone_owned_image(
+    url: str, discord_id: str, created: list[tuple[str, str]]
+) -> str:
+    """Клонировать наш hosted-blob (/api/images/{key}) в аккаунт
+    копирующего: новый storage_key, новая строка editor_images.
+
+    Возвращает новый публичный URL. Сбой → _CloneFailed или
+    исключение store/db (вызывающий код откатывает created).
+    Успешный клон регистрируется в created для отката.
     """
     key = _image_key_from_url(url)
     if key is None:
-        return None
+        raise _CloneFailed("not our image url")
     row = await db.fetch_one(
-        """SELECT storage_key, file_name, mime_type, size_bytes,
+        """SELECT id, storage_key, file_name, mime_type, size_bytes,
                   width, height
            FROM presence.editor_images WHERE storage_key = $1""",
         key,
     )
     if row is None:
-        return None
+        raise _CloneFailed(f"no image row for {key}")
     store = image_store.get_store()
     got = await store.get(row["storage_key"])
     if got is None:
-        return None  # blob удалён, но метаданные остались
+        raise _CloneFailed(f"blob missing for {key}")
     data, mime = got
     ext = "." + row["storage_key"].rsplit(".", 1)[-1]
     new_key = f"{secrets.token_urlsafe(24)}{ext}"
     new_url = image_store.public_url(new_key)
     await store.put(new_key, data, mime)
     try:
-        await db.execute(
+        new_row = await db.fetch_one(
             """INSERT INTO presence.editor_images
                  (discord_id, storage_key, url, file_name, mime_type,
                   size_bytes, width, height)
-               VALUES ($1, $2, $3, $4, $5, $6, $7, $8)""",
+               VALUES ($1, $2, $3, $4, $5, $6, $7, $8)
+               RETURNING id""",
             discord_id,
             new_key,
             new_url,
@@ -576,44 +606,81 @@ async def _clone_image_url(url: str, discord_id: str) -> str | None:
             row["width"],
             row["height"],
         )
-    except Exception:  # noqa: BLE001
+    except Exception:
+        # Blob без строки — удаляем, чтобы не остался orphan.
         await store.delete(new_key)
         raise
+    created.append((new_key, str(new_row["id"])))
     return new_url
 
 
 async def _clone_preset_images(
     payload: dict[str, Any], discord_id: str
-) -> dict[str, Any]:
-    """Независимое хранение изображений копии: каждый URL нашей
-    image-gallery в конфиге заменяется на клон, принадлежащий
-    копирующему. Удаление оригинала/изображения автора больше не
-    ломает копию. Best-effort по каждому полю: сбой одного
-    изображения не отменяет копирование."""
+) -> tuple[dict[str, Any], list[tuple[str, str]]]:
+    """All-or-nothing клонирование изображений копии.
+
+    Наши /api/images URL → обязательный клон в аккаунт копирующего:
+    удаление оригинала/изображения автора не ломает копию. Внешние
+    https URL и data URL (upload.dataUrl) не зависят от владельца
+    исходника — сохраняются как есть, не клонируются.
+
+    Возвращает (payload, created) — created нужен для отката, если
+    последующая вставка пресета упадёт (лимит/БД). При сбое клона
+    созданные клоны откатываются здесь, затем бросается PresetError.
+    """
     config = payload.get("config")
     if not isinstance(config, dict):
-        return payload
-    # Лимит галереи копирующего: при достижении не клонируем —
-    # копия сохранит исходные URL (как до появления клонирования).
+        return payload, []
     from . import editor_images  # локальный импорт: лимит константой
 
-    count = await db.fetch_val(
-        "SELECT count(*) FROM presence.editor_images WHERE discord_id = $1",
-        discord_id,
-    )
-    budget = max(0, editor_images.MAX_IMAGES_PER_USER - int(count or 0))
+    # Сколько hosted-ключей реально нужно (distinct — одна картинка
+    # может стоять и в large, и в small).
+    needed_keys = set()
     for field in _IMAGE_FIELDS:
         img = config.get(field)
-        if not isinstance(img, dict) or budget <= 0:
+        if not isinstance(img, dict):
             continue
         url = img.get("url")
-        if not isinstance(url, str) or not url:
+        if not isinstance(url, str) or not url.strip():
             continue
-        new_url = await _clone_image_url(url, discord_id)
-        if new_url and new_url != url:
+        key = _image_key_from_url(url)
+        if key is not None:
+            needed_keys.add(key)
+    if needed_keys:
+        count = await db.fetch_val(
+            "SELECT count(*) FROM presence.editor_images WHERE discord_id = $1",
+            discord_id,
+        )
+        if int(count or 0) + len(needed_keys) > editor_images.MAX_IMAGES_PER_USER:
+            raise PresetError(429, "too_many_images")
+
+    created: list[tuple[str, str]] = []
+    cache: dict[str, str] = {}
+    try:
+        for field in _IMAGE_FIELDS:
+            img = config.get(field)
+            if not isinstance(img, dict):
+                continue
+            url = img.get("url")
+            if not isinstance(url, str) or not url.strip():
+                continue
+            if url in cache:
+                img["url"] = cache[url]
+                continue
+            if _image_key_from_url(url) is None:
+                cache[url] = url  # внешний URL — owner-зависимости нет
+                continue
+            new_url = await _clone_owned_image(url, discord_id, created)
             img["url"] = new_url
-            budget -= 1
-    return payload
+            cache[url] = new_url
+    except _CloneFailed as exc:
+        await _rollback_clones(created)
+        logger.warning("preset copy: image clone failed: %s", exc)
+        raise PresetError(409, "image_clone_failed") from None
+    except Exception:
+        await _rollback_clones(created)
+        raise
+    return payload, created
 
 
 async def copy_preset(
@@ -622,8 +689,10 @@ async def copy_preset(
     """Скопировать публичную кастомку в аккаунт пользователя.
 
     Создаётся НЕЗАВИСИМАЯ приватная запись: правки/удаление оригинала
-    не влияют на копию, images клонируются в хранилище копирующего.
-    Лимит 20 применяется под тем же advisory lock, что и create.
+    не влияют на копию, hosted-изображения клонируются all-or-nothing
+    в хранилище копирующего (сбой → PresetError, клоны откачены,
+    пресет не создаётся). Лимит 20 — под тем же advisory lock, что и
+    create; при его срабатывании клоны тоже откатываются.
     None — оригинал не публичный/не существует (404 снаружи).
     """
     src = await db.fetch_one(
@@ -635,34 +704,42 @@ async def copy_preset(
     if src is None:
         return None
     payload = _payload(src)
-    # Имена копий не меняем: это самостоятельный пресет пользователя.
-    payload = await _clone_preset_images(payload, discord_id)
+    payload, clones = await _clone_preset_images(payload, discord_id)
 
     lock_key = f"editor-presets:{discord_id}"
     pool = db.pool()
-    async with pool.acquire() as conn:
-        await conn.execute(
-            "SELECT pg_advisory_lock(hashtext($1)::bigint)", lock_key
-        )
-        try:
-            count = await conn.fetchval(
-                "SELECT count(*) FROM presence.editor_presets WHERE discord_id = $1",
-                discord_id,
-            )
-            if int(count or 0) >= MAX_PRESETS_PER_USER:
-                raise PresetError(409, "limit_reached")
-            row = await conn.fetchrow(
-                """INSERT INTO presence.editor_presets
-                     (discord_id, name, config, visibility)
-                   VALUES ($1, $2, $3::jsonb, 'private')
-                   RETURNING id, name, config, visibility,
-                             created_at, updated_at""",
-                discord_id,
-                src["name"],
-                json.dumps(payload, ensure_ascii=False),
-            )
-        finally:
+    row = None
+    try:
+        async with pool.acquire() as conn:
             await conn.execute(
-                "SELECT pg_advisory_unlock(hashtext($1)::bigint)", lock_key
+                "SELECT pg_advisory_lock(hashtext($1)::bigint)", lock_key
             )
+            try:
+                count = await conn.fetchval(
+                    "SELECT count(*) FROM presence.editor_presets WHERE discord_id = $1",
+                    discord_id,
+                )
+                if int(count or 0) >= MAX_PRESETS_PER_USER:
+                    raise PresetError(409, "limit_reached")
+                row = await conn.fetchrow(
+                    """INSERT INTO presence.editor_presets
+                         (discord_id, name, config, visibility)
+                       VALUES ($1, $2, $3::jsonb, 'private')
+                       RETURNING id, name, config, visibility,
+                                 created_at, updated_at""",
+                    discord_id,
+                    src["name"],
+                    json.dumps(payload, ensure_ascii=False),
+                )
+            finally:
+                await conn.execute(
+                    "SELECT pg_advisory_unlock(hashtext($1)::bigint)", lock_key
+                )
+    except Exception:
+        # Сбой до/при вставке — клоны не должны остаться сиротами.
+        # Если INSERT уже закоммитился (строка есть), откатывать
+        # нельзя: пресет ссылается на клоны — оставляем как есть.
+        if row is None:
+            await _rollback_clones(clones)
+        raise
     return _item(row)

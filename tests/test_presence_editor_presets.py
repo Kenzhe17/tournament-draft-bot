@@ -784,3 +784,31 @@ async def test_member_presets_excludes_private(fake):
     presets = resp.json()["presets"]
     assert len(presets) == 1
     assert presets[0]["id"] == PID
+
+
+# ------------------------------------------------- official templates (6.4)
+
+
+async def test_templates_endpoint(fake):
+    """GET /api/editor/templates — 16 официальных шаблонов."""
+    async with client() as c:
+        auth(c)
+        resp = await c.get("/api/editor/templates")
+    assert resp.status_code == 200
+    templates = resp.json()["templates"]
+    assert len(templates) == 16
+    ids = {t["id"] for t in templates}
+    assert "moonlight" in ids and "gta_vi" in ids
+    moon = next(t for t in templates if t["id"] == "moonlight")
+    cfg = moon["config"]
+    assert cfg["activityType"] == "playing"
+    assert cfg["platform"] == "xbox"
+    assert cfg["timer"]["mode"] == "custom_elapsed"
+    assert "/assets/moonlight.png" in cfg["largeImage"]["url"]
+    assert cfg["name"]
+
+
+async def test_templates_requires_session(fake):
+    async with client() as c:
+        resp = await c.get("/api/editor/templates")
+    assert resp.status_code == 401

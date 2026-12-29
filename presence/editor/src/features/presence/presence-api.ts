@@ -451,6 +451,8 @@ export type PresetErrorCode =
   | "invalid_config"
   | "payload_too_large"
   | "invalid_visibility"
+  | "image_clone_failed"
+  | "too_many_images"
   | "nothing_to_update"
   | "invalid_timezone"
   | "invalid_rule"
@@ -484,6 +486,8 @@ const PRESET_MESSAGES: Record<PresetErrorCode, string> = {
   invalid_config: "Некорректная конфигурация пресета",
   payload_too_large: "Пресет слишком большой — уменьшите картинки",
   invalid_visibility: "Некорректная видимость пресета",
+  image_clone_failed: "Не удалось скопировать изображение пресета — оригинал мог быть удалён",
+  too_many_images: "Достигнут лимит изображений — удалите ненужные",
   nothing_to_update: "Нечего обновлять",
   invalid_timezone: "Некорректный часовой пояс",
   invalid_rule: "Некорректное правило автопереключения",
@@ -765,6 +769,47 @@ export async function copyPreset(id: string): Promise<PresetOpResult> {
       return { ok: false, error: "failed", message: PRESET_MESSAGES.failed };
     }
     return { ok: true, preset };
+  } catch {
+    return { ok: false, error: "network", message: PRESET_MESSAGES.network };
+  }
+}
+
+// ------------------------------------------------- official templates
+
+/** Официальный шаблон «Шаблоны»: готовый PresenceConfig от сервиса.
+ *  Загрузка в редактор не создаёт пользовательский пресет. */
+export interface EditorTemplate {
+  id: string;
+  name: string;
+  config: PresenceConfig;
+}
+
+export type TemplateListResult =
+  | { ok: true; templates: EditorTemplate[] }
+  | { ok: false; error: PresetErrorCode; message: string };
+
+/** 16 официальных шаблонов каталога. Только сессия. */
+export async function listEditorTemplates(): Promise<TemplateListResult> {
+  try {
+    const res = await fetch(`${apiBase()}/templates`, { credentials: "include" });
+    if (!res.ok) {
+      const fail = await presetFail(res);
+      return { ok: false, ...fail };
+    }
+    const data: unknown = await res.json();
+    if (!isRec(data) || !Array.isArray(data["templates"])) {
+      return { ok: false, error: "failed", message: PRESET_MESSAGES.failed };
+    }
+    const templates: EditorTemplate[] = [];
+    for (const item of data["templates"]) {
+      if (!isRec(item) || typeof item["id"] !== "string") continue;
+      templates.push({
+        id: item["id"],
+        name: typeof item["name"] === "string" ? item["name"] : item["id"],
+        config: normalizeConfig(item["config"]),
+      });
+    }
+    return { ok: true, templates };
   } catch {
     return { ok: false, error: "network", message: PRESET_MESSAGES.network };
   }

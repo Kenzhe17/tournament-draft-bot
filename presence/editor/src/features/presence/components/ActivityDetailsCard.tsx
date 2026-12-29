@@ -32,7 +32,7 @@ const TOOLS: { id: Tool; label: string; icon: typeof Clock }[] = [
   { id: "combos", label: "Эмодзи", icon: Sparkles },
   { id: "fonts", label: "Шрифты", icon: Type },
   { id: "timestamps", label: "Метки времени", icon: Clock },
-  { id: "presets", label: "Пресеты", icon: LayoutGrid },
+  { id: "presets", label: "Кастомки", icon: LayoutGrid },
 ];
 
 function DurationInput({

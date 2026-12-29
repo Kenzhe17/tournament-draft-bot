@@ -119,3 +119,88 @@ def public_list(public_url: str) -> list[dict]:
         }
         for t in TEMPLATES
     ]
+
+
+# Discord activity type int → имя, понятное PresenceConfig редактора.
+_ACTIVITY_TYPE_NAMES = {
+    0: "playing",
+    1: "streaming",
+    2: "listening",
+    3: "watching",
+    5: "competing",
+}
+
+
+def editor_templates(public_url: str) -> list[dict]:
+    """16 официальных шаблонов в конфиге Presence Editor.
+
+    Только маппинг — определения шаблонов не меняются. Семантика
+    повторяет build_activity: elapsed-таймер с offset →
+    custom_elapsed (старт «как уже отсчитано»), progress →
+    progress_bar на длительность трека (циклический якорь Discord
+    в редакторе не воспроизводится — одно прохождение), none → off.
+    Картинки — публичные /assets/ того же сервиса. Кнопки — только
+    label: URL подставляется при публикации (инвайт сервера).
+    """
+    out: list[dict] = []
+    for t in TEMPLATES:
+        if t.timer == "elapsed":
+            timer = {
+                "mode": "custom_elapsed",
+                "elapsedSeconds": t.timer_offset_mins * 60,
+                "durationSeconds": 0,
+                "endAt": "",
+            }
+        elif t.timer == "progress" and t.timer_duration_secs:
+            timer = {
+                "mode": "progress_bar",
+                "elapsedSeconds": 0,
+                "durationSeconds": t.timer_duration_secs,
+                "endAt": "",
+            }
+        else:
+            timer = {
+                "mode": "off",
+                "elapsedSeconds": 0,
+                "durationSeconds": 0,
+                "endAt": "",
+            }
+        buttons = [{"label": label[:32]} for label in t.button_labels[:2]]
+        while len(buttons) < 2:
+            buttons.append({"label": ""})
+        out.append(
+            {
+                "id": t.id,
+                "name": t.display_name,
+                "order": t.order,
+                "config": {
+                    "activityType": _ACTIVITY_TYPE_NAMES.get(
+                        t.activity_type, "playing"
+                    ),
+                    "platform": t.platform or "desktop",
+                    "timer": timer,
+                    "name": t.activity_name[:128],
+                    "details": (t.details or "")[:128],
+                    "state": (t.state or "")[:128],
+                    "partyCurrent": t.party_current,
+                    "partyMax": t.party_max,
+                    "statusDisplay": "name",
+                    "largeImage": {
+                        "url": f"{public_url}/assets/{t.image_file}",
+                        "upload": None,
+                    },
+                    "largeText": (t.image_text or "")[:128],
+                    "smallImage": {
+                        "url": (
+                            f"{public_url}/assets/{t.small_image_file}"
+                            if t.small_image_file
+                            else ""
+                        ),
+                        "upload": None,
+                    },
+                    "smallText": (t.small_image_text or "")[:128],
+                    "buttons": buttons,
+                },
+            }
+        )
+    return out

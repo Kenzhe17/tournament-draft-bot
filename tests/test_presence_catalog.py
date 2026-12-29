@@ -15,6 +15,7 @@ sys.path.insert(0, str(ROOT / "presence"))
 sys.path.insert(0, str(ROOT))
 
 from app import catalog, presence  # noqa: E402
+from app.editor_presets import validate_payload  # noqa: E402
 from services.presence_status_policy import validate_catalog  # noqa: E402
 
 ASSETS = ROOT / "presence" / "web" / "assets"
@@ -213,3 +214,70 @@ def test_unknown_template_falls_back_to_default():
         {"template_id": "rainroom", "discord_id": "1"},
         "https://p", INVITE, start_ts=time.time())
     assert act["name"]
+
+
+# ------------------------------------------------- editor mapping (6.4)
+
+
+def test_editor_templates_has_exactly_16():
+    items = catalog.editor_templates("https://presence.example.test")
+    assert len(items) == 16
+    assert [t["id"] for t in items] == [t.id for t in catalog.TEMPLATES]
+    assert len({t["id"] for t in items}) == 16
+    for t in items:
+        assert t["name"] == catalog.get(t["id"]).display_name
+        cfg = t["config"]
+        # Каждая карточка проходит валидацию пресетов редактора.
+        validate_payload({"config": cfg})
+
+
+def test_editor_templates_timer_mapping():
+    items = {t["id"]: t["config"]["timer"] for t in catalog.editor_templates("https://p")}
+    tpl_by_id = {t.id: t for t in catalog.TEMPLATES}
+    for tid, timer in items.items():
+        src = tpl_by_id[tid]
+        if src.timer == "elapsed":
+            assert timer["mode"] == "custom_elapsed", tid
+            assert timer["elapsedSeconds"] == src.timer_offset_mins * 60, tid
+        elif src.timer == "progress":
+            assert timer["mode"] == "progress_bar", tid
+            assert timer["durationSeconds"] == src.timer_duration_secs, tid
+        else:
+            assert timer["mode"] == "off", tid
+
+
+def test_editor_templates_fields_match_source():
+    items = {t["id"]: t for t in catalog.editor_templates("https://presence.example.test")}
+    for tid, item in items.items():
+        src = catalog.get(tid)
+        cfg = item["config"]
+        assert cfg["name"] == src.activity_name[:128], tid
+        assert cfg["details"] == (src.details or "")[:128], tid
+        assert cfg["state"] == (src.state or "")[:128], tid
+        assert cfg["platform"] == (src.platform or "desktop"), tid
+        assert cfg["partyCurrent"] == src.party_current, tid
+        assert cfg["partyMax"] == src.party_max, tid
+        assert cfg["largeImage"]["url"].endswith(f"/assets/{src.image_file}"), tid
+        if src.small_image_file:
+            assert cfg["smallImage"]["url"].endswith(f"/assets/{src.small_image_file}"), tid
+        else:
+            assert cfg["smallImage"]["url"] == "", tid
+        labels = [b["label"] for b in cfg["buttons"]]
+        assert labels[: len(src.button_labels)] == [
+            l[:32] for l in src.button_labels
+        ], tid
+
+
+def test_editor_templates_spot_check_moonlight():
+    items = {t["id"]: t for t in catalog.editor_templates("https://p")}
+    cfg = items["moonlight"]["config"]
+    assert cfg["activityType"] == "playing"
+    assert cfg["platform"] == "xbox"
+    assert cfg["timer"] == {
+        "mode": "custom_elapsed",
+        "elapsedSeconds": 3600,
+        "durationSeconds": 0,
+        "endAt": "",
+    }
+    assert cfg["largeImage"]["url"] == "https://p/assets/moonlight.png"
+    assert cfg["buttons"][0]["label"] == "𖤐"

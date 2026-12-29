@@ -526,3 +526,175 @@ async def test_copy_preset_clones_images(pg, access, patched):
         ok = await c.get(f"/api/images/{new_key}")
         assert ok.status_code == 200
         assert ok.content[:8] == b"\x89PNG\r\n\x1a\n"
+
+
+# ------------------------------------------- copy image cloning (6.4)
+
+
+def _blob_count(image_dir: str) -> int:
+    return len(list(Path(image_dir).iterdir()))
+
+
+async def _public_preset_with_images(did: str, urls: dict) -> str:
+    """Публичный пресет DID с заданными image-полями."""
+    payload = editor_presets.validate_payload({"config": {"name": "X", **urls}})
+    preset = await editor_presets.create_preset(
+        did, "Shared", payload, visibility="public"
+    )
+    return preset["id"]
+
+
+async def test_copy_clone_rollback_on_store_failure(pg, access, patched, monkeypatch):
+    """All-or-nothing: сбой put на втором клоне → copy падает,
+    пресет не создан, первый клон откачен (БД + blob)."""
+    await _seed_auth(DID)
+    await _seed_auth(DID2)
+    async with _client() as c:
+        r1 = await _upload(c, _png(), "a.png", "image/png")
+        r2 = await _upload(c, _png((32, 32)), "b.png", "image/png")
+    url1, url2 = r1.json()["url"], r2.json()["url"]
+    blobs_before = _blob_count(patched.image_dir)
+    assert blobs_before == 2
+
+    pid = await _public_preset_with_images(
+        DID,
+        {
+            "largeImage": {"url": url1, "upload": None},
+            "smallImage": {"url": url2, "upload": None},
+        },
+    )
+
+    # Второй put падает — первый клон уже создан и должен откатиться.
+    store = image_store.get_store()
+    orig_put = store.put
+    calls = {"n": 0}
+
+    async def flaky_put(key, data, content_type):
+        calls["n"] += 1
+        if calls["n"] == 2:
+            raise RuntimeError("s3 down")
+        return await orig_put(key, data, content_type)
+
+    monkeypatch.setattr(store, "put", flaky_put)
+    # Unexpected store-сбой → откат клонов и проброс (HTTP 500).
+    with pytest.raises(RuntimeError):
+        await editor_presets.copy_preset(DID2, pid)
+
+    # Ни пресета, ни клонов у копирующего, ни лишних blob'ов.
+    assert await editor_presets.count_presets(DID2) == 0
+    rows = await pdb.fetch_all(
+        "SELECT count(*) AS c FROM presence.editor_images WHERE discord_id = $1",
+        DID2,
+    )
+    assert int(rows[0]["c"]) == 0
+    assert _blob_count(patched.image_dir) == blobs_before
+
+
+async def test_copy_clone_missing_blob_fails(pg, access, patched):
+    """Blob удалён, метаданные остались → copy отклоняется,
+    копия не создаётся и не ссылается на мёртвый URL."""
+    await _seed_auth(DID)
+    await _seed_auth(DID2)
+    async with _client() as c:
+        r = await _upload(c, _png(), "a.png", "image/png")
+    url = r.json()["url"]
+    key = url.rsplit("/", 1)[-1]
+    # Удаляем blob напрямую — строка editor_images остаётся.
+    await image_store.get_store().delete(key)
+
+    pid = await _public_preset_with_images(
+        DID, {"largeImage": {"url": url, "upload": None}}
+    )
+    with pytest.raises(editor_presets.PresetError) as exc:
+        await editor_presets.copy_preset(DID2, pid)
+    assert exc.value.detail == "image_clone_failed"
+    assert await editor_presets.count_presets(DID2) == 0
+
+
+async def test_copy_external_and_data_urls_preserved(pg, access, patched):
+    """Внешний https URL и data URL не клонируются (нет owner-
+    зависимости) и сохраняются в копии как есть."""
+    await _seed_auth(DID)
+    await _seed_auth(DID2)
+    data_url = (
+        "data:image/png;base64,"
+        "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg=="
+    )
+    payload = editor_presets.validate_payload(
+        {
+            "config": {
+                "name": "X",
+                "largeImage": {"url": "https://example.com/pic.png", "upload": None},
+                "smallImage": {
+                    "url": "",
+                    "upload": {"dataUrl": data_url, "fileName": "x.png"},
+                },
+            }
+        }
+    )
+    preset = await editor_presets.create_preset(
+        DID, "Shared", payload, visibility="public"
+    )
+    copy = await editor_presets.copy_preset(DID2, preset["id"])
+    assert copy is not None
+    assert copy["config"]["largeImage"]["url"] == "https://example.com/pic.png"
+    assert copy["config"]["smallImage"]["upload"]["dataUrl"] == data_url
+    # Клонов нет — внешние/data URL не создают строк editor_images.
+    rows = await pdb.fetch_all(
+        "SELECT count(*) AS c FROM presence.editor_images WHERE discord_id = $1",
+        DID2,
+    )
+    assert int(rows[0]["c"]) == 0
+
+
+async def test_copy_gallery_limit_fails(pg, access, patched):
+    """Галерея копирующего полна (100) → copy отклоняется до
+    клонирования, пресет не создаётся."""
+    await _seed_auth(DID)
+    await _seed_auth(DID2)
+    async with _client() as c:
+        r = await _upload(c, _png(), "a.png", "image/png")
+    url = r.json()["url"]
+    pid = await _public_preset_with_images(
+        DID, {"largeImage": {"url": url, "upload": None}}
+    )
+    for i in range(editor_images.MAX_IMAGES_PER_USER):
+        await pdb.execute(
+            """INSERT INTO presence.editor_images
+                 (discord_id, storage_key, url, file_name, mime_type,
+                  size_bytes, width, height)
+               VALUES ($1, $2, $3, 'x.png', 'image/png', 1, 1, 1)""",
+            DID2,
+            f"{i:026d}.png"[:32] + ".png",
+            f"https://x/{i}.png",
+        )
+    with pytest.raises(editor_presets.PresetError) as exc:
+        await editor_presets.copy_preset(DID2, pid)
+    assert exc.value.status_code == 429
+    assert exc.value.detail == "too_many_images"
+    assert await editor_presets.count_presets(DID2) == 0
+
+
+async def test_copy_preset_limit_rolls_back_clones(pg, access, patched):
+    """Лимит 20 пресетов срабатывает ПОСЛЕ клонирования — клоны
+    обязаны откатиться: ни строк, ни blob'ов у копирующего."""
+    await _seed_auth(DID)
+    await _seed_auth(DID2)
+    async with _client() as c:
+        r = await _upload(c, _png(), "a.png", "image/png")
+    url = r.json()["url"]
+    pid = await _public_preset_with_images(
+        DID, {"largeImage": {"url": url, "upload": None}}
+    )
+    blobs_before = _blob_count(patched.image_dir)
+    for i in range(editor_presets.MAX_PRESETS_PER_USER):
+        await editor_presets.create_preset(DID2, f"B{i}", {"config": {"name": "B"}})
+    with pytest.raises(editor_presets.PresetError) as exc:
+        await editor_presets.copy_preset(DID2, pid)
+    assert exc.value.detail == "limit_reached"
+    rows = await pdb.fetch_all(
+        "SELECT count(*) AS c FROM presence.editor_images WHERE discord_id = $1",
+        DID2,
+    )
+    assert int(rows[0]["c"]) == 0
+    assert _blob_count(patched.image_dir) == blobs_before

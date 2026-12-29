@@ -14,6 +14,7 @@ import {
   getEditorSession,
   listMemberPresets,
   listPresets,
+  listEditorTemplates,
   updatePreset,
 } from "@/features/presence/presence-api";
 import { defaultConfig, defaultSettings } from "@/features/presence/types";
@@ -560,5 +561,51 @@ describe("listMemberPresets errors", () => {
     );
     const r = await listMemberPresets();
     expect(r).toEqual({ ok: false, reason: "failed" });
+  });
+});
+
+describe("listEditorTemplates", () => {
+  it("parses official templates list", async () => {
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async () =>
+        jsonRes(200, {
+          templates: [
+            {
+              id: "moonlight",
+              name: "Moonlight",
+              config: { ...defaultConfig(), name: "Moonlight" },
+            },
+          ],
+        }),
+      ),
+    );
+    const r = await listEditorTemplates();
+    expect(r.ok).toBe(true);
+    if (r.ok) {
+      expect(r.templates).toHaveLength(1);
+      expect(r.templates[0]!.id).toBe("moonlight");
+      expect(r.templates[0]!.name).toBe("Moonlight");
+      expect(r.templates[0]!.config.name).toBe("Moonlight");
+    }
+  });
+
+  it("maps auth failure without data", async () => {
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async () => jsonRes(401, { detail: "unauthorized" })),
+    );
+    const r = await listEditorTemplates();
+    expect(r.ok).toBe(false);
+  });
+
+  it("maps network failure", async () => {
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async () => Promise.reject(new Error("down"))),
+    );
+    const r = await listEditorTemplates();
+    expect(r.ok).toBe(false);
+    if (!r.ok) expect(r.error).toBe("network");
   });
 });

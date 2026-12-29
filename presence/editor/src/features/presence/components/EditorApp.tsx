@@ -41,6 +41,7 @@ import {
   type AutoSwitchSettings,
   type AutoSwitchUpdate,
   type EditorSession,
+  type EditorTemplate,
   type PresenceStatus,
 } from "../presence-api";
 import { buildShareUrl, readTemplateFromHash } from "../share";
@@ -62,6 +63,7 @@ import { ImagesButtonsCard } from "./ImagesButtonsCard";
 import { PresetsCard } from "./PresetsCard";
 import { ProfilePreview } from "./ProfilePreview";
 import { PublicPresetsDialog } from "./PublicPresetsDialog";
+import { TemplatesCard } from "./TemplatesCard";
 import { TextToolsDialog, type TextTab } from "./TextToolsDialog";
 import { TimestampsDialog } from "./TimestampsDialog";
 
@@ -433,6 +435,18 @@ export function EditorApp() {
     }
   };
 
+  const applyTemplate = (t: EditorTemplate) => {
+    if (locked) {
+      toast.error(lockMessage());
+      return;
+    }
+    update((s) => ({ ...s, config: t.config }));
+    setActivePresetId(null);
+    setAnchor(Date.now());
+    setShowAll(false);
+    toast.success(`Шаблон «${t.name}» загружен`);
+  };
+
   const loadPreset = async (id: string) => {
     if (locked || presetBusy) return;
     setPresetBusy(true);
@@ -649,6 +663,9 @@ export function EditorApp() {
           </fieldset>
           <div className="min-w-0 space-y-4 lg:sticky lg:top-4">
             <ProfilePreview config={config} anchor={anchor} user={user} />
+            <fieldset disabled={locked} className="m-0 border-0 p-0">
+              <TemplatesCard onApply={applyTemplate} reloadKey={sessionKey} />
+            </fieldset>
             <fieldset disabled={locked} className="m-0 border-0 p-0">
               <PresetsCard
                 presets={presets}

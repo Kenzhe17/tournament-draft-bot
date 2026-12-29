@@ -260,7 +260,6 @@ export function ImagesButtonsCard({
   };
   useEffect(() => {
     refreshImages();
-    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
   const handleUpload = async (
