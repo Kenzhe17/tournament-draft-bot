@@ -56,6 +56,7 @@ def _item(**kw):
         "id": PID,
         "name": "Тест",
         "config": VALID_CONFIG,
+        "visibility": "private",
         "created_at": "2025-01-01T00:00:00+00:00",
         "updated_at": "2025-01-02T00:00:00+00:00",
     }
@@ -79,7 +80,8 @@ class FakePresets:
 
         async def list_presets(discord_id):
             return [
-                _item(id=k, name=r["name"], config=r["config"])
+                _item(id=k, name=r["name"], config=r["config"],
+                      visibility=r.get("visibility", "private"))
                 for k, r in self.rows.items()
                 if r.get("_owner") == discord_id
             ]
@@ -93,7 +95,8 @@ class FakePresets:
             r = self.rows.get(preset_id)
             if not r or r.get("_owner") != discord_id:
                 return None
-            return _item(id=preset_id, name=r["name"], config=r["config"])
+            return _item(id=preset_id, name=r["name"], config=r["config"],
+                         visibility=r.get("visibility", "private"))
 
         async def get_preset_payload(discord_id, preset_id):
             r = self.rows.get(preset_id)
@@ -101,7 +104,7 @@ class FakePresets:
                 return None
             return {"config": r["config"], "settings": r.get("settings")}
 
-        async def create_preset(discord_id, name, payload):
+        async def create_preset(discord_id, name, payload, visibility="private"):
             if sum(1 for r in self.rows.values() if r.get("_owner") == discord_id) >= 20:
                 raise editor_presets.PresetError(409, "limit_reached")
             pid = f"pid-{len(self.rows) + 1}"
@@ -110,10 +113,12 @@ class FakePresets:
                 "name": name,
                 "config": payload["config"],
                 "settings": payload.get("settings"),
+                "visibility": visibility,
             }
-            return _item(id=pid, name=name)
+            return _item(id=pid, name=name, visibility=visibility)
 
-        async def update_preset(discord_id, preset_id, *, name=None, payload=None):
+        async def update_preset(discord_id, preset_id, *, name=None,
+                                payload=None, visibility=None):
             r = self.rows.get(preset_id)
             if not r or r.get("_owner") != discord_id:
                 return None
@@ -122,7 +127,10 @@ class FakePresets:
             if payload is not None:
                 r["config"] = payload["config"]
                 r["settings"] = payload.get("settings")
-            return _item(id=preset_id, name=r["name"])
+            if visibility is not None:
+                r["visibility"] = visibility
+            return _item(id=preset_id, name=r["name"],
+                         visibility=r.get("visibility", "private"))
 
         async def delete_preset(discord_id, preset_id):
             r = self.rows.get(preset_id)
@@ -131,8 +139,47 @@ class FakePresets:
             del self.rows[preset_id]
             return True
 
+        async def list_public_presets():
+            return [
+                {"id": k, "name": r["name"], "author": "Test User",
+                 "created_at": "2025-01-01T00:00:00+00:00",
+                 "updated_at": "2025-01-02T00:00:00+00:00",
+                 "preview": {"activityType": "playing", "name": "Игра",
+                             "details": "Детали", "state": ""}}
+                for k, r in self.rows.items()
+                if r.get("visibility") == "public"
+            ]
+
+        async def get_public_preset(preset_id):
+            r = self.rows.get(preset_id)
+            if not r or r.get("visibility") != "public":
+                return None
+            return _item(id=preset_id, name=r["name"], config=r["config"],
+                         visibility="public", author="Test User")
+
+        async def copy_preset(discord_id, preset_id):
+            src = self.rows.get(preset_id)
+            if not src or src.get("visibility") != "public":
+                return None
+            if sum(1 for r in self.rows.values()
+                   if r.get("_owner") == discord_id) >= 20:
+                raise editor_presets.PresetError(409, "limit_reached")
+            pid = f"pid-{len(self.rows) + 1}"
+            self.rows[pid] = {
+                "_owner": discord_id,
+                "name": src["name"],
+                "config": src["config"],
+                "settings": src.get("settings"),
+                "visibility": "private",
+            }
+            return _item(id=pid, name=src["name"], visibility="private")
+
         async def list_member_presets():
-            return [_item(id=k, author="Test User") for k in self.rows]
+            return [
+                _item(id=k, author="Test User", visibility="public")
+                for k, r in self.rows.items()
+                if r.get("visibility") == "public"
+            ]
 
         monkeypatch.setattr(editor, "get_session", get_session)
         monkeypatch.setattr(editor, "evaluate_access", evaluate_access)
@@ -148,10 +195,19 @@ class FakePresets:
         monkeypatch.setattr(
             editor_presets, "list_member_presets", list_member_presets
         )
+        monkeypatch.setattr(
+            editor_presets, "list_public_presets", list_public_presets
+        )
+        monkeypatch.setattr(
+            editor_presets, "get_public_preset", get_public_preset
+        )
+        monkeypatch.setattr(editor_presets, "copy_preset", copy_preset)
 
 
 @pytest.fixture()
 def fake(monkeypatch):
+    # Rate-limit не должен течь между тестами (общий RateLimiter).
+    editor.rate_limiter._hits.clear()
     return FakePresets(monkeypatch)
 
 
@@ -213,7 +269,8 @@ async def test_member_presets_requires_session(fake):
 
 
 async def test_member_presets_lists_all(fake):
-    fake.rows["pid-1"] = {"_owner": DID, "name": "A", "config": VALID_CONFIG}
+    fake.rows["pid-1"] = {"_owner": DID, "name": "A", "config": VALID_CONFIG,
+                          "visibility": "public"}
     async with client() as c:
         auth(c)
         resp = await c.get("/api/editor/member-presets")
@@ -509,9 +566,221 @@ async def test_member_presets_member_without_boost_allowed(fake):
     """Участник сервера без буста может смотреть пресеты участников —
     membership, а не boost, является условием доступа."""
     fake.access = editor.AccessInfo("member", False, True, "ok")
-    fake.rows["pid-1"] = {"_owner": DID, "name": "A", "config": VALID_CONFIG}
+    fake.rows["pid-1"] = {"_owner": DID, "name": "A", "config": VALID_CONFIG,
+                          "visibility": "public"}
     async with client() as c:
         auth(c)
         resp = await c.get("/api/editor/member-presets")
     assert resp.status_code == 200
     assert resp.json()["presets"]
+
+
+# ------------------------------------------- visibility & public catalog (6.2)
+
+
+async def test_create_preset_default_private(fake):
+    async with client() as c:
+        auth(c)
+        resp = await c.post("/api/editor/presets", json=BODY)
+    assert resp.status_code == 201
+    assert resp.json()["visibility"] == "private"
+    row = next(iter(fake.rows.values()))
+    assert row["visibility"] == "private"
+
+
+async def test_create_preset_public(fake):
+    async with client() as c:
+        auth(c)
+        resp = await c.post(
+            "/api/editor/presets", json={**BODY, "visibility": "public"}
+        )
+    assert resp.status_code == 201
+    assert resp.json()["visibility"] == "public"
+
+
+async def test_create_preset_invalid_visibility(fake):
+    async with client() as c:
+        auth(c)
+        resp = await c.post(
+            "/api/editor/presets", json={**BODY, "visibility": "friends"}
+        )
+    assert resp.status_code == 422
+    assert resp.json()["detail"] == "invalid_visibility"
+    assert not fake.rows
+
+
+async def test_update_preset_visibility_toggle(fake):
+    """public → private: запись сразу пропадает из публичного каталога."""
+    fake.rows[PID] = {"_owner": DID, "name": "A", "config": VALID_CONFIG,
+                      "visibility": "public"}
+    async with client() as c:
+        auth(c)
+        before = await c.get("/api/editor/presets/public")
+        assert before.status_code == 200
+        assert len(before.json()["presets"]) == 1
+        resp = await c.put(
+            f"/api/editor/presets/{PID}", json={"visibility": "private"}
+        )
+        assert resp.status_code == 200
+        assert resp.json()["visibility"] == "private"
+        after = await c.get("/api/editor/presets/public")
+        assert after.json()["presets"] == []
+    row = fake.rows[PID]
+    assert row["visibility"] == "private"
+
+
+async def test_update_preset_invalid_visibility(fake):
+    fake.rows[PID] = {"_owner": DID, "name": "A", "config": VALID_CONFIG}
+    async with client() as c:
+        auth(c)
+        resp = await c.put(
+            f"/api/editor/presets/{PID}", json={"visibility": "everyone"}
+        )
+    assert resp.status_code == 422
+    assert resp.json()["detail"] == "invalid_visibility"
+
+
+async def test_public_catalog_requires_session(fake):
+    async with client() as c:
+        resp = await c.get("/api/editor/presets/public")
+    assert resp.status_code == 401
+
+
+async def test_public_catalog_denies_non_member(fake):
+    fake.access = editor.AccessInfo("none", False, False, "not_member")
+    async with client() as c:
+        auth(c)
+        resp = await c.get("/api/editor/presets/public")
+    assert resp.status_code == 403
+    assert resp.json()["detail"] == "not_member"
+
+
+async def test_public_catalog_api_error_503(fake):
+    fake.access = editor.AccessInfo("unknown", None, False, "check_failed")
+    async with client() as c:
+        auth(c)
+        resp = await c.get("/api/editor/presets/public")
+    assert resp.status_code == 503
+    assert resp.json()["detail"] == "check_failed"
+
+
+async def test_public_catalog_lists_only_public(fake):
+    fake.rows[PID] = {"_owner": DID, "name": "Публичная",
+                      "config": VALID_CONFIG, "visibility": "public"}
+    fake.rows["pid-2"] = {"_owner": DID, "name": "Приватная",
+                          "config": VALID_CONFIG, "visibility": "private"}
+    async with client() as c:
+        auth(c)
+        resp = await c.get("/api/editor/presets/public")
+    assert resp.status_code == 200
+    presets = resp.json()["presets"]
+    assert len(presets) == 1
+    item = presets[0]
+    assert item["id"] == PID
+    assert item["name"] == "Публичная"
+    assert item["author"] == "Test User"
+    assert "config" not in item  # список — только метаданные + preview
+    assert "preview" in item
+
+
+async def test_public_catalog_empty(fake):
+    async with client() as c:
+        auth(c)
+        resp = await c.get("/api/editor/presets/public")
+    assert resp.status_code == 200
+    assert resp.json()["presets"] == []
+
+
+async def test_public_preset_detail(fake):
+    fake.rows[PID] = {"_owner": DID, "name": "Публичная",
+                      "config": VALID_CONFIG, "visibility": "public"}
+    async with client() as c:
+        auth(c)
+        resp = await c.get(f"/api/editor/presets/public/{PID}")
+    assert resp.status_code == 200
+    body = resp.json()
+    assert body["id"] == PID
+    assert body["visibility"] == "public"
+    assert body["config"]["name"] == VALID_CONFIG["name"]
+    assert body["author"] == "Test User"
+
+
+async def test_public_preset_detail_private_404(fake):
+    """Приватная запись недоступна по ID даже владельцу через public API."""
+    fake.rows[PID] = {"_owner": DID, "name": "Приватная",
+                      "config": VALID_CONFIG, "visibility": "private"}
+    async with client() as c:
+        auth(c)
+        resp = await c.get(f"/api/editor/presets/public/{PID}")
+    assert resp.status_code == 404
+
+
+async def test_public_preset_detail_bad_id_404(fake):
+    async with client() as c:
+        auth(c)
+        resp = await c.get("/api/editor/presets/public/not-a-uuid")
+    assert resp.status_code == 404
+
+
+async def test_copy_public_preset(fake):
+    fake.rows[PID] = {"_owner": "999", "name": "Чужая публичная",
+                      "config": VALID_CONFIG, "visibility": "public"}
+    async with client() as c:
+        auth(c)
+        resp = await c.post(f"/api/editor/presets/{PID}/copy")
+    assert resp.status_code == 201
+    body = resp.json()
+    assert body["visibility"] == "private"
+    assert body["name"] == "Чужая публичная"
+    new_id = body["id"]
+    copy_row = fake.rows[new_id]
+    assert copy_row["_owner"] == DID  # владелец — копирующий
+    assert copy_row["visibility"] == "private"
+    assert copy_row["config"] == VALID_CONFIG
+
+
+async def test_copy_private_preset_404(fake):
+    """Чужая/приватная кастомка по ID не копируется."""
+    fake.rows[PID] = {"_owner": "999", "name": "Чужая приватная",
+                      "config": VALID_CONFIG, "visibility": "private"}
+    async with client() as c:
+        auth(c)
+        resp = await c.post(f"/api/editor/presets/{PID}/copy")
+    assert resp.status_code == 404
+    assert len(fake.rows) == 1  # копия не создана
+
+
+async def test_copy_preset_requires_member(fake):
+    fake.access = editor.AccessInfo("none", False, False, "not_member")
+    async with client() as c:
+        auth(c)
+        resp = await c.post(f"/api/editor/presets/{PID}/copy")
+    assert resp.status_code == 403
+
+
+async def test_copy_preset_limit_reached(fake):
+    fake.rows[PID] = {"_owner": "999", "name": "Публичная",
+                      "config": VALID_CONFIG, "visibility": "public"}
+    for i in range(20):
+        fake.rows[f"own-{i}"] = {"_owner": DID, "name": f"M{i}",
+                                 "config": VALID_CONFIG}
+    async with client() as c:
+        auth(c)
+        resp = await c.post(f"/api/editor/presets/{PID}/copy")
+    assert resp.status_code == 409
+    assert resp.json()["detail"] == "limit_reached"
+
+
+async def test_member_presets_excludes_private(fake):
+    """member-presets отдаёт только публичные записи."""
+    fake.rows[PID] = {"_owner": DID, "name": "Публичная",
+                      "config": VALID_CONFIG, "visibility": "public"}
+    fake.rows["pid-2"] = {"_owner": "999", "name": "Чужая приватная",
+                          "config": VALID_CONFIG, "visibility": "private"}
+    async with client() as c:
+        auth(c)
+        resp = await c.get("/api/editor/member-presets")
+    assert resp.status_code == 200
+    presets = resp.json()["presets"]
+    assert len(presets) == 1
+    assert presets[0]["id"] == PID

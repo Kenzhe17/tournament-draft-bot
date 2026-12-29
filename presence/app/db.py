@@ -206,6 +206,9 @@ CREATE TABLE IF NOT EXISTS presence.editor_presets (
         REFERENCES presence.editor_auth (discord_id) ON DELETE CASCADE,
     name        text NOT NULL,
     config      jsonb NOT NULL,
+    -- 'private' — только владелец; 'public' — каталог участников.
+    -- DEFAULT 'private': существующие записи НЕ становятся публичными.
+    visibility  text NOT NULL DEFAULT 'private',
     created_at  timestamptz NOT NULL DEFAULT now(),
     updated_at  timestamptz NOT NULL DEFAULT now()
 );
@@ -213,6 +216,17 @@ CREATE INDEX IF NOT EXISTS presence_editor_presets_user_idx
     ON presence.editor_presets (discord_id);
 CREATE INDEX IF NOT EXISTS presence_editor_presets_user_updated_idx
     ON presence.editor_presets (discord_id, updated_at DESC);
+-- Для существующих таблиц: колонка + CHECK + индекс (идемпотентно).
+ALTER TABLE presence.editor_presets
+    ADD COLUMN IF NOT EXISTS visibility text NOT NULL DEFAULT 'private';
+ALTER TABLE presence.editor_presets
+    DROP CONSTRAINT IF EXISTS editor_presets_visibility_check;
+ALTER TABLE presence.editor_presets
+    ADD CONSTRAINT editor_presets_visibility_check
+    CHECK (visibility IN ('private', 'public'));
+CREATE INDEX IF NOT EXISTS presence_editor_presets_public_idx
+    ON presence.editor_presets (updated_at DESC)
+    WHERE visibility = 'public';
 
 -- Custom Presence Editor: применённая пользователем конфигурация и
 -- состояние headless-сессии. config — {"config","settings"} как у

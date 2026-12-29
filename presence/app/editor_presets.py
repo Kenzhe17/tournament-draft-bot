@@ -13,15 +13,20 @@ from __future__ import annotations
 
 import json
 import logging
+import re
+import secrets
 from datetime import UTC, datetime
 from typing import Any
 
-from . import db
+from . import db, image_store
+from .config import SETTINGS
 
 logger = logging.getLogger(__name__)
 
 MAX_PRESETS_PER_USER = 20
 NAME_MAX = 60
+VISIBILITIES = {"private", "public"}
+PUBLIC_PRESETS_LIMIT = 200
 # Полный payload {config, settings}: текстовые поля ~128 символов,
 # dataUrl-картинки — основная статья. 128 KiB с запасом.
 MAX_PAYLOAD_BYTES = 128 * 1024
@@ -229,6 +234,16 @@ def validate_name(name: Any) -> str:
     return name
 
 
+def validate_visibility(value: Any) -> str:
+    """'private' | 'public'. Default при отсутствии — 'private':
+    новая кастомка никогда не публикуется без явного выбора."""
+    if value is None:
+        return "private"
+    if not isinstance(value, str) or value not in VISIBILITIES:
+        raise PresetError(422, "invalid_visibility")
+    return value
+
+
 def validate_payload(raw: Any) -> dict[str, Any]:
     """Проверить и нормализовать тело {config, settings?}. Возвращает
     payload для записи в jsonb."""
@@ -282,6 +297,7 @@ def _item(row: Any, author: str | None = None) -> dict[str, Any]:
         "id": str(row["id"]),
         "name": row["name"],
         "config": payload.get("config"),
+        "visibility": row.get("visibility") or "private",
         "created_at": _iso(row["created_at"]),
         "updated_at": _iso(row["updated_at"]),
     }
@@ -297,7 +313,7 @@ def _item(row: Any, author: str | None = None) -> dict[str, Any]:
 
 async def list_presets(discord_id: str) -> list[dict[str, Any]]:
     rows = await db.fetch_all(
-        """SELECT id, name, config, created_at, updated_at
+        """SELECT id, name, config, visibility, created_at, updated_at
            FROM presence.editor_presets
            WHERE discord_id = $1
            ORDER BY updated_at DESC""",
@@ -308,7 +324,7 @@ async def list_presets(discord_id: str) -> list[dict[str, Any]]:
 
 async def get_preset(discord_id: str, preset_id: str) -> dict[str, Any] | None:
     row = await db.fetch_one(
-        """SELECT id, name, config, created_at, updated_at
+        """SELECT id, name, config, visibility, created_at, updated_at
            FROM presence.editor_presets
            WHERE id = $1::uuid AND discord_id = $2""",
         preset_id,
@@ -341,10 +357,14 @@ async def count_presets(discord_id: str) -> int:
 
 
 async def create_preset(
-    discord_id: str, name: str, payload: dict[str, Any]
+    discord_id: str,
+    name: str,
+    payload: dict[str, Any],
+    visibility: str = "private",
 ) -> dict[str, Any]:
     """Создать пресет. Лимит 20 проверяется под advisory lock —
     параллельные create не пробьют лимит."""
+    visibility = validate_visibility(visibility)
     lock_key = f"editor-presets:{discord_id}"
     pool = db.pool()
     async with pool.acquire() as conn:
@@ -359,12 +379,15 @@ async def create_preset(
             if int(count or 0) >= MAX_PRESETS_PER_USER:
                 raise PresetError(409, "limit_reached")
             row = await conn.fetchrow(
-                """INSERT INTO presence.editor_presets (discord_id, name, config)
-                   VALUES ($1, $2, $3::jsonb)
-                   RETURNING id, name, config, created_at, updated_at""",
+                """INSERT INTO presence.editor_presets
+                     (discord_id, name, config, visibility)
+                   VALUES ($1, $2, $3::jsonb, $4)
+                   RETURNING id, name, config, visibility,
+                             created_at, updated_at""",
                 discord_id,
                 name,
                 json.dumps(payload, ensure_ascii=False),
+                visibility,
             )
         finally:
             await conn.execute(
@@ -379,19 +402,25 @@ async def update_preset(
     *,
     name: str | None = None,
     payload: dict[str, Any] | None = None,
+    visibility: str | None = None,
 ) -> dict[str, Any] | None:
-    """Обновить имя и/или конфигурацию. None — пресет не найден/чужой."""
+    """Обновить имя, конфигурацию и/или видимость. None — пресет
+    не найден/чужой. visibility=None — не менять."""
+    if visibility is not None:
+        visibility = validate_visibility(visibility)
     row = await db.fetch_one(
         """UPDATE presence.editor_presets
            SET name = COALESCE($3, name),
                config = COALESCE($4::jsonb, config),
+               visibility = COALESCE($5, visibility),
                updated_at = now()
            WHERE id = $1::uuid AND discord_id = $2
-           RETURNING id, name, config, created_at, updated_at""",
+           RETURNING id, name, config, visibility, created_at, updated_at""",
         preset_id,
         discord_id,
         name,
         json.dumps(payload, ensure_ascii=False) if payload is not None else None,
+        visibility,
     )
     return _item(row) if row else None
 
@@ -407,17 +436,233 @@ async def delete_preset(discord_id: str, preset_id: str) -> bool:
     return result.endswith("1")
 
 
+_AUTHOR_EXPR = """COALESCE(NULLIF(a.global_name, ''),
+                         NULLIF(a.username, ''), 'Участник')"""
+
+
 async def list_member_presets() -> list[dict[str, Any]]:
-    """Пресеты всех авторизованных editor-пользователей (диалог
-    «Пресеты участников»). Только чтение — буст не требуется."""
+    """Публичные пресеты всех editor-пользователей (диалог
+    «Пресеты участников» и каталог «Кастомки»). Только чтение —
+    member-check в роутере. visibility='private' НИКОГДА не
+    возвращается: приватные кастомки не покидают контур владельца."""
     rows = await db.fetch_all(
-        """SELECT p.id, p.name, p.config, p.created_at, p.updated_at,
-                  COALESCE(NULLIF(a.global_name, ''),
-                           NULLIF(a.username, ''), 'Участник') AS author
-           FROM presence.editor_presets p
-           JOIN presence.editor_auth a ON a.discord_id = p.discord_id
-           ORDER BY p.updated_at DESC
-           LIMIT $1""",
+        f"""SELECT p.id, p.name, p.config, p.visibility,
+                   p.created_at, p.updated_at,
+                   {_AUTHOR_EXPR} AS author
+            FROM presence.editor_presets p
+            JOIN presence.editor_auth a ON a.discord_id = p.discord_id
+            WHERE p.visibility = 'public'
+            ORDER BY p.updated_at DESC
+            LIMIT $1""",
         MEMBER_PRESETS_LIMIT,
     )
     return [_item(r, author=r["author"]) for r in rows]
+
+
+# ------------------------------------------------------- public catalog
+
+
+async def list_public_presets() -> list[dict[str, Any]]:
+    """Публичный каталог «Кастомки»: только метаданные + preview-поля
+    для карточки. Полный config отдаётся отдельным detail-endpoint'ом
+    (get_public_preset) — список не раздувается jsonb-payload'ами."""
+    rows = await db.fetch_all(
+        f"""SELECT p.id, p.name, p.created_at, p.updated_at,
+                   p.config #>> '{{config,activityType}}' AS activity_type,
+                   p.config #>> '{{config,name}}'        AS activity_name,
+                   p.config #>> '{{config,details}}'     AS activity_details,
+                   p.config #>> '{{config,state}}'       AS activity_state,
+                   {_AUTHOR_EXPR} AS author
+            FROM presence.editor_presets p
+            JOIN presence.editor_auth a ON a.discord_id = p.discord_id
+            WHERE p.visibility = 'public'
+            ORDER BY p.updated_at DESC
+            LIMIT $1""",
+        PUBLIC_PRESETS_LIMIT,
+    )
+    return [
+        {
+            "id": str(r["id"]),
+            "name": r["name"],
+            "author": r["author"],
+            "created_at": _iso(r["created_at"]),
+            "updated_at": _iso(r["updated_at"]),
+            "preview": {
+                "activityType": r["activity_type"],
+                "name": r["activity_name"],
+                "details": r["activity_details"],
+                "state": r["activity_state"],
+            },
+        }
+        for r in rows
+    ]
+
+
+async def get_public_preset(preset_id: str) -> dict[str, Any] | None:
+    """Полная публичная кастомка для превью/копирования. Private и
+    несуществующие id неотличимы — оба дают None (404 снаружи)."""
+    row = await db.fetch_one(
+        f"""SELECT p.id, p.name, p.config, p.visibility,
+                   p.created_at, p.updated_at,
+                   {_AUTHOR_EXPR} AS author
+            FROM presence.editor_presets p
+            JOIN presence.editor_auth a ON a.discord_id = p.discord_id
+            WHERE p.id = $1::uuid AND p.visibility = 'public'""",
+        preset_id,
+    )
+    return _item(row, author=row["author"]) if row else None
+
+
+# ------------------------------------------------------------- copying
+
+
+_IMAGE_URL_RE = re.compile(r"/api/images/([A-Za-z0-9_.-]+)$")
+_IMAGE_FIELDS = ("largeImage", "smallImage")
+
+
+def _image_key_from_url(url: str) -> str | None:
+    """storage_key из URL нашего image-endpoint'а. Чужие/внешние URL
+    → None: их не трогаем и не клонируем."""
+    m = _IMAGE_URL_RE.search(url)
+    key = m.group(1) if m else None
+    if key is None:
+        base = (SETTINGS.image_public_base or "").rstrip("/")
+        if base and url.startswith(base + "/"):
+            key = url[len(base) + 1 :]
+    if key and image_store.valid_key(key):
+        return key
+    return None
+
+
+async def _clone_image_url(url: str, discord_id: str) -> str | None:
+    """Склонировать blob изображения в аккаунт копирующего.
+
+    Возвращает новый публичный URL или None (не наше изображение /
+    blob уже удалён / копирование не удалось — тогда сохраняем
+    исходный URL: поведение не хуже, чем до копирования).
+    """
+    key = _image_key_from_url(url)
+    if key is None:
+        return None
+    row = await db.fetch_one(
+        """SELECT storage_key, file_name, mime_type, size_bytes,
+                  width, height
+           FROM presence.editor_images WHERE storage_key = $1""",
+        key,
+    )
+    if row is None:
+        return None
+    store = image_store.get_store()
+    got = await store.get(row["storage_key"])
+    if got is None:
+        return None  # blob удалён, но метаданные остались
+    data, mime = got
+    ext = "." + row["storage_key"].rsplit(".", 1)[-1]
+    new_key = f"{secrets.token_urlsafe(24)}{ext}"
+    new_url = image_store.public_url(new_key)
+    await store.put(new_key, data, mime)
+    try:
+        await db.execute(
+            """INSERT INTO presence.editor_images
+                 (discord_id, storage_key, url, file_name, mime_type,
+                  size_bytes, width, height)
+               VALUES ($1, $2, $3, $4, $5, $6, $7, $8)""",
+            discord_id,
+            new_key,
+            new_url,
+            row["file_name"],
+            row["mime_type"],
+            row["size_bytes"],
+            row["width"],
+            row["height"],
+        )
+    except Exception:  # noqa: BLE001
+        await store.delete(new_key)
+        raise
+    return new_url
+
+
+async def _clone_preset_images(
+    payload: dict[str, Any], discord_id: str
+) -> dict[str, Any]:
+    """Независимое хранение изображений копии: каждый URL нашей
+    image-gallery в конфиге заменяется на клон, принадлежащий
+    копирующему. Удаление оригинала/изображения автора больше не
+    ломает копию. Best-effort по каждому полю: сбой одного
+    изображения не отменяет копирование."""
+    config = payload.get("config")
+    if not isinstance(config, dict):
+        return payload
+    # Лимит галереи копирующего: при достижении не клонируем —
+    # копия сохранит исходные URL (как до появления клонирования).
+    from . import editor_images  # локальный импорт: лимит константой
+
+    count = await db.fetch_val(
+        "SELECT count(*) FROM presence.editor_images WHERE discord_id = $1",
+        discord_id,
+    )
+    budget = max(0, editor_images.MAX_IMAGES_PER_USER - int(count or 0))
+    for field in _IMAGE_FIELDS:
+        img = config.get(field)
+        if not isinstance(img, dict) or budget <= 0:
+            continue
+        url = img.get("url")
+        if not isinstance(url, str) or not url:
+            continue
+        new_url = await _clone_image_url(url, discord_id)
+        if new_url and new_url != url:
+            img["url"] = new_url
+            budget -= 1
+    return payload
+
+
+async def copy_preset(
+    discord_id: str, preset_id: str
+) -> dict[str, Any] | None:
+    """Скопировать публичную кастомку в аккаунт пользователя.
+
+    Создаётся НЕЗАВИСИМАЯ приватная запись: правки/удаление оригинала
+    не влияют на копию, images клонируются в хранилище копирующего.
+    Лимит 20 применяется под тем же advisory lock, что и create.
+    None — оригинал не публичный/не существует (404 снаружи).
+    """
+    src = await db.fetch_one(
+        """SELECT id, name, config, created_at, updated_at
+           FROM presence.editor_presets
+           WHERE id = $1::uuid AND visibility = 'public'""",
+        preset_id,
+    )
+    if src is None:
+        return None
+    payload = _payload(src)
+    # Имена копий не меняем: это самостоятельный пресет пользователя.
+    payload = await _clone_preset_images(payload, discord_id)
+
+    lock_key = f"editor-presets:{discord_id}"
+    pool = db.pool()
+    async with pool.acquire() as conn:
+        await conn.execute(
+            "SELECT pg_advisory_lock(hashtext($1)::bigint)", lock_key
+        )
+        try:
+            count = await conn.fetchval(
+                "SELECT count(*) FROM presence.editor_presets WHERE discord_id = $1",
+                discord_id,
+            )
+            if int(count or 0) >= MAX_PRESETS_PER_USER:
+                raise PresetError(409, "limit_reached")
+            row = await conn.fetchrow(
+                """INSERT INTO presence.editor_presets
+                     (discord_id, name, config, visibility)
+                   VALUES ($1, $2, $3::jsonb, 'private')
+                   RETURNING id, name, config, visibility,
+                             created_at, updated_at""",
+                discord_id,
+                src["name"],
+                json.dumps(payload, ensure_ascii=False),
+            )
+        finally:
+            await conn.execute(
+                "SELECT pg_advisory_unlock(hashtext($1)::bigint)", lock_key
+            )
+    return _item(row)

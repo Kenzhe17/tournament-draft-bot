@@ -78,6 +78,19 @@ async def _require_member(request: Request) -> str | JSONResponse:
     return discord_id
 
 
+async def _member_gate_error(discord_id: str) -> JSONResponse | None:
+    """Member-check для чтения чужих данных (каталог/пресеты
+    участников): свежий evaluate_access на каждый запрос.
+    None — доступ есть; JSONResponse — 403 not_member / 503
+    check_failed (fail-closed)."""
+    access = await editor.evaluate_access(discord_id)
+    if access.membership != "member":
+        if access.reason == "check_failed":
+            return JSONResponse({"detail": "check_failed"}, status_code=503)
+        return JSONResponse({"detail": "not_member"}, status_code=403)
+    return None
+
+
 def _preset_error(exc: editor_presets.PresetError) -> JSONResponse:
     return JSONResponse({"detail": exc.detail}, status_code=exc.status_code)
 
@@ -340,6 +353,7 @@ async def presets_create(request: Request) -> JSONResponse:
 
     try:
         name = editor_presets.validate_name(body.get("name"))
+        visibility = editor_presets.validate_visibility(body.get("visibility"))
         payload = editor_presets.validate_payload(
             {"config": body.get("config"), "settings": body.get("settings")}
         )
@@ -347,13 +361,63 @@ async def presets_create(request: Request) -> JSONResponse:
         return _preset_error(exc)
 
     try:
-        item = await editor_presets.create_preset(discord_id, name, payload)
+        item = await editor_presets.create_preset(
+            discord_id, name, payload, visibility=visibility
+        )
     except editor_presets.PresetError as exc:
         return _preset_error(exc)
     except Exception:  # noqa: BLE001
         logger.exception("editor preset create failed")
         return JSONResponse({"detail": "db_error"}, status_code=503)
     return JSONResponse(item, status_code=201)
+
+
+# ВАЖНО: статические пути /presets/public* объявлены ДО параметризованного
+# /presets/{preset_id} — иначе 'public' совпадёт с preset_id.
+
+
+@router.get("/presets/public")
+async def presets_public_catalog(request: Request) -> JSONResponse:
+    """Публичный каталог «Кастомки»: только visibility='public'.
+    Member-check как у member-presets — fail-closed."""
+    if await _rate_limited(request, "presets-read", 60):
+        return JSONResponse({"detail": "rate_limited"}, status_code=429)
+    discord_id = await _require_session(request)
+    if isinstance(discord_id, JSONResponse):
+        return discord_id
+    gate = await _member_gate_error(discord_id)
+    if gate is not None:
+        return gate
+    try:
+        items = await editor_presets.list_public_presets()
+    except Exception:  # noqa: BLE001
+        logger.exception("public presets catalog failed")
+        return JSONResponse({"detail": "db_error"}, status_code=503)
+    return JSONResponse({"presets": items})
+
+
+@router.get("/presets/public/{preset_id}")
+async def presets_public_get(request: Request, preset_id: str) -> JSONResponse:
+    """Полная публичная кастомка (config+settings) для превью и
+    копирования. Private/чужие/несуществующие → 404."""
+    if await _rate_limited(request, "presets-read", 60):
+        return JSONResponse({"detail": "rate_limited"}, status_code=429)
+    discord_id = await _require_session(request)
+    if isinstance(discord_id, JSONResponse):
+        return discord_id
+    gate = await _member_gate_error(discord_id)
+    if gate is not None:
+        return gate
+    if not _valid_preset_id(preset_id):
+        return JSONResponse({"detail": "not_found"}, status_code=404)
+    try:
+        item = await editor_presets.get_public_preset(preset_id)
+    except Exception:  # noqa: BLE001
+        logger.exception("public preset get failed")
+        return JSONResponse({"detail": "db_error"}, status_code=503)
+    if item is None:
+        return JSONResponse({"detail": "not_found"}, status_code=404)
+    return JSONResponse(item)
 
 
 @router.get("/presets/{preset_id}")
@@ -390,14 +454,18 @@ async def presets_update(request: Request, preset_id: str) -> JSONResponse:
 
     has_name = "name" in body
     has_config = "config" in body or "settings" in body
-    if not has_name and not has_config:
+    has_visibility = "visibility" in body
+    if not has_name and not has_config and not has_visibility:
         return JSONResponse({"detail": "nothing_to_update"}, status_code=422)
 
     name: str | None = None
     payload: dict | None = None
+    visibility: str | None = None
     try:
         if has_name:
             name = editor_presets.validate_name(body.get("name"))
+        if has_visibility:
+            visibility = editor_presets.validate_visibility(body.get("visibility"))
         if has_config:
             # config/settings заменяются целиком; отсутствующая часть
             # сохраняет прежнее значение из записи.
@@ -421,7 +489,8 @@ async def presets_update(request: Request, preset_id: str) -> JSONResponse:
 
     try:
         item = await editor_presets.update_preset(
-            discord_id, preset_id, name=name, payload=payload
+            discord_id, preset_id, name=name, payload=payload,
+            visibility=visibility,
         )
     except Exception:  # noqa: BLE001
         logger.exception("editor preset update failed")
@@ -453,23 +522,41 @@ async def presets_delete(request: Request, preset_id: str) -> JSONResponse:
     return JSONResponse({"ok": True})
 
 
+@router.post("/presets/{preset_id}/copy")
+async def presets_copy(request: Request, preset_id: str) -> JSONResponse:
+    """Скопировать публичную кастомку: независимая приватная запись
+    в аккаунте пользователя (лимит 20, images клонируются)."""
+    if await _rate_limited(request, "presets-write", 30):
+        return JSONResponse({"detail": "rate_limited"}, status_code=429)
+    discord_id = await _require_member(request)
+    if isinstance(discord_id, JSONResponse):
+        return discord_id
+    if not _valid_preset_id(preset_id):
+        return JSONResponse({"detail": "not_found"}, status_code=404)
+    try:
+        item = await editor_presets.copy_preset(discord_id, preset_id)
+    except editor_presets.PresetError as exc:
+        return _preset_error(exc)
+    except Exception:  # noqa: BLE001
+        logger.exception("editor preset copy failed")
+        return JSONResponse({"detail": "db_error"}, status_code=503)
+    if item is None:
+        return JSONResponse({"detail": "not_found"}, status_code=404)
+    return JSONResponse(item, status_code=201)
+
+
 @router.get("/member-presets")
 async def member_presets(request: Request) -> JSONResponse:
-    """Пресеты всех editor-пользователей — диалог «Пресеты участников»."""
+    """Публичные пресеты всех editor-пользователей — диалог
+    «Пресеты участников». Приватные записи сюда не попадают."""
     if await _rate_limited(request, "member-presets", 30):
         return JSONResponse({"detail": "rate_limited"}, status_code=429)
     discord_id = await _require_session(request)
     if isinstance(discord_id, JSONResponse):
         return discord_id
-    # Чужие пресеты — только участникам целевого сервера: свежая
-    # проверка membership в Discord на каждый запрос (без кэша).
-    # 404 → не член (403); любая ошибка Discord API → 503,
-    # fail-open запрещён — данные не отдаём.
-    access = await editor.evaluate_access(discord_id)
-    if access.membership != "member":
-        if access.reason == "check_failed":
-            return JSONResponse({"detail": "check_failed"}, status_code=503)
-        return JSONResponse({"detail": "not_member"}, status_code=403)
+    gate = await _member_gate_error(discord_id)
+    if gate is not None:
+        return gate
     try:
         items = await editor_presets.list_member_presets()
     except Exception:  # noqa: BLE001

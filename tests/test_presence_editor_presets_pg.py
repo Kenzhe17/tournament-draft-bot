@@ -171,12 +171,131 @@ async def test_concurrent_create_respects_limit(pg):
 
 
 async def test_member_presets_join_author(pg):
-    await ep.create_preset(DID_A, "Alpha", PAYLOAD)
-    await ep.create_preset(DID_B, "Beta", PAYLOAD)
+    await ep.create_preset(DID_A, "Alpha", PAYLOAD, visibility="public")
+    await ep.create_preset(DID_B, "Beta", PAYLOAD, visibility="public")
     rows = await ep.list_member_presets()
     authors = {r["name"]: r["author"] for r in rows}
     assert authors["Alpha"] == "User A"
     assert authors["Beta"] == "User B"
+
+
+# ------------------------------------------------- visibility (6.2)
+
+
+async def test_visibility_default_private(pg):
+    """Без явного visibility — private; старые строки тоже private
+    (DEFAULT на уровне колонки)."""
+    p = await ep.create_preset(DID_A, "Priv", PAYLOAD)
+    assert p["visibility"] == "private"
+    q = await ep.create_preset(DID_A, "Pub", PAYLOAD, visibility="public")
+    assert q["visibility"] == "public"
+    # Невалидное значение отклоняется.
+    with pytest.raises(ep.PresetError) as exc:
+        await ep.create_preset(DID_A, "Bad", PAYLOAD, visibility="team")
+    assert exc.value.status_code == 422
+    assert exc.value.detail == "invalid_visibility"
+
+
+async def test_visibility_toggle(pg):
+    p = await ep.create_preset(DID_A, "T", PAYLOAD)
+    assert p["visibility"] == "private"
+    pub = await ep.update_preset(DID_A, p["id"], visibility="public")
+    assert pub["visibility"] == "public"
+    priv = await ep.update_preset(DID_A, p["id"], visibility="private")
+    assert priv["visibility"] == "private"
+    with pytest.raises(ep.PresetError):
+        await ep.update_preset(DID_A, p["id"], visibility="nope")
+    # Чужой id — None, не трогаем.
+    assert await ep.update_preset(DID_B, p["id"], visibility="public") is None
+
+
+async def test_public_catalog(pg):
+    priv = await ep.create_preset(DID_A, "Secret", PAYLOAD)
+    pub = await ep.create_preset(DID_B, "Shared", PAYLOAD,
+                                 visibility="public")
+    cat = await ep.list_public_presets()
+    assert [i["id"] for i in cat] == [pub["id"]]
+    item = cat[0]
+    # Каталог — метаданные + preview, без полного config.
+    assert "config" not in item
+    assert item["name"] == "Shared"
+    assert item["author"] == "User B"
+    assert item["preview"]["name"] == "Игра"
+    assert item["preview"]["activityType"] == "playing"
+
+    det = await ep.get_public_preset(pub["id"])
+    assert det is not None
+    assert det["config"]["name"] == "Игра"
+    assert det["settings"] == {"hideWhenOffline": True}
+    assert det["author"] == "User B"
+    # Приватная и несуществующая неотличимы.
+    assert await ep.get_public_preset(priv["id"]) is None
+    assert await ep.get_public_preset(
+        "123e4567-e89b-42d3-a456-426614174999"
+    ) is None
+
+
+async def test_public_to_private_leaves_catalog(pg):
+    pub = await ep.create_preset(DID_A, "WasPublic", PAYLOAD,
+                                 visibility="public")
+    assert len(await ep.list_public_presets()) == 1
+    await ep.update_preset(DID_A, pub["id"], visibility="private")
+    assert await ep.list_public_presets() == []
+    assert await ep.get_public_preset(pub["id"]) is None
+
+
+async def test_member_presets_only_public(pg):
+    await ep.create_preset(DID_A, "Pub", PAYLOAD, visibility="public")
+    await ep.create_preset(DID_A, "Priv", PAYLOAD)  # private — не утекает
+    await ep.create_preset(DID_B, "BPriv", PAYLOAD)
+    rows = await ep.list_member_presets()
+    assert [r["name"] for r in rows] == ["Pub"]
+
+
+async def test_copy_preset(pg):
+    src = await ep.create_preset(DID_A, "Shared", PAYLOAD,
+                                 visibility="public")
+    # Приватный оригинал не копируется.
+    priv = await ep.create_preset(DID_A, "Priv", PAYLOAD)
+    assert await ep.copy_preset(DID_B, priv["id"]) is None
+    assert await ep.count_presets(DID_B) == 0
+
+    copy = await ep.copy_preset(DID_B, src["id"])
+    assert copy is not None
+    assert copy["visibility"] == "private"
+    assert copy["name"] == "Shared"
+    assert copy["config"]["name"] == "Игра"
+    assert copy["settings"] == {"hideWhenOffline": True}
+    assert copy["id"] != src["id"]
+
+    # Копия принадлежит копирующему.
+    assert await ep.get_preset(DID_A, copy["id"]) is None
+    owned = await ep.get_preset(DID_B, copy["id"])
+    assert owned is not None and owned["name"] == "Shared"
+    assert await ep.count_presets(DID_B) == 1
+
+    # Независимость: правки и удаление оригинала не трогают копию.
+    await ep.update_preset(DID_A, src["id"], name="Renamed")
+    assert (await ep.get_preset(DID_B, copy["id"]))["name"] == "Shared"
+    await ep.delete_preset(DID_A, src["id"])
+    assert await ep.get_preset(DID_B, copy["id"]) is not None
+    # Копия сама может стать публичной.
+    pub_copy = await ep.update_preset(DID_B, copy["id"],
+                                      visibility="public")
+    assert pub_copy["visibility"] == "public"
+    assert pub_copy["id"] in [i["id"] for i in await ep.list_public_presets()]
+
+
+async def test_copy_preset_limit(pg):
+    src = await ep.create_preset(DID_A, "Shared", PAYLOAD,
+                                 visibility="public")
+    for i in range(ep.MAX_PRESETS_PER_USER):
+        await ep.create_preset(DID_B, f"B{i}", PAYLOAD)
+    with pytest.raises(ep.PresetError) as exc:
+        await ep.copy_preset(DID_B, src["id"])
+    assert exc.value.status_code == 409
+    assert exc.value.detail == "limit_reached"
+    assert await ep.count_presets(DID_B) == ep.MAX_PRESETS_PER_USER
 
 
 async def test_cascade_on_editor_auth_delete(pg):

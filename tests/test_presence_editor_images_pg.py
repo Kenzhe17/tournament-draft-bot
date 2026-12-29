@@ -37,7 +37,7 @@ ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT))
 
 from presence.app import crypto, db as pdb  # noqa: E402
-from presence.app import editor, editor_images, image_store  # noqa: E402
+from presence.app import editor, editor_images, editor_presets, image_store  # noqa: E402
 from presence.app import editor_publisher as ep  # noqa: E402
 from presence.app.config import SETTINGS as CFG  # noqa: E402
 import presence.app.config as pconfig  # noqa: E402
@@ -479,3 +479,50 @@ async def test_no_internal_paths_exposed(pg, access, patched):
         item = lst.json()["images"][0]
         assert "storage_key" not in item
         assert str(patched.image_dir) not in str(item)
+
+
+async def test_copy_preset_clones_images(pg, access, patched):
+    """6.2: копия публичной кастомки с изображением — blob
+    клонируется в аккаунт копирующего. Удаление оригинального
+    пресета и изображения автора не ломает копию."""
+    await _seed_auth(DID)
+    await _seed_auth(DID2)
+    async with _client() as c:
+        r = await _upload(c, _png(), "a.png", "image/png")
+        assert r.status_code == 201
+        img = r.json()
+    url = img["url"]
+
+    payload = editor_presets.validate_payload(
+        {"config": {"name": "X",
+                    "largeImage": {"url": url, "upload": None}}}
+    )
+    preset = await editor_presets.create_preset(
+        DID, "Shared", payload, visibility="public"
+    )
+    copy = await editor_presets.copy_preset(DID2, preset["id"])
+    assert copy is not None
+    new_url = copy["config"]["largeImage"]["url"]
+    assert new_url != url
+    assert "/api/images/" in new_url
+
+    # Клон — отдельная строка editor_images, принадлежащая DID2.
+    new_key = new_url.rsplit("/", 1)[-1]
+    row = await pdb.fetch_one(
+        "SELECT discord_id, storage_key FROM presence.editor_images "
+        "WHERE storage_key = $1",
+        new_key,
+    )
+    assert row is not None and row["discord_id"] == DID2
+
+    # Автор удаляет пресет и своё изображение — копия не страдает.
+    assert await editor_presets.delete_preset(DID, preset["id"])
+    assert await editor_images.delete_image(DID, img["id"]) == "deleted"
+
+    async with _client() as c:
+        # Оригинал мёртв, клон жив.
+        assert (await c.get(f"/api/images/{url.rsplit('/', 1)[-1]}")
+                ).status_code == 404
+        ok = await c.get(f"/api/images/{new_key}")
+        assert ok.status_code == 200
+        assert ok.content[:8] == b"\x89PNG\r\n\x1a\n"
