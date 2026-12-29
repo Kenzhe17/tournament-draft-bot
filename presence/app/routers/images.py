@@ -1,14 +1,14 @@
 """Editor Images API: загрузка/список/удаление пользовательских
 изображений + публичная отдача файлов для Discord.
 
-POST   /api/editor/images          — upload (multipart, boost required)
-GET    /api/editor/images          — список своих (session, без буста)
-DELETE /api/editor/images/{id}     — удаление своего (boost required)
+POST   /api/editor/images          — upload (multipart, member required)
+GET    /api/editor/images          — список своих (session, без member-check)
+DELETE /api/editor/images/{id}     — удаление своего (member required)
 GET    /api/images/{key}           — публичная отдача (без auth,
                                      только зарегистрированные ключи)
 
 Публичные URL остаются доступными для Discord даже после потери
-бустом: файл отдаётся по неугадываемому ключу без сессии.
+member-доступа: файл отдаётся по неугадываемому ключу без сессии.
 """
 
 from __future__ import annotations
@@ -19,7 +19,7 @@ from fastapi import APIRouter, Request, UploadFile
 from fastapi.responses import JSONResponse, Response
 
 from .. import editor_images, image_store
-from .editor import _rate_limited, _require_boost, _require_session
+from .editor import _rate_limited, _require_member, _require_session
 
 logger = logging.getLogger(__name__)
 router = APIRouter(tags=["editor-images"])
@@ -29,7 +29,7 @@ router = APIRouter(tags=["editor-images"])
 async def images_upload(request: Request, file: UploadFile) -> JSONResponse:
     if await _rate_limited(request, "images-upload", 20):
         return JSONResponse({"detail": "rate_limited"}, status_code=429)
-    discord_id = await _require_boost(request)
+    discord_id = await _require_member(request)
     if isinstance(discord_id, JSONResponse):
         return discord_id
 
@@ -67,7 +67,7 @@ async def images_list(request: Request) -> JSONResponse:
 async def images_delete(request: Request, image_id: str) -> JSONResponse:
     if await _rate_limited(request, "images-write", 30):
         return JSONResponse({"detail": "rate_limited"}, status_code=429)
-    discord_id = await _require_boost(request)
+    discord_id = await _require_member(request)
     if isinstance(discord_id, JSONResponse):
         return discord_id
     try:

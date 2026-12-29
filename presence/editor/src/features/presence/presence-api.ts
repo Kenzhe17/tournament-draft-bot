@@ -40,7 +40,7 @@ export type PublishResult =
 
 const PUBLISH_MESSAGES: Record<PublishFailReason, string> = {
   unauthorized: "Сессия истекла — войдите через Discord заново",
-  no_boost: "Публикация доступна только активным бустерам сервера r!z3",
+  no_boost: "Публикация доступна участникам сервера r!z3",
   reauthorization_required: "Нужно повторно войти через Discord — обновились права доступа",
   invalid_config: "Discord отклонил активность — проверьте поля карточки",
   empty_name: "Укажите название активности",
@@ -186,7 +186,7 @@ export const IMAGE_MESSAGES: Record<ImageFailReason, string> = {
   too_many_images: "Достигнут лимит изображений — удалите ненужные",
   image_in_use: "Изображение используется в статусе или пресете",
   unauthorized: "Сессия истекла — войдите через Discord заново",
-  no_boost: "Загрузка доступна только активным бустерам сервера r!z3",
+  no_boost: "Загрузка доступна участникам сервера r!z3",
   reauthorization_required: "Нужно повторно войти через Discord",
   rate_limited: "Слишком много запросов — подождите минуту",
   network: "Нет соединения с сервисом Райз",
@@ -357,7 +357,7 @@ function parseSession(data: unknown): EditorSession | null {
   };
 }
 
-/** Current editor session: profile + backend-verified boost access. */
+/** Current editor session: profile + backend-verified member access. */
 export async function getEditorSession(): Promise<EditorSession> {
   try {
     const res = await fetch(`${apiBase()}/auth/me`, { credentials: "include" });
@@ -465,7 +465,7 @@ export type PresetDeleteResult =
 
 const PRESET_MESSAGES: Record<PresetErrorCode, string> = {
   unauthorized: "Сессия истекла — войдите через Discord заново",
-  no_boost: "Редактирование доступно только активным бустерам сервера r!z3",
+  no_boost: "Редактирование доступно участникам сервера r!z3",
   not_member: "Вы не состоите на сервере r!z3",
   check_failed: "Не удалось проверить доступ — попробуйте позже",
   not_found: "Пресет не найден",
@@ -529,7 +529,7 @@ function parsePreset(item: unknown): RemotePreset | null {
   };
 }
 
-/** Список своих пресетов + счётчик лимита. Чтение — сессия, буст не нужен. */
+/** Список своих пресетов + счётчик лимита. Чтение — сессия, member-check не нужен. */
 export async function listPresets(): Promise<PresetListResult> {
   try {
     const res = await fetch(`${apiBase()}/presets`, { credentials: "include" });
@@ -573,7 +573,7 @@ export async function getPreset(id: string): Promise<PresetOpResult> {
   }
 }
 
-/** Создать пресет из текущей конфигурации. Требует активный буст. */
+/** Создать пресет из текущей конфигурации. Требует member-доступ. */
 export async function createPreset(
   name: string,
   config: PresenceConfig,
@@ -699,7 +699,7 @@ function parseAutoSwitch(data: unknown): AutoSwitchSettings | null {
   };
 }
 
-/** Настройки Auto-switch. Чтение — сессия, буст не нужен. */
+/** Настройки Auto-switch. Чтение — сессия, member-check не нужен. */
 export async function getAutoSwitch(): Promise<AutoSwitchResult> {
   try {
     const res = await fetch(`${apiBase()}/autoswitch`, { credentials: "include" });
@@ -724,7 +724,7 @@ export interface AutoSwitchUpdate {
   fallback_preset_id?: string | null;
 }
 
-/** Сохранить настройки Auto-switch. Требует активный буст. */
+/** Сохранить настройки Auto-switch. Требует member-доступ. */
 export async function saveAutoSwitch(update: AutoSwitchUpdate): Promise<AutoSwitchResult> {
   try {
     const res = await fetch(`${apiBase()}/autoswitch`, {

@@ -115,7 +115,7 @@ async def _tick() -> None:
         rows = [r for r in rows if r["discord_id"] not in custom_active]
 
     # Custom heartbeat: due-строки editor_presence. heartbeat_presence
-    # сам берёт advisory lock, перепроверяет due, делает boost re-check
+    # сам берёт advisory lock, перепроверяет due, делает access re-check
     # и репаблишит через editor_publisher.
     try:
         custom_rows = await db.fetch_all(

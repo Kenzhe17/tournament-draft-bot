@@ -255,17 +255,19 @@ async def test_me_booster_can_edit(fake):
     assert "sess-" not in resp.text
 
 
-async def test_me_no_boost_cannot_edit(fake):
-    fake.access = editor.AccessInfo("member", False, False, "no_boost")
+async def test_me_member_without_boost_can_edit(fake):
+    """Member без буста: can_edit=True, boost остаётся информационным."""
+    fake.access = editor.AccessInfo("member", False, True, "ok")
     async with client() as c:
         c.cookies.set("rz3_editor", f"sess-{DID}")
         resp = await c.get("/api/editor/auth/me")
         acc = await c.get("/api/editor/access")
     body = resp.json()
     assert body["authenticated"] is True
-    assert body["can_edit"] is False
-    assert body["reason"] == "no_boost"
-    assert acc.json()["can_edit"] is False
+    assert body["can_edit"] is True
+    assert body["boost"] is False
+    assert body["reason"] == "ok"
+    assert acc.json()["can_edit"] is True
 
 
 async def test_me_not_member(fake):
@@ -318,12 +320,13 @@ async def test_evaluate_access_booster(monkeypatch):
 
 
 async def test_evaluate_access_member_no_boost(monkeypatch):
+    """Member без буста: доступ разрешён, boost — информационное поле."""
     async def member(gid, uid):
         return {"user": {"id": uid}, "premium_since": None}
 
     monkeypatch.setattr(discord_api, "get_guild_member", member)
     info = await editor.evaluate_access(DID)
-    assert not info.can_edit and info.reason == "no_boost"
+    assert info.can_edit and info.reason == "ok" and info.boost is False
 
 
 async def test_evaluate_access_not_member(monkeypatch):
@@ -346,8 +349,8 @@ async def test_evaluate_access_api_down_denies(monkeypatch):
     assert info.reason == "check_failed"
 
 
-async def test_evaluate_access_lost_boost_after_login(monkeypatch):
-    """Буст пропал после авторизации — доступ закрывается сразу."""
+async def test_evaluate_access_lost_boost_still_member(monkeypatch):
+    """Буст пропал после авторизации — доступ сохраняется (member)."""
     calls = {"n": 0}
 
     async def member(gid, uid):
@@ -361,4 +364,21 @@ async def test_evaluate_access_lost_boost_after_login(monkeypatch):
     first = await editor.evaluate_access(DID)
     second = await editor.evaluate_access(DID)
     assert first.can_edit is True
-    assert second.can_edit is False and second.reason == "no_boost"
+    assert second.can_edit is True and second.boost is False
+
+
+async def test_evaluate_access_left_server_denies(monkeypatch):
+    """Пользователь покинул сервер — доступ закрывается сразу."""
+    calls = {"n": 0}
+
+    async def member(gid, uid):
+        calls["n"] += 1
+        if calls["n"] == 1:
+            return {"user": {"id": uid}, "premium_since": None}
+        return None
+
+    monkeypatch.setattr(discord_api, "get_guild_member", member)
+    first = await editor.evaluate_access(DID)
+    second = await editor.evaluate_access(DID)
+    assert first.can_edit is True
+    assert second.can_edit is False and second.reason == "not_member"

@@ -383,8 +383,9 @@ def _fill_missing_timezone(payload: dict[str, Any], pres_row: Any) -> None:
 async def maybe_switch(discord_id: str, invite_url: str | None) -> None:
     """Один шаг Auto-switch для пользователя (вызывается из worker).
 
-    Действует только при state='active': idle (Stop), boost_lost,
-    paused_offline, publishing и failed не трогаем. Идемпотентно:
+    Действует только при state='active': idle (Stop), boost_lost
+    (потеря member-доступа), paused_offline, publishing и failed не
+    трогаем. Идемпотентно:
     тот же пресет не репаблишится; гонка с ручным Apply закрыта
     expected_hash внутри apply_presence.
     """
@@ -433,7 +434,7 @@ async def maybe_switch(discord_id: str, invite_url: str | None) -> None:
     ):
         return  # уже опубликован этот пресет — не дублируем
 
-    # Boost-gate: автопереключение не обходит проверку доступа.
+    # Access-gate: автопереключение не обходит проверку членства.
     access = await editor.evaluate_access(discord_id)
     if not access.can_edit:
         return

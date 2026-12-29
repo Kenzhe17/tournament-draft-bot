@@ -181,7 +181,7 @@ async def test_presets_list_requires_session(fake):
 
 async def test_presets_list_ok_without_boost(fake):
     """Просмотр списка не требует буста — данные не блокируются."""
-    fake.access = editor.AccessInfo("member", False, False, "no_boost")
+    fake.access = editor.AccessInfo("none", False, False, "not_member")
     fake.rows["pid-1"] = {"_owner": DID, "name": "A", "config": VALID_CONFIG}
     async with client() as c:
         auth(c)
@@ -232,13 +232,13 @@ async def test_create_preset_success(fake):
     assert resp.json()["name"] == "Мой пресет"
 
 
-async def test_create_requires_boost(fake):
-    fake.access = editor.AccessInfo("member", False, False, "no_boost")
+async def test_create_requires_member(fake):
+    fake.access = editor.AccessInfo("none", False, False, "not_member")
     async with client() as c:
         auth(c)
         resp = await c.post("/api/editor/presets", json=BODY)
     assert resp.status_code == 403
-    assert resp.json()["detail"] == "no_boost"
+    assert resp.json()["detail"] == "not_member"
 
 
 async def test_create_requires_session(fake):
@@ -247,7 +247,7 @@ async def test_create_requires_session(fake):
     assert resp.status_code == 401
 
 
-async def test_create_lost_boost_after_login(fake):
+async def test_create_access_lost_after_login(fake):
     """Буст пропал — запись закрывается, чтение остаётся."""
     fake.rows["pid-1"] = {"_owner": DID, "name": "A", "config": VALID_CONFIG}
     fake.access = editor.AccessInfo("none", False, False, "not_member")
@@ -405,9 +405,9 @@ async def test_delete_preset(fake):
     assert PID not in fake.rows
 
 
-async def test_update_requires_boost(fake):
+async def test_update_requires_member(fake):
     fake.rows[PID] = {"_owner": DID, "name": "Old", "config": VALID_CONFIG}
-    fake.access = editor.AccessInfo("member", False, False, "no_boost")
+    fake.access = editor.AccessInfo("none", False, False, "not_member")
     async with client() as c:
         auth(c)
         resp = await c.put(f"/api/editor/presets/{PID}", json={"name": "New"})
@@ -508,7 +508,7 @@ async def test_member_presets_api_error_503(fake):
 async def test_member_presets_member_without_boost_allowed(fake):
     """Участник сервера без буста может смотреть пресеты участников —
     membership, а не boost, является условием доступа."""
-    fake.access = editor.AccessInfo("member", False, False, "no_boost")
+    fake.access = editor.AccessInfo("member", False, True, "ok")
     fake.rows["pid-1"] = {"_owner": DID, "name": "A", "config": VALID_CONFIG}
     async with client() as c:
         auth(c)

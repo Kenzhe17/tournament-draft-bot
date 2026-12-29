@@ -219,7 +219,9 @@ CREATE INDEX IF NOT EXISTS presence_editor_presets_user_updated_idx
 -- пресетов; activity — последний resolved Discord payload (аудит).
 -- session_token хранится зашифрованным (Fernet). version растёт при
 -- каждой смене config_hash; published_version — что реально ушло в
--- Discord. state: idle|publishing|active|failed|boost_lost.
+-- Discord. state: idle|publishing|active|failed|boost_lost|
+-- paused_offline. 'boost_lost' — legacy-имя: потеря member-доступа
+-- (подтверждённый not_member); буст больше не влияет на доступ.
 CREATE TABLE IF NOT EXISTS presence.editor_presence (
     discord_id        text PRIMARY KEY
         REFERENCES presence.editor_auth (discord_id) ON DELETE CASCADE,
@@ -244,7 +246,7 @@ CREATE TABLE IF NOT EXISTS presence.editor_presence (
 );
 -- CHECK constraint расширяем миграцией: 'paused_offline' — пауза
 -- по offline-событию presence-state (отличается от 'idle' = явный
--- Stop и 'boost_lost' = потеря буста). Идемпотентно: drop+add.
+-- Stop и 'boost_lost' = потеря member-доступа). Идемпотентно: drop+add.
 ALTER TABLE presence.editor_presence
     DROP CONSTRAINT IF EXISTS editor_presence_state_check;
 ALTER TABLE presence.editor_presence
@@ -295,6 +297,36 @@ CREATE TABLE IF NOT EXISTS presence.editor_autoswitch (
 """
 
 
+# Одноразовая миграция access-модели 6.1: пользователи, припаркованные
+# в 'boost_lost' по старой модели (потеря буста), переведены в
+# 'paused_offline' — resume-able state из worker due-выборки.
+# При следующем тике _access_gate перепроверит member-доступ:
+# участник → репаблиш, покинувший сервер → обратно в 'boost_lost',
+# check_failed → пауза сохраняется. config/timer_started_at не трогаем.
+# Флаг в presence.kv делает миграцию одноразовой и идемпотентной:
+# новые 'boost_lost' (реальный not_member) повторно не трогаются.
+_ACCESS_V2_MIGRATION_KEY = "editor_access_v2_migrated"
+
+
+async def _migrate_editor_access_v2() -> None:
+    flag = await fetch_val(
+        "SELECT value FROM presence.kv WHERE key = $1",
+        _ACCESS_V2_MIGRATION_KEY,
+    )
+    if flag is not None:
+        return
+    result = await execute(
+        """UPDATE presence.editor_presence
+           SET state = 'paused_offline',
+               last_error = 'offline_paused',
+               next_retry_at = NULL,
+               updated_at = now()
+           WHERE state = 'boost_lost'"""
+    )
+    await kv_set(_ACCESS_V2_MIGRATION_KEY, True)
+    logger.info("editor access v2 migration applied: %s", result)
+
+
 async def init() -> None:
     global _pool
     if not SETTINGS.database_url:
@@ -302,6 +334,7 @@ async def init() -> None:
     _pool = await asyncpg.create_pool(SETTINGS.database_url, min_size=1, max_size=5)
     async with _pool.acquire() as conn:
         await conn.execute(SCHEMA_SQL)
+    await _migrate_editor_access_v2()
     logger.info("presence db schema ready")
 
 

@@ -151,8 +151,9 @@ def access(monkeypatch):
 
     async def evaluate_access(discord_id):
         return editor.AccessInfo(
-            "member", True, state["can_edit"],
-            "ok" if state["can_edit"] else "no_boost",
+            "member" if state["can_edit"] else "none",
+            state["can_edit"], state["can_edit"],
+            "ok" if state["can_edit"] else "not_member",
         )
 
     monkeypatch.setattr(editor, "get_session", get_session)

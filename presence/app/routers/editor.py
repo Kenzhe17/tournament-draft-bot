@@ -1,4 +1,4 @@
-"""Editor API: Discord OAuth, серверные сессии, проверка буста.
+"""Editor API: Discord OAuth, серверные сессии, проверка доступа.
 
 Flow:
   GET /api/editor/auth/discord  → Discord authorize (state+PKCE в PG)
@@ -63,17 +63,17 @@ async def _require_session(request: Request) -> str | JSONResponse:
     return discord_id
 
 
-async def _require_boost(request: Request) -> str | JSONResponse:
-    """Сессия + свежая проверка активного буста. Возвращает discord_id
-    или JSONResponse с 401/403. Используется для всех изменяющих
-    действий и загрузки пресета."""
+async def _require_member(request: Request) -> str | JSONResponse:
+    """Сессия + свежая проверка членства в гильдии (буст не требуется).
+    Возвращает discord_id или JSONResponse с 401/403. Используется для
+    всех изменяющих действий и загрузки пресета."""
     discord_id = await _require_session(request)
     if isinstance(discord_id, JSONResponse):
         return discord_id
     access = await editor.evaluate_access(discord_id)
     if not access.can_edit:
         return JSONResponse(
-            {"detail": access.reason or "no_boost"}, status_code=403
+            {"detail": access.reason or "not_member"}, status_code=403
         )
     return discord_id
 
@@ -300,8 +300,8 @@ async def auth_avatar(request: Request) -> Response:
 # ------------------------------------------------------------------ presets
 #
 # Чтение (список/карточка/пресеты участников) — любому авторизованному
-# пользователю: при потере буста данные не блокируются. Запись и
-# загрузка конфига — только активному бустеру (проверка на каждый
+# пользователю: при потере членства данные не блокируются. Запись и
+# загрузка конфига — только участнику гильдии (проверка на каждый
 # запрос, кэша нет).
 
 
@@ -331,7 +331,7 @@ async def presets_list(request: Request) -> JSONResponse:
 async def presets_create(request: Request) -> JSONResponse:
     if await _rate_limited(request, "presets-write", 30):
         return JSONResponse({"detail": "rate_limited"}, status_code=429)
-    discord_id = await _require_boost(request)
+    discord_id = await _require_member(request)
     if isinstance(discord_id, JSONResponse):
         return discord_id
     body = await _json_body(request)
@@ -379,7 +379,7 @@ async def presets_get(request: Request, preset_id: str) -> JSONResponse:
 async def presets_update(request: Request, preset_id: str) -> JSONResponse:
     if await _rate_limited(request, "presets-write", 30):
         return JSONResponse({"detail": "rate_limited"}, status_code=429)
-    discord_id = await _require_boost(request)
+    discord_id = await _require_member(request)
     if isinstance(discord_id, JSONResponse):
         return discord_id
     if not _valid_preset_id(preset_id):
@@ -435,7 +435,7 @@ async def presets_update(request: Request, preset_id: str) -> JSONResponse:
 async def presets_delete(request: Request, preset_id: str) -> JSONResponse:
     if await _rate_limited(request, "presets-write", 30):
         return JSONResponse({"detail": "rate_limited"}, status_code=429)
-    discord_id = await _require_boost(request)
+    discord_id = await _require_member(request)
     if isinstance(discord_id, JSONResponse):
         return discord_id
     if not _valid_preset_id(preset_id):
@@ -481,7 +481,7 @@ async def member_presets(request: Request) -> JSONResponse:
 # ------------------------------------------------------- custom presence
 #
 # PUT применяет конфигурацию и публикует headless-session; GET — только
-# чтение состояния (без буста); DELETE — остановка (с бустом).
+# чтение состояния (без member-check); DELETE — остановка (с member-check).
 # Scope sdk.social_layer_presence проверяется внутри publisher.
 
 
@@ -489,7 +489,7 @@ async def member_presets(request: Request) -> JSONResponse:
 async def presence_apply(request: Request) -> JSONResponse:
     if await _rate_limited(request, "presence-write", 20):
         return JSONResponse({"detail": "rate_limited"}, status_code=429)
-    discord_id = await _require_boost(request)
+    discord_id = await _require_member(request)
     if isinstance(discord_id, JSONResponse):
         return discord_id
     body = await _json_body(request)
@@ -534,7 +534,7 @@ async def presence_state(request: Request) -> JSONResponse:
 async def presence_stop(request: Request) -> JSONResponse:
     if await _rate_limited(request, "presence-write", 20):
         return JSONResponse({"detail": "rate_limited"}, status_code=429)
-    discord_id = await _require_boost(request)
+    discord_id = await _require_member(request)
     if isinstance(discord_id, JSONResponse):
         return discord_id
     # Как и Apply: Stop помечается до операции, чтобы Auto-switch не

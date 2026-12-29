@@ -1,8 +1,8 @@
 """Editor Auto-switch API: правила автоматического применения пресетов.
 
-GET /api/editor/autoswitch — настройки (session, без буста — как
+GET /api/editor/autoswitch — настройки (session, без member-check — как
                           чтение пресетов).
-PUT /api/editor/autoswitch — сохранить (boost: автоматизация может
+PUT /api/editor/autoswitch — сохранить (member: автоматизация может
                           инициировать публикации).
 
 Переключение выполняет worker через editor_autoswitch.maybe_switch —
@@ -20,7 +20,7 @@ from .. import editor_autoswitch
 from .editor import (
     _json_body,
     _rate_limited,
-    _require_boost,
+    _require_member,
     _require_session,
 )
 
@@ -47,7 +47,7 @@ async def autoswitch_get(request: Request) -> JSONResponse:
 async def autoswitch_put(request: Request) -> JSONResponse:
     if await _rate_limited(request, "autoswitch-write", 30):
         return JSONResponse({"detail": "rate_limited"}, status_code=429)
-    discord_id = await _require_boost(request)
+    discord_id = await _require_member(request)
     if isinstance(discord_id, JSONResponse):
         return discord_id
     body = await _json_body(request)

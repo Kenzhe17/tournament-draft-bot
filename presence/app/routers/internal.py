@@ -118,7 +118,7 @@ async def _apply_online_state(discord_id: str, online: bool,
     Custom Presence подчиняется тому же lifecycle: оффлайн удаляет
     его сессию (state → paused_offline, конфиг и timer_started_at
     сохраняются), онлайн автоматически возобновляет его через
-    heartbeat_presence с boost-check — до template republish.
+    heartbeat_presence с access-check — до template republish.
     """
     row = await db.fetch_one(
         "SELECT * FROM presence.users WHERE discord_id = $1", discord_id
@@ -171,7 +171,7 @@ async def _apply_online_state(discord_id: str, online: bool,
         return
     # Custom resume имеет приоритет над template republish: если custom
     # на паузе — сначала пробуем восстановить его (под общим lock,
-    # с boost-check). Успех → state active и _publish_template
+    # с access-check). Успех → state active и _publish_template
     # подавится; check_failed/boost_lost → template решает сам
     # (paused_offline тоже suppress — custom повторит позже).
     try:

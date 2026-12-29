@@ -79,9 +79,9 @@ PAYLOAD = {
 NO_HIDE_PAYLOAD = json.loads(json.dumps(PAYLOAD))
 NO_HIDE_PAYLOAD["settings"]["hideWhenOffline"] = False
 
-BOOST_OK = editor.AccessInfo("member", True, True, "ok")
-BOOST_LOST = editor.AccessInfo("member", False, False, "no_boost")
-BOOST_CHECK_FAILED = editor.AccessInfo("unknown", None, False, "check_failed")
+MEMBER_OK = editor.AccessInfo("member", True, True, "ok")
+ACCESS_LOST = editor.AccessInfo("none", False, False, "not_member")
+ACCESS_CHECK_FAILED = editor.AccessInfo("unknown", None, False, "check_failed")
 
 
 @pytest.fixture(scope="module")
@@ -211,7 +211,7 @@ async def _user_row(did: str = DID):
 # ------------------------------------------------------------------ mocks
 
 
-def _mock_discord(monkeypatch, calls: dict, access_info=BOOST_OK):
+def _mock_discord(monkeypatch, calls: dict, access_info=MEMBER_OK):
     async def fake_headless(access, activity, session_token):
         calls["headless"] = calls.get("headless", 0) + 1
         calls.setdefault("activities", []).append(activity)
@@ -315,7 +315,7 @@ async def test_tick_boost_loss_parks_custom_then_template_resumes(
     """Потеря буста → boost_lost + drop session; следующим тиком
     template lifecycle возобновляется."""
     calls: dict = {}
-    _mock_discord(monkeypatch, calls, access_info=BOOST_LOST)
+    _mock_discord(monkeypatch, calls, access_info=ACCESS_LOST)
     await _mk_editor_auth()
     await _mk_custom(session_age_minutes=20, last_boost_check_at=None)
     await _mk_template_user(session=False)
@@ -354,7 +354,7 @@ async def test_tick_member_api_error_keeps_custom(pg, monkeypatch):
     """check_failed — не потеря буста: publish продолжается,
     boost_status фиксирует transient."""
     calls: dict = {}
-    _mock_discord(monkeypatch, calls, access_info=BOOST_CHECK_FAILED)
+    _mock_discord(monkeypatch, calls, access_info=ACCESS_CHECK_FAILED)
     await _mk_editor_auth()
     await _mk_custom(session_age_minutes=20, last_boost_check_at=None)
 
@@ -689,7 +689,7 @@ async def test_resume_check_failed_keeps_pause(pg, monkeypatch):
     """Online + check_failed → НЕ boost_lost и НЕ publish:
     пауза сохраняется, повтор позже."""
     calls: dict = {}
-    _mock_discord(monkeypatch, calls, access_info=BOOST_CHECK_FAILED)
+    _mock_discord(monkeypatch, calls, access_info=ACCESS_CHECK_FAILED)
     await _mk_editor_auth()
     await _mk_paused_custom(last_boost_check_at=None)
 
@@ -706,7 +706,7 @@ async def test_resume_boost_lost_no_auto_recovery(pg, monkeypatch):
     """Online + подтверждённая потеря буста → boost_lost; даже после
     «восстановления» буста custom не воскресает без Apply."""
     calls: dict = {}
-    _mock_discord(monkeypatch, calls, access_info=BOOST_LOST)
+    _mock_discord(monkeypatch, calls, access_info=ACCESS_LOST)
     await _mk_editor_auth()
     await _mk_paused_custom(last_boost_check_at=None)
 
@@ -718,7 +718,7 @@ async def test_resume_boost_lost_no_auto_recovery(pg, monkeypatch):
 
     # Буст «вернулся» — boost_lost не в due-выборке worker'а.
     monkeypatch.setattr(editor, "evaluate_access",
-                        lambda did: _async(BOOST_OK))
+                        lambda did: _async(MEMBER_OK))
     await pworker._tick()
     assert (await _custom_row())["state"] == "boost_lost"
 
@@ -916,11 +916,11 @@ async def test_offline_hide_off_online_no_extra_publish(pg, monkeypatch):
     assert len(custom_acts) == 0
 
 
-async def test_hide_off_does_not_weaken_boost_gate(pg, monkeypatch):
+async def test_hide_off_does_not_weaken_access_gate(pg, monkeypatch):
     """hide=false не обходит boost-check: подтверждённая потеря буста
     оффлайн по-прежнему паркует в boost_lost."""
     calls: dict = {}
-    _mock_discord(monkeypatch, calls, access_info=BOOST_LOST)
+    _mock_discord(monkeypatch, calls, access_info=ACCESS_LOST)
     await _mk_editor_auth()
     await _mk_custom(
         session_age_minutes=20,
@@ -1041,7 +1041,7 @@ def _mock_gated_discord(monkeypatch, calls: dict, *,
 
     async def fake_access(discord_id):
         calls["boost_checks"] = calls.get("boost_checks", 0) + 1
-        return BOOST_OK
+        return MEMBER_OK
 
     async def fake_vanity(guild_id):
         return None
@@ -1541,4 +1541,94 @@ async def test_marker_offline_wins_over_template_online(pg, monkeypatch):
 
     state = await ep.apply_presence(DID, PAYLOAD, "https://discord.gg/test")
     assert state["state"] == "paused_offline"
+    assert calls.get("headless", 0) == 0
+
+
+# ------------------------------------------------- access-v2 migration (6.1)
+
+
+async def _reset_access_v2_flag() -> None:
+    await pdb.execute(
+        "DELETE FROM presence.kv WHERE key = 'editor_access_v2_migrated'")
+
+
+async def test_access_v2_migration_boost_lost_to_paused(pg):
+    """boost_lost → paused_offline: config и timer anchor сохраняются,
+    миграция идемпотентна (kv-флаг)."""
+    await _mk_editor_auth()
+    await _mk_custom(state="boost_lost", session_age_minutes=None)
+    before = await _custom_row()
+    await _reset_access_v2_flag()
+
+    await pdb._migrate_editor_access_v2()
+    row = await _custom_row()
+    assert row["state"] == "paused_offline"
+    assert row["config"] == before["config"]
+    assert row["timer_started_at"] == before["timer_started_at"]
+    assert row["session_token"] is None
+    assert row["version"] == before["version"]
+    # Флаг выставлен — повторный запуск не трогает новые boost_lost.
+    assert await pdb.kv_get("editor_access_v2_migrated") is True
+    await _mk_editor_auth(DID + "9")
+    await pdb.execute(
+        """INSERT INTO presence.editor_presence
+             (discord_id, config, state, version, config_hash)
+           VALUES ($1, '{}'::jsonb, 'boost_lost', 1, 'h')""",
+        DID + "9",
+    )
+    await pdb._migrate_editor_access_v2()
+    late = await pdb.fetch_val(
+        "SELECT state FROM presence.editor_presence WHERE discord_id = $1",
+        DID + "9",
+    )
+    assert late == "boost_lost"  # новая parked-строка не тронута
+
+
+async def test_access_v2_migration_member_resumes(pg, monkeypatch):
+    """Бывший boost_lost member после миграции возобновляется worker'ом."""
+    calls: dict = {}
+    _mock_discord(monkeypatch, calls)  # MEMBER_OK
+    await _mk_editor_auth()
+    await _mk_custom(state="boost_lost", session_age_minutes=None)
+    await _mk_template_user(session=False)  # paused_at NULL = online
+    await _reset_access_v2_flag()
+    await pdb._migrate_editor_access_v2()
+
+    await pworker._tick()
+    row = await _custom_row()
+    assert row["state"] == "active"
+    assert calls.get("headless", 0) >= 1
+
+
+async def test_access_v2_migration_departed_not_resumed(pg, monkeypatch):
+    """Покинувший сервер после миграции НЕ публикуется: access-gate
+    возвращает в boost_lost."""
+    calls: dict = {}
+    _mock_discord(monkeypatch, calls, access_info=ACCESS_LOST)
+    await _mk_editor_auth()
+    await _mk_custom(state="boost_lost", session_age_minutes=None)
+    await _mk_template_user(session=False)
+    await _reset_access_v2_flag()
+    await pdb._migrate_editor_access_v2()
+
+    await pworker._tick()
+    row = await _custom_row()
+    assert row["state"] == "boost_lost"
+    assert row["boost_status"] == "lost"
+    assert calls.get("headless", 0) == 0
+
+
+async def test_access_v2_migration_offline_stays_paused(pg, monkeypatch):
+    """Мигрированный paused_offline + offline-маркер → публикации нет."""
+    calls: dict = {}
+    _mock_discord(monkeypatch, calls)
+    await _mk_editor_auth()
+    await _mk_custom(state="boost_lost", session_age_minutes=None)
+    await ep.mark_offline(DID)  # editor-only: template-строки нет
+    await _reset_access_v2_flag()
+    await pdb._migrate_editor_access_v2()
+
+    await pworker._tick()
+    row = await _custom_row()
+    assert row["state"] == "paused_offline"
     assert calls.get("headless", 0) == 0

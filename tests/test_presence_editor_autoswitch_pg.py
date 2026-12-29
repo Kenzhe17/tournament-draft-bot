@@ -52,7 +52,7 @@ pytestmark = pytest.mark.asyncio
 DID = "777777777777777771"
 DID2 = "777777777777777772"
 SCOPE_FULL = "identify guilds sdk.social_layer_presence"
-BOOST_OK = editor.AccessInfo("member", True, True, "ok")
+MEMBER_OK = editor.AccessInfo("member", True, True, "ok")
 
 
 def _cfg(name: str) -> dict:
@@ -180,7 +180,7 @@ def _mock_discord(monkeypatch, calls: dict):
 
     async def fake_access(discord_id):
         calls["boost_checks"] = calls.get("boost_checks", 0) + 1
-        return BOOST_OK
+        return MEMBER_OK
 
     monkeypatch.setattr(discord_api, "headless_session", fake_headless)
     monkeypatch.setattr(discord_api, "headless_delete", fake_delete)
@@ -286,8 +286,9 @@ def api(monkeypatch):
 
     async def evaluate_access(discord_id):
         return editor.AccessInfo(
-            "member", True, state["can_edit"],
-            "ok" if state["can_edit"] else "no_boost",
+            "member" if state["can_edit"] else "none",
+            state["can_edit"], state["can_edit"],
+            "ok" if state["can_edit"] else "not_member",
         )
 
     monkeypatch.setattr(editor, "get_session", get_session)
@@ -824,7 +825,7 @@ async def test_switch_local_time_uses_stored_timezone(pg, monkeypatch):
         return True
 
     async def fake_access(discord_id):
-        return BOOST_OK
+        return MEMBER_OK
 
     monkeypatch.setattr(discord_api, "headless_session", fake_headless)
     monkeypatch.setattr(discord_api, "headless_delete", fake_delete)

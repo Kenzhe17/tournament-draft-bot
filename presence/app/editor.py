@@ -1,12 +1,14 @@
-"""Editor: серверные сессии, проверка буста и avatar-прокси.
+"""Editor: серверные сессии, проверка доступа и avatar-прокси.
 
 Сессии — случайный токен в HttpOnly cookie, в PostgreSQL хранится только
 sha256-хэш токена. Сессия имеет срок жизни и отзывается при logout.
 
-Доступ к редактированию — только активным бустерам гильдии r!z3.
-Проверка выполняется на backend при каждом запросе /api/editor/access и
-/auth/me через bot token: GET /guilds/{id}/members/{user} → premium_since.
-Никакого клиентского доверия и длительного кэша статуса буста.
+Доступ к редактированию — любому участнику гильдии r!z3 (boost не
+требуется). Проверка выполняется на backend при каждом запросе
+/api/editor/access и /auth/me через bot token:
+GET /guilds/{id}/members/{user} → membership. premium_since остаётся
+информационным полем. Никакого клиентского доверия и длительного
+кэша статуса доступа.
 """
 
 from __future__ import annotations
@@ -132,24 +134,27 @@ class AccessInfo:
 
 
 async def evaluate_access(discord_id: str) -> AccessInfo:
-    """Свежая серверная проверка членства и буста. Без кэша: каждый
-    защищённый запрос ходит в Discord API, потеря буста видна сразу."""
+    """Свежая серверная проверка членства в гильдии. Без кэша: каждый
+    защищённый запрос ходит в Discord API, выход из сервера виден сразу.
+
+    can_edit = membership=='member': буст больше не требуется
+    (premium_since остаётся информационным полем). 'no_boost' в reason
+    сохранён для обратной совместимости, но новыми проверками не
+    возвращается."""
     try:
         member = await discord_api.get_guild_member(SETTINGS.guild_id, discord_id)
     except discord_api.DiscordAPIError as exc:
-        logger.warning("boost check failed for %s: %s", discord_id, exc)
+        logger.warning("access check failed for %s: %s", discord_id, exc)
         return AccessInfo("unknown", None, False, "check_failed")
     except Exception:  # noqa: BLE001
-        logger.exception("boost check crashed for %s", discord_id)
+        logger.exception("access check crashed for %s", discord_id)
         return AccessInfo("unknown", None, False, "check_failed")
 
     if member is None:
         return AccessInfo("none", False, False, "not_member")
 
     boost = bool(member.get("premium_since"))
-    if boost:
-        return AccessInfo("member", True, True, "ok")
-    return AccessInfo("member", False, False, "no_boost")
+    return AccessInfo("member", boost, True, "ok")
 
 
 async def get_editor_profile(discord_id: str) -> dict[str, Any] | None:

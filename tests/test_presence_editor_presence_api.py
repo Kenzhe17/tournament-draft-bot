@@ -136,12 +136,12 @@ async def test_put_requires_session(fake):
 
 
 async def test_put_requires_boost(fake):
-    fake.access = editor.AccessInfo("member", False, False, "no_boost")
+    fake.access = editor.AccessInfo("none", False, False, "not_member")
     async with client() as c:
         auth(c)
         resp = await c.put("/api/editor/presence", json=VALID_BODY)
     assert resp.status_code == 403
-    assert resp.json()["detail"] == "no_boost"
+    assert resp.json()["detail"] == "not_member"
 
 
 async def test_put_reauthorization_required(fake):
@@ -251,7 +251,7 @@ async def test_get_requires_session(fake):
 
 async def test_get_without_boost_allowed(fake):
     """Чтение состояния не требует буста — только сессию."""
-    fake.access = editor.AccessInfo("member", False, False, "no_boost")
+    fake.access = editor.AccessInfo("none", False, False, "not_member")
     async with client() as c:
         auth(c)
         resp = await c.get("/api/editor/presence")
