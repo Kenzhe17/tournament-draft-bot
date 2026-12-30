@@ -92,7 +92,7 @@ async def _publish_template(discord_id: str) -> dict:
                 discord_id,
             )
             if custom_state in editor_publisher.CUSTOM_SUPPRESS_STATES:
-                return {"ok": True, "error": None}
+                return {"ok": True, "error": None, "custom_active": True}
             row = await conn.fetchrow(
                 "SELECT * FROM presence.users WHERE discord_id = $1",
                 discord_id,
@@ -332,9 +332,16 @@ async def user_status(discord_id: str) -> dict:
     row = await db.fetch_one(
         "SELECT * FROM presence.users WHERE discord_id = $1", discord_id
     )
+    custom_state = await db.fetch_val(
+        "SELECT state FROM presence.editor_presence WHERE discord_id = $1",
+        discord_id,
+    )
     if row is None:
-        return {"connected": False, "linked": False}
-    return _user_state(row)
+        return {"connected": False, "linked": False,
+                "custom_state": custom_state}
+    state = _user_state(row)
+    state["custom_state"] = custom_state
+    return state
 
 
 async def _ensure_not_killed() -> None:
@@ -475,8 +482,18 @@ async def publish(body: PublishBody) -> dict:
             # Явная установка шаблона = включение активности.
             # Под замком и только для прошедших проверку операций —
             # отклонённый publish не должен менять template_id.
+            # 'disabled'/'error' — парковка до явного действия: publish
+            # обязан её снять, иначе suppressed-путь (active Custom
+            # Presence) оставляет status='disabled' навсегда и worker
+            # не подхватит шаблон после завершения custom.
             await lock_conn.execute(
-                "UPDATE presence.users SET template_id = $2, enabled = true, updated_at = now(), status_updated_at = now() WHERE discord_id = $1",
+                """UPDATE presence.users
+                   SET template_id = $2, enabled = true,
+                       updated_at = now(), status_updated_at = now(),
+                       status = CASE WHEN status IN ('disabled','error')
+                                     THEN 'pending' ELSE status END,
+                       next_retry_at = NULL, fail_count = 0
+                   WHERE discord_id = $1""",
                 body.discord_id,
                 body.template_id,
             )
@@ -492,7 +509,7 @@ async def publish(body: PublishBody) -> dict:
                 body.discord_id,
             )
             if custom_state in editor_publisher.CUSTOM_SUPPRESS_STATES:
-                result = {"ok": True, "error": None}
+                result = {"ok": True, "error": None, "custom_active": True}
             else:
                 result = await presence.publish_user(
                     user, SETTINGS.public_url, invite_url=await _refresh_invite_link()
@@ -509,7 +526,11 @@ async def publish(body: PublishBody) -> dict:
                WHERE op_id = $1""",
             body.op_id, "confirmed" if result["ok"] else "failed",
         )
-    return {"ok": result["ok"], "error": result["error"]}
+    return {
+        "ok": result["ok"],
+        "error": result["error"],
+        "custom_active": bool(result.get("custom_active")),
+    }
 
 
 @router.post("/toggle", dependencies=[Depends(require_internal)])
@@ -528,14 +549,23 @@ async def toggle(body: ToggleBody) -> dict:
         if row is None or not row["template_id"]:
             raise HTTPException(status_code=409, detail="no_template")
         await db.execute(
-            "UPDATE presence.users SET enabled = true, updated_at = now(), status_updated_at = now() WHERE discord_id = $1",
+            """UPDATE presence.users
+               SET enabled = true, updated_at = now(), status_updated_at = now(),
+                   status = CASE WHEN status IN ('disabled','error')
+                                 THEN 'pending' ELSE status END,
+                   next_retry_at = NULL, fail_count = 0
+               WHERE discord_id = $1""",
             body.discord_id,
         )
         # Публикация под общим lock: при активном Custom Presence
         # шаблон подавлен (выбор/enable сохранены, REP не списывается
         # повторно — это не новая установка).
         result = await _publish_template(body.discord_id)
-        return {"ok": result["ok"], "error": result.get("error")}
+        return {
+            "ok": result["ok"],
+            "error": result.get("error"),
+            "custom_active": bool(result.get("custom_active")),
+        }
     await presence.disable_user(body.discord_id)
     await db.execute(
         "UPDATE presence.users SET status_updated_at = now() WHERE discord_id = $1",

@@ -336,8 +336,20 @@ class StatusView(discord.ui.LayoutView):
                 await self._replace(i,notice='Действие недоступно.');return
             self.user=await _status(self.discord_id)
             confirmed=_ok(r) and self.user is not None
+            # Custom Presence подавляет шаблон: /publish возвращает
+            # custom_active (или status-ответ показывает живой custom).
+            # Шаблон при этом сохранён (template_id обновлён), но
+            # connected остаётся False — это не «не подтверждено»,
+            # а ожидаемое состояние до остановки custom.
+            custom_active=bool(
+                (r and r[1].get('custom_active'))
+                or (_ok(r)
+                    and (self.user or {}).get('custom_state')
+                        in ('active','publishing','paused_offline')))
             if action=='install' and confirmed and self.user.get('connected') and self.user.get('template_id')==self.selected:
                 notice='Активность установлена · проверь профиль Discord.'
+            elif action=='install' and custom_active:
+                notice='Сейчас активен статус из веб-редактора — оформление сохранено и включится после его остановки.'
             elif action=='disable' and confirmed and self.user.get('enabled') is False:
                 notice='Активность отключена в сервисе.'
             elif action=='revoke' and confirmed and self.user['linked'] is False:
