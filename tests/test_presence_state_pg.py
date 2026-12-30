@@ -81,7 +81,8 @@ async def pg(patched_settings):
 
 @pytest_asyncio.fixture(autouse=True)
 async def clean(pg):
-    for t in ("users", "link_sessions", "events", "kv", "oauth_states"):
+    for t in ("users", "link_sessions", "events", "kv", "oauth_states",
+              "editor_auth", "editor_presence", "install_ops"):
         await pdb.execute(f"DELETE FROM presence.{t}")
     yield
 
@@ -362,3 +363,149 @@ async def test_same_template_keeps_pause_compensation(pg, monkeypatch):
 async def asyncio_sleep(seconds: float) -> None:
     import asyncio
     await asyncio.sleep(seconds)
+
+
+# ---------------------------------------------------------------- publish
+
+
+async def _mk_editor_presence(did: str, state: str = "active") -> None:
+    """Минимальный editor_auth + editor_presence (FK)."""
+    await pdb.execute(
+        """INSERT INTO presence.editor_auth
+             (discord_id, username, access_token, scope)
+           VALUES ($1, 'ed', $2, 'identify')
+           ON CONFLICT (discord_id) DO NOTHING""",
+        did,
+        crypto.encrypt("at-ed-" + did),
+    )
+    await pdb.execute(
+        """INSERT INTO presence.editor_presence
+             (discord_id, config, state)
+           VALUES ($1, '{}'::jsonb, $2)
+           ON CONFLICT (discord_id)
+           DO UPDATE SET state = EXCLUDED.state""",
+        did,
+        state,
+    )
+
+
+async def test_publish_suppressed_by_custom_presence(pg, monkeypatch):
+    """Custom Presence активен: publish сохраняет выбор, но НЕ публикует
+    и возвращает custom_active=True — раньше возвращал ok без флага,
+    а status='disabled' парковал шаблон навсегда."""
+    calls: dict = {}
+
+    async def fail_publish(user, public_url, record=True, invite_url=None):
+        calls["publish_user"] = calls.get("publish_user", 0) + 1
+        return {"ok": True}
+
+    monkeypatch.setattr(pmod, "publish_user", fail_publish)
+    await _mk_user()
+    await pdb.execute(
+        "UPDATE presence.users SET status = 'disabled', enabled = true, "
+        "template_id = 'only_you', next_retry_at = now() + interval '1 day', "
+        "fail_count = 5 WHERE discord_id = $1", DID_A)
+    await _mk_editor_presence(DID_A, "active")
+
+    resp = await internal_router.publish(
+        internal_router.PublishBody(
+            discord_id=DID_A, template_id="heavenly"))
+    assert resp["ok"] is True
+    assert resp["custom_active"] is True
+    assert calls.get("publish_user", 0) == 0
+
+    row = await _row()
+    assert row["template_id"] == "heavenly"
+    assert row["enabled"] is True
+    # Явная установка снимает парковку disabled/error — worker подхватит
+    # шаблон, когда custom завершится.
+    assert row["status"] == "pending"
+    assert row["next_retry_at"] is None
+    assert row["fail_count"] == 0
+
+
+async def test_publish_without_custom_calls_publish_user(pg, monkeypatch):
+    """Без активного custom publish идёт обычным путём."""
+    calls: dict = {}
+
+    async def fake_publish(user, public_url, record=True, invite_url=None):
+        calls["publish_user"] = calls.get("publish_user", 0) + 1
+        return {"ok": True, "error": None}
+
+    monkeypatch.setattr(pmod, "publish_user", fake_publish)
+    await _mk_user()
+    await _mk_editor_presence(DID_A, "idle")
+
+    resp = await internal_router.publish(
+        internal_router.PublishBody(
+            discord_id=DID_A, template_id="heavenly"))
+    assert resp["ok"] is True
+    assert resp["custom_active"] is False
+    assert calls.get("publish_user") == 1
+
+
+async def test_publish_resets_error_status(pg, monkeypatch):
+    """status='error' + будущий next_retry_at: явная установка сбрасывает
+    парковку, чтобы worker мог повторить после custom."""
+    async def fake_publish(user, public_url, record=True, invite_url=None):
+        return {"ok": True, "error": None}
+
+    monkeypatch.setattr(pmod, "publish_user", fake_publish)
+    await _mk_user()
+    await pdb.execute(
+        "UPDATE presence.users SET status = 'error', "
+        "next_retry_at = now() + interval '1 day', fail_count = 5 "
+        "WHERE discord_id = $1", DID_A)
+
+    resp = await internal_router.publish(
+        internal_router.PublishBody(
+            discord_id=DID_A, template_id="heavenly"))
+    assert resp["ok"] is True
+    row = await _row()
+    # Явная установка снимает парковку до 'pending' — реальный
+    # publish_user затем сам выставит 'active'/'error' по результату.
+    assert row["status"] == "pending"
+    assert row["next_retry_at"] is None
+    assert row["fail_count"] == 0
+
+
+async def test_user_status_reports_custom_state(pg):
+    """GET /status возвращает custom_state для честного UX в core."""
+    await _mk_user()
+    await _mk_editor_presence(DID_A, "paused_offline")
+
+    resp = await internal_router.user_status(DID_A)
+    assert resp["custom_state"] == "paused_offline"
+    assert resp["linked"] is True
+
+    await pdb.execute(
+        "DELETE FROM presence.editor_presence WHERE discord_id = $1", DID_A)
+    resp = await internal_router.user_status(DID_A)
+    assert resp["custom_state"] is None
+
+
+async def test_toggle_enable_resets_disabled_status(pg, monkeypatch):
+    """toggle enabled=true на disabled-пользователе: status → pending,
+    publish идёт через _publish_template (custom_active пробрасывается)."""
+    calls: dict = {}
+
+    async def fake_publish(user, public_url, record=True, invite_url=None):
+        calls["publish_user"] = calls.get("publish_user", 0) + 1
+        return {"ok": True, "error": None}
+
+    monkeypatch.setattr(pmod, "publish_user", fake_publish)
+    await _mk_user()
+    await pdb.execute(
+        "UPDATE presence.users SET enabled = false, status = 'disabled' "
+        "WHERE discord_id = $1", DID_A)
+    await _mk_editor_presence(DID_A, "publishing")
+
+    resp = await internal_router.toggle(
+        internal_router.ToggleBody(discord_id=DID_A, enabled=True))
+    assert resp["ok"] is True
+    assert resp["custom_active"] is True
+    assert calls.get("publish_user", 0) == 0
+
+    row = await _row()
+    assert row["enabled"] is True
+    assert row["status"] == "pending"

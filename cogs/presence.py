@@ -31,6 +31,8 @@ STATUS_ART_URL = (f'{_SERVICE_URL}/assets/manga_panel.png'
                   if _SERVICE_URL else '')
 # Пользовательский emoji-префикс описания статус-карточки.
 STATUS_CARD_EMOJI = '<:002_mwhite:1582518913646723133>'
+# Ссылка на веб-редактор Presence (тот же presence-сервис).
+EDITOR_URL = f'{_SERVICE_URL}/editor' if _SERVICE_URL else ''
 
 # custom_id SelectMenu на постоянной карточке — идентификатор
 # структуры StatusCardView при поиске в истории канала.
@@ -334,8 +336,20 @@ class StatusView(discord.ui.LayoutView):
                 await self._replace(i,notice='Действие недоступно.');return
             self.user=await _status(self.discord_id)
             confirmed=_ok(r) and self.user is not None
+            # Custom Presence подавляет шаблон: /publish возвращает
+            # custom_active (или status-ответ показывает живой custom).
+            # Шаблон при этом сохранён (template_id обновлён), но
+            # connected остаётся False — это не «не подтверждено»,
+            # а ожидаемое состояние до остановки custom.
+            custom_active=bool(
+                (r and r[1].get('custom_active'))
+                or (_ok(r)
+                    and (self.user or {}).get('custom_state')
+                        in ('active','publishing','paused_offline')))
             if action=='install' and confirmed and self.user.get('connected') and self.user.get('template_id')==self.selected:
                 notice='Активность установлена · проверь профиль Discord.'
+            elif action=='install' and custom_active:
+                notice='Сейчас активен статус из веб-редактора — оформление сохранено и включится после его остановки.'
             elif action=='disable' and confirmed and self.user.get('enabled') is False:
                 notice='Активность отключена в сервисе.'
             elif action=='revoke' and confirmed and self.user['linked'] is False:
@@ -371,7 +385,7 @@ class StatusCardSelect(discord.ui.Select):
                 description=(f"Используют: {t['users']}" if 'users' in t else None),
                 emoji=emap.get(t['id']))
               for t in catalog['templates']]
-        super().__init__(placeholder=': : : : :',custom_id='st:card:select',options=opts,min_values=1,max_values=1)
+        super().__init__(placeholder='Выбери оформление…',custom_id='st:card:select',options=opts,min_values=1,max_values=1)
 
     async def callback(self, interaction: discord.Interaction):
         values=(interaction.data or {}).get('values') or []
@@ -392,7 +406,7 @@ class StatusCardView(discord.ui.LayoutView):
         c=discord.ui.Container()
         with_users=[t for t in catalog['templates'] if 'users' in t]
         head=(f'{STATUS_HEADING}\n'
-              f'-# Выбери понравившиеся оформление из меню снизу {STATUS_CARD_EMOJI}')
+              f'-# Выбери оформление в меню или собери свой в веб-редакторе {STATUS_CARD_EMOJI}')
         if with_users:
             # total_users — distinct-пользователи с активной сессией
             # из /catalog (включая шаблоны вне текущего каталога);
@@ -400,7 +414,7 @@ class StatusCardView(discord.ui.LayoutView):
             total=catalog.get('total_users')
             if total is None:
                 total=sum(int(t.get('users') or 0) for t in with_users)
-            head+=f'\n-# Участников что уже используют: {total}'
+            head+=f'\n-# Участников с активным статусом: {total}'
         if STATUS_ART_URL:
             c.add_item(discord.ui.Section(
                 discord.ui.TextDisplay(content=head),
@@ -410,6 +424,10 @@ class StatusCardView(discord.ui.LayoutView):
         c.add_item(discord.ui.Separator(visible=True))
         row=discord.ui.ActionRow()
         row.add_item(StatusCardSelect(catalog,emoji_map))
+        if EDITOR_URL:
+            row.add_item(discord.ui.Button(
+                label='Веб-редактор',url=EDITOR_URL,
+                style=discord.ButtonStyle.link))
         c.add_item(row)
         self.add_item(c)
 

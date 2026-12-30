@@ -1,6 +1,5 @@
 import { useEffect, useRef, useState } from "react";
 import {
-  BookmarkPlus,
   Copy,
   Eraser,
   Paperclip,
@@ -37,10 +36,17 @@ import { ImageFitDialog } from "./ImageFitDialog";
 const MAX_FILE_BYTES = 5 * 1024 * 1024;
 const ACCEPTED_TYPES = ["image/png", "image/jpeg", "image/webp"];
 
-/** dataURL → Blob для multipart upload. */
-async function dataUrlToBlob(dataUrl: string): Promise<Blob> {
-  const res = await fetch(dataUrl);
-  return res.blob();
+/** dataURL → Blob для multipart upload.
+ *  НЕ через fetch(dataUrl): CSP connect-src 'self' блокирует data:-URL,
+ *  поэтому декодируем base64 вручную. */
+function dataUrlToBlob(dataUrl: string): Blob {
+  const comma = dataUrl.indexOf(",");
+  const header = dataUrl.slice(0, comma);
+  const mime = /data:([^;,]+)/.exec(header)?.[1] || "image/webp";
+  const bin = atob(dataUrl.slice(comma + 1));
+  const bytes = new Uint8Array(bin.length);
+  for (let i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
+  return new Blob([bytes], { type: mime });
 }
 
 function ImageRow({
@@ -237,7 +243,6 @@ export function ImagesButtonsCard({
     undo: () => void;
     redo: () => void;
     clear: () => void;
-    savePreset: () => void;
     share: () => void;
     copyJson: () => void;
   };
@@ -268,7 +273,7 @@ export function ImagesButtonsCard({
     onProgress: (fraction: number) => void,
   ): Promise<string | null> => {
     try {
-      const blob = await dataUrlToBlob(dataUrl);
+      const blob = dataUrlToBlob(dataUrl);
       const res = await uploadImage(blob, fileName || "image", onProgress);
       if (!res.ok) {
         toast.error(res.message);
@@ -436,7 +441,7 @@ export function ImagesButtonsCard({
           disabled={presenceBusy}
         >
           <Save />
-          Сохранить и обновить статус
+          Сохранить
         </Button>
         <p className="mt-2 text-center text-xs text-muted-foreground">
           {presenceState === "active"
@@ -449,7 +454,7 @@ export function ImagesButtonsCard({
                   ? "Публикация приостановлена: вы не состоите на сервере r!z3."
                   : presenceState === "paused_offline"
                     ? "Статус на паузе — вы офлайн. Возобновится автоматически."
-                    : "Сохраняет карточку и публикует её в Discord."}
+                    : "Сохраняет пресет и устанавливает его как активный статус."}
         </p>
         <div className="mt-4 grid grid-cols-2 gap-2 sm:grid-cols-3">
           <Button
@@ -473,10 +478,6 @@ export function ImagesButtonsCard({
           <Button variant="outline" className="bg-surface" onClick={actions.clear}>
             <Eraser />
             Очистить всё
-          </Button>
-          <Button variant="outline" className="bg-surface" onClick={actions.savePreset}>
-            <BookmarkPlus />
-            Сохранить пресет
           </Button>
           <Button variant="outline" className="bg-surface" onClick={actions.share}>
             <Share2 />
