@@ -1615,7 +1615,7 @@ async def test_sorted_image_locks_no_deadlock(pg, access, patched):
     await _seed_auth(DID)
     _r1, key1, url1 = await _mk_image()
     _r2, key2, url2 = await _mk_image()
-    assert key1 < key2
+    ordered = sorted([key1, key2])
 
     p1 = {
         "config": {
@@ -1632,8 +1632,8 @@ async def test_sorted_image_locks_no_deadlock(pg, access, patched):
         }
     }
     # payload_lock_keys всегда sorted — порядок полей не влияет.
-    assert editor_images.payload_lock_keys(p1) == [key1, key2]
-    assert editor_images.payload_lock_keys(p2) == [key1, key2]
+    assert editor_images.payload_lock_keys(p1) == ordered
+    assert editor_images.payload_lock_keys(p2) == ordered
 
     results = await asyncio.wait_for(
         asyncio.gather(
