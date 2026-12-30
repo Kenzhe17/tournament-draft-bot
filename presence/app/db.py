@@ -157,7 +157,233 @@ ALTER TABLE presence.users
     ADD COLUMN IF NOT EXISTS paused_seconds bigint NOT NULL DEFAULT 0;
 ALTER TABLE presence.users
     ADD COLUMN IF NOT EXISTS paused_at timestamptz;
+
+-- Editor OAuth (Authorization Code + PKCE, scopes identify+guilds).
+-- Одноразовые state: pending -> used атомарным UPDATE, TTL 10 минут.
+CREATE TABLE IF NOT EXISTS presence.editor_oauth_states (
+    state          text PRIMARY KEY,
+    code_verifier  text NOT NULL,
+    expires_at     timestamptz NOT NULL,
+    used           boolean NOT NULL DEFAULT false,
+    created_at     timestamptz NOT NULL DEFAULT now()
+);
+
+-- OAuth-токены Editor (identify+guilds+sdk.social_layer_presence) —
+-- НЕ presence.users: там токены publish-контура /status-flow, контуры
+-- разделены, но оба могут публиковать headless-сессии (общий
+-- advisory lock presence-publish:{discord_id}).
+CREATE TABLE IF NOT EXISTS presence.editor_auth (
+    discord_id        text PRIMARY KEY,
+    username          text NOT NULL DEFAULT '',
+    global_name       text,
+    avatar            text,
+    access_token      text NOT NULL,
+    refresh_token     text,
+    token_expires_at  timestamptz,
+    scope             text NOT NULL DEFAULT '',
+    created_at        timestamptz NOT NULL DEFAULT now(),
+    updated_at        timestamptz NOT NULL DEFAULT now()
+);
+
+-- Серверные сессии Editor: cookie хранит сырой токен, в БД — sha256.
+CREATE TABLE IF NOT EXISTS presence.editor_sessions (
+    token_hash  text PRIMARY KEY,
+    discord_id  text NOT NULL,
+    created_at  timestamptz NOT NULL DEFAULT now(),
+    expires_at  timestamptz NOT NULL,
+    revoked_at  timestamptz
+);
+CREATE INDEX IF NOT EXISTS presence_editor_sessions_user_idx
+    ON presence.editor_sessions (discord_id);
+
+-- Пресеты Editor: до 20 на пользователя (лимит enforced в editor_presets
+-- под advisory lock). config jsonb хранит {"config": PresenceConfig,
+-- "settings": EditorSettings}. FK на editor_auth: при удалении
+-- editor-аккаунта пресеты уходят каскадом — это данные редактора.
+CREATE TABLE IF NOT EXISTS presence.editor_presets (
+    id          uuid PRIMARY KEY DEFAULT gen_random_uuid(),
+    discord_id  text NOT NULL
+        REFERENCES presence.editor_auth (discord_id) ON DELETE CASCADE,
+    name        text NOT NULL,
+    config      jsonb NOT NULL,
+    -- 'private' — только владелец; 'public' — каталог участников.
+    -- DEFAULT 'private': существующие записи НЕ становятся публичными.
+    visibility  text NOT NULL DEFAULT 'private',
+    created_at  timestamptz NOT NULL DEFAULT now(),
+    updated_at  timestamptz NOT NULL DEFAULT now()
+);
+CREATE INDEX IF NOT EXISTS presence_editor_presets_user_idx
+    ON presence.editor_presets (discord_id);
+CREATE INDEX IF NOT EXISTS presence_editor_presets_user_updated_idx
+    ON presence.editor_presets (discord_id, updated_at DESC);
+-- Для существующих таблиц: колонка + CHECK + индекс (идемпотентно).
+ALTER TABLE presence.editor_presets
+    ADD COLUMN IF NOT EXISTS visibility text NOT NULL DEFAULT 'private';
+ALTER TABLE presence.editor_presets
+    DROP CONSTRAINT IF EXISTS editor_presets_visibility_check;
+ALTER TABLE presence.editor_presets
+    ADD CONSTRAINT editor_presets_visibility_check
+    CHECK (visibility IN ('private', 'public'));
+CREATE INDEX IF NOT EXISTS presence_editor_presets_public_idx
+    ON presence.editor_presets (updated_at DESC)
+    WHERE visibility = 'public';
+
+-- Custom Presence Editor: применённая пользователем конфигурация и
+-- состояние headless-сессии. config — {"config","settings"} как у
+-- пресетов; activity — последний resolved Discord payload (аудит).
+-- session_token хранится зашифрованным (Fernet). version растёт при
+-- каждой смене config_hash; published_version — что реально ушло в
+-- Discord. state: idle|publishing|active|failed|boost_lost|
+-- paused_offline. 'boost_lost' — legacy-имя: потеря member-доступа
+-- (подтверждённый not_member); буст больше не влияет на доступ.
+CREATE TABLE IF NOT EXISTS presence.editor_presence (
+    discord_id        text PRIMARY KEY
+        REFERENCES presence.editor_auth (discord_id) ON DELETE CASCADE,
+    config            jsonb NOT NULL,
+    activity          jsonb,
+    state             text NOT NULL DEFAULT 'idle'
+        CHECK (state IN ('idle','publishing','active','failed',
+                         'boost_lost','paused_offline')),
+    session_token     text,
+    session_at        timestamptz,
+    timer_started_at  timestamptz,
+    version           bigint NOT NULL DEFAULT 0,
+    published_version bigint,
+    config_hash       text,
+    last_error        text,
+    fail_count        integer NOT NULL DEFAULT 0,
+    next_retry_at     timestamptz,
+    last_boost_check_at timestamptz,
+    boost_status      text,
+    created_at        timestamptz NOT NULL DEFAULT now(),
+    updated_at        timestamptz NOT NULL DEFAULT now()
+);
+-- CHECK constraint расширяем миграцией: 'paused_offline' — пауза
+-- по offline-событию presence-state (отличается от 'idle' = явный
+-- Stop и 'boost_lost' = потеря member-доступа). Идемпотентно: drop+add.
+ALTER TABLE presence.editor_presence
+    DROP CONSTRAINT IF EXISTS editor_presence_state_check;
+ALTER TABLE presence.editor_presence
+    ADD CONSTRAINT editor_presence_state_check
+    CHECK (state IN ('idle','publishing','active','failed',
+                     'boost_lost','paused_offline'));
+
+-- Пользовательские изображения Editor (Large/Small Image).
+-- storage_key — плоское случайное имя в image_store (не путь);
+-- url — публичный URL, который Discord использует в activity assets.
+-- FK на editor_auth: при удалении editor-аккаунта файлы-метаданные
+-- уходят каскадом (сами blob'ы чистятся best-effort при delete).
+CREATE TABLE IF NOT EXISTS presence.editor_images (
+    id           uuid PRIMARY KEY DEFAULT gen_random_uuid(),
+    discord_id   text NOT NULL
+        REFERENCES presence.editor_auth (discord_id) ON DELETE CASCADE,
+    storage_key  text NOT NULL UNIQUE,
+    url          text NOT NULL,
+    file_name    text NOT NULL,
+    mime_type    text NOT NULL,
+    size_bytes   bigint NOT NULL,
+    width        integer NOT NULL,
+    height       integer NOT NULL,
+    created_at   timestamptz NOT NULL DEFAULT now()
+);
+CREATE INDEX IF NOT EXISTS presence_editor_images_user_idx
+    ON presence.editor_images (discord_id, created_at DESC);
+
+-- Очередь зачистки клонов изображений при неудачном копировании
+-- пресета (all-or-nothing rollback из 6.4). Строка появляется,
+-- только если немедленный откат (DELETE строки + store.delete)
+-- завершился частичным сбоем: worker подбирает due-записи с
+-- bounded backoff. image_row_id NULL — blob без строки БД
+-- (INSERT editor_images упал, blob уже записан).
+-- state: pending | done | failed (terminal после MAX_ATTEMPTS —
+-- наблюдаемо через last_error/логи, ручное вмешательство).
+-- FK на editor_auth нет намеренно: discord_id — информационный
+-- контекст владельца; каскадное удаление аккаунта не должно
+-- стирать durable-задачи очистки хранилища.
+CREATE TABLE IF NOT EXISTS presence.editor_image_cleanup (
+    id            uuid PRIMARY KEY DEFAULT gen_random_uuid(),
+    discord_id    text NOT NULL,
+    storage_key   text NOT NULL UNIQUE,
+    image_row_id  uuid,
+    attempts      integer NOT NULL DEFAULT 0,
+    next_retry_at timestamptz NOT NULL DEFAULT now(),
+    last_error    text,
+    state         text NOT NULL DEFAULT 'pending',
+    -- Durable claim/lease (6.5.1): 'processing' + claim_token +
+    -- lease_until делают захват атомарным и восстановимым после
+    -- падения worker'а. claim_token привязывает finish/retry к
+    -- конкретному захвату — устаревший worker не перезапишет
+    -- результат нового.
+    claim_token   uuid,
+    claimed_at    timestamptz,
+    lease_until   timestamptz,
+    created_at    timestamptz NOT NULL DEFAULT now(),
+    updated_at    timestamptz NOT NULL DEFAULT now()
+);
+CREATE INDEX IF NOT EXISTS presence_editor_image_cleanup_due_idx
+    ON presence.editor_image_cleanup (next_retry_at)
+    WHERE state = 'pending';
+CREATE INDEX IF NOT EXISTS presence_editor_image_cleanup_lease_idx
+    ON presence.editor_image_cleanup (lease_until)
+    WHERE state = 'processing';
+-- Для существующих таблиц: lease-колонки (идемпотентно).
+ALTER TABLE presence.editor_image_cleanup
+    ADD COLUMN IF NOT EXISTS claim_token uuid;
+ALTER TABLE presence.editor_image_cleanup
+    ADD COLUMN IF NOT EXISTS claimed_at timestamptz;
+ALTER TABLE presence.editor_image_cleanup
+    ADD COLUMN IF NOT EXISTS lease_until timestamptz;
+
+-- Auto-switch Presets: автоматическое применение пресетов по
+-- времени/дням в timezone пользователя. rules jsonb — упорядоченный
+-- список {preset_id, start, end (минуты), days[0..6]}; порядок
+-- массива = приоритет. fallback_preset_id — пресет по умолчанию.
+-- active_preset_id — что сейчас применено автоматикой (для UI).
+-- manual_override — ручной Apply/Stop приостановил автоматизацию до
+-- повторного сохранения настроек.
+CREATE TABLE IF NOT EXISTS presence.editor_autoswitch (
+    discord_id        text PRIMARY KEY
+        REFERENCES presence.editor_auth (discord_id) ON DELETE CASCADE,
+    enabled           boolean NOT NULL DEFAULT false,
+    timezone          text NOT NULL DEFAULT 'UTC',
+    fallback_preset_id uuid,
+    rules             jsonb NOT NULL DEFAULT '[]'::jsonb,
+    active_preset_id  uuid,
+    manual_override   boolean NOT NULL DEFAULT false,
+    created_at        timestamptz NOT NULL DEFAULT now(),
+    updated_at        timestamptz NOT NULL DEFAULT now()
+);
 """
+
+
+# Одноразовая миграция access-модели 6.1: пользователи, припаркованные
+# в 'boost_lost' по старой модели (потеря буста), переведены в
+# 'paused_offline' — resume-able state из worker due-выборки.
+# При следующем тике _access_gate перепроверит member-доступ:
+# участник → репаблиш, покинувший сервер → обратно в 'boost_lost',
+# check_failed → пауза сохраняется. config/timer_started_at не трогаем.
+# Флаг в presence.kv делает миграцию одноразовой и идемпотентной:
+# новые 'boost_lost' (реальный not_member) повторно не трогаются.
+_ACCESS_V2_MIGRATION_KEY = "editor_access_v2_migrated"
+
+
+async def _migrate_editor_access_v2() -> None:
+    flag = await fetch_val(
+        "SELECT value FROM presence.kv WHERE key = $1",
+        _ACCESS_V2_MIGRATION_KEY,
+    )
+    if flag is not None:
+        return
+    result = await execute(
+        """UPDATE presence.editor_presence
+           SET state = 'paused_offline',
+               last_error = 'offline_paused',
+               next_retry_at = NULL,
+               updated_at = now()
+           WHERE state = 'boost_lost'"""
+    )
+    await kv_set(_ACCESS_V2_MIGRATION_KEY, True)
+    logger.info("editor access v2 migration applied: %s", result)
 
 
 async def init() -> None:
@@ -167,6 +393,7 @@ async def init() -> None:
     _pool = await asyncpg.create_pool(SETTINGS.database_url, min_size=1, max_size=5)
     async with _pool.acquire() as conn:
         await conn.execute(SCHEMA_SQL)
+    await _migrate_editor_access_v2()
     logger.info("presence db schema ready")
 
 

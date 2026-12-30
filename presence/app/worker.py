@@ -6,7 +6,8 @@ import asyncio
 import logging
 import time
 
-from . import catalog, db, discord_api, presence
+from . import (catalog, db, discord_api, editor_autoswitch,
+               editor_images, editor_publisher, presence)
 from .config import SETTINGS
 
 logger = logging.getLogger(__name__)
@@ -51,6 +52,13 @@ async def _poll_invite_uses() -> None:
 
 async def _tick() -> None:
     await db.kv_set("worker_last_tick", {"at": time.time()})
+    # Зачистка клонов изображений после неудачного copy пресета
+    # (6.5): durable-очередь, идемпотентно, bounded backoff.
+    # Независима от kill-switch — это гигиена хранилища, не publish.
+    try:
+        await editor_images.sweep_image_cleanup()
+    except Exception:  # noqa: BLE001
+        logger.exception("editor image cleanup sweep failed")
     if SETTINGS.kill_switch or await db.kv_get("kill_switch", False):
         return
     # гигиена: просроченные oauth-состояния
@@ -93,10 +101,57 @@ async def _tick() -> None:
              AND (next_retry_at IS NULL OR next_retry_at < now())
              AND (status <> 'error' OR next_retry_at < now())"""
     )
+    # Custom Presence (editor): активные строки подавляют template
+    # lifecycle для того же discord_id — шаблон сохраняется в
+    # users.template_id, но не публикуется, пока custom "владеет"
+    # присутствием. 'failed' custom шаблон НЕ подавляет: публикация
+    # шаблона и retry custom идут независимо, последний успех побеждает.
+    try:
+        custom_active = {
+            r["discord_id"]
+            for r in await db.fetch_all(
+                """SELECT discord_id FROM presence.editor_presence
+                   WHERE state = ANY($1::text[])""",
+                list(editor_publisher.CUSTOM_SUPPRESS_STATES),
+            )
+        }
+    except Exception:  # noqa: BLE001
+        logger.exception("editor_presence suppress query failed")
+        custom_active = set()
+    if custom_active:
+        rows = [r for r in rows if r["discord_id"] not in custom_active]
+
+    # Custom heartbeat: due-строки editor_presence. heartbeat_presence
+    # сам берёт advisory lock, перепроверяет due, делает access re-check
+    # и репаблишит через editor_publisher.
+    try:
+        custom_rows = await db.fetch_all(
+            """SELECT discord_id FROM presence.editor_presence
+               WHERE (state = 'active'
+                      AND (session_at IS NULL
+                           OR session_at < now() - interval '14 minutes'
+                           OR (next_retry_at IS NOT NULL
+                               AND next_retry_at < now())))
+                  OR (state = 'failed'
+                      AND (next_retry_at IS NULL OR next_retry_at < now()))
+                  OR state = 'paused_offline'
+                  OR (state = 'publishing'
+                      AND updated_at < now() - interval '10 minutes')
+               ORDER BY session_at NULLS FIRST
+               LIMIT 200"""
+        )
+    except Exception:  # noqa: BLE001
+        logger.exception("editor_presence due query failed")
+        custom_rows = []
+
     seen = {r["discord_id"] for r in rows}
     now_ts = time.time()
     for r in progress_rows:
-        if r["discord_id"] in seen or r["session_at"] is None:
+        if (
+            r["discord_id"] in seen
+            or r["discord_id"] in custom_active
+            or r["session_at"] is None
+        ):
             continue
         tpl = catalog.get(r.get("template_id"))
         if tpl.timer != "progress" or not tpl.timer_duration_secs:
@@ -116,14 +171,92 @@ async def _tick() -> None:
     async def _one(row) -> None:
         async with sem:
             try:
-                await presence.publish_user(
-                    dict(row), SETTINGS.public_url, record=False,
-                    invite_url=await _refresh_invite_link(),
-                )
+                # Template publish под общим advisory lock —
+                # сериализуется с custom apply/stop/heartbeat и
+                # internal publish. Под замком перепроверяем suppress
+                # и свежесть строки: custom мог быть применён или
+                # пользователь ушёл на паузу после выборки.
+                discord_id = row["discord_id"]
+                lock_key = f"presence-publish:{discord_id}"
+                pool = db.pool()
+                async with pool.acquire() as conn:
+                    await conn.execute(
+                        "SELECT pg_advisory_lock(hashtext($1)::bigint)",
+                        lock_key,
+                    )
+                    try:
+                        custom_state = await conn.fetchval(
+                            "SELECT state FROM presence.editor_presence "
+                            "WHERE discord_id = $1",
+                            discord_id,
+                        )
+                        if custom_state in editor_publisher.CUSTOM_SUPPRESS_STATES:
+                            return
+                        fresh = await conn.fetchrow(
+                            "SELECT * FROM presence.users WHERE discord_id = $1",
+                            discord_id,
+                        )
+                        if (
+                            fresh is None
+                            or not fresh["enabled"]
+                            or fresh["status"] == "disabled"
+                            or fresh["paused_at"] is not None
+                        ):
+                            return
+                        await presence.publish_user(
+                            dict(fresh), SETTINGS.public_url, record=False,
+                            invite_url=await _refresh_invite_link(),
+                        )
+                    finally:
+                        await conn.execute(
+                            "SELECT pg_advisory_unlock(hashtext($1)::bigint)",
+                            lock_key,
+                        )
             except Exception:  # noqa: BLE001
                 logger.exception("publish failed for %s", row["discord_id"])
 
-    await asyncio.gather(*(_one(r) for r in rows))
+    # Auto-switch Presets: до heartbeat — если пресет сменился,
+    # heartbeat в этом же тике увидит свежую session_at и не будет
+    # репаблишить устаревший конфиг второй раз.
+    try:
+        auto_ids = await editor_autoswitch.due_discord_ids()
+    except Exception:  # noqa: BLE001
+        logger.exception("autoswitch due query failed")
+        auto_ids = []
+
+    try:
+        custom_invite = (
+            await _refresh_invite_link() if (custom_rows or auto_ids) else None
+        )
+    except Exception:  # noqa: BLE001
+        logger.exception("invite refresh for custom presence failed")
+        custom_invite = None
+
+    async def _auto_one(discord_id: str) -> None:
+        async with sem:
+            try:
+                await editor_autoswitch.maybe_switch(discord_id, custom_invite)
+            except Exception:  # noqa: BLE001
+                logger.exception("autoswitch failed for %s", discord_id)
+
+    if auto_ids:
+        await asyncio.gather(*(_auto_one(d) for d in auto_ids))
+
+    async def _custom_one(row) -> None:
+        async with sem:
+            try:
+                await editor_publisher.heartbeat_presence(
+                    row["discord_id"], custom_invite
+                )
+            except Exception:  # noqa: BLE001
+                logger.exception(
+                    "custom presence heartbeat failed for %s", row["discord_id"]
+                )
+
+    await asyncio.gather(
+        *(_one(r) for r in rows),
+        *(_custom_one(r) for r in custom_rows),
+    )
 
 
 async def _loop() -> None:

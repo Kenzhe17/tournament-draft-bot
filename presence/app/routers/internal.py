@@ -12,7 +12,7 @@ from datetime import UTC, datetime, timedelta
 from fastapi import APIRouter, Depends, Header, HTTPException
 from pydantic import BaseModel, Field
 
-from .. import catalog, db, discord_api, presence
+from .. import catalog, db, discord_api, editor_publisher, presence
 from ..config import SETTINGS
 from ..worker import _refresh_invite_link
 
@@ -72,6 +72,42 @@ class PresenceStateBulkBody(BaseModel):
     states: dict[str, bool] = Field(max_length=5000)
 
 
+async def _publish_template(discord_id: str) -> dict:
+    """Публикация шаблона под общим advisory lock.
+
+    Сериализуется с custom apply/stop/heartbeat и internal publish.
+    Если у пользователя активный Custom Presence — шаблон НЕ
+    публикуется (выбор сохраняется, custom имеет приоритет).
+    """
+    lock_key = f"presence-publish:{discord_id}"
+    pool = db.pool()
+    async with pool.acquire() as conn:
+        await conn.execute(
+            "SELECT pg_advisory_lock(hashtext($1)::bigint)", lock_key
+        )
+        try:
+            custom_state = await conn.fetchval(
+                "SELECT state FROM presence.editor_presence "
+                "WHERE discord_id = $1",
+                discord_id,
+            )
+            if custom_state in editor_publisher.CUSTOM_SUPPRESS_STATES:
+                return {"ok": True, "error": None}
+            row = await conn.fetchrow(
+                "SELECT * FROM presence.users WHERE discord_id = $1",
+                discord_id,
+            )
+            if row is None:
+                return {"ok": False, "error": "not_connected"}
+            return await presence.publish_user(
+                dict(row), SETTINGS.public_url,
+                invite_url=await _refresh_invite_link())
+        finally:
+            await conn.execute(
+                "SELECT pg_advisory_unlock(hashtext($1)::bigint)", lock_key
+            )
+
+
 async def _apply_online_state(discord_id: str, online: bool,
                               *, republish: bool = False) -> None:
     """Перевести пользователя в online/offline с точки зрения таймера.
@@ -79,13 +115,33 @@ async def _apply_online_state(discord_id: str, online: bool,
     Оффлайн: фиксируем paused_at (если ещё не на паузе) и удаляем
     headless-сессию — активность пропадает. Онлайн: закрываем паузу
     (paused_seconds += длительность) и по запросу сразу републикуем.
+    Custom Presence подчиняется тому же lifecycle: оффлайн удаляет
+    его сессию (state → paused_offline, конфиг и timer_started_at
+    сохраняются), онлайн автоматически возобновляет его через
+    heartbeat_presence с access-check — до template republish.
     """
     row = await db.fetch_one(
         "SELECT * FROM presence.users WHERE discord_id = $1", discord_id
     )
     if row is None:
+        # Пользователь может существовать только в editor-контуре:
+        # offline → пауза custom, online → resume paused_offline
+        # (force_online: само событие — сигнал онлайна).
+        # Маркер offline ставится БЕЗ advisory lock — publish-пути
+        # видят его сразу, даже пока ждут Discord API.
+        if online:
+            await editor_publisher.mark_online(discord_id)
+            await editor_publisher.heartbeat_presence(
+                discord_id, await _refresh_invite_link(), force_online=True
+            )
+        else:
+            await editor_publisher.mark_offline(discord_id)
+            await editor_publisher.pause_for_offline(discord_id)
         return
     if not online:
+        # Маркер — до любых lock'ов: in-flight publish увидит offline
+        # сразу после ответа Discord API и не запишет 'active'.
+        await editor_publisher.mark_offline(discord_id)
         if row["paused_at"] is None:
             await db.execute(
                 "UPDATE presence.users SET paused_at = now(), "
@@ -97,7 +153,11 @@ async def _apply_online_state(discord_id: str, online: bool,
                 discord_id))
         if row["session_token"]:
             await presence.drop_session(dict(row))
+        await editor_publisher.pause_for_offline(discord_id)
         return
+    # Online: маркер снимаем до resume/republish — publish-пути
+    # больше не считают пользователя offline.
+    await editor_publisher.mark_online(discord_id)
     if row["paused_at"] is not None:
         await db.execute(
             """UPDATE presence.users
@@ -109,14 +169,29 @@ async def _apply_online_state(discord_id: str, online: bool,
         )
     if not republish:
         return
+    # Custom resume имеет приоритет над template republish: если custom
+    # на паузе — сначала пробуем восстановить его (под общим lock,
+    # с access-check). Успех → state active и _publish_template
+    # подавится; check_failed/boost_lost → template решает сам
+    # (paused_offline тоже suppress — custom повторит позже).
+    try:
+        custom_state = await db.fetch_val(
+            "SELECT state FROM presence.editor_presence "
+            "WHERE discord_id = $1",
+            discord_id,
+        )
+        if custom_state == "paused_offline":
+            await editor_publisher.heartbeat_presence(
+                discord_id, await _refresh_invite_link(), force_online=True
+            )
+    except Exception:  # noqa: BLE001
+        logger.exception("custom resume failed for %s", discord_id)
     fresh = dict(await db.fetch_one(
         "SELECT * FROM presence.users WHERE discord_id = $1", discord_id))
     if (fresh.get("enabled") and fresh.get("status") != "disabled"
             and fresh.get("template_id")
             and not await presence.kill_switch_enabled()):
-        await presence.publish_user(
-            fresh, SETTINGS.public_url,
-            invite_url=await _refresh_invite_link())
+        await _publish_template(discord_id)
 
 
 @router.post("/presence-state", dependencies=[Depends(require_internal)])
@@ -408,9 +483,20 @@ async def publish(body: PublishBody) -> dict:
             user = dict(await lock_conn.fetchrow(
                 "SELECT * FROM presence.users WHERE discord_id = $1", body.discord_id
             ))
-            result = await presence.publish_user(
-                user, SETTINGS.public_url, invite_url=await _refresh_invite_link()
+            # Custom Presence имеет приоритет: выбор шаблона сохраняется
+            # (template_id уже обновлён выше), но headless-публикация
+            # шаблона подавляется, пока custom active/publishing.
+            custom_state = await lock_conn.fetchval(
+                "SELECT state FROM presence.editor_presence "
+                "WHERE discord_id = $1",
+                body.discord_id,
             )
+            if custom_state in editor_publisher.CUSTOM_SUPPRESS_STATES:
+                result = {"ok": True, "error": None}
+            else:
+                result = await presence.publish_user(
+                    user, SETTINGS.public_url, invite_url=await _refresh_invite_link()
+                )
         finally:
             await lock_conn.execute(
                 "SELECT pg_advisory_unlock(hashtext($1)::bigint)", lock_key
@@ -445,11 +531,11 @@ async def toggle(body: ToggleBody) -> dict:
             "UPDATE presence.users SET enabled = true, updated_at = now(), status_updated_at = now() WHERE discord_id = $1",
             body.discord_id,
         )
-        user = dict(await db.fetch_one(
-            "SELECT * FROM presence.users WHERE discord_id = $1", body.discord_id
-        ))
-        result = await presence.publish_user(user, SETTINGS.public_url, invite_url=await _refresh_invite_link())
-        return {"ok": result["ok"], "error": result["error"]}
+        # Публикация под общим lock: при активном Custom Presence
+        # шаблон подавлен (выбор/enable сохранены, REP не списывается
+        # повторно — это не новая установка).
+        result = await _publish_template(body.discord_id)
+        return {"ok": result["ok"], "error": result.get("error")}
     await presence.disable_user(body.discord_id)
     await db.execute(
         "UPDATE presence.users SET status_updated_at = now() WHERE discord_id = $1",
