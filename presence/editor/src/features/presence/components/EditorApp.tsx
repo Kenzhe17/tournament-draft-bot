@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { LogIn, LogOut, ShieldAlert } from "lucide-react";
+import { Globe, Lock, LogIn, LogOut, ShieldAlert } from "lucide-react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import {
@@ -11,7 +11,6 @@ import {
   DialogTitle,
 } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
-import { Switch } from "@/components/ui/switch";
 import {
   AlertDialog,
   AlertDialogAction,
@@ -70,7 +69,7 @@ import { TimestampsDialog } from "./TimestampsDialog";
 const STEPS = [
   { title: "Подключите Discord", text: "Вход через Discord — в правом верхнем углу." },
   { title: "Оформите карточку", text: "Название, картинки, таймер и кнопки." },
-  { title: "Сохраните", text: "Сохраните карточку и включите статус." },
+  { title: "Сохраните", text: "Одна кнопка сохранит пресет и включит статус." },
 ];
 
 type NameDialog = { mode: "create" } | { mode: "rename"; id: string } | null;
@@ -91,7 +90,10 @@ export function EditorApp() {
   const [tool, setTool] = useState<Tool | null>(null);
   const [nameDialog, setNameDialog] = useState<NameDialog>(null);
   const [presetName, setPresetName] = useState("");
-  const [presetVisibility, setPresetVisibility] = useState<PresetVisibility>("private");
+  const [saveDialog, setSaveDialog] = useState<{
+    name: string;
+    visibility: PresetVisibility;
+  } | null>(null);
   const [confirmUpdate, setConfirmUpdate] = useState<Preset | null>(null);
   const [presence, setPresence] = useState<PresenceStatus | null>(null);
   const [presenceBusy, setPresenceBusy] = useState(false);
@@ -293,53 +295,6 @@ export function EditorApp() {
     toast.message("Вы вышли из аккаунта");
   };
 
-  const save = async () => {
-    if (locked) {
-      toast.error(lockMessage());
-      return;
-    }
-    if (!guard()) return;
-    if (presenceBusy) return;
-    setPresenceBusy(true);
-    try {
-      const now = Date.now();
-      setAnchor(now);
-      if (!saveDraft(state)) {
-        toast.error("Не удалось сохранить: хранилище браузера переполнено");
-        return;
-      }
-      const result = await publishPresence(config, settings);
-      if (result.ok) {
-        setPresence((p) => ({
-          state: result.state,
-          version: p?.version ?? 0,
-          publishedVersion: p?.publishedVersion ?? null,
-          lastError: null,
-          sessionAt: p?.sessionAt ?? null,
-          updatedAt: new Date().toISOString(),
-          boostStatus: p?.boostStatus ?? null,
-        }));
-        toast.success(
-          result.state === "active"
-            ? "Статус обновлён в Discord"
-            : "Статус применён — Discord ещё не подтвердил",
-        );
-        void getPresenceState().then(setPresence);
-        void refreshAutoSwitch();
-      } else {
-        toast.error(result.message, {
-          description:
-            result.reason === "reauthorization_required"
-              ? "Выйдите и войдите через Discord заново."
-              : undefined,
-        });
-        if (result.reason === "unauthorized") refreshSession();
-      }
-    } finally {
-      setPresenceBusy(false);
-    }
-  };
-
   const stopCustomPresence = async () => {
     if (locked || presenceBusy) return;
     setPresenceBusy(true);
@@ -390,45 +345,129 @@ export function EditorApp() {
     if (error === "unauthorized") refreshSession();
   };
 
-  const openCreate = () => {
+  const openSaveDialog = () => {
+    if (presetBusy || presenceBusy) return;
     if (locked) {
       toast.error(lockMessage());
       return;
     }
     if (!guard()) return;
-    if (presets.length >= presetMax) {
+    const target = presets.find((p) => p.id === activePresetId);
+    if (!target && presets.length >= presetMax) {
       toast.error(`Можно сохранить не больше ${presetMax} пресетов`);
       return;
     }
-    setPresetName(config.name.trim().slice(0, 60));
-    setPresetVisibility("private");
-    setNameDialog({ mode: "create" });
+    setSaveDialog({
+      name: (target?.name ?? config.name).trim().slice(0, 60),
+      visibility: target?.visibility ?? "private",
+    });
+  };
+
+  // Единый сценарий «Сохранить»: пресет (создание или обновление активного)
+  // + установка статуса. Повторное нажатие обновляет тот же пресет —
+  // дубликаты не создаются, т.к. activePresetId выставляется сразу после
+  // успешного create/update.
+  const confirmSaveAndInstall = async () => {
+    if (!saveDialog || presetBusy) return;
+    const name = saveDialog.name.trim();
+    const visibility = saveDialog.visibility;
+    if (!name) {
+      toast.error("Введите название пресета");
+      return;
+    }
+    if (locked) {
+      toast.error(lockMessage());
+      return;
+    }
+    if (!guard()) return;
+    const target = presets.find((p) => p.id === activePresetId);
+    if (!target && presets.length >= presetMax) {
+      toast.error(`Можно сохранить не больше ${presetMax} пресетов`);
+      return;
+    }
+    setPresetBusy(true);
+    try {
+      const now = Date.now();
+      setAnchor(now);
+      if (!saveDraft(state)) {
+        toast.error("Не удалось сохранить: хранилище браузера переполнено");
+        return;
+      }
+      let presetId: string;
+      let presetTitle: string;
+      if (target) {
+        const update: Parameters<typeof updatePreset>[1] = {
+          config,
+          settings,
+          visibility,
+        };
+        if (name !== target.name) update.name = name;
+        const r = await updatePreset(target.id, update);
+        if (!r.ok) {
+          presetFail(r.error, r.message);
+          return;
+        }
+        presetId = r.preset.id;
+        presetTitle = r.preset.name;
+        setPresets((prev) => prev.map((p) => (p.id === presetId ? toPreset(r.preset) : p)));
+      } else {
+        const r = await createPreset(name, config, settings, visibility);
+        if (!r.ok) {
+          presetFail(r.error, r.message);
+          return;
+        }
+        presetId = r.preset.id;
+        presetTitle = r.preset.name;
+        await refreshPresets();
+      }
+      setActivePresetId(presetId);
+      setSaveDialog(null);
+      const result = await publishPresence(config, settings);
+      if (result.ok) {
+        setPresence((p) => ({
+          state: result.state,
+          version: p?.version ?? 0,
+          publishedVersion: p?.publishedVersion ?? null,
+          lastError: null,
+          sessionAt: p?.sessionAt ?? null,
+          updatedAt: new Date().toISOString(),
+          boostStatus: p?.boostStatus ?? null,
+        }));
+        toast.success(
+          result.state === "active"
+            ? `«${presetTitle}» сохранён — статус обновлён в Discord`
+            : `«${presetTitle}» сохранён — статус отправлен на публикацию`,
+        );
+        void getPresenceState().then(setPresence);
+        void refreshAutoSwitch();
+      } else {
+        toast.error(`Пресет «${presetTitle}» сохранён, но статус не применился`, {
+          description:
+            result.message +
+            (result.reason === "reauthorization_required"
+              ? " Выйдите и войдите через Discord заново."
+              : ""),
+        });
+        if (result.reason === "unauthorized") refreshSession();
+      }
+    } finally {
+      setPresetBusy(false);
+    }
   };
 
   const submitName = async () => {
     const name = presetName.trim();
-    if (!name || !nameDialog || presetBusy) return;
+    if (!name || nameDialog?.mode !== "rename" || presetBusy) return;
     setPresetBusy(true);
     try {
-      if (nameDialog.mode === "create") {
-        const r = await createPreset(name, config, settings, presetVisibility);
-        if (!r.ok) {
-          presetFail(r.error, r.message);
-          return;
-        }
-        await refreshPresets();
-        setActivePresetId(r.preset.id);
-        toast.success(`Пресет «${name}» сохранён`);
-      } else {
-        const id = nameDialog.id;
-        const r = await updatePreset(id, { name });
-        if (!r.ok) {
-          presetFail(r.error, r.message);
-          return;
-        }
-        setPresets((prev) => prev.map((p) => (p.id === id ? toPreset(r.preset) : p)));
-        toast.success("Пресет переименован");
+      const id = nameDialog.id;
+      const r = await updatePreset(id, { name });
+      if (!r.ok) {
+        presetFail(r.error, r.message);
+        return;
       }
+      setPresets((prev) => prev.map((p) => (p.id === id ? toPreset(r.preset) : p)));
+      toast.success("Пресет переименован");
       setNameDialog(null);
     } finally {
       setPresetBusy(false);
@@ -646,16 +685,15 @@ export function EditorApp() {
               canUndo={canUndo}
               canRedo={canRedo}
               presenceState={presence?.state ?? null}
-              presenceBusy={presenceBusy}
+              presenceBusy={presenceBusy || presetBusy}
               patch={patch}
               patchSettings={patchSettings}
               actions={{
-                save: () => void save(),
+                save: openSaveDialog,
                 stop: () => void stopCustomPresence(),
                 undo,
                 redo,
                 clear,
-                savePreset: openCreate,
                 share,
                 copyJson,
               }}
@@ -672,7 +710,7 @@ export function EditorApp() {
                 activeId={activePresetId}
                 max={presetMax}
                 busy={presetBusy}
-                onCreate={openCreate}
+                onCreate={openSaveDialog}
                 onLoad={(id) => void loadPreset(id)}
                 onUpdate={askUpdatePreset}
                 onRename={(id) => {
@@ -732,6 +770,86 @@ export function EditorApp() {
         </AlertDialogContent>
       </AlertDialog>
 
+      <Dialog
+        open={saveDialog !== null}
+        onOpenChange={(o) => {
+          if (!o && !presetBusy) setSaveDialog(null);
+        }}
+      >
+        <DialogContent className="max-w-sm">
+          <form
+            className="space-y-4"
+            onSubmit={(e) => {
+              e.preventDefault();
+              void confirmSaveAndInstall();
+            }}
+          >
+            <DialogHeader>
+              <DialogTitle>Сохранить статус</DialogTitle>
+              <DialogDescription>
+                Карточка сохранится пресетом и сразу установится как активный статус.
+              </DialogDescription>
+            </DialogHeader>
+            <Input
+              autoFocus
+              aria-label="Имя пресета"
+              placeholder="Например: Турнир"
+              maxLength={60}
+              value={saveDialog?.name ?? ""}
+              onChange={(e) => setSaveDialog((d) => (d ? { ...d, name: e.target.value } : d))}
+            />
+            <div
+              className="grid grid-cols-2 gap-2"
+              role="radiogroup"
+              aria-label="Видимость пресета"
+            >
+              {(
+                [
+                  { value: "private", label: "Только для меня", icon: Lock },
+                  { value: "public", label: "Для всех", icon: Globe },
+                ] as const
+              ).map(({ value, label, icon: Icon }) => {
+                const active = saveDialog?.visibility === value;
+                return (
+                  <button
+                    key={value}
+                    type="button"
+                    role="radio"
+                    aria-checked={active}
+                    disabled={presetBusy}
+                    onClick={() => setSaveDialog((d) => (d ? { ...d, visibility: value } : d))}
+                    className={`flex items-center justify-center gap-1.5 rounded-lg border px-3 py-2 text-sm font-semibold transition-colors ${
+                      active
+                        ? "border-primary bg-primary/10 text-primary"
+                        : "bg-surface text-muted-foreground hover:bg-accent hover:text-foreground"
+                    }`}
+                  >
+                    <Icon className="size-4" aria-hidden />
+                    {label}
+                  </button>
+                );
+              })}
+            </div>
+            <p className="text-xs text-muted-foreground">
+              «Для всех» — пресет появится в разделе «Кастомки» для участников сервера.
+            </p>
+            <DialogFooter>
+              <Button
+                type="button"
+                variant="outline"
+                onClick={() => setSaveDialog(null)}
+                disabled={presetBusy}
+              >
+                Отмена
+              </Button>
+              <Button type="submit" disabled={presetBusy || !saveDialog?.name.trim()}>
+                {presetBusy ? "Сохраняем…" : "Сохранить и установить"}
+              </Button>
+            </DialogFooter>
+          </form>
+        </DialogContent>
+      </Dialog>
+
       <Dialog open={nameDialog !== null} onOpenChange={(o) => !o && setNameDialog(null)}>
         <DialogContent className="max-w-sm">
           <form
@@ -742,14 +860,8 @@ export function EditorApp() {
             }}
           >
             <DialogHeader>
-              <DialogTitle>
-                {nameDialog?.mode === "rename" ? "Переименовать пресет" : "Новый пресет"}
-              </DialogTitle>
-              <DialogDescription>
-                {nameDialog?.mode === "rename"
-                  ? "Введите новое имя пресета."
-                  : "Текущая карточка сохранится под этим именем."}
-              </DialogDescription>
+              <DialogTitle>Переименовать пресет</DialogTitle>
+              <DialogDescription>Введите новое имя пресета.</DialogDescription>
             </DialogHeader>
             <Input
               autoFocus
@@ -759,18 +871,6 @@ export function EditorApp() {
               value={presetName}
               onChange={(e) => setPresetName(e.target.value)}
             />
-            {nameDialog?.mode === "create" ? (
-              <label className="flex items-center justify-between gap-3 text-sm">
-                <span className="text-muted-foreground">
-                  Публичный — виден всем участникам в «Кастомках»
-                </span>
-                <Switch
-                  aria-label="Публичный пресет"
-                  checked={presetVisibility === "public"}
-                  onCheckedChange={(v) => setPresetVisibility(v ? "public" : "private")}
-                />
-              </label>
-            ) : null}
             <DialogFooter>
               <Button type="button" variant="outline" onClick={() => setNameDialog(null)}>
                 Отмена

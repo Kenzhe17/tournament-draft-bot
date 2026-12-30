@@ -116,7 +116,7 @@ export function PresetsCard({
 
       {presets.length === 0 ? (
         <p className="mt-4 rounded-lg border border-dashed px-4 py-6 text-center text-sm text-muted-foreground">
-          Пока нет пресетов. Настройте карточку и нажмите «Сохранить пресет».
+          Пока нет пресетов. Настройте карточку и нажмите «Сохранить».
         </p>
       ) : (
         <ul className="mt-4 space-y-2">

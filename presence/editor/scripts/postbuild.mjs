@@ -5,11 +5,12 @@
 // so every absolute "/assets/..." URL emitted into HTML/CSS/JS is rewritten
 // to "/editor/assets/..." here, before the files are copied to
 // presence/web/editor.
-import { readdirSync, readFileSync, writeFileSync } from "node:fs";
+import { copyFileSync, mkdirSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 
 const PUBLIC_DIR = fileURLToPath(new URL("../.output/public", import.meta.url));
+const WEB_EDITOR_DIR = fileURLToPath(new URL("../../web/editor", import.meta.url));
 const TEXT_EXTENSIONS = new Set([".html", ".css", ".js", ".mjs"]);
 // "/assets/" not already preceded by "/editor" (idempotent).
 const ASSET_URL = /(?<!\/editor)\/assets\//g;
@@ -34,3 +35,21 @@ for (const file of walk(PUBLIC_DIR)) {
   }
 }
 console.log(`postbuild: ${rewritten} file(s) updated`);
+
+// Sync the rewritten build into presence/web/editor (served by FastAPI).
+// Old hashed assets are removed first so stale bundles never linger.
+// fs.cpSync silently crashes on Windows paths with non-ASCII chars, so
+// the copy is done with plain copyFileSync/mkdirSync recursion.
+rmSync(WEB_EDITOR_DIR, { recursive: true, force: true });
+
+function copyDir(src, dst) {
+  mkdirSync(dst, { recursive: true });
+  for (const entry of readdirSync(src, { withFileTypes: true })) {
+    const s = join(src, entry.name);
+    const d = join(dst, entry.name);
+    if (entry.isDirectory()) copyDir(s, d);
+    else copyFileSync(s, d);
+  }
+}
+copyDir(PUBLIC_DIR, WEB_EDITOR_DIR);
+console.log(`postbuild: synced -> ${WEB_EDITOR_DIR}`);
