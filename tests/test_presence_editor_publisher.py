@@ -153,13 +153,15 @@ def test_build_timestamps_modes():
     a = ep.build_custom_activity(c, DID, INVITE, ANCHOR)
     assert a["timestamps"]["start"] == str(int((ANCHOR - 60) * 1000))
 
-    # countdown: start+end.
+    # countdown: зацикленное окно — длительность 300s, «сейчас»
+    # внутри текущего круга (после end цикл начинается заново).
     c = cfg(timer={"mode": "countdown", "elapsedSeconds": 0, "durationSeconds": 300, "endAt": ""})
     a = ep.build_custom_activity(c, DID, INVITE, ANCHOR)
-    assert a["timestamps"] == {
-        "start": str(int(ANCHOR * 1000)),
-        "end": str(int((ANCHOR + 300) * 1000)),
-    }
+    ts = a["timestamps"]
+    start_ms, end_ms = int(ts["start"]), int(ts["end"])
+    assert end_ms - start_ms == 300_000
+    now_ms = int(time.time() * 1000)
+    assert start_ms <= now_ms < end_ms
 
 
 def test_build_progress_bar_only_listening_watching():
@@ -171,8 +173,14 @@ def test_build_progress_bar_only_listening_watching():
     assert "timestamps" not in a
     c["activityType"] = "listening"
     a = ep.build_custom_activity(c, DID, INVITE, ANCHOR)
-    assert a["timestamps"]["start"] == str(int((ANCHOR - 10) * 1000))
-    assert a["timestamps"]["end"] == str(int((ANCHOR + 90) * 1000))
+    # progress_bar зациклен: окно текущего круга длится 100s и
+    # покрывает «сейчас»; elapsedSeconds=10 сдвигает фазу первого
+    # круга, но при ANCHOR в прошлом видна уже текущая итерация.
+    ts = a["timestamps"]
+    start_ms, end_ms = int(ts["start"]), int(ts["end"])
+    assert end_ms - start_ms == 100_000
+    now_ms = int(time.time() * 1000)
+    assert start_ms <= now_ms < end_ms
 
 
 def test_build_date_countdown():

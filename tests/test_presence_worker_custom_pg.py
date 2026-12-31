@@ -545,9 +545,10 @@ async def test_offline_editor_only_user(pg, monkeypatch):
 # ------------------------------------------------- internal publish/toggle
 
 
-async def test_internal_publish_suppressed_by_active_custom(pg, monkeypatch):
-    """Выбор шаблона во время active custom: template_id сохраняется,
-    но headless-публикация шаблона подавлена."""
+async def test_internal_publish_stops_custom_and_publishes_template(pg, monkeypatch):
+    """Install explícito de template DESLIGA Custom Presence ativo:
+    headless session do custom é deletada, editor_presence→idle, e o
+    template é publicado (custom_stopped=True)."""
     calls: dict = {}
     _mock_discord(monkeypatch, calls)
     await _mk_editor_auth()
@@ -558,10 +559,14 @@ async def test_internal_publish_suppressed_by_active_custom(pg, monkeypatch):
     resp = await internal_router.publish(
         PublishBody(discord_id=DID, template_id="daydream"))
     assert resp["ok"] is True
+    assert resp["custom_stopped"] is True
     u = await _user_row()
-    assert u["template_id"] == "daydream"  # выбор сохранён
-    assert u["session_token"] is None      # но не опубликован
-    assert calls.get("headless", 0) == 0
+    assert u["template_id"] == "daydream"  # выбор salvo
+    assert u["session_token"] is not None  # template publicado
+    crow = await _custom_row()
+    assert crow["state"] == "idle"
+    assert crow["session_token"] is None
+    assert calls.get("delete", 0) == 1
 
 
 async def test_internal_publish_works_when_custom_idle(pg, monkeypatch):
@@ -578,7 +583,9 @@ async def test_internal_publish_works_when_custom_idle(pg, monkeypatch):
     assert u["session_token"] is not None
 
 
-async def test_toggle_enable_suppressed_by_custom(pg, monkeypatch):
+async def test_toggle_enable_stops_custom_and_publishes(pg, monkeypatch):
+    """toggle enabled=true também desliga Custom Presence ativo e
+    publica o template (mesma semântica do install explícito)."""
     calls: dict = {}
     _mock_discord(monkeypatch, calls)
     await _mk_editor_auth()
@@ -598,9 +605,12 @@ async def test_toggle_enable_suppressed_by_custom(pg, monkeypatch):
 
     resp = await internal_router.toggle(ToggleBody(discord_id=DID, enabled=True))
     assert resp["ok"] is True
+    assert resp["custom_stopped"] is True
     u = await _user_row()
     assert u["enabled"] is True
-    assert u["session_token"] is None  # publish подавлен custom'ом
+    assert u["session_token"] is not None  # template publicado
+    crow = await _custom_row()
+    assert crow["state"] == "idle"
 
 
 async def test_toggle_enable_works_when_custom_idle(pg, monkeypatch):

@@ -247,6 +247,33 @@ async def test_apply_reuses_timer_anchor(pg, monkeypatch):
     assert second_anchor == first_anchor
 
 
+async def test_apply_looping_timer_sets_cycle_retry(pg, monkeypatch):
+    """countdown/progress_bar зациклены: activity получает окно
+    текущего круга, а next_retry_at — на его конец, чтобы worker
+    репаблишил ровно на границе цикла."""
+    await _seed_auth()
+    calls = []
+    _patch_discord(monkeypatch, calls)
+    loop_payload = {
+        **PAYLOAD,
+        "config": {
+            **PAYLOAD["config"],
+            "activityType": "listening",
+            "timer": {"mode": "progress_bar", "elapsedSeconds": 0,
+                      "durationSeconds": 210, "endAt": ""},
+        },
+    }
+    state = await ep.apply_presence(DID, loop_payload, "https://discord.gg/riz3")
+    assert state["state"] == "active"
+    row = await _row()
+    activity = json.loads(row["activity"])
+    ts = activity["timestamps"]
+    assert int(ts["end"]) - int(ts["start"]) == 210_000
+    # next_retry_at — в пределах одного цикла от сейчас.
+    retry_in = (row["next_retry_at"] - datetime.now(UTC)).total_seconds()
+    assert 0 < retry_in <= 210
+
+
 async def test_apply_old_scope_rejected(pg):
     await _seed_auth(scope=SCOPE_OLD)
     with pytest.raises(ep.PublishError) as exc:

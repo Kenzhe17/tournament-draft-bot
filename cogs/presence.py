@@ -352,6 +352,8 @@ class StatusView(discord.ui.LayoutView):
                         in ('active','publishing','paused_offline')))
             if action=='install' and confirmed and self.user.get('connected') and self.user.get('template_id')==self.selected:
                 notice='Активность установлена · проверь профиль Discord.'
+                if r and r[1].get('custom_stopped'):
+                    notice='Status do редактор foi desligado · atividade instalada · проверь perfil Discord.'
             elif action=='install' and custom_active:
                 notice='Сейчас активен статус из веб-редактора — оформление сохранено и включится после его остановки.'
             elif action=='disable' and confirmed and self.user.get('enabled') is False:
