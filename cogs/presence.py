@@ -424,11 +424,17 @@ class StatusCardView(discord.ui.LayoutView):
         c.add_item(discord.ui.Separator(visible=True))
         row=discord.ui.ActionRow()
         row.add_item(StatusCardSelect(catalog,emoji_map))
+        c.add_item(row)
         if EDITOR_URL:
-            row.add_item(discord.ui.Button(
+            # ActionRow вмещает суммарную ширину 5: Select занимает её
+            # целиком, поэтому ссылка на редактор — отдельным рядом.
+            # Иначе Discord отвечает 50035 «component exceeds the
+            # maximum width» и карточка не обновляется.
+            btn_row=discord.ui.ActionRow()
+            btn_row.add_item(discord.ui.Button(
                 label='Веб-редактор',url=EDITOR_URL,
                 style=discord.ButtonStyle.link))
-        c.add_item(row)
+            c.add_item(btn_row)
         self.add_item(c)
 
 
