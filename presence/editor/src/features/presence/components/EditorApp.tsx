@@ -87,6 +87,12 @@ const STEPS = [
   { title: "Сохраните", text: "Одна кнопка сохранит пресет и включит статус." },
 ];
 
+// Стиль табов в духе сайта: активный — заливка primary (красный акцент).
+const TAB_TRIGGER_CLASS =
+  "rounded-lg px-4 font-semibold data-[state=active]:bg-primary data-[state=active]:text-primary-foreground data-[state=active]:shadow-none";
+const MOBILE_TAB_TRIGGER_CLASS =
+  "h-full flex-1 flex-col gap-1 rounded-none px-1 py-2 text-[10px] font-semibold data-[state=active]:bg-transparent data-[state=active]:text-primary data-[state=active]:shadow-none";
+
 type NameDialog = { mode: "create" } | { mode: "rename"; id: string } | null;
 
 export function EditorApp() {
@@ -760,18 +766,28 @@ export function EditorApp() {
           <Tabs value={tab} onValueChange={setTab} className="w-full">
             {/* ПК: вкладки сверху */}
             <div className="hidden overflow-x-auto pb-1 md:block">
-              <TabsList className="h-10 w-max min-w-full justify-start">
-                <TabsTrigger value="editor">Редактор</TabsTrigger>
-                <TabsTrigger value="customs">Кастомки участников</TabsTrigger>
-                <TabsTrigger value="templates">Шаблоны</TabsTrigger>
-                <TabsTrigger value="presets">
+              <TabsList className="h-11 w-max min-w-full justify-start rounded-xl border bg-card p-1">
+                <TabsTrigger value="editor" className={TAB_TRIGGER_CLASS}>
+                  Редактор
+                </TabsTrigger>
+                <TabsTrigger value="customs" className={TAB_TRIGGER_CLASS}>
+                  Кастомки участников
+                </TabsTrigger>
+                <TabsTrigger value="templates" className={TAB_TRIGGER_CLASS}>
+                  Шаблоны
+                </TabsTrigger>
+                <TabsTrigger value="presets" className={TAB_TRIGGER_CLASS}>
                   Мои пресеты{presets.length > 0 ? ` (${presets.length})` : ""}
                 </TabsTrigger>
-                {autoSwitch ? <TabsTrigger value="autoswitch">Автосмена</TabsTrigger> : null}
+                {autoSwitch ? (
+                  <TabsTrigger value="autoswitch" className={TAB_TRIGGER_CLASS}>
+                    Автосмена
+                  </TabsTrigger>
+                ) : null}
               </TabsList>
             </div>
 
-            <div className="pb-24 md:pb-0">
+            <div className="pb-28 md:pb-0">
               <TabsContent value="editor" className="mt-4">
                 <div className="grid grid-cols-[minmax(0,1fr)] items-start gap-4 lg:grid-cols-[minmax(0,1fr)_minmax(0,320px)]">
                   <fieldset disabled={locked} className="m-0 min-w-0 space-y-4 border-0 p-0">
@@ -862,41 +878,26 @@ export function EditorApp() {
               ) : null}
             </div>
 
-            {/* Телефон: нижняя навигация */}
-            <TabsList className="fixed inset-x-0 bottom-0 z-40 flex h-16 w-full items-stretch justify-around rounded-none border-t bg-card p-0 pb-[env(safe-area-inset-bottom)] md:hidden">
-              <TabsTrigger
-                value="editor"
-                className="h-full flex-1 flex-col gap-1 rounded-none px-1 py-2 text-[10px]"
-              >
+            {/* Телефон: плавающая нижняя навигация в стиле карточек сайта */}
+            <TabsList className="fixed inset-x-3 bottom-3 z-40 mb-[env(safe-area-inset-bottom)] flex h-16 items-stretch justify-around rounded-2xl border bg-card/95 p-1 shadow-xl backdrop-blur md:hidden">
+              <TabsTrigger value="editor" className={MOBILE_TAB_TRIGGER_CLASS}>
                 <Pencil className="size-5" />
                 Редактор
               </TabsTrigger>
-              <TabsTrigger
-                value="customs"
-                className="h-full flex-1 flex-col gap-1 rounded-none px-1 py-2 text-[10px]"
-              >
+              <TabsTrigger value="customs" className={MOBILE_TAB_TRIGGER_CLASS}>
                 <LayoutGrid className="size-5" />
                 Кастомки
               </TabsTrigger>
-              <TabsTrigger
-                value="templates"
-                className="h-full flex-1 flex-col gap-1 rounded-none px-1 py-2 text-[10px]"
-              >
+              <TabsTrigger value="templates" className={MOBILE_TAB_TRIGGER_CLASS}>
                 <LayoutTemplate className="size-5" />
                 Шаблоны
               </TabsTrigger>
-              <TabsTrigger
-                value="presets"
-                className="h-full flex-1 flex-col gap-1 rounded-none px-1 py-2 text-[10px]"
-              >
+              <TabsTrigger value="presets" className={MOBILE_TAB_TRIGGER_CLASS}>
                 <Bookmark className="size-5" />
                 Пресеты
               </TabsTrigger>
               {autoSwitch ? (
-                <TabsTrigger
-                  value="autoswitch"
-                  className="h-full flex-1 flex-col gap-1 rounded-none px-1 py-2 text-[10px]"
-                >
+                <TabsTrigger value="autoswitch" className={MOBILE_TAB_TRIGGER_CLASS}>
                   <RefreshCw className="size-5" />
                   Авто
                 </TabsTrigger>
