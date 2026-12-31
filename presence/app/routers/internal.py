@@ -312,6 +312,25 @@ async def get_catalog() -> dict:
     if usage is not None:
         for t in templates:
             t["users"] = usage.get(t["id"], 0)
+    # Custom Presence (веб-редактор) — отдельный контур: шаблонные
+    # счётчики его не видят, а «участники с активным статусом» должны
+    # включать и его. 'active'/'paused_offline' — реально применённые
+    # состояния; 'publishing' транзиентен, 'failed'/'idle' не считаем.
+    try:
+        custom_users = await db.fetch_val(
+            """SELECT count(DISTINCT discord_id)
+               FROM presence.editor_presence
+               WHERE state IN ('active','paused_offline')"""
+        )
+    except Exception:  # noqa: BLE001
+        logger.warning("presence custom usage stats unavailable")
+        custom_users = None
+    template_total = sum(usage.values()) if usage is not None else None
+    total_users = (
+        template_total + int(custom_users)
+        if template_total is not None and custom_users is not None
+        else None
+    )
     return {
         "templates": templates,
         "invite_url": await _refresh_invite_link(),
@@ -319,8 +338,9 @@ async def get_catalog() -> dict:
         # Всего уникальных пользователей с активной сессией —
         # включая шаблоны, удалённые из текущего каталога
         # (GROUP BY template_id уже даёт disjoint-множества,
-        # сумма = DISTINCT discord_id).
-        "total_users": sum(usage.values()) if usage is not None else None,
+        # сумма = DISTINCT discord_id) и Custom Presence.
+        "total_users": total_users,
+        "custom_users": int(custom_users) if custom_users is not None else None,
         # Publish с op_id поддерживается только этой версией сервиса —
         # бот по этому флагу запрещает платные переключения на старом API.
         "features": {"install_ops": True},

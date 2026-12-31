@@ -220,12 +220,16 @@ class StatusView(discord.ui.LayoutView):
             opts=[discord.SelectOption(label=t['display_name'],value=t['id'],default=t['id']==self.selected,
                     description=(f"Используют: {t['users']}" if 'users' in t else None),
                     emoji=emap.get(t['id'])) for t in self.catalog['templates']]
-            select=discord.ui.Select(placeholder='Выбери оформление',custom_id='st:v4:select',options=opts,min_values=1,max_values=1)
+            select=discord.ui.Select(placeholder=': : : : : :',custom_id='st:v4:select',options=opts,min_values=1,max_values=1)
             select.callback=self._select
             c.add_item(self._row(select))
             linked=bool(self.user and self.user['linked'])
             needs_reauth=bool(self.user and self.user.get('needs_reauth'))
-            current=is_current=self.user is not None and self.user.get('template_id')==self.selected
+            # «Установлено» — только при фактически применённом статусе:
+            # сохранённый template_id без connected (custom активен,
+            # disabled/error-парковка, нет сессии) — не установка,
+            # иначе кнопка блокирует повторное применение.
+            current=self.user is not None and bool(self.user.get('connected')) and self.user.get('template_id')==self.selected
             if needs_reauth:
                 # OAuth отозван: установка бесполезна — вместо неё
                 # предлагаем переподключение аккаунта.
@@ -385,7 +389,7 @@ class StatusCardSelect(discord.ui.Select):
                 description=(f"Используют: {t['users']}" if 'users' in t else None),
                 emoji=emap.get(t['id']))
               for t in catalog['templates']]
-        super().__init__(placeholder='Выбери оформление…',custom_id='st:card:select',options=opts,min_values=1,max_values=1)
+        super().__init__(placeholder=': : : : : :',custom_id='st:card:select',options=opts,min_values=1,max_values=1)
 
     async def callback(self, interaction: discord.Interaction):
         values=(interaction.data or {}).get('values') or []

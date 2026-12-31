@@ -62,9 +62,12 @@ import { ImagesButtonsCard } from "./ImagesButtonsCard";
 import { PresetsCard } from "./PresetsCard";
 import { ProfilePreview } from "./ProfilePreview";
 import { PublicPresetsDialog } from "./PublicPresetsDialog";
+import { PublicPresetsPanel } from "./PublicPresetsPanel";
 import { TemplatesCard } from "./TemplatesCard";
 import { TextToolsDialog, type TextTab } from "./TextToolsDialog";
 import { TimestampsDialog } from "./TimestampsDialog";
+
+const PENDING_SHARE_KEY = "presence_pending_share";
 
 const STEPS = [
   { title: "Подключите Discord", text: "Вход через Discord — в правом верхнем углу." },
@@ -103,6 +106,30 @@ export function EditorApp() {
   const [autoError, setAutoError] = useState<string | null>(null);
   const hydrated = useRef(false);
 
+  // Share-ссылка (#t=...): конфиг сохраняем как pending — после
+  // готовности сессии предлагаем применить статус. Без сессии
+  // уходим на Discord-авторизацию, pending дожидается возврата.
+  const [sharePrompt, setSharePrompt] = useState<PresenceConfig | null>(null);
+  const consumePendingShare = useCallback(() => {
+    if (session?.status !== "ready") return;
+    const raw = window.localStorage.getItem(PENDING_SHARE_KEY);
+    if (!raw) return;
+    let cfg: PresenceConfig;
+    try {
+      cfg = JSON.parse(raw) as PresenceConfig;
+    } catch {
+      window.localStorage.removeItem(PENDING_SHARE_KEY);
+      return;
+    }
+    if (!session.user) {
+      window.location.href = getDiscordLoginUrl();
+      return;
+    }
+    window.localStorage.removeItem(PENDING_SHARE_KEY);
+    setSharePrompt(cfg);
+  }, [session]);
+  useEffect(consumePendingShare, [consumePendingShare]);
+
   // Load the saved draft, presets and an optional shared template once, in the browser.
   // A shared link pasted while the editor is already open only changes the hash.
   useEffect(() => {
@@ -111,9 +138,15 @@ export function EditorApp() {
       const shared = readTemplateFromHash(window.location.hash);
       window.history.replaceState(null, "", window.location.pathname);
       if (shared) {
-        update((s) => ({ ...s, config: shared }));
-        setAnchor(Date.now());
-        toast.success("Шаблон из ссылки загружен");
+        try {
+          window.localStorage.setItem(PENDING_SHARE_KEY, JSON.stringify(shared));
+        } catch {
+          /* quota/private mode — просто загружаем в редактор */
+          update((s) => ({ ...s, config: shared }));
+          setAnchor(Date.now());
+        }
+        consumePendingShare();
+        toast.message("Ссылка на статус получена — применить его?");
       } else {
         toast.error("Ссылка на шаблон повреждена");
       }
@@ -127,7 +160,7 @@ export function EditorApp() {
     }
     window.addEventListener("hashchange", importFromHash);
     return () => window.removeEventListener("hashchange", importFromHash);
-  }, [replace, update]);
+  }, [replace, update, consumePendingShare]);
 
   useEffect(() => {
     if (ready && !saveDraft(state)) {
@@ -330,6 +363,39 @@ export function EditorApp() {
         ? "Ссылка скопирована. Загруженные картинки в ссылку не попадают."
         : "Ссылка на шаблон скопирована",
     );
+  };
+
+  const applyShared = async () => {
+    const cfg = sharePrompt;
+    if (!cfg) return;
+    const r = await publishPresence(cfg, settings);
+    if (r.ok) {
+      update((s) => ({ ...s, config: cfg }));
+      setSharePrompt(null);
+      setPresence((p) => ({
+        state: r.state,
+        version: p?.version ?? 0,
+        publishedVersion: p?.publishedVersion ?? null,
+        lastError: null,
+        sessionAt: p?.sessionAt ?? null,
+        updatedAt: new Date().toISOString(),
+        boostStatus: p?.boostStatus ?? null,
+      }));
+      toast.success("Статус из ссылки применён");
+      void getPresenceState().then(setPresence);
+    } else {
+      toast.error(r.message || "Не удалось применить статус из ссылки");
+      if (r.reason === "unauthorized") refreshSession();
+    }
+  };
+
+  const loadSharedOnly = () => {
+    const cfg = sharePrompt;
+    if (!cfg) return;
+    update((s) => ({ ...s, config: cfg }));
+    setAnchor(Date.now());
+    setSharePrompt(null);
+    toast.message("Шаблон из ссылки загружен в редактор");
   };
 
   const copyJson = () => {
@@ -700,6 +766,13 @@ export function EditorApp() {
             />
           </fieldset>
           <div className="min-w-0 space-y-4 lg:sticky lg:top-4">
+            <fieldset disabled={locked} className="m-0 min-w-0 border-0 p-0">
+              <PublicPresetsPanel
+                settings={settings}
+                reloadKey={sessionKey}
+                onApplied={() => void getPresenceState().then(setPresence)}
+              />
+            </fieldset>
             <ProfilePreview config={config} anchor={anchor} user={user} />
             <fieldset disabled={locked} className="m-0 min-w-0 border-0 p-0">
               <TemplatesCard onApply={applyTemplate} reloadKey={sessionKey} />
@@ -745,6 +818,29 @@ export function EditorApp() {
         onApply={(field, text) => patch({ [field]: text })}
       />
       <TimestampsDialog open={tool === "timestamps"} onClose={() => setTool(null)} />
+      <AlertDialog
+        open={sharePrompt !== null}
+        onOpenChange={(o) => {
+          if (!o) setSharePrompt(null);
+        }}
+      >
+        <AlertDialogContent>
+          <AlertDialogHeader>
+            <AlertDialogTitle>Статус из ссылки</AlertDialogTitle>
+            <AlertDialogDescription>
+              По ссылке передан готовый статус. Применить его к вашему Discord?
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            <AlertDialogCancel>Отмена</AlertDialogCancel>
+            <Button variant="outline" onClick={loadSharedOnly}>
+              Только загрузить
+            </Button>
+            <AlertDialogAction onClick={() => void applyShared()}>Применить</AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
+
       <PublicPresetsDialog
         open={tool === "presets"}
         ownPresets={presets}

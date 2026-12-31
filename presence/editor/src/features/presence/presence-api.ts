@@ -115,6 +115,7 @@ export function browserTimezone(): string {
 export async function publishPresence(
   config: PresenceConfig,
   settings: EditorSettings,
+  sourcePresetId?: string,
 ): Promise<PublishResult> {
   try {
     const res = await fetch(`${apiBase()}/presence`, {
@@ -124,6 +125,7 @@ export async function publishPresence(
       body: JSON.stringify({
         config,
         settings: { ...settings, timezone: browserTimezone() },
+        ...(sourcePresetId ? { source_preset_id: sourcePresetId } : {}),
       }),
     });
     const data: unknown = await res.json().catch(() => null);
@@ -672,6 +674,8 @@ export interface PublicPresetItem {
   id: string;
   name: string;
   author: string;
+  /** Сколько пользователей сейчас применили этот пресет как статус. */
+  usageCount: number;
   createdAt: number;
   updatedAt: number;
   preview: {
@@ -696,6 +700,10 @@ function parsePublicPreset(item: unknown): PublicPresetItem | null {
     id: item["id"],
     name: item["name"],
     author: typeof item["author"] === "string" ? item["author"] : "",
+    usageCount:
+      typeof item["usage_count"] === "number" && Number.isFinite(item["usage_count"])
+        ? item["usage_count"]
+        : 0,
     createdAt: toMs(item["created_at"]),
     updatedAt: toMs(item["updated_at"]),
     preview: {
