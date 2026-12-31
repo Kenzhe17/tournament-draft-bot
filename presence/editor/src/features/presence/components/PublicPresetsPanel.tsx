@@ -137,7 +137,9 @@ export function PublicPresetsPanel({
                 </p>
                 <p className="mt-1.5 text-[11px] text-muted-foreground">
                   {p.author ? `@${p.author}` : "Участник"} · {fmtDate(p.createdAt)}
-                  {p.usageCount > 0 ? ` · используют: ${p.usageCount}` : ""}
+                </p>
+                <p className="mt-0.5 text-[11px] font-medium text-primary">
+                  сейчас используют: {p.usageCount}
                 </p>
               </div>
               <Button

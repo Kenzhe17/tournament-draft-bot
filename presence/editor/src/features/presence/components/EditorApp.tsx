@@ -1,5 +1,16 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { Globe, Lock, LogIn, LogOut, ShieldAlert } from "lucide-react";
+import {
+  Bookmark,
+  Globe,
+  LayoutGrid,
+  LayoutTemplate,
+  Lock,
+  LogIn,
+  LogOut,
+  Pencil,
+  RefreshCw,
+  ShieldAlert,
+} from "lucide-react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import {
@@ -21,6 +32,7 @@ import {
   AlertDialogHeader,
   AlertDialogTitle,
 } from "@/components/ui/alert-dialog";
+import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { buildExport } from "../activity";
 import { copyText } from "../clipboard";
 import {
@@ -109,6 +121,7 @@ export function EditorApp() {
   // Share-ссылка (#t=...): конфиг сохраняем как pending — после
   // готовности сессии предлагаем применить статус. Без сессии
   // уходим на Discord-авторизацию, pending дожидается возврата.
+  const [tab, setTab] = useState("editor");
   const [sharePrompt, setSharePrompt] = useState<PresenceConfig | null>(null);
   const consumePendingShare = useCallback(() => {
     if (session?.status !== "ready") return;
@@ -549,6 +562,7 @@ export function EditorApp() {
     setActivePresetId(null);
     setAnchor(Date.now());
     setShowAll(false);
+    setTab("editor");
     toast.success(`Шаблон «${t.name}» загружен`);
   };
 
@@ -569,6 +583,7 @@ export function EditorApp() {
       setActivePresetId(id);
       setAnchor(Date.now());
       setShowAll(false);
+      setTab("editor");
       toast.success(`Пресет «${r.preset.name}» загружен`);
     } finally {
       setPresetBusy(false);
@@ -741,78 +756,153 @@ export function EditorApp() {
       {!ready ? (
         <p className="mt-10 text-center text-sm text-muted-foreground">Загружаем редактор…</p>
       ) : (
-        <main className="mt-4 space-y-4">
-          <fieldset disabled={locked} className="m-0 min-w-0 border-0 p-0">
-            <PublicPresetsPanel
-              settings={settings}
-              reloadKey={sessionKey}
-              onApplied={() => void getPresenceState().then(setPresence)}
-            />
-          </fieldset>
-          <div className="grid grid-cols-[minmax(0,1fr)] items-start gap-4 lg:grid-cols-[minmax(0,1fr)_minmax(0,440px)]">
-            <fieldset disabled={locked} className="m-0 min-w-0 space-y-4 border-0 p-0">
-              <ActivityDetailsCard
-                config={config}
-                errors={errors}
-                patch={patch}
-                onOpenTool={setTool}
-              />
-              <ImagesButtonsCard
-                config={config}
-                settings={settings}
-                errors={errors}
-                canUndo={canUndo}
-                canRedo={canRedo}
-                presenceState={presence?.state ?? null}
-                presenceBusy={presenceBusy || presetBusy}
-                patch={patch}
-                patchSettings={patchSettings}
-                actions={{
-                  save: openSaveDialog,
-                  stop: () => void stopCustomPresence(),
-                  undo,
-                  redo,
-                  clear,
-                  share,
-                  copyJson,
-                }}
-              />
-            </fieldset>
-            <div className="min-w-0 space-y-4 lg:sticky lg:top-4">
-              <ProfilePreview config={config} anchor={anchor} user={user} />
-              <fieldset disabled={locked} className="m-0 min-w-0 border-0 p-0">
-                <TemplatesCard onApply={applyTemplate} reloadKey={sessionKey} />
-              </fieldset>
-              <fieldset disabled={locked} className="m-0 min-w-0 border-0 p-0">
-                <PresetsCard
-                  presets={presets}
-                  activeId={activePresetId}
-                  max={presetMax}
-                  busy={presetBusy}
-                  onCreate={openSaveDialog}
-                  onLoad={(id) => void loadPreset(id)}
-                  onUpdate={askUpdatePreset}
-                  onRename={(id) => {
-                    setPresetName(presets.find((p) => p.id === id)?.name ?? "");
-                    setNameDialog({ mode: "rename", id });
-                  }}
-                  onDelete={(id) => void deletePresetById(id)}
-                  onToggleVisibility={(id, v) => void togglePresetVisibility(id, v)}
-                />
-              </fieldset>
-              {autoSwitch ? (
+        <main className="mt-4">
+          <Tabs value={tab} onValueChange={setTab} className="w-full">
+            {/* ПК: вкладки сверху */}
+            <div className="hidden overflow-x-auto pb-1 md:block">
+              <TabsList className="h-10 w-max min-w-full justify-start">
+                <TabsTrigger value="editor">Редактор</TabsTrigger>
+                <TabsTrigger value="customs">Кастомки участников</TabsTrigger>
+                <TabsTrigger value="templates">Шаблоны</TabsTrigger>
+                <TabsTrigger value="presets">
+                  Мои пресеты{presets.length > 0 ? ` (${presets.length})` : ""}
+                </TabsTrigger>
+                {autoSwitch ? <TabsTrigger value="autoswitch">Автосмена</TabsTrigger> : null}
+              </TabsList>
+            </div>
+
+            <div className="pb-24 md:pb-0">
+              <TabsContent value="editor" className="mt-4">
+                <div className="grid grid-cols-[minmax(0,1fr)] items-start gap-4 lg:grid-cols-[minmax(0,1fr)_minmax(0,320px)]">
+                  <fieldset disabled={locked} className="m-0 min-w-0 space-y-4 border-0 p-0">
+                    <ActivityDetailsCard
+                      config={config}
+                      errors={errors}
+                      patch={patch}
+                      onOpenTool={setTool}
+                    />
+                    <ImagesButtonsCard
+                      config={config}
+                      settings={settings}
+                      errors={errors}
+                      canUndo={canUndo}
+                      canRedo={canRedo}
+                      presenceState={presence?.state ?? null}
+                      presenceBusy={presenceBusy || presetBusy}
+                      patch={patch}
+                      patchSettings={patchSettings}
+                      actions={{
+                        save: openSaveDialog,
+                        stop: () => void stopCustomPresence(),
+                        undo,
+                        redo,
+                        clear,
+                        share,
+                        copyJson,
+                      }}
+                    />
+                  </fieldset>
+                  <div className="min-w-0 space-y-4 lg:sticky lg:top-4">
+                    <ProfilePreview config={config} anchor={anchor} user={user} />
+                  </div>
+                </div>
+              </TabsContent>
+
+              <TabsContent value="customs" className="mt-4">
                 <fieldset disabled={locked} className="m-0 min-w-0 border-0 p-0">
-                  <AutoSwitchCard
-                    settings={autoSwitch}
-                    presets={presets}
-                    busy={autoBusy}
-                    error={autoError}
-                    onSave={(u) => void saveAutoSwitchSettings(u)}
+                  <PublicPresetsPanel
+                    settings={settings}
+                    reloadKey={sessionKey}
+                    onApplied={() => {
+                      void getPresenceState().then(setPresence);
+                      setTab("editor");
+                    }}
                   />
                 </fieldset>
+              </TabsContent>
+
+              <TabsContent value="templates" className="mt-4">
+                <fieldset disabled={locked} className="m-0 min-w-0 max-w-3xl border-0 p-0">
+                  <TemplatesCard onApply={applyTemplate} reloadKey={sessionKey} />
+                </fieldset>
+              </TabsContent>
+
+              <TabsContent value="presets" className="mt-4">
+                <fieldset disabled={locked} className="m-0 min-w-0 max-w-3xl border-0 p-0">
+                  <PresetsCard
+                    presets={presets}
+                    activeId={activePresetId}
+                    max={presetMax}
+                    busy={presetBusy}
+                    onCreate={openSaveDialog}
+                    onLoad={(id) => void loadPreset(id)}
+                    onUpdate={askUpdatePreset}
+                    onRename={(id) => {
+                      setPresetName(presets.find((p) => p.id === id)?.name ?? "");
+                      setNameDialog({ mode: "rename", id });
+                    }}
+                    onDelete={(id) => void deletePresetById(id)}
+                    onToggleVisibility={(id, v) => void togglePresetVisibility(id, v)}
+                  />
+                </fieldset>
+              </TabsContent>
+
+              {autoSwitch ? (
+                <TabsContent value="autoswitch" className="mt-4">
+                  <fieldset disabled={locked} className="m-0 min-w-0 max-w-3xl border-0 p-0">
+                    <AutoSwitchCard
+                      settings={autoSwitch}
+                      presets={presets}
+                      busy={autoBusy}
+                      error={autoError}
+                      onSave={(u) => void saveAutoSwitchSettings(u)}
+                    />
+                  </fieldset>
+                </TabsContent>
               ) : null}
             </div>
-          </div>
+
+            {/* Телефон: нижняя навигация */}
+            <TabsList className="fixed inset-x-0 bottom-0 z-40 flex h-16 w-full items-stretch justify-around rounded-none border-t bg-card p-0 pb-[env(safe-area-inset-bottom)] md:hidden">
+              <TabsTrigger
+                value="editor"
+                className="h-full flex-1 flex-col gap-1 rounded-none px-1 py-2 text-[10px]"
+              >
+                <Pencil className="size-5" />
+                Редактор
+              </TabsTrigger>
+              <TabsTrigger
+                value="customs"
+                className="h-full flex-1 flex-col gap-1 rounded-none px-1 py-2 text-[10px]"
+              >
+                <LayoutGrid className="size-5" />
+                Кастомки
+              </TabsTrigger>
+              <TabsTrigger
+                value="templates"
+                className="h-full flex-1 flex-col gap-1 rounded-none px-1 py-2 text-[10px]"
+              >
+                <LayoutTemplate className="size-5" />
+                Шаблоны
+              </TabsTrigger>
+              <TabsTrigger
+                value="presets"
+                className="h-full flex-1 flex-col gap-1 rounded-none px-1 py-2 text-[10px]"
+              >
+                <Bookmark className="size-5" />
+                Пресеты
+              </TabsTrigger>
+              {autoSwitch ? (
+                <TabsTrigger
+                  value="autoswitch"
+                  className="h-full flex-1 flex-col gap-1 rounded-none px-1 py-2 text-[10px]"
+                >
+                  <RefreshCw className="size-5" />
+                  Авто
+                </TabsTrigger>
+              ) : null}
+            </TabsList>
+          </Tabs>
         </main>
       )}
 
