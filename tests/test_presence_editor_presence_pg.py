@@ -606,3 +606,45 @@ async def test_parallel_applies_blocked_by_kill_switch(pg, monkeypatch):
     assert all(r.detail == "kill_switch" for r in results)
     assert calls == []
     assert await _row() is None
+
+
+async def test_apply_stale_session_token_recreates(pg, monkeypatch):
+    """50014 на headless-session может быть протухшим session token:
+    после forced refresh access token сессия пересоздаётся
+    (token=None в payload), publish завершается active."""
+    await _seed_auth()
+    calls = []
+    n = {"i": 0}
+
+    async def fake_headless(access, activity, session_token):
+        calls.append(session_token)
+        n["i"] += 1
+        if n["i"] == 1:
+            return discord_api.HeadlessResult(
+                ok=True, session_token="sess-1", status=200
+            )
+        if n["i"] == 2:
+            return discord_api.HeadlessResult(
+                ok=False, status=400,
+                error="http_400: code=50014; message=invalid",
+                unauthorized=True,
+            )
+        return discord_api.HeadlessResult(
+            ok=True, session_token="sess-2", status=200
+        )
+
+    monkeypatch.setattr(discord_api, "headless_session", fake_headless)
+    monkeypatch.setattr(ep, "ensure_editor_token", _fresh_token)
+
+    await ep.apply_presence(DID, PAYLOAD, "https://discord.gg/riz3")
+    changed = {
+        **PAYLOAD,
+        "config": {**PAYLOAD["config"], "name": "Игра 2"},
+    }
+    state = await ep.apply_presence(DID, changed, "https://discord.gg/riz3")
+    assert state["state"] == "active"
+    # Серия 2: сначала sess-1 → 50014, затем повтор БЕЗ session token.
+    assert calls[1] == "sess-1"
+    assert calls[2] is None
+    row = await _row()
+    assert row["state"] == "active"

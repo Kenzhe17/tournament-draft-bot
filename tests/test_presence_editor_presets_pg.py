@@ -305,3 +305,27 @@ async def test_cascade_on_editor_auth_delete(pg):
     )
     assert await ep.count_presets(DID_A) == 0
     assert await ep.get_preset(DID_A, created["id"]) is None
+
+
+async def test_public_catalog_usage_count(pg):
+    """usage_count = DISTINCT discord_id с реальным применением
+    (source_preset_id + state active/paused_offline)."""
+    pub = await ep.create_preset(DID_A, "Shared", PAYLOAD,
+                                 visibility="public")
+    # DID_B применил pub — считается; DID_A в 'failed' — нет.
+    await pg.execute(
+        """INSERT INTO presence.editor_presence
+             (discord_id, config, state, source_preset_id)
+           VALUES ($1, '{}'::jsonb, 'active', $2::uuid)""",
+        DID_B, pub["id"],
+    )
+    await pg.execute(
+        """INSERT INTO presence.editor_presence
+             (discord_id, config, state, source_preset_id)
+           VALUES ($1, '{}'::jsonb, 'failed', $2::uuid)""",
+        DID_A, pub["id"],
+    )
+    cat = {i["id"]: i for i in await ep.list_public_presets()}
+    assert cat[pub["id"]]["usage_count"] == 1
+    det = await ep.get_public_preset(pub["id"])
+    assert det["usage_count"] == 1

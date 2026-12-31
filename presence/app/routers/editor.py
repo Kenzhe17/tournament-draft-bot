@@ -603,6 +603,19 @@ async def presence_apply(request: Request) -> JSONResponse:
         )
     except editor_presets.PresetError as exc:
         return _preset_error(exc)
+    # Необязательный источник: публичный пресет, из которого развернули
+    # Custom Presence — для usage-статистики каталога «Кастомки».
+    source_id = body.get("source_preset_id")
+    if source_id is not None:
+        if not isinstance(source_id, str) or not _valid_preset_id(source_id):
+            return JSONResponse({"detail": "invalid_source"}, status_code=422)
+        public = await db.fetch_val(
+            """SELECT 1 FROM presence.editor_presets
+               WHERE id = $1::uuid AND visibility = 'public'""",
+            source_id,
+        )
+        if not public:
+            return JSONResponse({"detail": "invalid_source"}, status_code=422)
     # Ручной Apply приостанавливает Auto-switch ДО publish: updated_at
     # меняется сразу, и уже выбранный maybe_switch отменяется guard'ом.
     await editor_autoswitch.note_manual_action(discord_id)
@@ -614,6 +627,21 @@ async def presence_apply(request: Request) -> JSONResponse:
     except Exception:  # noqa: BLE001
         logger.exception("editor presence apply failed")
         return JSONResponse({"detail": "db_error"}, status_code=503)
+    # Атрибуция источника — только для реально применённого состояния:
+    # 'failed' не должен засчитываться в usage публичного пресета.
+    # Без source_id ручной Apply сбрасывает атрибуцию (свой черновик).
+    # Best-effort: ошибка записи не должна ломать уже выполненный apply.
+    if isinstance(state, dict) and state.get("state") != "failed":
+        try:
+            await db.execute(
+                """UPDATE presence.editor_presence
+                   SET source_preset_id = $2::uuid
+                   WHERE discord_id = $1""",
+                discord_id,
+                source_id if source_id else None,
+            )
+        except Exception:  # noqa: BLE001
+            logger.warning("editor presence source attribution failed")
     return JSONResponse(state)
 
 

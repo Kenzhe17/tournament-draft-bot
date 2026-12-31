@@ -315,6 +315,13 @@ def build_custom_activity(
         activity["details"] = details[:128]
     if state:
         activity["state"] = state[:128]
+    # Скрытая ссылка на сервер: details/state становятся кликабельными
+    # (details_url/state_url), внешний вид текста не меняется.
+    if invite_url:
+        if details:
+            activity["details_url"] = invite_url
+        if state:
+            activity["state_url"] = invite_url
 
     assets: dict[str, Any] = {}
     for key, url_key, cfg_text_key, text_key in (
@@ -703,6 +710,11 @@ async def _publish_locked(
 
         if result.unauthorized and not refreshed:
             refreshed = True
+            # 50014 может относиться не только к access token, но и к
+            # session token в payload: протухшая headless-сессия
+            # даёт тот же invalid-token. Сбрасываем её — повторная
+            # попытка создаст новую сессию вместо вечного 50014.
+            session_token = None
             await db.execute(
                 "UPDATE presence.editor_auth SET token_expires_at = now() - interval '1 hour' WHERE discord_id = $1",
                 discord_id,

@@ -19,7 +19,7 @@ from app.editor_presets import validate_payload  # noqa: E402
 from services.presence_status_policy import validate_catalog  # noqa: E402
 
 ASSETS = ROOT / "presence" / "web" / "assets"
-INVITE = "https://discord.gg/r-z3-1196165488565289012"
+INVITE = "https://discord.gg/wjrmDF9FUe"
 
 PRESERVED = {"silver_bloom", "only_you", "fallen_angel"}
 MIWA = {

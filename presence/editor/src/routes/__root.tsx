@@ -95,7 +95,7 @@ export const Route = createRootRouteWithContext<{ queryClient: QueryClient }>()(
         rel: "stylesheet",
         href: appCss,
       },
-      { rel: "icon", href: "/editor/favicon.svg", type: "image/svg+xml" },
+      { rel: "icon", href: "/editor/server-icon.webp", type: "image/webp" },
     ],
   }),
   shellComponent: RootShell,

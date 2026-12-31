@@ -502,7 +502,12 @@ async def list_public_presets() -> list[dict[str, Any]]:
                    p.config #>> '{{config,name}}'        AS activity_name,
                    p.config #>> '{{config,details}}'     AS activity_details,
                    p.config #>> '{{config,state}}'       AS activity_state,
-                   {_AUTHOR_EXPR} AS author
+                   {_AUTHOR_EXPR} AS author,
+                   (SELECT count(DISTINCT ep.discord_id)
+                      FROM presence.editor_presence ep
+                     WHERE ep.source_preset_id = p.id
+                       AND ep.state IN ('active','paused_offline')
+                   ) AS usage_count
             FROM presence.editor_presets p
             JOIN presence.editor_auth a ON a.discord_id = p.discord_id
             WHERE p.visibility = 'public'
@@ -515,6 +520,7 @@ async def list_public_presets() -> list[dict[str, Any]]:
             "id": str(r["id"]),
             "name": r["name"],
             "author": r["author"],
+            "usage_count": int(r["usage_count"] or 0),
             "created_at": _iso(r["created_at"]),
             "updated_at": _iso(r["updated_at"]),
             "preview": {
@@ -534,13 +540,21 @@ async def get_public_preset(preset_id: str) -> dict[str, Any] | None:
     row = await db.fetch_one(
         f"""SELECT p.id, p.name, p.config, p.visibility,
                    p.created_at, p.updated_at,
-                   {_AUTHOR_EXPR} AS author
+                   {_AUTHOR_EXPR} AS author,
+                   (SELECT count(DISTINCT ep.discord_id)
+                      FROM presence.editor_presence ep
+                     WHERE ep.source_preset_id = p.id
+                       AND ep.state IN ('active','paused_offline')
+                   ) AS usage_count
             FROM presence.editor_presets p
             JOIN presence.editor_auth a ON a.discord_id = p.discord_id
             WHERE p.id = $1::uuid AND p.visibility = 'public'""",
         preset_id,
     )
-    return _item(row, author=row["author"]) if row else None
+    item = _item(row, author=row["author"]) if row else None
+    if item is not None:
+        item["usage_count"] = int(row["usage_count"] or 0)
+    return item
 
 
 # ------------------------------------------------------------- copying

@@ -267,6 +267,10 @@ ALTER TABLE presence.editor_presence
     ADD CONSTRAINT editor_presence_state_check
     CHECK (state IN ('idle','publishing','active','failed',
                      'boost_lost','paused_offline'));
+-- Источник применения: id публичного пресета, из которого пользователь
+-- развернул Custom Presence (usage-статистика каталога «Кастомки»).
+ALTER TABLE presence.editor_presence
+    ADD COLUMN IF NOT EXISTS source_preset_id uuid;
 
 -- Пользовательские изображения Editor (Large/Small Image).
 -- storage_key — плоское случайное имя в image_store (не путь);

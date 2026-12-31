@@ -423,7 +423,6 @@ export function ImagesButtonsCard({
             </Field>
           ))}
         </div>
-        <p className="-mt-2 text-xs text-muted-foreground">Обе кнопки ведут на сервер Райз.</p>
 
         <ToggleRow
           id="hide-offline"

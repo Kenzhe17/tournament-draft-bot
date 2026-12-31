@@ -312,15 +312,50 @@ async def get_catalog() -> dict:
     if usage is not None:
         for t in templates:
             t["users"] = usage.get(t["id"], 0)
+    # «Участники с активным статусом» = уникальные Discord ID, у кого
+    # установлен ЛЮБОЙ статус: шаблон (presence.users) или Custom
+    # Presence из веб-редактора (editor_presence). Онлайн/офлайн в
+    # Discord не важен — считаем факт установки. UNION даёт
+    # DISTINCT по объединённому множеству: пользователь и с шаблоном,
+    # и с custom считается один раз. Custom «установлен» = строка
+    # editor_presence в любом состоянии кроме 'idle' (пользователь
+    # выбрал custom-статус; 'failed' — установка есть, применение
+    # временно не удалось, worker повторит).
+    try:
+        total_users = await db.fetch_val(
+            """SELECT count(DISTINCT discord_id)
+               FROM (
+                 SELECT discord_id FROM presence.users
+                  WHERE enabled = true
+                    AND template_id IS NOT NULL
+                    AND status <> 'disabled'
+                    AND (status <> 'error'
+                         OR last_error IS NULL
+                         OR last_error <> 'no_access_token')
+                 UNION
+                 SELECT discord_id FROM presence.editor_presence
+                  WHERE state <> 'idle'
+               ) installed"""
+        )
+        custom_users = await db.fetch_val(
+            """SELECT count(DISTINCT discord_id)
+               FROM presence.editor_presence
+               WHERE state <> 'idle'"""
+        )
+    except Exception:  # noqa: BLE001
+        logger.warning("presence usage stats unavailable")
+        total_users = None
+        custom_users = None
     return {
         "templates": templates,
         "invite_url": await _refresh_invite_link(),
         "kill_switch": await db.kv_get("kill_switch", SETTINGS.kill_switch),
-        # Всего уникальных пользователей с активной сессией —
-        # включая шаблоны, удалённые из текущего каталога
-        # (GROUP BY template_id уже даёт disjoint-множества,
-        # сумма = DISTINCT discord_id).
-        "total_users": sum(usage.values()) if usage is not None else None,
+        # Участники с установленным статусом (шаблон или Custom
+        # Presence), включая оффлайн — DISTINCT по UNION обоих
+        # контуров, удалённые из каталога шаблоны учтены через
+        # fallback в _usage_counts.
+        "total_users": total_users,
+        "custom_users": int(custom_users) if custom_users is not None else None,
         # Publish с op_id поддерживается только этой версией сервиса —
         # бот по этому флагу запрещает платные переключения на старом API.
         "features": {"install_ops": True},
