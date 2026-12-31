@@ -505,8 +505,11 @@ async def list_public_presets() -> list[dict[str, Any]]:
                    {_AUTHOR_EXPR} AS author,
                    (SELECT count(DISTINCT ep.discord_id)
                       FROM presence.editor_presence ep
-                     WHERE ep.source_preset_id = p.id
-                       AND ep.state IN ('active','paused_offline')
+                     WHERE ep.state IN ('active','paused_offline')
+                       AND (ep.source_preset_id = p.id
+                            OR (ep.source_preset_id IS NULL
+                                AND ep.config -> 'config'
+                                    = p.config -> 'config'))
                    ) AS usage_count
             FROM presence.editor_presets p
             JOIN presence.editor_auth a ON a.discord_id = p.discord_id
@@ -543,8 +546,11 @@ async def get_public_preset(preset_id: str) -> dict[str, Any] | None:
                    {_AUTHOR_EXPR} AS author,
                    (SELECT count(DISTINCT ep.discord_id)
                       FROM presence.editor_presence ep
-                     WHERE ep.source_preset_id = p.id
-                       AND ep.state IN ('active','paused_offline')
+                     WHERE ep.state IN ('active','paused_offline')
+                       AND (ep.source_preset_id = p.id
+                            OR (ep.source_preset_id IS NULL
+                                AND ep.config -> 'config'
+                                    = p.config -> 'config'))
                    ) AS usage_count
             FROM presence.editor_presets p
             JOIN presence.editor_auth a ON a.discord_id = p.discord_id
