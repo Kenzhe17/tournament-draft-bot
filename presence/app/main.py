@@ -142,6 +142,11 @@ async def editor_favicon() -> FileResponse:
     return FileResponse(EDITOR_DIR / "favicon.svg")
 
 
+@app.get("/editor/server-icon.webp", include_in_schema=False)
+async def editor_icon() -> FileResponse:
+    return FileResponse(EDITOR_DIR / "server-icon.webp")
+
+
 app.mount(
     "/editor/assets",
     StaticFiles(directory=EDITOR_DIR / "assets"),
