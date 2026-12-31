@@ -156,6 +156,50 @@ def _ms(ts: float) -> str:
     return str(int(ts * 1000))
 
 
+def _loop_window(phase0: float, duration: float) -> tuple[float, float]:
+    """Окно текущего цикла зацикленного таймера: (start, end) unix.
+
+    Таймеры с фиксированной длительностью (countdown, progress_bar)
+    повторяются: после достижения конца цикл начинается заново.
+    phase0 — момент начала отсчёта (для progress_bar за вычетом
+    уже прошедших elapsedSeconds). Позиция в цикле считается по
+    модулю — окно всегда покрывает «сейчас».
+    """
+    now = time.time()
+    pos = (now - phase0) % duration
+    start = now - pos
+    return start, start + duration
+
+
+def _loop_timer_end(config: dict[str, Any], anchor: float) -> float | None:
+    """Unix-время конца текущего цикла для зацикленных таймеров.
+
+    None — режим без повторяющегося окна (count_up, custom_elapsed,
+    date_countdown, local_time, off или невалидная длительность).
+    Используется для next_retry_at: worker репаблишит ровно на
+    границе цикла, и Discord-клиент не видит «застывшего» таймера.
+    """
+    timer = config.get("timer") if isinstance(config.get("timer"), dict) else {}
+    mode = timer.get("mode")
+    duration = timer.get("durationSeconds")
+    if (
+        mode not in ("countdown", "progress_bar")
+        or not isinstance(duration, int)
+        or isinstance(duration, bool)
+        or duration <= 0
+    ):
+        return None
+    elapsed = timer.get("elapsedSeconds")
+    offset = (
+        max(0, elapsed)
+        if mode == "progress_bar" and isinstance(elapsed, int)
+        and not isinstance(elapsed, bool)
+        else 0
+    )
+    _start, end = _loop_window(anchor - offset, float(duration))
+    return end
+
+
 def _config_hash(payload: dict[str, Any]) -> str:
     return hashlib.sha256(
         json.dumps(payload, sort_keys=True, ensure_ascii=False).encode("utf-8")
@@ -378,17 +422,24 @@ def build_custom_activity(
     elif mode == "custom_elapsed" and elapsed > 0:
         ts["start"] = _ms(timer_anchor - elapsed)
     elif mode == "countdown" and duration > 0:
-        ts["start"] = _ms(timer_anchor)
-        ts["end"] = _ms(timer_anchor + duration)
+        # Циклический отсчёт: окно текущего круга — после end
+        # таймер начинается заново с полной длительности.
+        start, end = _loop_window(timer_anchor, float(duration))
+        ts["start"] = _ms(start)
+        ts["end"] = _ms(end)
     elif mode == "date_countdown" and isinstance(end_at, str) and end_at:
         end_dt = _parse_end_at(end_at.strip())
         if end_dt is not None:
             ts["start"] = _ms(timer_anchor)
             ts["end"] = _ms(end_dt.timestamp())
     elif mode == "progress_bar" and duration > 0 and activity["type"] in (2, 3):
-        start = timer_anchor - max(0, elapsed)
+        # Прогресс зациклен: elapsedSeconds задаёт фазу внутри
+        # первого круга, дальше окно повторяется по модулю duration.
+        start, end = _loop_window(
+            timer_anchor - max(0, elapsed), float(duration)
+        )
         ts["start"] = _ms(start)
-        ts["end"] = _ms(start + duration)
+        ts["end"] = _ms(end)
     elif mode == "local_time":
         # Полночь в timezone пользователя (settings.timezone), а не
         # сервера. Пересчёт на каждой публикации: heartbeat ~14 мин
@@ -694,17 +745,26 @@ async def _publish_locked(
                     version,
                 )
                 return state_payload(await _row(conn, discord_id))
+            # Зацикленный таймер: next_retry_at = конец текущего
+            # цикла — worker репаблишит точно на границе, и клиент
+            # Discord видит новый круг без «зависания» на конце.
+            loop_end = _loop_timer_end(
+                payload.get("config") or {}, timer_anchor
+            )
             await conn.execute(
                 """UPDATE presence.editor_presence
                    SET session_token = $3, session_at = now(), state = 'active',
                        activity = $4::jsonb, published_version = version,
-                       last_error = NULL, fail_count = 0, next_retry_at = NULL,
+                       last_error = NULL, fail_count = 0,
+                       next_retry_at = CASE WHEN $5::float8 IS NOT NULL
+                           THEN to_timestamp($5) ELSE NULL END,
                        updated_at = now()
                    WHERE discord_id = $1 AND version = $2""",
                 discord_id,
                 version,
                 crypto.encrypt(result.session_token or session_token or ""),
                 activity_json,
+                loop_end,
             )
             return state_payload(await _row(conn, discord_id))
 
