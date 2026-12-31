@@ -667,9 +667,14 @@ export function EditorApp() {
     <div className="mx-auto w-full max-w-[1180px] px-3 py-4 sm:px-5 sm:py-6">
       <header className="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-3 rounded-xl border bg-card px-3 py-2.5 sm:px-4">
         <div className="flex min-w-0 items-center gap-2.5">
-          <span className="flex size-8 shrink-0 items-center justify-center rounded-lg border bg-surface text-sm font-bold text-primary">
-            r!
-          </span>
+          {/* Лого — иконка сервера r!z3 (self-hosted, без CDN-зависимости). */}
+          <img
+            src="/editor/server-icon.webp"
+            alt=""
+            width={32}
+            height={32}
+            className="size-8 shrink-0 rounded-lg border bg-surface object-cover"
+          />
           <p className="truncate text-xl font-bold tracking-tight">
             r!z3 <span className="font-semibold text-primary italic">presence</span>
           </p>
