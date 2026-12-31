@@ -254,8 +254,12 @@ async def publish_user(user: dict[str, Any], public_url: str, record: bool = Tru
             return {"ok": True, "error": None, "retry_after": 0}
 
         if result.unauthorized and not refreshed:
-            # access token мог протухнуть между проверкой и запросом — форс-рефреш
+            # access token мог протухнуть между проверкой и запросом — форс-рефреш.
+            # 50014 pode ser também o session token do payload: sessão
+            # headless expirada dá o mesmo invalid-token. Zera ela —
+            # a próxima tentativa cria uma sessão nova.
             refreshed = True
+            session_token = None
             await db.execute(
                 "UPDATE presence.users SET token_expires_at = now() - interval '1 hour' WHERE discord_id = $1",
                 discord_id,
