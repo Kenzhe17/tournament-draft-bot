@@ -741,75 +741,77 @@ export function EditorApp() {
       {!ready ? (
         <p className="mt-10 text-center text-sm text-muted-foreground">Загружаем редактор…</p>
       ) : (
-        <main className="mt-4 grid grid-cols-[minmax(0,1fr)] items-start gap-4 lg:grid-cols-[minmax(0,1fr)_minmax(0,440px)]">
-          <fieldset disabled={locked} className="m-0 min-w-0 space-y-4 border-0 p-0">
-            <ActivityDetailsCard
-              config={config}
-              errors={errors}
-              patch={patch}
-              onOpenTool={setTool}
-            />
-            <ImagesButtonsCard
-              config={config}
+        <main className="mt-4 space-y-4">
+          <fieldset disabled={locked} className="m-0 min-w-0 border-0 p-0">
+            <PublicPresetsPanel
               settings={settings}
-              errors={errors}
-              canUndo={canUndo}
-              canRedo={canRedo}
-              presenceState={presence?.state ?? null}
-              presenceBusy={presenceBusy || presetBusy}
-              patch={patch}
-              patchSettings={patchSettings}
-              actions={{
-                save: openSaveDialog,
-                stop: () => void stopCustomPresence(),
-                undo,
-                redo,
-                clear,
-                share,
-                copyJson,
-              }}
+              reloadKey={sessionKey}
+              onApplied={() => void getPresenceState().then(setPresence)}
             />
           </fieldset>
-          <div className="min-w-0 space-y-4 lg:sticky lg:top-4">
-            <fieldset disabled={locked} className="m-0 min-w-0 border-0 p-0">
-              <PublicPresetsPanel
+          <div className="grid grid-cols-[minmax(0,1fr)] items-start gap-4 lg:grid-cols-[minmax(0,1fr)_minmax(0,440px)]">
+            <fieldset disabled={locked} className="m-0 min-w-0 space-y-4 border-0 p-0">
+              <ActivityDetailsCard
+                config={config}
+                errors={errors}
+                patch={patch}
+                onOpenTool={setTool}
+              />
+              <ImagesButtonsCard
+                config={config}
                 settings={settings}
-                reloadKey={sessionKey}
-                onApplied={() => void getPresenceState().then(setPresence)}
-              />
-            </fieldset>
-            <ProfilePreview config={config} anchor={anchor} user={user} />
-            <fieldset disabled={locked} className="m-0 min-w-0 border-0 p-0">
-              <TemplatesCard onApply={applyTemplate} reloadKey={sessionKey} />
-            </fieldset>
-            <fieldset disabled={locked} className="m-0 min-w-0 border-0 p-0">
-              <PresetsCard
-                presets={presets}
-                activeId={activePresetId}
-                max={presetMax}
-                busy={presetBusy}
-                onCreate={openSaveDialog}
-                onLoad={(id) => void loadPreset(id)}
-                onUpdate={askUpdatePreset}
-                onRename={(id) => {
-                  setPresetName(presets.find((p) => p.id === id)?.name ?? "");
-                  setNameDialog({ mode: "rename", id });
+                errors={errors}
+                canUndo={canUndo}
+                canRedo={canRedo}
+                presenceState={presence?.state ?? null}
+                presenceBusy={presenceBusy || presetBusy}
+                patch={patch}
+                patchSettings={patchSettings}
+                actions={{
+                  save: openSaveDialog,
+                  stop: () => void stopCustomPresence(),
+                  undo,
+                  redo,
+                  clear,
+                  share,
+                  copyJson,
                 }}
-                onDelete={(id) => void deletePresetById(id)}
-                onToggleVisibility={(id, v) => void togglePresetVisibility(id, v)}
               />
             </fieldset>
-            {autoSwitch ? (
+            <div className="min-w-0 space-y-4 lg:sticky lg:top-4">
+              <ProfilePreview config={config} anchor={anchor} user={user} />
               <fieldset disabled={locked} className="m-0 min-w-0 border-0 p-0">
-                <AutoSwitchCard
-                  settings={autoSwitch}
+                <TemplatesCard onApply={applyTemplate} reloadKey={sessionKey} />
+              </fieldset>
+              <fieldset disabled={locked} className="m-0 min-w-0 border-0 p-0">
+                <PresetsCard
                   presets={presets}
-                  busy={autoBusy}
-                  error={autoError}
-                  onSave={(u) => void saveAutoSwitchSettings(u)}
+                  activeId={activePresetId}
+                  max={presetMax}
+                  busy={presetBusy}
+                  onCreate={openSaveDialog}
+                  onLoad={(id) => void loadPreset(id)}
+                  onUpdate={askUpdatePreset}
+                  onRename={(id) => {
+                    setPresetName(presets.find((p) => p.id === id)?.name ?? "");
+                    setNameDialog({ mode: "rename", id });
+                  }}
+                  onDelete={(id) => void deletePresetById(id)}
+                  onToggleVisibility={(id, v) => void togglePresetVisibility(id, v)}
                 />
               </fieldset>
-            ) : null}
+              {autoSwitch ? (
+                <fieldset disabled={locked} className="m-0 min-w-0 border-0 p-0">
+                  <AutoSwitchCard
+                    settings={autoSwitch}
+                    presets={presets}
+                    busy={autoBusy}
+                    error={autoError}
+                    onSave={(u) => void saveAutoSwitchSettings(u)}
+                  />
+                </fieldset>
+              ) : null}
+            </div>
           </div>
         </main>
       )}
