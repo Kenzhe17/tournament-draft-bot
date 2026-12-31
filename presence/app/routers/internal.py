@@ -72,12 +72,40 @@ class PresenceStateBulkBody(BaseModel):
     states: dict[str, bool] = Field(max_length=5000)
 
 
-async def _publish_template(discord_id: str) -> dict:
+async def _stop_custom_locked(conn, discord_id: str) -> None:
+    """Desliga Custom Presence dentro do advisory lock compartilhado.
+
+    Usado quando o usuário instala explicitamente um template pela
+    cartão do Discord: equivale ao Stop do editor — sessão headless
+    removida best-effort e state='idle'. Config e presets são
+    preservados (reativação manual no editor continua possível).
+    """
+    session_enc = await conn.fetchval(
+        "SELECT session_token FROM presence.editor_presence "
+        "WHERE discord_id = $1",
+        discord_id,
+    )
+    try:
+        await editor_publisher._delete_headless(discord_id, session_enc)
+    except Exception:  # noqa: BLE001
+        logger.warning("custom headless delete failed for %s", discord_id)
+    await conn.execute(
+        """UPDATE presence.editor_presence
+           SET state = 'idle', session_token = NULL, session_at = NULL,
+               last_error = NULL, next_retry_at = NULL, updated_at = now()
+           WHERE discord_id = $1""",
+        discord_id,
+    )
+
+
+async def _publish_template(discord_id: str, *, stop_custom: bool = False) -> dict:
     """Публикация шаблона под общим advisory lock.
 
     Сериализуется с custom apply/stop/heartbeat и internal publish.
     Если у пользователя активный Custom Presence — шаблон НЕ
-    публикуется (выбор сохраняется, custom имеет приоритет).
+    публикуется (выбор сохраняется, custom имеет приоритет), a
+    menos que stop_custom=True: aí o install explícito desliga o
+    custom e publica o template.
     """
     lock_key = f"presence-publish:{discord_id}"
     pool = db.pool()
@@ -91,17 +119,24 @@ async def _publish_template(discord_id: str) -> dict:
                 "WHERE discord_id = $1",
                 discord_id,
             )
+            custom_stopped = False
             if custom_state in editor_publisher.CUSTOM_SUPPRESS_STATES:
-                return {"ok": True, "error": None, "custom_active": True}
+                if not stop_custom:
+                    return {"ok": True, "error": None, "custom_active": True}
+                await _stop_custom_locked(conn, discord_id)
+                custom_stopped = True
             row = await conn.fetchrow(
                 "SELECT * FROM presence.users WHERE discord_id = $1",
                 discord_id,
             )
             if row is None:
                 return {"ok": False, "error": "not_connected"}
-            return await presence.publish_user(
+            result = await presence.publish_user(
                 dict(row), SETTINGS.public_url,
                 invite_url=await _refresh_invite_link())
+            if custom_stopped:
+                result["custom_stopped"] = True
+            return result
         finally:
             await conn.execute(
                 "SELECT pg_advisory_unlock(hashtext($1)::bigint)", lock_key
@@ -535,20 +570,25 @@ async def publish(body: PublishBody) -> dict:
             user = dict(await lock_conn.fetchrow(
                 "SELECT * FROM presence.users WHERE discord_id = $1", body.discord_id
             ))
-            # Custom Presence имеет приоритет: выбор шаблона сохраняется
-            # (template_id уже обновлён выше), но headless-публикация
-            # шаблона подавляется, пока custom active/publishing.
+            # Install explícito de template DESLIGA o Custom Presence:
+            # equivale ao Stop do editor (sessão headless removida,
+            # state='idle', config preservada) e o template publica
+            # na sequência. Escolhas automáticas (republish, resume)
+            # continuam com prioridade do custom via _publish_template.
             custom_state = await lock_conn.fetchval(
                 "SELECT state FROM presence.editor_presence "
                 "WHERE discord_id = $1",
                 body.discord_id,
             )
+            custom_stopped = False
             if custom_state in editor_publisher.CUSTOM_SUPPRESS_STATES:
-                result = {"ok": True, "error": None, "custom_active": True}
-            else:
-                result = await presence.publish_user(
-                    user, SETTINGS.public_url, invite_url=await _refresh_invite_link()
-                )
+                await _stop_custom_locked(lock_conn, body.discord_id)
+                custom_stopped = True
+            result = await presence.publish_user(
+                user, SETTINGS.public_url, invite_url=await _refresh_invite_link()
+            )
+            if custom_stopped:
+                result["custom_stopped"] = True
         finally:
             await lock_conn.execute(
                 "SELECT pg_advisory_unlock(hashtext($1)::bigint)", lock_key
@@ -563,8 +603,9 @@ async def publish(body: PublishBody) -> dict:
         )
     return {
         "ok": result["ok"],
-        "error": result["error"],
+        "error": result.get("error"),
         "custom_active": bool(result.get("custom_active")),
+        "custom_stopped": bool(result.get("custom_stopped")),
     }
 
 
@@ -592,14 +633,14 @@ async def toggle(body: ToggleBody) -> dict:
                WHERE discord_id = $1""",
             body.discord_id,
         )
-        # Публикация под общим lock: при активном Custom Presence
-        # шаблон подавлен (выбор/enable сохранены, REP не списывается
-        # повторно — это не новая установка).
-        result = await _publish_template(body.discord_id)
+        # Re--enable explícito: também desliga Custom Presence ativo
+        # (mesma semântica do install) e publica o template.
+        result = await _publish_template(body.discord_id, stop_custom=True)
         return {
             "ok": result["ok"],
             "error": result.get("error"),
             "custom_active": bool(result.get("custom_active")),
+            "custom_stopped": bool(result.get("custom_stopped")),
         }
     await presence.disable_user(body.discord_id)
     await db.execute(

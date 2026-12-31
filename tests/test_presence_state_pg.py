@@ -389,17 +389,18 @@ async def _mk_editor_presence(did: str, state: str = "active") -> None:
     )
 
 
-async def test_publish_suppressed_by_custom_presence(pg, monkeypatch):
-    """Custom Presence активен: publish сохраняет выбор, но НЕ публикует
-    и возвращает custom_active=True — раньше возвращал ok без флага,
-    а status='disabled' парковал шаблон навсегда."""
+async def test_publish_stops_custom_and_publishes(pg, monkeypatch):
+    """Custom Presence ativo + install explícito de template: o custom
+    é desligado (state→idle, sessão removida) e o template publica —
+    custom_stopped=True. Antes o publish era suprimido e o status
+    ficava 'disabled' para sempre."""
     calls: dict = {}
 
-    async def fail_publish(user, public_url, record=True, invite_url=None):
+    async def fake_publish(user, public_url, record=True, invite_url=None):
         calls["publish_user"] = calls.get("publish_user", 0) + 1
         return {"ok": True}
 
-    monkeypatch.setattr(pmod, "publish_user", fail_publish)
+    monkeypatch.setattr(pmod, "publish_user", fake_publish)
     await _mk_user()
     await pdb.execute(
         "UPDATE presence.users SET status = 'disabled', enabled = true, "
@@ -411,17 +412,23 @@ async def test_publish_suppressed_by_custom_presence(pg, monkeypatch):
         internal_router.PublishBody(
             discord_id=DID_A, template_id="heavenly"))
     assert resp["ok"] is True
-    assert resp["custom_active"] is True
-    assert calls.get("publish_user", 0) == 0
+    assert resp["custom_stopped"] is True
+    assert resp["custom_active"] is False
+    assert calls.get("publish_user") == 1
 
     row = await _row()
     assert row["template_id"] == "heavenly"
     assert row["enabled"] is True
-    # Явная установка снимает парковку disabled/error — worker подхватит
-    # шаблон, когда custom завершится.
+    # Явная установка снимает парковку disabled/error.
     assert row["status"] == "pending"
     assert row["next_retry_at"] is None
     assert row["fail_count"] == 0
+
+    erow = await pdb.fetch_one(
+        "SELECT state, session_token FROM presence.editor_presence "
+        "WHERE discord_id = $1", DID_A)
+    assert erow["state"] == "idle"
+    assert erow["session_token"] is None
 
 
 async def test_publish_without_custom_calls_publish_user(pg, monkeypatch):
@@ -503,11 +510,15 @@ async def test_toggle_enable_resets_disabled_status(pg, monkeypatch):
     resp = await internal_router.toggle(
         internal_router.ToggleBody(discord_id=DID_A, enabled=True))
     assert resp["ok"] is True
-    assert resp["custom_active"] is True
-    assert calls.get("publish_user", 0) == 0
+    assert resp["custom_stopped"] is True
+    assert calls.get("publish_user") == 1
 
     row = await _row()
     assert row["enabled"] is True
+    erow = await pdb.fetch_one(
+        "SELECT state FROM presence.editor_presence WHERE discord_id = $1",
+        DID_A)
+    assert erow["state"] == "idle"
     assert row["status"] == "pending"
 
 
