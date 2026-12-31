@@ -509,3 +509,10 @@ async def test_toggle_enable_resets_disabled_status(pg, monkeypatch):
     row = await _row()
     assert row["enabled"] is True
     assert row["status"] == "pending"
+
+
+async def test_pool_size_covers_publish_concurrency(pg):
+    """Worker semaphore(8) держит lock_conn + publish_user берёт ещё
+    одно соединение — пул обязан вмещать 8×2 + запас для API-запросов,
+    иначе все DB-эндпоинты дедлочатся (инцидент 2026-12-31)."""
+    assert pdb.pool().get_max_size() >= 16

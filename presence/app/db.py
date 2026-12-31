@@ -390,7 +390,10 @@ async def init() -> None:
     global _pool
     if not SETTINGS.database_url:
         raise RuntimeError("DATABASE_URL is not configured")
-    _pool = await asyncpg.create_pool(SETTINGS.database_url, min_size=1, max_size=5)
+    # max_size должен вмещать worker semaphore(8) × 2 соединения:
+    # lock_conn (advisory lock) + conn внутри publish_user. При 5
+    # пул исчерпывался и все publish'и вставали навсегда (deadlock).
+    _pool = await asyncpg.create_pool(SETTINGS.database_url, min_size=1, max_size=25)
     async with _pool.acquire() as conn:
         await conn.execute(SCHEMA_SQL)
     await _migrate_editor_access_v2()
