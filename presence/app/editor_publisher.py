@@ -315,6 +315,13 @@ def build_custom_activity(
         activity["details"] = details[:128]
     if state:
         activity["state"] = state[:128]
+    # Скрытая ссылка на сервер: details/state становятся кликабельными
+    # (details_url/state_url), внешний вид текста не меняется.
+    if invite_url:
+        if details:
+            activity["details_url"] = invite_url
+        if state:
+            activity["state_url"] = invite_url
 
     assets: dict[str, Any] = {}
     for key, url_key, cfg_text_key, text_key in (

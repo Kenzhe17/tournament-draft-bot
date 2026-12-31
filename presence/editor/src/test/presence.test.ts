@@ -72,7 +72,7 @@ describe("Discord activity payload", () => {
   it("sends every filled button to the Райз server invite", () => {
     const a = toDiscordActivity(base({ buttons: [{ label: "" }, { label: "Заходи" }] }), 0);
     expect(a.buttons).toEqual([{ label: "Заходи", url: SERVER_INVITE_URL }]);
-    expect(SERVER_INVITE_URL).toBe("https://discord.gg/r-z3-1196165488565289012");
+    expect(SERVER_INVITE_URL).toBe("https://discord.gg/wjrmDF9FUe");
     const both = toDiscordActivity(base({ buttons: [{ label: "Раз" }, { label: "Два" }] }), 0);
     expect(both.buttons?.map((b) => b.url)).toEqual([SERVER_INVITE_URL, SERVER_INVITE_URL]);
   });
